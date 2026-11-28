@@ -115,7 +115,8 @@ import {
   MasterDataLog,
   DspWorkflowRecord,
   AgreementProcurementRecord,
-  ContractManagementRecord
+  ContractManagementRecord,
+  InstallationWarrantyRecord
 } from './types';
 import { DEFAULT_RECEIVING_DATA_RECORDS } from './data/defaultReceivingData';
 import { DEFAULT_DISTRIBUTION_DATA_RECORDS } from './data/defaultDistributionData';
@@ -410,6 +411,7 @@ export function App() {
       if (centralData.agreementProcurementRecords !== undefined) setAgreementProcurementRecords(centralData.agreementProcurementRecords);
       if (centralData.supplyPlanRecords !== undefined) setSupplyPlanRecords(centralData.supplyPlanRecords);
       if (centralData.contractManagementRecords !== undefined) setContractManagementRecords(centralData.contractManagementRecords);
+      if (centralData.installationWarrantyRecords !== undefined) setInstallationWarrantyRecords(centralData.installationWarrantyRecords);
 
       if (centralData.counts) {
         setCentralSyncStatus({
@@ -574,6 +576,24 @@ export function App() {
             const map = new Map(prev.map(i => [i.id, i]));
             let changed = false;
             remoteData.contractManagementRecords!.forEach(r => {
+              if (!map.has(r.id) || JSON.stringify(map.get(r.id)) !== JSON.stringify(r)) {
+                map.set(r.id, r);
+                changed = true;
+              }
+            });
+            return changed ? Array.from(map.values()) : prev;
+          });
+        }
+      }
+
+      if (remoteData.installationWarrantyRecords !== undefined) {
+        if (remoteData.installationWarrantyRecords.length === 0 && /clear/i.test(remoteData.updateKind || '')) {
+          setInstallationWarrantyRecords([]);
+        } else if (remoteData.installationWarrantyRecords.length > 0) {
+          setInstallationWarrantyRecords(prev => {
+            const map = new Map(prev.map(i => [i.id, i]));
+            let changed = false;
+            remoteData.installationWarrantyRecords!.forEach(r => {
               if (!map.has(r.id) || JSON.stringify(map.get(r.id)) !== JSON.stringify(r)) {
                 map.set(r.id, r);
                 changed = true;
@@ -1216,6 +1236,91 @@ export function App() {
     triggerCloudSyncToast(`Deleted Contract Management row.`, {
       type: 'DELETE',
       title: `Delete Contract Item`
+    });
+  };
+
+  // Installation and Warranty Management Dataset (52-column schema)
+  const [installationWarrantyRecords, setInstallationWarrantyRecords] = useState<InstallationWarrantyRecord[]>([]);
+
+  const handleUploadInstallationWarrantyData = (newRecords: InstallationWarrantyRecord[], mode: 'append' | 'replace' = 'replace', fileName?: string) => {
+    const updated = mode === 'replace' ? newRecords : [...installationWarrantyRecords, ...newRecords];
+    setInstallationWarrantyRecords(updated);
+    pushCentralMasterData({
+      installationWarrantyRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Upload Installation & Warranty (${newRecords.length} Records)`
+    });
+    recordMasterDataLog({
+      type: 'Installation & Warranty',
+      fileName: fileName || 'Installation & Warranty',
+      rowCount: newRecords.length,
+      uploadedAt: new Date().toISOString(),
+      status: 'Success'
+    });
+    triggerCloudSyncToast(
+      `✓ Saved ${newRecords.length} Installation & Warranty record(s) (Total: ${updated.length}).`,
+      {
+        type: 'CREATE',
+        title: `Upload ${newRecords.length} Installation & Warranty Records`,
+        payload: newRecords
+      }
+    );
+  };
+
+  const handleClearInstallationWarrantyData = () => {
+    setInstallationWarrantyRecords([]);
+    pushCentralMasterData({
+      installationWarrantyRecords: [],
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: 'Clear Installation & Warranty Records'
+    });
+    triggerCloudSyncToast('Cleared all Installation & Warranty records.', {
+      type: 'DELETE',
+      title: 'Clear Installation & Warranty Records'
+    });
+  };
+
+  const handleAddInstallationWarrantyRecord = (record: InstallationWarrantyRecord) => {
+    const updated = [record, ...installationWarrantyRecords];
+    setInstallationWarrantyRecords(updated);
+    pushCentralMasterData({
+      installationWarrantyRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Add Installation & Warranty Item: ${record.materialCode || record.materialDescription}`
+    });
+    triggerCloudSyncToast(`Added Installation & Warranty row ${record.materialCode || record.materialDescription}.`, {
+      type: 'CREATE',
+      title: `Add Installation & Warranty Item`,
+      payload: record
+    });
+  };
+
+  const handleUpdateInstallationWarrantyRecord = (record: InstallationWarrantyRecord) => {
+    const updated = installationWarrantyRecords.map(r => r.id === record.id ? record : r);
+    setInstallationWarrantyRecords(updated);
+    pushCentralMasterData({
+      installationWarrantyRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Update Installation & Warranty Item: ${record.materialCode || record.materialDescription}`
+    });
+    triggerCloudSyncToast(`Updated Installation & Warranty row ${record.materialCode || record.materialDescription}.`, {
+      type: 'UPDATE',
+      title: `Update Installation & Warranty Item`,
+      payload: record
+    });
+  };
+
+  const handleDeleteInstallationWarrantyRecord = (id: string) => {
+    const updated = installationWarrantyRecords.filter(r => r.id !== id);
+    setInstallationWarrantyRecords(updated);
+    pushCentralMasterData({
+      installationWarrantyRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Delete Installation & Warranty Item: ${id}`
+    });
+    triggerCloudSyncToast(`Deleted Installation & Warranty row.`, {
+      type: 'DELETE',
+      title: `Delete Installation & Warranty Item`
     });
   };
 
@@ -3405,6 +3510,13 @@ export function App() {
               onSelectSubTab={(tab) => setEpssSubTab(tab)}
               items={epssFilteredItems}
               onSelectItem={(item) => setSelectedDevice(item)}
+              records={installationWarrantyRecords}
+              onUploadRecords={handleUploadInstallationWarrantyData}
+              onClearRecords={handleClearInstallationWarrantyData}
+              onAddRecord={handleAddInstallationWarrantyRecord}
+              onUpdateRecord={handleUpdateInstallationWarrantyRecord}
+              onDeleteRecord={handleDeleteInstallationWarrantyRecord}
+              isAdmin={isAdmin}
             />
           </motion.div>
         )}
@@ -3602,6 +3714,13 @@ export function App() {
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
                 items={epssFilteredItems}
                 onSelectItem={(item) => setSelectedDevice(item)}
+                records={installationWarrantyRecords}
+                onUploadRecords={handleUploadInstallationWarrantyData}
+                onClearRecords={handleClearInstallationWarrantyData}
+                onAddRecord={handleAddInstallationWarrantyRecord}
+                onUpdateRecord={handleUpdateInstallationWarrantyRecord}
+                onDeleteRecord={handleDeleteInstallationWarrantyRecord}
+                isAdmin={isAdmin}
               />
             ) : epssSubTab === 'outbound-contract' ? (
               <ContractManagementView

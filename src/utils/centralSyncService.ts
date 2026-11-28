@@ -14,7 +14,8 @@ import {
   MedicalDeviceAgreement,
   UploadedAgreementBatch,
   AgreementProcurementRecord,
-  ContractManagementRecord
+  ContractManagementRecord,
+  InstallationWarrantyRecord
 } from '../types';
 import { supabase } from '../lib/supabase';
 import { cacheGet, cacheGetAllWithPrefix, cacheSetMany, cacheDeleteWithPrefix, cacheClearAll } from './syncCacheDb';
@@ -35,6 +36,7 @@ export interface CentralMasterDataCounts {
   uploadedAgreementBatches?: number;
   agreementProcurement?: number;
   contractManagement?: number;
+  installationWarranty?: number;
 }
 
 export interface CentralMasterData {
@@ -58,6 +60,7 @@ export interface CentralMasterData {
   uploadedAgreementBatches?: UploadedAgreementBatch[];
   agreementProcurementRecords?: AgreementProcurementRecord[];
   contractManagementRecords?: ContractManagementRecord[];
+  installationWarrantyRecords?: InstallationWarrantyRecord[];
   categoryThresholds?: Record<string, CategoryThreshold>;
   dspReceivedMohRows?: any[];
   dspReceivedEpssRows?: any[];
@@ -130,6 +133,7 @@ const ARRAY_FIELDS = [
   'uploadedAgreementBatches',
   'agreementProcurementRecords',
   'contractManagementRecords',
+  'installationWarrantyRecords',
   'dspReceivedMohRows',
   'dspReceivedEpssRows',
   'dsp22Columns',

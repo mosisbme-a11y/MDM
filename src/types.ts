@@ -808,3 +808,62 @@ export interface ContractManagementRecord {
   uploadedAt?: string;
   sourceFile?: string;
 }
+
+export interface InstallationWarrantyRecord {
+  id: string;
+  sn?: string | number;
+  po: string;
+  inboundNo: string;
+  materialCode: string;
+  materialDescription: string;
+  modelNo: string;
+  standardWarrantyYears: string;
+  extendedWarrantyYears: string;
+  isTurnkeyWorkRequired: string;
+  isSiteReady: string;
+  isInstallationAndOrTrainingRequired: string;
+  manufacturerSupplierName: string;
+  localAgentName: string;
+  localAgentRepresentativePositionPhone: string;
+  region: string;
+  healthFacilityName: string;
+  healthFacilityRepresentativePhone: string;
+  dateOfInstallationRequestLetter: string;
+  installationStatus: string;
+  dateOfInstallation: string;
+  installationResponseTime: string;
+  isInstallationAccLetterReceived: string;
+  endDateOfStandardWarranty: string;
+  extendedWarrantyStartDate: string;
+  endDateOfExtendedWarranty: string;
+  unit: string;
+  poQuantity: number | null;
+  hfQuantity: number | null;
+  installedQuantity: number | null;
+  currencyForeign: string;
+  unitPrice: number | null;
+  totalPrice: number | null;
+  unitSparePartCost: number | null;
+  unitLaborCost: number | null;
+  unitTurnkeyCost: number | null;
+  installationCost: number | null;
+  trainingCost: number | null;
+  sourceOfFund: string;
+  lcNo: string;
+  lcRemaining: number | null;
+  payableAmountLc: number | null;
+  installationPayableAmount: number | null;
+  turnkeyWorksPayableAmount: number | null;
+  trainingPayableAmountSparePart: number | null;
+  extWarrantyPayableAmountMaterial: number | null;
+  extWarrantyPayableAmountLabor: number | null;
+  reportOrServiceMaintenanceTypeOrOriginality: string;
+  purposeType: string;
+  isPaymentToBeSettled: string;
+  status: string;
+  paymentRequestedDate: string;
+  remark: string;
+  uploadedAt?: string;
+  sourceFile?: string;
+}
+
