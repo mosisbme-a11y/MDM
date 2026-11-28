@@ -12,7 +12,8 @@ import {
   BarChart3,
   Layers,
   Database,
-  Upload
+  Upload,
+  Eye
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -24,8 +25,10 @@ import {
   CartesianGrid,
   Tooltip
 } from 'recharts';
-import { AgreementProcurementRecord } from '../types';
+import { AgreementProcurementRecord, AgreementAttachment } from '../types';
 import { formatCurrency, formatNumber } from '../utils/formatters';
+import { downloadAgreementFile } from '../utils/agreementFileHelper';
+import { AgreementPreviewModal } from './AgreementPreviewModal';
 
 export type SourceDataStatusScope = 'all' | 'delivered' | 'pending';
 export type SourceDataFocusMetric =
@@ -141,6 +144,11 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
   const [internalSourceDataModal, setInternalSourceDataModal] = useState<SourceDataModalState>(
     INITIAL_SOURCE_DATA_MODAL_STATE
   );
+  const [previewContext, setPreviewContext] = useState<{
+    file: AgreementAttachment;
+    facilityName?: string;
+    agreementYear?: string;
+  } | null>(null);
 
   const yearFilter = controlledYearFilter !== undefined ? controlledYearFilter : internalYearFilter;
   const setYearFilter = (updater: string | ((prev: string) => string)) => {
@@ -1313,6 +1321,45 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                     </span>
                   </div>
                 </div>
+
+                {sourceDataModal.selectedRecord.agreementFiles && sourceDataModal.selectedRecord.agreementFiles.length > 0 && (
+                  <div className="pt-2 border-t border-cyan-500/20 flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold text-cyan-200">Uploaded Agreements:</span>
+                    {sourceDataModal.selectedRecord.agreementFiles.map((file) => (
+                      <div
+                        key={file.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#081223] border border-slate-700 text-xs"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="text-slate-100 font-semibold max-w-[180px] truncate" title={file.fileName}>
+                          {file.fileName}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewContext({
+                              file,
+                              facilityName: sourceDataModal.selectedRecord?.facilityName,
+                              agreementYear: sourceDataModal.selectedRecord?.agreementYear
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 font-bold text-[11px] cursor-pointer"
+                        >
+                          <Eye className="w-3 h-3" />
+                          <span>View</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadAgreementFile(file)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 font-bold text-[11px] cursor-pointer"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>Download</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -1388,13 +1435,14 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Amount</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Delivery Date</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Fulfillment Status</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Agreement</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Source File</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/80">
                     {sourceDataFilteredRecords.length === 0 ? (
                       <tr>
-                        <td colSpan={10} className="py-12 text-center text-slate-400">
+                        <td colSpan={11} className="py-12 text-center text-slate-400">
                           No matching procurement source records found for the selected criteria.
                         </td>
                       </tr>
@@ -1431,6 +1479,41 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                                 {rec.fulfillmentStatus || '-'}
                               </span>
                             </td>
+                            <td className="py-2 px-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                              {rec.agreementFiles && rec.agreementFiles.length > 0 ? (
+                                <div className="flex flex-col gap-1">
+                                  {rec.agreementFiles.map((file) => (
+                                    <div key={file.id} className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setPreviewContext({
+                                            file,
+                                            facilityName: rec.facilityName,
+                                            agreementYear: rec.agreementYear
+                                          })
+                                        }
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 font-bold text-[10px] cursor-pointer"
+                                        title={`View ${file.fileName}`}
+                                      >
+                                        <Eye className="w-3 h-3" />
+                                        <span>View</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => downloadAgreementFile(file)}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 font-bold text-[10px] cursor-pointer"
+                                        title={`Download ${file.fileName}`}
+                                      >
+                                        <Download className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-slate-500">-</span>
+                              )}
+                            </td>
                             <td className="py-2 px-3 text-[11px] text-slate-400 truncate max-w-[160px]" title={rec.sourceFile || 'Uploaded Dataset'}>
                               {rec.sourceFile || 'Uploaded Dataset'}
                             </td>
@@ -1454,7 +1537,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">
                           {formatAmountCell(sourceDataTotals.totalAmount)}
                         </td>
-                        <td colSpan={3} className="py-2.5 px-3 text-left text-[11px] text-slate-400 font-mono">
+                        <td colSpan={4} className="py-2.5 px-3 text-left text-[11px] text-slate-400 font-mono">
                           {sourceDataTotals.sourceFiles.length > 0
                             ? `Sources: ${sourceDataTotals.sourceFiles.join(', ')}`
                             : 'Active dataset records'}
@@ -1468,6 +1551,13 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
           </div>
         </div>
       )}
+
+      <AgreementPreviewModal
+        file={previewContext?.file || null}
+        facilityName={previewContext?.facilityName}
+        agreementYear={previewContext?.agreementYear}
+        onClose={() => setPreviewContext(null)}
+      />
     </>
   );
 };

@@ -39,6 +39,7 @@
     "lucide-react": "^0.546.0",
     "motion": "^13.4.0",
     "papaparse": "^5.7.0",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "react": "^19.3.0",
     "react-datepicker": "^9.1.0",

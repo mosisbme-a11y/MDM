@@ -202,6 +202,16 @@ export interface ProgramMdRecord {
   sourceFile?: string;
 }
 
+export interface AgreementAttachment {
+  id: string;
+  fileName: string;
+  fileUrl: string;
+  fileType: string;
+  fileSize: string;
+  mimeType?: string;
+  uploadedAt: string;
+}
+
 export interface AgreementProcurementRecord {
   id: string;
   agreementYear: string;           // Agreement Year
@@ -212,6 +222,7 @@ export interface AgreementProcurementRecord {
   amount: number | null;                  // Amount
   deliveryDate: string;            // Delivery Date
   fulfillmentStatus: string;       // Fulfillment Status (e.g. Delivered, Not Delivered)
+  agreementFiles?: AgreementAttachment[]; // Uploaded Agreement document(s) for this row
   uploadedAt?: string;
   sourceFile?: string;
 }

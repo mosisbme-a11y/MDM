@@ -11,9 +11,12 @@ import {
   Trash2,
   X,
   AlertTriangle,
-  Filter
+  Filter,
+  Eye,
+  Loader2,
+  Paperclip
 } from 'lucide-react';
-import { AgreementProcurementRecord } from '../types';
+import { AgreementProcurementRecord, AgreementAttachment } from '../types';
 import {
   AgreementProcurementHudPanel,
   INITIAL_SOURCE_DATA_MODAL_STATE,
@@ -22,6 +25,8 @@ import {
   formatAmountCell,
   isRecordDelivered
 } from './AgreementProcurementHudPanel';
+import { uploadAgreementDocument, downloadAgreementFile } from '../utils/agreementFileHelper';
+import { AgreementPreviewModal } from './AgreementPreviewModal';
 
 interface AgreementProcurementStatusViewProps {
   records: AgreementProcurementRecord[];
@@ -111,8 +116,17 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     advancePayment: '',
     amount: '',
     deliveryDate: '',
-    fulfillmentStatus: 'Not Delivered'
+    fulfillmentStatus: 'Not Delivered',
+    agreementFiles: [] as AgreementAttachment[]
   });
+  const [isModalFileUploading, setIsModalFileUploading] = useState(false);
+  const [modalUploadError, setModalUploadError] = useState<string | null>(null);
+  const [uploadingRowId, setUploadingRowId] = useState<string | null>(null);
+  const [previewContext, setPreviewContext] = useState<{
+    file: AgreementAttachment;
+    facilityName?: string;
+    agreementYear?: string;
+  } | null>(null);
 
   const uniqueYears = useMemo(() => {
     const set = new Set<string>();
@@ -389,6 +403,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
 
   const openAddModal = () => {
     setEditingRecord(null);
+    setModalUploadError(null);
     setFormState({
       agreementYear: new Date().getFullYear().toString(),
       executionDate: '',
@@ -397,13 +412,15 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       advancePayment: '',
       amount: '',
       deliveryDate: '',
-      fulfillmentStatus: 'Not Delivered'
+      fulfillmentStatus: 'Not Delivered',
+      agreementFiles: []
     });
     setIsFormModalOpen(true);
   };
 
   const openEditModal = (rec: AgreementProcurementRecord) => {
     setEditingRecord(rec);
+    setModalUploadError(null);
     setFormState({
       agreementYear: rec.agreementYear || '',
       executionDate: rec.executionDate || '',
@@ -412,9 +429,65 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       advancePayment: rec.advancePayment !== null && rec.advancePayment !== undefined ? String(rec.advancePayment) : '',
       amount: rec.amount !== null && rec.amount !== undefined ? String(rec.amount) : '',
       deliveryDate: rec.deliveryDate || '',
-      fulfillmentStatus: rec.fulfillmentStatus || 'Not Delivered'
+      fulfillmentStatus: rec.fulfillmentStatus || 'Not Delivered',
+      agreementFiles: rec.agreementFiles ? [...rec.agreementFiles] : []
     });
     setIsFormModalOpen(true);
+  };
+
+  const handleModalAgreementUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (fileList.length === 0) return;
+
+    setModalUploadError(null);
+    setIsModalFileUploading(true);
+    try {
+      const uploaded: AgreementAttachment[] = [];
+      for (const file of fileList) {
+        const attachment = await uploadAgreementDocument(file, formState.facilityName.trim() || undefined);
+        uploaded.push(attachment);
+      }
+      setFormState((s) => ({
+        ...s,
+        agreementFiles: [...s.agreementFiles, ...uploaded]
+      }));
+    } catch (err) {
+      setModalUploadError(err instanceof Error ? err.message : 'Failed to upload agreement document.');
+    } finally {
+      setIsModalFileUploading(false);
+    }
+  };
+
+  const handleRowAgreementUpload = async (rec: AgreementProcurementRecord, e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (fileList.length === 0) return;
+
+    setUploadingRowId(rec.id);
+    try {
+      const uploaded: AgreementAttachment[] = [];
+      for (const file of fileList) {
+        const attachment = await uploadAgreementDocument(file, rec.facilityName || undefined);
+        uploaded.push(attachment);
+      }
+      const nextFiles = [...(rec.agreementFiles || []), ...uploaded];
+      onUpdateRecord?.({
+        ...rec,
+        agreementFiles: nextFiles
+      });
+    } catch (err) {
+      console.error('Row agreement upload error:', err);
+    } finally {
+      setUploadingRowId(null);
+    }
+  };
+
+  const handleRemoveModalAttachment = (attachmentId: string) => {
+    setFormState((s) => ({
+      ...s,
+      agreementFiles: s.agreementFiles.filter((f) => f.id !== attachmentId)
+    }));
   };
 
   const handleSaveForm = (e: React.FormEvent) => {
@@ -431,6 +504,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       amount: parseNullableNumber(formState.amount),
       deliveryDate: formState.deliveryDate.trim(),
       fulfillmentStatus: formState.fulfillmentStatus.trim(),
+      agreementFiles: formState.agreementFiles,
       uploadedAt: editingRecord?.uploadedAt || new Date().toISOString(),
       sourceFile: editingRecord?.sourceFile || 'Manual Entry'
     };
@@ -600,6 +674,8 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                 const statusLower = (rec.fulfillmentStatus || '').trim().toLowerCase();
                 const isDelivered = statusLower === 'delivered';
                 const isNotDelivered = statusLower.includes('not delivered');
+                const attachments = rec.agreementFiles || [];
+                const isUploadingThisRow = uploadingRowId === rec.id;
 
                 return (
                   <tr
@@ -661,8 +737,56 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                         ''
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                    <td
+                      className="py-2.5 px-3 text-center whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                    >
                       <div className="inline-flex items-center gap-1">
+                        {attachments.length > 0 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewContext({
+                                  file: attachments[0],
+                                  facilityName: rec.facilityName,
+                                  agreementYear: rec.agreementYear
+                                })
+                              }
+                              className="p-1 rounded hover:bg-sky-50 text-sky-600 hover:text-sky-800 cursor-pointer transition"
+                              title={`View agreement (${attachments[0].fileName})`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => attachments.forEach((f) => downloadAgreementFile(f))}
+                              className="p-1 rounded hover:bg-amber-50 text-amber-600 hover:text-amber-800 cursor-pointer transition"
+                              title={`Download agreement (${attachments.map((f) => f.fileName).join(', ')})`}
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                        <label
+                          className="p-1 rounded hover:bg-amber-50 text-slate-500 hover:text-amber-700 cursor-pointer transition inline-flex items-center"
+                          title={attachments.length > 0 ? 'Upload another agreement file' : 'Upload agreement'}
+                        >
+                          {isUploadingThisRow ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" />
+                          ) : (
+                            <Upload className="w-3.5 h-3.5" />
+                          )}
+                          <input
+                            type="file"
+                            multiple
+                            accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.txt"
+                            onChange={(e) => handleRowAgreementUpload(rec, e)}
+                            className="hidden"
+                            disabled={isUploadingThisRow}
+                          />
+                        </label>
                         <button
                           type="button"
                           onClick={() => openEditModal(rec)}
@@ -912,7 +1036,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       {/* Add / Edit Row Modal */}
       {isFormModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900">
                 {editingRecord ? 'Edit Procurement Status Row' : 'Add Procurement Status Row'}
@@ -926,7 +1050,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
               </button>
             </div>
 
-            <form onSubmit={handleSaveForm} className="space-y-3 text-xs">
+            <form onSubmit={handleSaveForm} className="space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Agreement Year</label>
@@ -1018,6 +1142,116 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                 </div>
               </div>
 
+              {/* Agreement Upload Section */}
+              <div className="pt-1">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="font-bold text-slate-700 flex items-center gap-1.5">
+                    <Paperclip className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Agreement Upload</span>
+                  </label>
+                  {formState.agreementFiles.length > 0 && (
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {formState.agreementFiles.length} {formState.agreementFiles.length === 1 ? 'file' : 'files'} attached
+                    </span>
+                  )}
+                </div>
+
+                <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-amber-500 bg-slate-50 hover:bg-amber-50/40 cursor-pointer transition">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="p-1.5 rounded-lg bg-white border border-slate-200 text-amber-600 shrink-0">
+                      {isModalFileUploading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Upload className="w-4 h-4" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="font-bold text-slate-800 block truncate">
+                        {isModalFileUploading ? 'Uploading agreement file...' : 'Click to upload signed agreement file(s)'}
+                      </span>
+                      <span className="text-[10px] text-slate-500 block">
+                        PDF, Word (.doc/.docx), Excel, or Scanned Image
+                      </span>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 shrink-0">
+                    Browse
+                  </span>
+                  <input
+                    type="file"
+                    multiple
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.txt"
+                    onChange={handleModalAgreementUpload}
+                    className="hidden"
+                    disabled={isModalFileUploading}
+                  />
+                </label>
+
+                {modalUploadError && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-700 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{modalUploadError}</span>
+                  </div>
+                )}
+
+                {formState.agreementFiles.length > 0 && (
+                  <div className="mt-2 space-y-1.5">
+                    {formState.agreementFiles.map((file) => (
+                      <div
+                        key={file.id}
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono font-bold text-[10px] shrink-0">
+                            {file.fileType || 'FILE'}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-slate-900 truncate" title={file.fileName}>
+                              {file.fileName}
+                            </div>
+                            <div className="text-[10px] text-slate-500">{file.fileSize}</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewContext({
+                                file,
+                                facilityName: formState.facilityName,
+                                agreementYear: formState.agreementYear
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-[11px] cursor-pointer transition"
+                            title="View agreement document"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>View</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => downloadAgreementFile(file)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] cursor-pointer transition"
+                            title="Download agreement document"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Download</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveModalAttachment(file.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition"
+                            title="Remove file"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
@@ -1028,7 +1262,8 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer"
+                  disabled={isModalFileUploading}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white font-bold cursor-pointer"
                 >
                   {editingRecord ? 'Save Changes' : 'Add Record'}
                 </button>
@@ -1037,6 +1272,14 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
           </div>
         </div>
       )}
+
+      {/* Agreement See / Preview Modal */}
+      <AgreementPreviewModal
+        file={previewContext?.file || null}
+        facilityName={previewContext?.facilityName}
+        agreementYear={previewContext?.agreementYear}
+        onClose={() => setPreviewContext(null)}
+      />
     </div>
   );
 };
