@@ -81,6 +81,7 @@ import { MappingBreakdownView } from './MappingBreakdownView';
 import { DossierFacilityMatrixDetailsTable } from './DossierFacilityMatrixDetailsTable';
 import { StageSourceDataModal } from './StageSourceDataModal';
 import { SavedDraftsManagerModal } from './SavedDraftsManagerModal';
+import { DspSubStepsStepper } from './DspSubStepsStepper';
 import { 
     MedicalDeviceItem, 
     EpssSubTab, 
@@ -1743,56 +1744,25 @@ _Official Dossier Resend Protocol_`;
         }}
       />
 
-      {/* Active Stage Sub-Steps Selector Pills Bar */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center gap-1.5 overflow-x-auto">
-        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest mr-2 ml-1">
-          {activeStageObj.label.toUpperCase()} SUB-STEPS:
-        </span>
-        {activeStageObj.subSteps.map((sub) => {
-          const isSubSelected = currentSubStep === sub.id;
-          return (
-            <button
-              key={sub.id}
-              onClick={() => {
-                if (sub.subTab === 'dsp-rhb-3-2') {
-                  setStage3ViewMode('matrix');
-                }
-                onSelectSubTab?.(sub.subTab);
-              }}
-              className={`group relative px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer flex items-center gap-2 border-b-4 active:border-b-0 active:translate-y-[4px] ${
-                isSubSelected
-                  ? 'bg-[#0B1527] text-white border-[#050B15] shadow-[0_4px_0_rgb(5,11,21)]'
-                  : 'bg-[#EBF1F6] text-[#1E3A5F] hover:bg-[#DEE7EF] border-[#D5E1EC] shadow-[0_4px_0_rgb(213,225,236)] hover:border-[#CAD6E2]'
-              }`}
-              title={sub.label}
-            >
-              <span className="tracking-tight uppercase">{sub.label}</span>
-            </button>
-          );
-        })}
-        {(currentStage === 'moh-osp-management' || currentStage === 'rhb-breakdown-management') && (
-          <button
-            type="button"
-            onClick={() => setIsSavedDraftsManagerOpen(true)}
-            className="ml-auto px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-amber-200 shadow-xs relative"
-          >
-            <Archive className="w-3.5 h-3.5 text-amber-600" />
-            <span>Saved Drafts</span>
-            {(() => {
-              const scopedDraftCount = records.filter(r => {
-                const isDraft = (r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft';
-                if (!isDraft) return false;
-                return isDossierInTier(r, currentStage as DspHierarchyTierId);
-              }).length;
-              return scopedDraftCount > 0 ? (
-                <span className="w-4 h-4 rounded-full bg-amber-600 text-white text-[10px] font-bold flex items-center justify-center">
-                  {scopedDraftCount}
-                </span>
-              ) : null;
-            })()}
-          </button>
-        )}
-      </div>
+      {/* Active Stage Sub-Steps Connected Workflow Cards */}
+      <DspSubStepsStepper
+        stageLabel={activeStageObj.label}
+        subSteps={activeStageObj.subSteps}
+        currentSubStep={currentSubStep}
+        onSelectSubStep={(sub) => {
+          if (sub.subTab === 'dsp-rhb-3-2') {
+            setStage3ViewMode('matrix');
+          }
+          onSelectSubTab?.(sub.subTab);
+        }}
+        showSavedDrafts={currentStage === 'moh-osp-management' || currentStage === 'rhb-breakdown-management'}
+        savedDraftsCount={records.filter((r) => {
+          const isDraft = (r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft';
+          if (!isDraft) return false;
+          return isDossierInTier(r, currentStage as DspHierarchyTierId);
+        }).length}
+        onOpenSavedDrafts={() => setIsSavedDraftsManagerOpen(true)}
+      />
 
 
 
