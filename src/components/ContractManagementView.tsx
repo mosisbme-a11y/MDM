@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ContractManagementRecord, ContractTrackingStatus, EpssSubTab } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
+import { ContractStatusPipeline } from './ContractStatusPipeline';
 
 export const CONTRACT_TRACKING_STATUSES: ContractTrackingStatus[] = [
   'Under Production',
@@ -816,51 +817,12 @@ export const ContractManagementView: React.FC<ContractManagementViewProps> = ({
         </div>
       </div>
 
-      {/* 12-Stage Status Pipeline Filter Strip */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-xs">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-            Status Pipeline (12 Stages)
-          </span>
-          {statusFilter !== 'all' && (
-            <button
-              type="button"
-              onClick={() => setStatusFilter('all')}
-              className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
-            >
-              Show All Statuses
-            </button>
-          )}
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-          {CONTRACT_TRACKING_STATUSES.map((st, idx) => {
-            const active = statusFilter === st;
-            const count = statusCounts[st] || 0;
-            return (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(active ? 'all' : st)}
-                className={`text-left p-2 rounded-xl border transition cursor-pointer ${
-                  active
-                    ? 'bg-cyan-50 border-cyan-500 ring-1 ring-cyan-400'
-                    : 'bg-slate-50/80 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-mono font-bold text-slate-400">#{idx + 1}</span>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black ${count > 0 ? 'bg-cyan-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
-                    {count}
-                  </span>
-                </div>
-                <div className="text-[11px] font-bold text-slate-800 mt-1 leading-tight line-clamp-2">
-                  {st}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* 12-Stage Status Pipeline Connected Cards Strip */}
+      <ContractStatusPipeline
+        statusCounts={statusCounts}
+        currentFilter={statusFilter}
+        onSelectStatus={setStatusFilter}
+      />
 
       {/* Search & Filter Bar */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-xs flex flex-wrap items-center gap-2.5">
