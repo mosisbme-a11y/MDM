@@ -777,7 +777,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
       {/* ========================================================================= */}
       {(multipleStockViewMode === 'table' || multipleStockViewMode === 'combined') && (
         <>
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden w-full min-w-0 max-w-full">
+          <div className="bg-white border border-slate-300 rounded-none shadow-sm overflow-hidden w-full min-w-0 max-w-full">
 
         {/* Collapsible Drop & Paste Zone - Only visible to Inventory Administrators */}
         {isAdmin && (isUploadPanelOpen || isDragging) && (
@@ -789,13 +789,13 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 onClick={handleOpenBrowserFilePicker}
-                className={`border-2 border-dashed rounded-2xl p-6 text-center flex flex-col items-center justify-center cursor-pointer transition ${
+                className={`border-2 border-dashed rounded-none p-6 text-center flex flex-col items-center justify-center cursor-pointer transition ${
                   isDragging
                     ? 'border-indigo-600 bg-indigo-100/70 scale-[0.99]'
                     : 'border-indigo-300 hover:border-indigo-600 bg-white hover:bg-indigo-50/40 shadow-xs'
                 }`}
               >
-                <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 shadow-2xs">
+                <div className="w-12 h-12 rounded-none bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 shadow-2xs border border-indigo-200">
                   <FileSpreadsheet className="w-6 h-6" />
                 </div>
                 <h4 className="text-sm font-black text-slate-900 uppercase tracking-wide">
@@ -807,7 +807,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                 <div className="mt-3 flex items-center gap-2">
                   <label
                     htmlFor="multiple-stock-browser-file-picker"
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    className="px-4 py-2 rounded-none bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>Choose File from Computer</span>
@@ -819,7 +819,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
 
         {/* Real-time processing text */}
         {isProcessingFiles && (
-          <div className="m-4 p-4 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center gap-3 text-indigo-900 text-xs font-bold animate-pulse">
+          <div className="m-4 p-4 rounded-none bg-indigo-50 border border-indigo-200 flex items-center gap-3 text-indigo-900 text-xs font-bold animate-pulse">
             <RefreshCw className="w-5 h-5 animate-spin text-indigo-600" />
             <span>{processingStatusText || 'Reading spreadsheet and parsing stock records...'}</span>
           </div>
@@ -828,7 +828,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
         {/* Toast Notification */}
         {uploadToast && (
           <div
-            className={`mx-4 my-2 p-3.5 rounded-xl border text-xs font-semibold flex items-center justify-between animate-fade-in ${
+            className={`mx-4 my-2 p-3.5 rounded-none border text-xs font-semibold flex items-center justify-between animate-fade-in ${
               uploadToast.type === 'success'
                 ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                 : uploadToast.type === 'error'
@@ -856,8 +856,8 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
           </div>
         )}
 
-        {/* Filter and Search Bar */}
-        <div className="bg-slate-50 border-t border-b border-slate-200 p-3.5 flex flex-col md:flex-row items-center justify-between gap-3">
+        {/* Filter and Search Bar - Crisp Square Enterprise Controls */}
+        <div className="bg-slate-50 border-b border-slate-300 p-3.5 flex flex-col md:flex-row items-center justify-between gap-3">
           {/* Search Wrapper */}
           <div className="relative w-full md:w-96 flex items-center gap-2 min-w-0">
             <div className="relative w-full">
@@ -867,14 +867,14 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by material code, description, warehouse, WBS..."
-                className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-900 focus:border-indigo-500 transition"
+                className="w-full bg-white border border-slate-300 rounded-none pl-9 pr-4 py-2 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none transition"
               />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             {/* Plant Filter */}
-            <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+            <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-none px-3 py-1.5">
               <Filter className="w-3.5 h-3.5 text-slate-500" />
               <span className="text-xs font-bold text-slate-700">Plant:</span>
               <select
@@ -891,7 +891,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
 
             {/* Stock Type Filter */}
             {uniqueStockTypes.length > 0 && (
-              <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+              <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-none px-3 py-1.5">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500" />
                 <span className="text-xs font-bold text-slate-700">Stock Type:</span>
                 <select
@@ -911,7 +911,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowClearConfirm(true)}
-                className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                className="px-3 py-1.5 rounded-none bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
                 title="Clear all Multiple Stock records"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -922,7 +922,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
             <button
               type="button"
               onClick={() => setShowKpiCards(!showKpiCards)}
-              className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold transition cursor-pointer shadow-2xs"
+              className="px-2.5 py-1.5 rounded-none bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold transition cursor-pointer shadow-2xs"
               title="Toggle Summary KPI Cards View"
             >
               {showKpiCards ? 'Hide Summary Cards' : 'Show Summary Cards'}
@@ -932,7 +932,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
               <button
                 type="button"
                 onClick={() => { setSelectedPlant('all'); setSelectedStockType('all'); setSearchQuery(''); }}
-                className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-bold transition cursor-pointer shadow-2xs"
+                className="px-2.5 py-1.5 rounded-none bg-white border border-slate-300 text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-bold transition cursor-pointer shadow-2xs"
                 title="Reset all search filters"
               >
                 Reset
@@ -941,21 +941,21 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
 
             <div className="flex items-center gap-1.5 text-[11px] text-slate-600 ml-auto">
               <span className="font-semibold text-slate-500">Sorted by:</span>
-              <span className="font-mono font-bold text-indigo-700 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-2xs">
+              <span className="font-mono font-bold text-indigo-700 bg-white px-2 py-1 rounded-none border border-slate-300 shadow-2xs">
                 {sortField} ({sortDirection === 'asc' ? 'A→Z' : 'Z→A'})
               </span>
             </div>
           </div>
         </div>
 
-          <div className="overflow-x-auto max-h-[640px]">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200 sticky top-0 z-10 whitespace-nowrap select-none shadow-2xs">
-                  <th className="p-3 w-12 text-center text-slate-500">#</th>
+          <div className="overflow-x-auto max-h-[680px] bg-white">
+            <table className="w-full text-left border-collapse border border-slate-300 text-xs">
+              <thead className="sticky top-0 z-10 shadow-xs">
+                <tr className="bg-slate-100 text-slate-800 font-bold uppercase text-[11px] tracking-wider border-b-2 border-slate-300 whitespace-nowrap select-none">
+                  <th className="px-3 py-2.5 w-12 text-center text-slate-600 border-r border-slate-300 bg-slate-100">#</th>
                   
                   {/* Column 1: Material */}
-                  <th className="p-3">
+                  <th className={`px-3 py-2.5 border-r border-slate-300 transition-colors ${sortField === 'material' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('material')}
@@ -963,7 +963,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>1. Material</span>
                       {sortField === 'material' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -971,7 +971,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 2: Material Description */}
-                  <th className="p-3 min-w-[220px]">
+                  <th className={`px-3 py-2.5 min-w-[240px] border-r border-slate-300 transition-colors ${sortField === 'materialDescription' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('materialDescription')}
@@ -979,7 +979,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>2. Material Description</span>
                       {sortField === 'materialDescription' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -987,7 +987,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 3: Plant */}
-                  <th className="p-3">
+                  <th className={`px-3 py-2.5 border-r border-slate-300 transition-colors ${sortField === 'plant' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('plant')}
@@ -995,7 +995,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>3. Plant</span>
                       {sortField === 'plant' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1003,7 +1003,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 4: Storage Location */}
-                  <th className="p-3 min-w-[140px]">
+                  <th className={`px-3 py-2.5 min-w-[140px] border-r border-slate-300 transition-colors ${sortField === 'storageLocation' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('storageLocation')}
@@ -1011,7 +1011,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>4. Storage Location</span>
                       {sortField === 'storageLocation' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1019,7 +1019,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 5: Special Stock Type */}
-                  <th className="p-3">
+                  <th className={`px-3 py-2.5 border-r border-slate-300 transition-colors ${sortField === 'specialStockType' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('specialStockType')}
@@ -1027,7 +1027,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>5. Special Stock Type</span>
                       {sortField === 'specialStockType' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1035,7 +1035,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 6: Unrestricted Stock */}
-                  <th className="p-3 text-right">
+                  <th className={`px-3 py-2.5 text-right border-r border-slate-300 transition-colors ${sortField === 'unrestrictedStock' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('unrestrictedStock')}
@@ -1043,7 +1043,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>6. Unrestricted Stock</span>
                       {sortField === 'unrestrictedStock' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1051,7 +1051,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 7: Stock in Quality Inspection */}
-                  <th className="p-3 text-right">
+                  <th className={`px-3 py-2.5 text-right border-r border-slate-300 transition-colors ${sortField === 'stockInQualityInspection' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('stockInQualityInspection')}
@@ -1059,7 +1059,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>7. Stock in Quality Inspection</span>
                       {sortField === 'stockInQualityInspection' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1067,7 +1067,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 8: Blocked Stock */}
-                  <th className="p-3 text-right">
+                  <th className={`px-3 py-2.5 text-right border-r border-slate-300 transition-colors ${sortField === 'blockedStock' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('blockedStock')}
@@ -1075,7 +1075,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>8. Blocked Stock</span>
                       {sortField === 'blockedStock' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1083,7 +1083,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 9: Current Value of Unrestricted Stock */}
-                  <th className="p-3 text-right min-w-[170px]">
+                  <th className={`px-3 py-2.5 text-right min-w-[170px] border-r border-slate-300 transition-colors ${sortField === 'currentValueOfUnrestrictedStock' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('currentValueOfUnrestrictedStock')}
@@ -1091,7 +1091,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>9. Current Value of Unrestricted Stock</span>
                       {sortField === 'currentValueOfUnrestrictedStock' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1099,7 +1099,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 10: Inventory Valuation Type */}
-                  <th className="p-3 min-w-[150px]">
+                  <th className={`px-3 py-2.5 min-w-[150px] border-r border-slate-300 transition-colors ${sortField === 'inventoryValuationType' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('inventoryValuationType')}
@@ -1107,7 +1107,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>10. Inventory Valuation Type</span>
                       {sortField === 'inventoryValuationType' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1115,7 +1115,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 11: Material Group Name */}
-                  <th className="p-3 min-w-[160px]">
+                  <th className={`px-3 py-2.5 min-w-[160px] border-r border-slate-300 transition-colors ${sortField === 'materialGroupName' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('materialGroupName')}
@@ -1123,7 +1123,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>11. Material Group Name</span>
                       {sortField === 'materialGroupName' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1131,7 +1131,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 12: Value of Blocked Stock */}
-                  <th className="p-3 text-right min-w-[140px]">
+                  <th className={`px-3 py-2.5 text-right min-w-[140px] border-r border-slate-300 transition-colors ${sortField === 'valueOfBlockedStock' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('valueOfBlockedStock')}
@@ -1139,7 +1139,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>12. Value of Blocked Stock</span>
                       {sortField === 'valueOfBlockedStock' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1147,7 +1147,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 13: Value of Stock in Quality Inspection */}
-                  <th className="p-3 text-right min-w-[170px]">
+                  <th className={`px-3 py-2.5 text-right min-w-[170px] border-r border-slate-300 transition-colors ${sortField === 'valueOfStockInQualityInspection' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('valueOfStockInQualityInspection')}
@@ -1155,7 +1155,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>13. Value of Stock in Quality Inspection</span>
                       {sortField === 'valueOfStockInQualityInspection' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1163,7 +1163,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Column 14: WBS Element */}
-                  <th className="p-3 min-w-[130px]">
+                  <th className={`px-3 py-2.5 min-w-[130px] border-r border-slate-300 transition-colors ${sortField === 'wbsElement' ? 'bg-indigo-50 text-indigo-900 font-black' : 'hover:bg-slate-200/80'}`}>
                     <button
                       type="button"
                       onClick={() => handleSort('wbsElement')}
@@ -1171,7 +1171,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     >
                       <span>14. WBS Element</span>
                       {sortField === 'wbsElement' ? (
-                        sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-indigo-600" /> : <ArrowDown className="w-3 h-3 text-indigo-600" />
+                        sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60" />
                       )}
@@ -1179,17 +1179,17 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </th>
 
                   {/* Cloud Sync */}
-                  <th className="p-3 text-center min-w-[110px]">Cloud Sync</th>
+                  <th className="px-3 py-2.5 text-center min-w-[100px] border-r border-slate-300 bg-slate-100">Cloud Sync</th>
 
-                  {onDeleteMultipleStockItem && <th className="p-3 text-center w-16">Actions</th>}
+                  {onDeleteMultipleStockItem && <th className="px-3 py-2.5 text-center w-16 bg-slate-100">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+              <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
                 {filteredItems.length === 0 ? (
                   <tr>
-                    <td colSpan={onDeleteMultipleStockItem ? 16 : 15} className="py-14 px-4 text-center">
+                    <td colSpan={onDeleteMultipleStockItem ? 16 : 15} className="py-14 px-4 text-center border-b border-slate-300">
                       <div className="flex flex-col items-center justify-center max-w-md mx-auto">
-                        <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center mb-3">
+                        <div className="w-12 h-12 rounded-none bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center mb-3">
                           <Boxes className="w-6 h-6 animate-pulse" />
                         </div>
                         <h4 className="text-sm font-bold text-slate-800">
@@ -1203,7 +1203,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                           <label
                             htmlFor="multiple-stock-browser-file-picker"
-                            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-sm inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
+                            className="px-4 py-2 rounded-none bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-sm inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
                           >
                             <Upload className="w-3.5 h-3.5" />
                             <span>Browse Spreadsheet Now</span>
@@ -1213,7 +1213,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                             <button
                               type="button"
                               onClick={() => { setSelectedPlant('all'); setSelectedStockType('all'); setSearchQuery(''); }}
-                              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                              className="px-3 py-2 rounded-none bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer border border-slate-300"
                             >
                               Reset Filters
                             </button>
@@ -1224,56 +1224,76 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   </tr>
                 ) : (
                   filteredItems.map((item, idx) => (
-                    <tr key={`${item.id}-${idx}`} className={`${duplicateMaterials.has(item.material) ? 'bg-yellow-100' : 'hover:bg-slate-50'} transition group`}>
-                      <td className="p-3 text-center text-slate-400 font-sans">{idx + 1}</td>
-                      <td className="p-3">
-                        <span className="font-bold text-indigo-700 bg-indigo-50/80 px-2 py-0.5 rounded border border-indigo-200/60 font-mono">
+                    <tr
+                      key={`${item.id}-${idx}`}
+                      className={`${
+                        duplicateMaterials.has(item.material)
+                          ? 'bg-amber-50/70 hover:bg-amber-100/60'
+                          : 'even:bg-slate-50/50 hover:bg-indigo-50/50'
+                      } transition-colors group`}
+                    >
+                      {/* Row Index */}
+                      <td className="px-3 py-2 text-center text-slate-500 font-mono text-[11px] border-r border-b border-slate-200 bg-slate-50/60 font-semibold select-none">
+                        {idx + 1}
+                      </td>
+
+                      {/* 1. Material */}
+                      <td className="px-3 py-2 border-r border-b border-slate-200 whitespace-nowrap">
+                        <span
+                          className={`font-mono font-bold px-2 py-0.5 rounded-none border text-xs inline-block tracking-tight ${
+                            duplicateMaterials.has(item.material)
+                              ? 'bg-amber-100 text-amber-950 border-amber-400 font-black'
+                              : 'bg-indigo-50 text-indigo-900 border-indigo-200'
+                          }`}
+                        >
                           {item.material}
                         </span>
                       </td>
-                      <td className="p-3 font-sans font-medium text-slate-900 max-w-[280px]" title={item.materialDescription}>
-                        <div className="line-clamp-2 leading-snug flex items-center gap-1.5">
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
-                              (item.syncStatus || 'synced') === 'pending'
-                                ? 'bg-amber-500 animate-ping'
-                                : (item.syncStatus || 'synced') === 'offline'
-                                ? 'bg-slate-400'
-                                : 'bg-emerald-500 shadow-xs shadow-emerald-400/50'
-                            }`}
-                            title={
-                              (item.syncStatus || 'synced') === 'pending'
-                                ? 'Pending sync with Supabase'
-                                : (item.syncStatus || 'synced') === 'offline'
-                                ? 'Stored locally / offline'
-                                : 'Successfully synced with Supabase backend'
-                            }
-                          />
-                          <span>{item.materialDescription}</span>
-                        </div>
+
+                      {/* 2. Material Description */}
+                      <td className="px-3 py-2 font-sans font-medium text-slate-900 text-xs border-r border-b border-slate-200 max-w-[280px]" title={item.materialDescription}>
+                        <div className="line-clamp-2 leading-snug">{item.materialDescription}</div>
                       </td>
-                      <td className="p-3">
-                        <span className="font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 text-[10px]">
+
+                      {/* 3. Plant */}
+                      <td className="px-3 py-2 border-r border-b border-slate-200 whitespace-nowrap">
+                        <span className="font-mono font-bold px-2 py-0.5 rounded-none bg-slate-100 text-slate-800 border border-slate-300 text-xs inline-block">
                           {item.plant}
                         </span>
                       </td>
-                      <td className="p-3 font-sans text-slate-700">{item.storageLocation}</td>
-                      <td className="p-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                          item.specialStockType === 'Project Stock'
-                            ? 'bg-purple-50 text-purple-700 border-purple-200'
-                            : item.specialStockType === 'Consignment'
-                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : 'bg-blue-50 text-blue-700 border-blue-200'
-                        }`}>
-                          {item.specialStockType}
-                        </span>
+
+                      {/* 4. Storage Location */}
+                      <td className="px-3 py-2 font-mono font-semibold text-slate-700 text-xs border-r border-b border-slate-200 whitespace-nowrap">
+                        {item.storageLocation}
                       </td>
-                      <td className="p-3 text-right font-bold text-emerald-600 font-mono">
+
+                      {/* 5. Special Stock Type */}
+                      <td className="px-3 py-2 text-center border-r border-b border-slate-200 whitespace-nowrap">
+                        {item.specialStockType ? (
+                          <span
+                            className={`px-2 py-0.5 rounded-none text-xs font-bold font-mono border inline-block ${
+                              item.specialStockType === 'Q' || item.specialStockType === 'Project Stock'
+                                ? 'bg-purple-100 text-purple-900 border-purple-300'
+                                : item.specialStockType === 'Consignment'
+                                ? 'bg-amber-100 text-amber-900 border-amber-300'
+                                : 'bg-slate-100 text-slate-800 border-slate-300'
+                            }`}
+                          >
+                            {item.specialStockType}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-none text-[10px] font-semibold font-mono bg-slate-100 text-slate-500 border border-slate-200 inline-block">
+                            RDF
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 6. Unrestricted Stock */}
+                      <td className="px-3 py-2 text-right font-bold text-emerald-700 font-mono text-xs border-r border-b border-slate-200 tabular-nums whitespace-nowrap">
                         {onUpdateMultipleStockItem ? (
                           <input
                             type="number"
-                            className="w-full text-right bg-transparent border-b border-dashed border-emerald-300 focus:outline-none focus:border-emerald-600"
+                            className="w-20 text-right bg-transparent hover:bg-emerald-50/60 focus:bg-white border border-transparent hover:border-emerald-300 focus:border-emerald-600 rounded-none px-1.5 py-0.5 font-mono font-bold text-emerald-700 focus:outline-none transition-colors"
                             value={item.unrestrictedStock}
                             onChange={(e) => onUpdateMultipleStockItem({ ...item, unrestrictedStock: Number(e.target.value) })}
                           />
@@ -1281,11 +1301,13 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                           formatNumber(item.unrestrictedStock)
                         )}
                       </td>
-                      <td className="p-3 text-right text-amber-600 font-bold font-mono">
+
+                      {/* 7. Stock in Quality Inspection */}
+                      <td className="px-3 py-2 text-right font-bold text-amber-700 font-mono text-xs border-r border-b border-slate-200 tabular-nums whitespace-nowrap">
                         {onUpdateMultipleStockItem ? (
                           <input
                             type="number"
-                            className="w-full text-right bg-transparent border-b border-dashed border-amber-300 focus:outline-none focus:border-amber-600"
+                            className="w-20 text-right bg-transparent hover:bg-amber-50/60 focus:bg-white border border-transparent hover:border-amber-300 focus:border-amber-600 rounded-none px-1.5 py-0.5 font-mono font-bold text-amber-700 focus:outline-none transition-colors"
                             value={item.stockInQualityInspection}
                             onChange={(e) => onUpdateMultipleStockItem({ ...item, stockInQualityInspection: Number(e.target.value) })}
                           />
@@ -1293,12 +1315,14 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                           formatNumber(item.stockInQualityInspection)
                         )}
                       </td>
-                      <td className="p-3 text-right font-bold font-mono">
-                        <span className={item.blockedStock > 0 ? 'text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200' : 'text-slate-400'}>
+
+                      {/* 8. Blocked Stock */}
+                      <td className="px-3 py-2 text-right font-bold font-mono text-xs border-r border-b border-slate-200 tabular-nums whitespace-nowrap">
+                        <span className={item.blockedStock > 0 ? 'text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded-none border border-rose-300 font-bold inline-block' : 'text-slate-400'}>
                           {onUpdateMultipleStockItem ? (
                             <input
                               type="number"
-                              className="w-full text-right bg-transparent border-b border-dashed border-rose-300 focus:outline-none focus:border-rose-600"
+                              className="w-20 text-right bg-transparent hover:bg-rose-50/60 focus:bg-white border border-transparent hover:border-rose-300 focus:border-rose-600 rounded-none px-1.5 py-0.5 font-mono font-bold text-rose-700 focus:outline-none transition-colors"
                               value={item.blockedStock}
                               onChange={(e) => onUpdateMultipleStockItem({ ...item, blockedStock: Number(e.target.value) })}
                             />
@@ -1307,35 +1331,50 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                           )}
                         </span>
                       </td>
-                      <td className="p-3 text-right text-slate-900 font-bold font-mono">
+
+                      {/* 9. Current Value of Unrestricted Stock */}
+                      <td className="px-3 py-2 text-right text-slate-900 font-bold font-mono text-xs border-r border-b border-slate-200 tabular-nums whitespace-nowrap">
                         {formatCurrency(item.currentValueOfUnrestrictedStock)}
                       </td>
-                      <td className="p-3 font-sans text-[10px]">
-                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                          {item.inventoryValuationType}
+
+                      {/* 10. Inventory Valuation Type */}
+                      <td className="px-3 py-2 font-mono text-xs border-r border-b border-slate-200 whitespace-nowrap">
+                        <span className="px-1.5 py-0.5 rounded-none bg-slate-100 text-slate-700 border border-slate-200 font-mono text-[11px] inline-block">
+                          {item.inventoryValuationType || '—'}
                         </span>
                       </td>
-                      <td className="p-3 font-sans text-slate-700">{item.materialGroupName}</td>
-                      <td className="p-3 text-right text-slate-700 font-mono">
+
+                      {/* 11. Material Group Name */}
+                      <td className="px-3 py-2 font-sans font-medium text-slate-700 text-xs border-r border-b border-slate-200 max-w-[200px] truncate whitespace-nowrap" title={item.materialGroupName}>
+                        {item.materialGroupName || '—'}
+                      </td>
+
+                      {/* 12. Value of Blocked Stock */}
+                      <td className="px-3 py-2 text-right text-slate-700 font-mono text-xs border-r border-b border-slate-200 tabular-nums whitespace-nowrap">
                         {formatCurrency(item.valueOfBlockedStock)}
                       </td>
-                      <td className="p-3 text-right text-slate-700 font-mono">
+
+                      {/* 13. Value of Stock in Quality Inspection */}
+                      <td className="px-3 py-2 text-right text-slate-700 font-mono text-xs border-r border-b border-slate-200 tabular-nums whitespace-nowrap">
                         {formatCurrency(item.valueOfStockInQualityInspection)}
                       </td>
-                      <td className="p-3 font-sans text-[10px]">
-                        <span className="font-mono text-[10px] bg-slate-50 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200">
-                          {item.wbsElement}
+
+                      {/* 14. WBS Element */}
+                      <td className="px-3 py-2 font-mono text-xs border-r border-b border-slate-200 whitespace-nowrap">
+                        <span className="font-mono text-[11px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded-none border border-slate-200 inline-block">
+                          {item.wbsElement || '—'}
                         </span>
                       </td>
+
                       {/* Cloud Sync */}
-                      <td className="p-3 text-center whitespace-nowrap">
+                      <td className="px-3 py-2 text-center border-r border-b border-slate-200 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-none text-[10px] font-bold font-mono border ${
                             (item.syncStatus || 'synced') === 'pending'
-                              ? 'bg-amber-50 border-amber-200 text-amber-800'
+                              ? 'bg-amber-50 border-amber-300 text-amber-800'
                               : (item.syncStatus || 'synced') === 'offline'
-                              ? 'bg-slate-100 border-slate-200 text-slate-600'
-                              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              ? 'bg-slate-100 border-slate-300 text-slate-600'
+                              : 'bg-emerald-50 border-emerald-300 text-emerald-800'
                           }`}
                           title={
                             (item.syncStatus || 'synced') === 'pending'
@@ -1345,24 +1384,16 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                               : 'Stock record verified and active on Supabase'
                           }
                         >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              (item.syncStatus || 'synced') === 'pending'
-                                ? 'bg-amber-500 animate-pulse'
-                                : (item.syncStatus || 'synced') === 'offline'
-                                ? 'bg-slate-400'
-                                : 'bg-emerald-500'
-                            }`}
-                          />
                           <span>{(item.syncStatus || 'synced') === 'pending' ? 'Pending' : (item.syncStatus || 'synced') === 'offline' ? 'Offline' : 'Synced'}</span>
                         </span>
                       </td>
+
                       {onDeleteMultipleStockItem && (
-                        <td className="p-3 text-center">
+                        <td className="px-3 py-2 text-center border-b border-slate-200">
                           <button
                             type="button"
                             onClick={() => onDeleteMultipleStockItem(item.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer opacity-0 group-hover:opacity-100"
+                            className="p-1 rounded-none text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer"
                             title="Delete Stock Record"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1382,46 +1413,46 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
       {/* ========================================================================= */}
       {showKpiCards && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+          <div className="bg-white border border-slate-300 p-3.5 rounded-none shadow-xs flex items-center justify-between">
             <div>
               <div className="text-[11px] font-semibold text-slate-500">Total Unrestricted Stock</div>
               <div className="text-xl font-black text-slate-900 mt-0.5 font-mono">{formatNumber(totalUnrestrictedStock)}</div>
               <div className="text-[10px] text-emerald-600 font-medium mt-0.5">Units Ready for Distribution</div>
             </div>
-            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
+            <div className="p-2.5 rounded-none bg-emerald-50 border border-emerald-200 text-emerald-600">
               <Package className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+          <div className="bg-white border border-slate-300 p-3.5 rounded-none shadow-xs flex items-center justify-between">
             <div>
               <div className="text-[11px] font-semibold text-slate-500">Quality Inspection</div>
               <div className="text-xl font-black text-indigo-600 mt-0.5 font-mono">{formatNumber(totalInspectionStock)}</div>
               <div className="text-[10px] text-slate-500 mt-0.5">Units Under Testing</div>
             </div>
-            <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600">
+            <div className="p-2.5 rounded-none bg-indigo-50 border border-indigo-200 text-indigo-600">
               <Split className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+          <div className="bg-white border border-slate-300 p-3.5 rounded-none shadow-xs flex items-center justify-between">
             <div>
               <div className="text-[11px] font-semibold text-slate-500">Blocked Stock</div>
               <div className="text-xl font-black text-rose-600 mt-0.5 font-mono">{formatNumber(totalBlockedStock)}</div>
               <div className="text-[10px] text-rose-600/80 mt-0.5">Quarantined / Restricted</div>
             </div>
-            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600">
+            <div className="p-2.5 rounded-none bg-rose-50 border border-rose-200 text-rose-600">
               <AlertTriangle className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+          <div className="bg-white border border-slate-300 p-3.5 rounded-none shadow-xs flex items-center justify-between">
             <div>
               <div className="text-[11px] font-semibold text-slate-500">Total Valuation (ETB)</div>
               <div className="text-xl font-black text-emerald-700 mt-0.5 font-mono">{formatCurrency(totalValuationAll)}</div>
               <div className="text-[10px] text-slate-500 mt-0.5">Across All Plant Locations</div>
             </div>
-            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700">
+            <div className="p-2.5 rounded-none bg-emerald-50 border border-emerald-200 text-emerald-700">
               <Warehouse className="w-5 h-5" />
             </div>
           </div>
