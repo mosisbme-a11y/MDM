@@ -495,37 +495,11 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
               <h2 className="text-base font-black text-slate-900 tracking-tight">
                 Receiving Data (Inbound Goods Receipt & GRN Ledger)
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 font-mono uppercase">
-                {activeRecords.length.toLocaleString()} Consignments Recorded
-              </span>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {alertCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setIsAlertModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-xs animate-pulse"
-              title={`View ${alertCount} items exceeding ${alertThresholdDays}-day threshold`}
-            >
-              <ShieldAlert className="w-4 h-4" />
-              <span>{alertCount} Holding Alerts (&gt;{alertThresholdDays}d)</span>
-            </button>
-          )}
-
-
-
-          <button
-            type="button"
-            onClick={downloadReceivingDataTemplateExcel}
-            className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            title="Download formatted Excel template with Stock Holding Days"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Excel Template</span>
-          </button>
 
           <button
             type="button"
@@ -550,119 +524,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
         </div>
       </div>
 
-      {/* Automated Stock Holding Alert Banner */}
-      {alertCount > 0 && !isAlertBannerDismissed && (
-        <div className="bg-linear-to-r from-rose-50 via-rose-100/60 to-amber-50 border-2 border-rose-300 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in fade-in duration-300">
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div className="p-3 bg-rose-600 text-white rounded-xl shadow-md shrink-0 animate-pulse">
-              <ShieldAlert className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white uppercase font-mono tracking-wider shadow-2xs">
-                  AUTOMATED STOCK HOLDING ALERT TRIGGERED
-                </span>
-                <span className="text-xs font-mono font-bold text-rose-950">
-                  Threshold: &gt; {alertThresholdDays} Days
-                </span>
-                {soundAlertEnabled && (
-                  <span className="text-[10px] text-rose-700 font-bold flex items-center gap-1 bg-white/80 px-2 py-0.5 rounded-full border border-rose-200">
-                    <Volume2 className="w-3 h-3 text-rose-600" />
-                    <span>Sound Alert Active</span>
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-rose-900 font-medium mt-1">
-                <strong>{alertCount} consignment {alertCount === 1 ? 'batch' : 'batches'}</strong> have remained in stock exceeding the <strong>{alertThresholdDays}-day limit</strong>! Total valuation at risk: <strong className="font-mono text-rose-950 font-black">{formatCurrency(alertTotalValuation)}</strong> ({formatNumber(alertTotalUnits)} units).
-              </p>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const next = selectedHoldingFilter === 'alertExceeded' ? 'all' : 'alertExceeded';
-                setSelectedHoldingFilter(next);
-                if (next === 'alertExceeded') setShowLedgerTable(true);
-              }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs ${
-                selectedHoldingFilter === 'alertExceeded'
-                  ? 'bg-rose-800 text-white ring-2 ring-rose-400'
-                  : 'bg-rose-600 hover:bg-rose-700 text-white'
-              }`}
-            >
-              <Filter className="w-3.5 h-3.5" />
-              <span>{selectedHoldingFilter === 'alertExceeded' ? 'Showing Alert Items' : `Filter ${alertCount} Alert Items`}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsAlertModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-800 border border-rose-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <Eye className="w-3.5 h-3.5 text-rose-600" />
-              <span>Alert Center</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCopyEscalationNotice}
-              className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-800 border border-rose-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              title="Copy structured stock aging escalation memo"
-            >
-              {copiedMemoSuccess ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-rose-600" />}
-              <span>{copiedMemoSuccess ? 'Memo Copied!' : 'Copy Notice'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleToggleDesktopNotification}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs ${
-                isDesktopNotifyEnabled
-                  ? 'bg-rose-100 text-rose-900 border-rose-300'
-                  : 'bg-white hover:bg-rose-50 text-slate-700 border-slate-300'
-              }`}
-              title={isDesktopNotifyEnabled ? 'Disable browser desktop notifications' : 'Enable browser desktop notifications'}
-            >
-              <Bell className={`w-3.5 h-3.5 ${isDesktopNotifyEnabled ? 'text-rose-600' : 'text-slate-400'}`} />
-              <span>{isDesktopNotifyEnabled ? 'Desktop On' : 'Desktop Alert'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportAlertsCSV}
-              className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-800 border border-rose-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              title="Download CSV report of alert items"
-            >
-              <Download className="w-3.5 h-3.5 text-rose-600" />
-              <span>Alert CSV</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSoundAlertEnabled(!soundAlertEnabled)}
-              className={`p-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                soundAlertEnabled
-                  ? 'bg-rose-100 text-rose-800 border-rose-300'
-                  : 'bg-white text-slate-500 border-slate-200 hover:text-slate-800'
-              }`}
-              title={soundAlertEnabled ? 'Disable audio alert chime' : 'Enable audio alert chime'}
-            >
-              {soundAlertEnabled ? <Volume2 className="w-4 h-4 text-rose-600" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsAlertBannerDismissed(true)}
-              className="p-1.5 text-rose-400 hover:text-rose-700 hover:bg-rose-100 rounded-xl transition cursor-pointer"
-              title="Dismiss alert banner for this session"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
 
       {desktopNotifyStatus && (
         <div className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-900 text-white font-mono flex items-center justify-between shadow-xs">
@@ -800,14 +662,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
             </div>
             <div>
               <div className="font-black text-slate-900 flex items-center gap-2 flex-wrap">
-                <span>{mdTransfer641Records.length} MD Transfer to Plant (Movement Type 641) Records</span>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
-                  Hidden from Receiving Data &bull; Routed to Distribution Data
-                </span>
               </div>
-              <p className="text-slate-600 text-[11px] mt-0.5">
-                Movement Type 641 records represent Medical Device transfers between plants and are displayed inside Distribution Data under MD Transfer to Plant, analyzed by Total Value Transferred, Amount (Quantity), Line Items, and RDF vs HP smart bar graphs.
-              </p>
             </div>
           </div>
           {onNavigateToDistribution && (
@@ -1275,9 +1130,6 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
       {alertCount > 0 && !isAlertBannerDismissed && (
         <div className="fixed bottom-5 right-5 z-40 max-w-md w-full bg-white border-2 border-rose-400 rounded-2xl shadow-2xl p-4 animate-in slide-in-from-bottom-5 duration-300 ring-4 ring-rose-500/10">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 bg-rose-600 text-white rounded-xl shadow-md animate-pulse shrink-0">
-              <BellRing className="w-5 h-5" />
-            </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-1">
                 <span className="text-xs font-black text-rose-950 uppercase tracking-tight flex items-center gap-1.5">
