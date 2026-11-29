@@ -178,7 +178,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
             </div>
             <div>
               <h1 className="text-lg font-black text-slate-900 tracking-tight">Material Master Analytics & Records</h1>
-              <p className="text-xs text-slate-500">Analyze product distribution across Product, Plant, and Product Group.</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -196,39 +195,7 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
 
       {/* Circle Graph & Analytics Section */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-cyan-50 text-cyan-700 flex items-center justify-center">
-              <PieChart className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">Circular Distribution Analysis</h2>
-              <p className="text-[11px] text-slate-500">Visual breakdown of Material Master items by dimension</p>
-            </div>
-          </div>
 
-          {/* Dimension Selector Tabs */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-            <button
-              onClick={() => setActiveChartDim('productGroup')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${activeChartDim === 'productGroup' ? 'bg-white text-cyan-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-            >
-              <Layers className="w-3.5 h-3.5" /> Product Group
-            </button>
-            <button
-              onClick={() => setActiveChartDim('plant')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${activeChartDim === 'plant' ? 'bg-white text-cyan-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-            >
-              <Building2 className="w-3.5 h-3.5" /> Plant
-            </button>
-            <button
-              onClick={() => setActiveChartDim('product')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${activeChartDim === 'product' ? 'bg-white text-cyan-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-            >
-              <Tag className="w-3.5 h-3.5" /> Product
-            </button>
-          </div>
-        </div>
 
         {items.length === 0 ? (
           <div className="text-center py-12 text-slate-400 text-xs">
@@ -274,7 +241,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
                   <span className="text-[10px] font-semibold text-cyan-700 capitalize">{activeChartDim.replace(/([A-Z])/g, ' $1')}</span>
                 </div>
               </div>
-              <p className="text-[11px] text-slate-400 mt-4 text-center">Hover or view legend below for distribution details</p>
             </div>
 
             {/* Legend & Breakdown list */}
@@ -316,30 +282,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-300 rounded-none focus:outline-none focus:border-cyan-600"
             />
-          </div>
-          <div className="flex items-center gap-3 text-xs text-slate-500">
-            <div className="flex items-center gap-2 bg-slate-100 px-2.5 py-1 rounded-none text-[11px] font-medium border border-slate-300">
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-none bg-emerald-500"></span> Synced</span>
-              <span className="text-slate-300">•</span>
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-none bg-amber-500"></span> Pending</span>
-              <span className="text-slate-300">•</span>
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-none bg-slate-400"></span> Offline</span>
-            </div>
-            <span>Showing <strong>{paginatedItems.length}</strong> of <strong>{items.length}</strong> material items</span>
-            <select
-              value={itemsPerPage}
-              onChange={(e) => {
-                setItemsPerPage(e.target.value === 'all' ? 'all' : Number(e.target.value));
-                setCurrentPage(1);
-              }}
-              className="px-2.5 py-1 text-xs border border-slate-300 rounded-none bg-white font-medium text-slate-700 cursor-pointer focus:outline-none focus:border-cyan-600 shadow-2xs"
-            >
-              <option value={20}>20 / page</option>
-              <option value={50}>50 / page</option>
-              <option value={100}>100 / page</option>
-              <option value={500}>500 / page</option>
-              <option value="all">Show All ({filteredItems.length})</option>
-            </select>
           </div>
         </div>
 
