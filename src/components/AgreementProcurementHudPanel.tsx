@@ -1436,13 +1436,12 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                       <th className="py-2.5 px-3 whitespace-nowrap">Delivery Date</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Fulfillment Status</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Agreement</th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">Source File</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/80">
                     {sourceDataFilteredRecords.length === 0 ? (
                       <tr>
-                        <td colSpan={11} className="py-12 text-center text-slate-400">
+                        <td colSpan={10} className="py-12 text-center text-slate-400">
                           No matching procurement source records found for the selected criteria.
                         </td>
                       </tr>
@@ -1514,9 +1513,6 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                                 <span className="text-[11px] text-slate-500">-</span>
                               )}
                             </td>
-                            <td className="py-2 px-3 text-[11px] text-slate-400 truncate max-w-[160px]" title={rec.sourceFile || 'Uploaded Dataset'}>
-                              {rec.sourceFile || 'Uploaded Dataset'}
-                            </td>
                           </tr>
                         );
                       })
@@ -1537,7 +1533,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">
                           {formatAmountCell(sourceDataTotals.totalAmount)}
                         </td>
-                        <td colSpan={4} className="py-2.5 px-3 text-left text-[11px] text-slate-400 font-mono">
+                        <td colSpan={3} className="py-2.5 px-3 text-left text-[11px] text-slate-400 font-mono">
                           {sourceDataTotals.sourceFiles.length > 0
                             ? `Sources: ${sourceDataTotals.sourceFiles.join(', ')}`
                             : 'Active dataset records'}
