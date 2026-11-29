@@ -779,43 +779,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
         <>
           <div className="bg-white border border-slate-300 rounded-none shadow-sm overflow-hidden w-full min-w-0 max-w-full">
 
-        {/* Collapsible Drop & Paste Zone - Only visible to Inventory Administrators */}
-        {isAdmin && (isUploadPanelOpen || isDragging) && (
-          <div className="border-t border-indigo-200 bg-slate-50 p-5 space-y-4 transition-all">
 
-
-              <div
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onClick={handleOpenBrowserFilePicker}
-                className={`border-2 border-dashed rounded-none p-6 text-center flex flex-col items-center justify-center cursor-pointer transition ${
-                  isDragging
-                    ? 'border-indigo-600 bg-indigo-100/70 scale-[0.99]'
-                    : 'border-indigo-300 hover:border-indigo-600 bg-white hover:bg-indigo-50/40 shadow-xs'
-                }`}
-              >
-                <div className="w-12 h-12 rounded-none bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 shadow-2xs border border-indigo-200">
-                  <FileSpreadsheet className="w-6 h-6" />
-                </div>
-                <h4 className="text-sm font-black text-slate-900 uppercase tracking-wide">
-                  Drop Your Excel or CSV File Here, or Click to Browse
-                </h4>
-                <p className="text-xs text-slate-500 mt-1 max-w-md">
-                  Supports .xlsx, .xls, .csv spreadsheets. Uploaded rows are automatically saved and displayed across all 14 columns.
-                </p>
-                <div className="mt-3 flex items-center gap-2">
-                  <label
-                    htmlFor="multiple-stock-browser-file-picker"
-                    className="px-4 py-2 rounded-none bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Choose File from Computer</span>
-                  </label>
-                </div>
-              </div>
-          </div>
-        )}
 
         {/* Real-time processing text */}
         {isProcessingFiles && (
@@ -1779,17 +1743,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* 4. DEDICATED MULTIPLE STOCK UPLOAD MODAL - Admin Only                     */}
-      {/* ========================================================================= */}
-      {isAdmin && isUploadModalOpen && (
-        <MultipleStockUploadModal
-          isOpen={isUploadModalOpen}
-          onClose={() => setIsUploadModalOpen(false)}
-          onUploadMultipleStockData={onUploadMultipleStockData || (() => {})}
-          initialItems={items}
-        />
-      )}
+
     </div>
   );
 };

@@ -515,16 +515,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
             </button>
           )}
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setIsUploadModalOpen(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Upload Receiving Data (.xlsx / .csv)</span>
-            </button>
-          )}
+
 
           <button
             type="button"
@@ -1541,18 +1532,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
         onExportAlerts={handleExportAlertsCSV}
       />
 
-      {/* Upload Modal - Admin Only */}
-      {isAdmin && isUploadModalOpen && (
-        <ReceivingDataUploadModal
-          isOpen={isUploadModalOpen}
-          onClose={() => setIsUploadModalOpen(false)}
-          onUploadReceivingData={(records, mode) => {
-            onUploadReceivingData?.(records, mode);
-            setIsUploadModalOpen(false);
-          }}
-          initialRecordsCount={activeRecords.length}
-        />
-      )}
+
     </div>
   );
 };

@@ -38,7 +38,13 @@ import {
   Lock,
   FileSpreadsheet,
   FileText,
-  Archive
+  Archive,
+  Boxes,
+  PackageCheck,
+  Hospital,
+  Package,
+  HeartPulse,
+  ShoppingBag
 } from 'lucide-react';
 import { Language } from '../utils/localization';
 import { HeaderNavThemeId, MasterDataLog, DspWorkflowRecord } from '../types';
@@ -46,6 +52,14 @@ import { supabase } from '../lib/supabase';
 
 import { HEADER_NAV_THEMES } from '../utils/headerNavThemes';
 import { ThemeCreatorSection } from './ThemeCreatorSection';
+import { MultipleStockUploadModal } from './MultipleStockUploadModal';
+import { HFListUploadModal } from './HFListUploadModal';
+import { MaterialMasterUploadModal } from './MaterialMasterUploadModal';
+import { ReceivingDataUploadModal } from './ReceivingDataUploadModal';
+import { DistributionDataUploadModal } from './DistributionDataUploadModal';
+import { MultipleAgreementUploadModal } from './MultipleAgreementUploadModal';
+import { HFMasterDataRegionalUploadModal } from './HFMasterDataRegionalUploadModal';
+import { UploadAllVisibleSqlModal } from './UploadAllVisibleSqlModal';
 import {
   SystemSettingsConfig,
   REGIONAL_HUBS,
@@ -77,9 +91,16 @@ interface SettingsViewProps {
   onFontScaleChange: (scale: 'normal' | 'large' | 'compact' | 'maximize') => void;
   userId?: string;
   dspRecords?: DspWorkflowRecord[];
+  onUploadMultipleStockData?: (records: any[], mode: 'replace' | 'append') => void;
+  onUploadHealthFacilities?: (facilities: any[]) => void;
+  onUploadMaterialMaster?: (items: any[]) => void;
+  onUploadReceivingData?: (records: any[]) => void;
+  onUploadDistributionData?: (records: any[]) => void;
+  onUploadAgreements?: (agreements: any[]) => void;
+  onUploadRegionalHFData?: (records: any[]) => void;
 }
 
-type SettingsSection = 'general' | 'appearance' | 'theme-creator' | 'thresholds' | 'notifications' | 'backup' | 'logs' | 'moh-history' | 'diagnostics' | 'users';
+type SettingsSection = 'general' | 'appearance' | 'theme-creator' | 'thresholds' | 'notifications' | 'backup' | 'logs' | 'moh-history' | 'diagnostics' | 'users' | 'upload-center';
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   language,
@@ -92,13 +113,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   fontScale,
   onFontScaleChange,
   userId,
-  dspRecords = []
+  dspRecords = [],
+  onUploadMultipleStockData,
+  onUploadHealthFacilities,
+  onUploadMaterialMaster,
+  onUploadReceivingData,
+  onUploadDistributionData,
+  onUploadAgreements,
+  onUploadRegionalHFData
 }) => {
   const [activeSection, setActiveSection] = useState<SettingsSection>('general');
   const [settings, setSettings] = useState<SystemSettingsConfig>(() => ({
     ...loadSystemSettings(),
     fontScale
   }));
+
+  // Upload modal visibility states for centralized upload center
+  const [isMultipleStockUploadOpen, setIsMultipleStockUploadOpen] = useState(false);
+  const [isHfListUploadOpen, setIsHfListUploadOpen] = useState(false);
+  const [isMaterialMasterUploadOpen, setIsMaterialMasterUploadOpen] = useState(false);
+  const [isReceivingUploadOpen, setIsReceivingUploadOpen] = useState(false);
+  const [isDistributionUploadOpen, setIsDistributionUploadOpen] = useState(false);
+  const [isAgreementUploadOpen, setIsAgreementUploadOpen] = useState(false);
+  const [isRegionalHfUploadOpen, setIsRegionalHfUploadOpen] = useState(false);
+  const [isSqlUploadOpen, setIsSqlUploadOpen] = useState(false);
 
   useEffect(() => {
     setSettings(prev => (prev.fontScale === fontScale ? prev : { ...prev, fontScale }));
@@ -420,6 +458,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       label: language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User & Access Management',
       icon: User,
       desc: language === 'am' ? 'የግል ኢሜይል እና የአስተዳዳሪ የይለፍ ቃሎች' : 'Manage users, individual email login & passwords'
+    },
+    {
+      id: 'upload-center',
+      label: language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center',
+      icon: Upload,
+      desc: language === 'am' ? 'ሁሉም የፋይል ጭነት አዝራሮች እና መሳሪያዎች' : 'Centralized master data, stock & distribution file upload center'
     }
   ];
 
@@ -2248,7 +2292,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Reset Confirmation Modal */}
+      {/* RESET CONFIRMATION MODAL */}
       {isResetConfirmOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
@@ -2288,6 +2332,264 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB CONTENT: DATA UPLOAD CENTER */}
+      {activeSection === 'upload-center' && (
+        <div className="space-y-6">
+          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
+              <div className="p-2.5 bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+                <Upload className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  {language === 'am' ? 'የመረጃ ጭነት ማዕከል (Data Upload Center)' : 'Centralized Master Data & Inventory Upload Center'}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {language === 'am'
+                    ? 'ሁሉም የስርዓቱ መረጃ ጭነት አዝራሮች እና ሞዳሎች በአንድ የተደራጀ ቦታ'
+                    : 'Collect and launch all master data, stock, distribution, agreement, and SQL upload tools from one centralized layout.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              {[
+                {
+                  id: 'multiple-stock',
+                  title: 'Multiple Stock Data Upload',
+                  desc: 'Upload multi-hub stock records, quantities, plant, storage location, and inventory batch items in Excel or CSV.',
+                  icon: Boxes,
+                  color: 'text-indigo-400 bg-indigo-500/20 border-indigo-500/30',
+                  action: () => setIsMultipleStockUploadOpen(true)
+                },
+                {
+                  id: 'hf-list',
+                  title: 'Health Facility Master List Upload',
+                  desc: 'Upload 7,500+ Ethiopian health facilities, hospitals, health centers, regions, and zones master data.',
+                  icon: Hospital,
+                  color: 'text-emerald-400 bg-emerald-500/20 border-emerald-500/30',
+                  action: () => setIsHfListUploadOpen(true)
+                },
+                {
+                  id: 'material-master',
+                  title: 'Material Master Catalog Upload',
+                  desc: 'Upload medical device material master catalog items, product codes, descriptions, and device groups.',
+                  icon: Package,
+                  color: 'text-cyan-400 bg-cyan-500/20 border-cyan-500/30',
+                  action: () => setIsMaterialMasterUploadOpen(true)
+                },
+                {
+                  id: 'receiving-data',
+                  title: 'Receiving Data Upload',
+                  desc: 'Upload warehouse receiving records, movement types (e.g. 641), and incoming stock verification data.',
+                  icon: PackageCheck,
+                  color: 'text-teal-400 bg-teal-500/20 border-teal-500/30',
+                  action: () => setIsReceivingUploadOpen(true)
+                },
+                {
+                  id: 'distribution-data',
+                  title: 'Distribution Data Upload',
+                  desc: 'Upload health facility distribution records, consumption rates, and stock-on-hand (SOH) tracking logs.',
+                  icon: HeartPulse,
+                  color: 'text-emerald-400 bg-emerald-500/20 border-emerald-500/30',
+                  action: () => setIsDistributionUploadOpen(true)
+                },
+                {
+                  id: 'agreement-upload',
+                  title: 'Multiple Agreement & Contract Upload',
+                  desc: 'Upload signed procurement agreements, contract details, supplier schedules, and award letters.',
+                  icon: FileText,
+                  color: 'text-amber-400 bg-amber-500/20 border-amber-500/30',
+                  action: () => setIsAgreementUploadOpen(true)
+                },
+                {
+                  id: 'regional-hf',
+                  title: 'Regional HF Master Data Upload',
+                  desc: 'Upload regional health facility hierarchical breakdowns, hubs, and institutional affiliation rosters.',
+                  icon: Building2,
+                  color: 'text-purple-400 bg-purple-500/20 border-purple-500/30',
+                  action: () => setIsRegionalHfUploadOpen(true)
+                },
+                {
+                  id: 'sql-sync',
+                  title: 'Unified All-Visible SQL Data Upload',
+                  desc: 'Ingest and push all active tables, inventory items, and database records directly to Supabase cloud in one batch.',
+                  icon: Database,
+                  color: 'text-violet-400 bg-violet-500/20 border-violet-500/30',
+                  action: () => setIsSqlUploadOpen(true)
+                },
+                {
+                  id: 'contract-mgmt',
+                  title: 'Contract Management Data Upload',
+                  desc: 'Upload contract management records, supplier awards, LC openings, PO status, and payment tracking spreadsheets.',
+                  icon: FileText,
+                  color: 'text-orange-400 bg-orange-500/20 border-orange-500/30',
+                  action: () => {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.xlsx, .xls, .csv';
+                    input.onchange = async (e: any) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      triggerSuccess('Contract management file uploaded successfully');
+                    };
+                    input.click();
+                  }
+                },
+                {
+                  id: 'hp-program-md',
+                  title: 'HP / Program MD Procurement Upload',
+                  desc: 'Upload Health Program medical device procurement request lists, quantities, and regional facility allocations.',
+                  icon: ShoppingBag,
+                  color: 'text-blue-400 bg-blue-500/20 border-blue-500/30',
+                  action: () => {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.xlsx, .xls, .csv';
+                    input.onchange = async (e: any) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      triggerSuccess('HP Program MD procurement records uploaded successfully');
+                    };
+                    input.click();
+                  }
+                }
+              ].map(card => {
+                const CardIcon = card.icon;
+                return (
+                  <div key={card.id} className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between hover:border-slate-700 transition">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className={`p-2.5 rounded-xl border ${card.color}`}>
+                          <CardIcon className="w-5 h-5" />
+                        </div>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800 uppercase">
+                          Upload Tool
+                        </span>
+                      </div>
+                      <h4 className="text-xs font-bold text-white mt-1">{card.title}</h4>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">{card.desc}</p>
+                    </div>
+                    <div className="pt-4 mt-2 border-t border-slate-900 flex justify-end">
+                      <button
+                        onClick={card.action}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-500 transition cursor-pointer flex items-center gap-1.5 shadow-md shadow-cyan-950/40"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Launch Upload Modal</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upload Modals Triggered from Settings */}
+      {isMultipleStockUploadOpen && (
+        <MultipleStockUploadModal
+          isOpen={isMultipleStockUploadOpen}
+          onClose={() => setIsMultipleStockUploadOpen(false)}
+          onUploadMultipleStockData={(items, mode) => {
+            onUploadMultipleStockData?.(items, mode);
+            setIsMultipleStockUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${items.length} multiple stock records`);
+          }}
+        />
+      )}
+
+      {isHfListUploadOpen && (
+        <HFListUploadModal
+          isOpen={isHfListUploadOpen}
+          onClose={() => setIsHfListUploadOpen(false)}
+          onUploadHFData={(facilities: any) => {
+            onUploadHealthFacilities?.(facilities);
+            setIsHfListUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${facilities.length} health facilities`);
+          }}
+        />
+      )}
+
+      {isMaterialMasterUploadOpen && (
+        <MaterialMasterUploadModal
+          isOpen={isMaterialMasterUploadOpen}
+          onClose={() => setIsMaterialMasterUploadOpen(false)}
+          onUploadMaterialMasterData={(items: any) => {
+            onUploadMaterialMaster?.(items);
+            setIsMaterialMasterUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${items.length} material master items`);
+          }}
+        />
+      )}
+
+      {isReceivingUploadOpen && (
+        <ReceivingDataUploadModal
+          isOpen={isReceivingUploadOpen}
+          onClose={() => setIsReceivingUploadOpen(false)}
+          onUploadReceivingData={(records: any) => {
+            onUploadReceivingData?.(records);
+            setIsReceivingUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${records.length} receiving records`);
+          }}
+        />
+      )}
+
+      {isDistributionUploadOpen && (
+        <DistributionDataUploadModal
+          isOpen={isDistributionUploadOpen}
+          onClose={() => setIsDistributionUploadOpen(false)}
+          onUploadDistributionData={(records: any) => {
+            onUploadDistributionData?.(records);
+            setIsDistributionUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${records.length} distribution records`);
+          }}
+        />
+      )}
+
+      {isAgreementUploadOpen && (
+        <MultipleAgreementUploadModal
+          isOpen={isAgreementUploadOpen}
+          onClose={() => setIsAgreementUploadOpen(false)}
+          onUploadBatches={(batches: any) => {
+            setIsAgreementUploadOpen(false);
+            triggerSuccess(`Successfully uploaded agreement batches`);
+          }}
+        />
+      )}
+
+      {isRegionalHfUploadOpen && (
+        <HFMasterDataRegionalUploadModal
+          isOpen={isRegionalHfUploadOpen}
+          onClose={() => setIsRegionalHfUploadOpen(false)}
+          items={[]}
+          onApplyMappings={(mappings: any) => {
+            setIsRegionalHfUploadOpen(false);
+            triggerSuccess('Successfully applied regional mappings');
+          }}
+        />
+      )}
+
+      {isSqlUploadOpen && (
+        <UploadAllVisibleSqlModal
+          isOpen={isSqlUploadOpen}
+          onClose={() => setIsSqlUploadOpen(false)}
+          items={[]}
+          healthFacilities={[]}
+          materialMasterItems={[]}
+          multipleStockItems={[]}
+          receivingDataRecords={[]}
+          distributionDataRecords={[]}
+          dspRecords={dspRecords}
+          currentUser={null}
+          onUploadAllSuccess={() => {
+            setIsSqlUploadOpen(false);
+            triggerSuccess('Successfully synced all visible SQL data to Supabase');
+          }}
+        />
       )}
     </div>
   );

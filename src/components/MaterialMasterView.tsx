@@ -42,7 +42,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(50);
 
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [selectedItemDetail, setSelectedItemDetail] = useState<MaterialMasterRecord | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -183,11 +182,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {isAdmin && (
-              <button onClick={() => setIsUploadModalOpen(true)} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-cyan-700 hover:bg-cyan-800 rounded-xl shadow-sm cursor-pointer">
-                <Upload className="w-3.5 h-3.5" /> Upload
-              </button>
-            )}
             <button onClick={() => setIsAddModalOpen(true)} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-cyan-800 bg-cyan-50 border border-cyan-200 rounded-xl">
               <PlusCircle className="w-3.5 h-3.5" /> + Add
             </button>
@@ -311,7 +305,7 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
       </div>
 
       {/* Search & Table Section */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div className="bg-white rounded-none border border-slate-300 shadow-sm p-5 space-y-4">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative w-full sm:w-72">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -320,16 +314,16 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
               placeholder="Search products, materials, plants..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-cyan-500"
+              className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-300 rounded-none focus:outline-none focus:border-cyan-600"
             />
           </div>
           <div className="flex items-center gap-3 text-xs text-slate-500">
-            <div className="flex items-center gap-2 bg-slate-100 px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-200">
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs"></span> Synced</span>
+            <div className="flex items-center gap-2 bg-slate-100 px-2.5 py-1 rounded-none text-[11px] font-medium border border-slate-300">
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-none bg-emerald-500"></span> Synced</span>
               <span className="text-slate-300">•</span>
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Pending</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-none bg-amber-500"></span> Pending</span>
               <span className="text-slate-300">•</span>
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-400"></span> Offline</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-none bg-slate-400"></span> Offline</span>
             </div>
             <span>Showing <strong>{paginatedItems.length}</strong> of <strong>{items.length}</strong> material items</span>
             <select
@@ -338,7 +332,7 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
                 setItemsPerPage(e.target.value === 'all' ? 'all' : Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white font-medium text-slate-700 cursor-pointer focus:outline-none focus:border-cyan-500 shadow-2xs"
+              className="px-2.5 py-1 text-xs border border-slate-300 rounded-none bg-white font-medium text-slate-700 cursor-pointer focus:outline-none focus:border-cyan-600 shadow-2xs"
             >
               <option value={20}>20 / page</option>
               <option value={50}>50 / page</option>
@@ -349,92 +343,82 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 overflow-hidden">
-          <table className="w-full text-left text-xs text-slate-700">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider">
+        <div className="overflow-x-auto max-h-[680px] bg-white border border-slate-300">
+          <table className="w-full text-left text-xs text-slate-800 border-collapse border border-slate-300">
+            <thead className="bg-slate-100 text-slate-800 border-b-2 border-slate-300 uppercase font-bold text-[11px] tracking-wider sticky top-0 z-10 select-none">
               <tr>
-                <th className="py-3 px-4">Product</th>
-                <th className="py-3 px-4">Material Code</th>
-                <th className="py-3 px-4">Plant</th>
-                <th className="py-3 px-4">Product Type</th>
-                <th className="py-3 px-4">Product Group</th>
-                <th className="py-3 px-4 text-center">Cloud Sync</th>
-                <th className="py-3 px-4 text-center">Actions</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 bg-slate-100 w-12 text-center text-slate-600">#</th>
+                <th className="py-2.5 px-3 border-r border-slate-300">Product</th>
+                <th className="py-2.5 px-3 border-r border-slate-300">Material Code</th>
+                <th className="py-2.5 px-3 border-r border-slate-300">Plant</th>
+                <th className="py-2.5 px-3 border-r border-slate-300">Product Type</th>
+                <th className="py-2.5 px-3 border-r border-slate-300">Product Group</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 text-center">Cloud Sync</th>
+                <th className="py-2.5 px-3 text-center">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
               {paginatedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-8 text-slate-400 text-xs">No matching records found.</td>
+                  <td colSpan={8} className="text-center py-12 text-slate-400 text-xs border-b border-slate-300">No matching records found.</td>
                 </tr>
               ) : (
-                paginatedItems.map((item) => {
+                paginatedItems.map((item, idx) => {
                   const status = item.syncStatus || 'synced';
+                  const globalIdx = (currentPage - 1) * (typeof itemsPerPage === 'number' ? itemsPerPage : 0) + idx + 1;
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-semibold text-slate-900">
+                    <tr key={item.id} className="even:bg-slate-50/50 hover:bg-cyan-50/40 transition-colors group">
+                      <td className="py-2 px-3 text-center text-slate-500 font-mono text-[11px] border-r border-b border-slate-200 bg-slate-50/60 font-semibold select-none">
+                        {globalIdx}
+                      </td>
+                      <td className="py-2 px-3 font-sans font-semibold text-slate-900 border-r border-b border-slate-200">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
+                            className={`w-2 h-2 rounded-none shrink-0 ${
                               status === 'pending'
                                 ? 'bg-amber-500 animate-ping'
                                 : status === 'offline'
                                 ? 'bg-slate-400'
                                 : 'bg-emerald-500 shadow-xs shadow-emerald-400/50'
                             }`}
-                            title={
-                              status === 'pending'
-                                ? 'Pending sync with Supabase'
-                                : status === 'offline'
-                                ? 'Stored locally / offline'
-                                : 'Successfully synced with Supabase backend'
-                            }
                           />
                           <span>{item.product}</span>
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-mono text-cyan-900 font-bold">{item.material}</td>
-                      <td className="py-3 px-4 font-mono">{item.plant}</td>
-                      <td className="py-3 px-4 text-slate-600">{item.productType}</td>
-                      <td className="py-3 px-4 text-slate-600">{item.productGroup}</td>
-                      <td className="py-3 px-4 text-center">
+                      <td className="py-2 px-3 font-mono text-cyan-900 font-bold border-r border-b border-slate-200 whitespace-nowrap">
+                        <span className="bg-cyan-50 text-cyan-900 px-2 py-0.5 border border-cyan-200 rounded-none inline-block">
+                          {item.material}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 font-mono border-r border-b border-slate-200 whitespace-nowrap">
+                        <span className="bg-slate-100 text-slate-800 px-2 py-0.5 border border-slate-300 rounded-none font-bold inline-block">
+                          {item.plant}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 font-sans text-slate-700 border-r border-b border-slate-200 whitespace-nowrap">{item.productType}</td>
+                      <td className="py-2 px-3 font-sans text-slate-700 border-r border-b border-slate-200">{item.productGroup}</td>
+                      <td className="py-2 px-3 text-center border-r border-b border-slate-200 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-none text-[10px] font-bold border ${
                             status === 'pending'
-                              ? 'bg-amber-50 border-amber-200 text-amber-800'
+                              ? 'bg-amber-50 border-amber-300 text-amber-800'
                               : status === 'offline'
-                              ? 'bg-slate-100 border-slate-200 text-slate-600'
-                              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              ? 'bg-slate-100 border-slate-300 text-slate-600'
+                              : 'bg-emerald-50 border-emerald-300 text-emerald-800'
                           }`}
-                          title={
-                            status === 'pending'
-                              ? 'Record pending upload to Supabase'
-                              : status === 'offline'
-                              ? 'Offline record saved locally'
-                              : 'Record verified and active on Supabase'
-                          }
                         >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              status === 'pending'
-                                ? 'bg-amber-500 animate-pulse'
-                                : status === 'offline'
-                                ? 'bg-slate-400'
-                                : 'bg-emerald-500'
-                            }`}
-                          />
                           <span>{status === 'pending' ? 'Pending' : status === 'offline' ? 'Offline' : 'Synced'}</span>
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-center">
-                          <button onClick={() => setSelectedItemDetail(item)} className="p-1 text-slate-500 hover:text-cyan-700" title="View details">
-                              <Eye className="w-4 h-4" />
-                          </button>
-                          {onDeleteMaterialItem && (
-                              <button onClick={() => onDeleteMaterialItem(item.id)} className="p-1 text-rose-500 hover:text-rose-700 ml-1" title="Delete">
-                                  <Trash2 className="w-4 h-4" />
-                              </button>
-                          )}
+                      <td className="py-2 px-3 text-center border-b border-slate-200 whitespace-nowrap">
+                        <button onClick={() => setSelectedItemDetail(item)} className="p-1.5 rounded-none text-slate-500 hover:text-cyan-700 hover:bg-cyan-50 transition cursor-pointer border border-transparent hover:border-cyan-200" title="View details">
+                            <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        {onDeleteMaterialItem && (
+                            <button onClick={() => onDeleteMaterialItem(item.id)} className="p-1.5 rounded-none text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer border border-transparent hover:border-rose-200 ml-1" title="Delete">
+                                <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -486,14 +470,7 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
         </div>
       )}
 
-      {/* Upload Modal - Admin Only */}
-      {isAdmin && isUploadModalOpen && (
-        <MaterialMasterUploadModal
-          isOpen={isUploadModalOpen}
-          onClose={() => setIsUploadModalOpen(false)}
-          onUploadMaterialMasterData={onUploadMaterialMasterData}
-        />
-      )}
+
 
       {/* Clear Confirmation Modal */}
       {showClearConfirm && (

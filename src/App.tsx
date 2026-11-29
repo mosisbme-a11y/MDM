@@ -3830,6 +3830,17 @@ export function App() {
               onFontScaleChange={setFontScale}
               userId={getActiveUserId()}
               dspRecords={dspRecords}
+              onUploadMultipleStockData={handleUploadMultipleStockData}
+              onUploadHealthFacilities={handleUploadHfData}
+              onUploadMaterialMaster={handleUploadMaterialMasterData}
+              onUploadReceivingData={handleUploadReceivingData}
+              onUploadDistributionData={handleUploadDistributionData}
+              onUploadAgreements={(agreements) => {
+                setAgreementProcurementRecords(prev => [...agreements, ...prev]);
+              }}
+              onUploadRegionalHFData={(records) => {
+                setHfListItems(prev => [...records, ...prev]);
+              }}
             />
           </motion.div>
         )}

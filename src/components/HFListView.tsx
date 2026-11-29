@@ -746,15 +746,7 @@ export const HFListView: React.FC<HFListViewProps> = ({
           {/* Main Upload - Admin Only */}
           {isAdmin && (
             <>
-              <button
-                type="button"
-                onClick={handleOpenBrowserFilePicker}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
-                title="Browse your computer to upload HF spreadsheet (.xlsx, .csv) immediately. Supports multiple file selection."
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload New HF Data</span>
-              </button>
+
 
               <button
                 type="button"
@@ -1626,32 +1618,32 @@ export const HFListView: React.FC<HFListViewProps> = ({
       )}
 
       {/* Master Health Facilities Table with the 10 Standard Labels */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                <th className="py-3 px-3 w-10 text-center">#</th>
-                <th className="py-3 px-3 whitespace-nowrap">Customer</th>
-                <th className="py-3 px-4 min-w-[220px]">Customer Description</th>
-                <th className="py-3 px-3 whitespace-nowrap text-center">Delivering Plant</th>
-                <th className="py-3 px-3 whitespace-nowrap text-center">Ownership Code</th>
-                <th className="py-3 px-4 whitespace-nowrap">Ownership Description</th>
-                <th className="py-3 px-3 whitespace-nowrap">Region</th>
-                <th className="py-3 px-3 whitespace-nowrap text-center">Zone Code</th>
-                <th className="py-3 px-3 whitespace-nowrap">Zone Description</th>
-                <th className="py-3 px-3 whitespace-nowrap text-center">Woreda</th>
-                <th className="py-3 px-3 whitespace-nowrap">Woreda Description</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap">Cloud Sync</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap">Actions</th>
+      <div className="bg-white border border-slate-300 rounded-none overflow-hidden shadow-sm">
+        <div className="overflow-x-auto max-h-[700px] bg-white">
+          <table className="w-full text-left text-xs text-slate-800 border-collapse border border-slate-300">
+            <thead className="bg-slate-100 text-slate-800 border-b-2 border-slate-300 uppercase font-bold text-[11px] tracking-wider sticky top-0 z-10 select-none">
+              <tr>
+                <th className="py-2.5 px-3 border-r border-slate-300 bg-slate-100 w-12 text-center text-slate-600">#</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap">Customer</th>
+                <th className="py-2.5 px-4 border-r border-slate-300 min-w-[240px]">Customer Description</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap text-center">Delivering Plant</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap text-center">Ownership Code</th>
+                <th className="py-2.5 px-4 border-r border-slate-300 whitespace-nowrap">Ownership Description</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap">Region</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap text-center">Zone Code</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap">Zone Description</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap text-center">Woreda</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap">Woreda Description</th>
+                <th className="py-2.5 px-3 border-r border-slate-300 text-center whitespace-nowrap bg-slate-100">Cloud Sync</th>
+                <th className="py-2.5 px-3 text-center whitespace-nowrap bg-slate-100">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 text-slate-800">
+            <tbody className="divide-y divide-slate-200 text-slate-800 font-mono text-[11px]">
               {filteredFacilities.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-16 text-center text-slate-500">
+                  <td colSpan={13} className="py-16 text-center text-slate-500 border-b border-slate-300">
                     <div className="flex flex-col items-center justify-center space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+                      <div className="w-12 h-12 rounded-none bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
                         <Hospital className="w-6 h-6" />
                       </div>
                       {validRecords.length > 0 ? (
@@ -1677,7 +1669,7 @@ export const HFListView: React.FC<HFListViewProps> = ({
                                 setSelectedFacilityType('all');
                                 setSearchQuery('');
                               }}
-                              className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-none bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
                             >
                               <RefreshCw className="w-3.5 h-3.5" />
                               <span>Reset Filter & Show All Facilities</span>
@@ -1699,7 +1691,7 @@ export const HFListView: React.FC<HFListViewProps> = ({
                         <button
                           type="button"
                           onClick={handleOpenBrowserFilePicker}
-                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
+                          className="px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
                           title="Open browser to choose your Excel or CSV file immediately"
                         >
                           <Upload className="w-4 h-4" />
@@ -1712,7 +1704,7 @@ export const HFListView: React.FC<HFListViewProps> = ({
                             setStagedFileName(null);
                             setIsUploadModalOpen(true);
                           }}
-                          className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          className="px-3.5 py-2 rounded-none border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
                         >
                           <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
                           <span>Import Options / Paste</span>
@@ -1720,7 +1712,7 @@ export const HFListView: React.FC<HFListViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsAddModalOpen(true)}
-                          className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          className="px-3.5 py-2 rounded-none border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
                         >
                           <Plus className="w-4 h-4 text-cyan-600" />
                           <span>Add Facility Manually</span>
@@ -1733,142 +1725,112 @@ export const HFListView: React.FC<HFListViewProps> = ({
                 filteredFacilities.map((facility, idx) => {
                   const syncStatus = facility.syncStatus || 'synced';
                   return (
-                    <tr key={facility.id || idx} className="hover:bg-slate-50/80 transition group">
-                      <td className="py-3 px-3 text-center font-mono text-[11px] text-slate-400">
+                    <tr key={facility.id || idx} className="even:bg-slate-50/50 hover:bg-cyan-50/40 transition-colors group">
+                      <td className="py-2 px-3 text-center font-mono text-[11px] text-slate-500 border-r border-b border-slate-200 bg-slate-50/60 font-semibold select-none">
                         {idx + 1}
                       </td>
 
                       {/* Customer */}
-                      <td className="py-3 px-3 font-mono font-bold text-cyan-700 whitespace-nowrap">
-                        {facility.customer}
+                      <td className="py-2 px-3 font-mono font-bold text-cyan-900 border-r border-b border-slate-200 whitespace-nowrap">
+                        <span className="bg-cyan-50 text-cyan-900 px-2 py-0.5 border border-cyan-200 rounded-none inline-block">
+                          {facility.customer}
+                        </span>
                       </td>
 
                       {/* Customer Description */}
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900 flex items-center gap-2">
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
-                              syncStatus === 'pending'
-                                ? 'bg-amber-500 animate-ping'
-                                : syncStatus === 'offline'
-                                ? 'bg-slate-400'
-                                : 'bg-emerald-500 shadow-xs shadow-emerald-400/50'
-                            }`}
-                            title={
-                              syncStatus === 'pending'
-                                ? 'Pending sync with Supabase'
-                                : syncStatus === 'offline'
-                                ? 'Stored locally / offline'
-                                : 'Successfully synced with Supabase backend'
-                            }
-                          />
+                      <td className="py-2 px-4 font-sans font-medium text-slate-900 text-xs border-r border-b border-slate-200">
+                        <div className="flex items-center gap-2">
                           <Hospital className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           <span className="truncate">{facility.customerDescription}</span>
                         </div>
                       </td>
 
                       {/* Delivering Plant */}
-                      <td className="py-3 px-3 text-center">
-                        <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                      <td className="py-2 px-3 text-center border-r border-b border-slate-200 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-none text-[11px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-300 inline-block">
                           {facility.deliveringPlant || 'AA01'}
                         </span>
                       </td>
 
                       {/* Ownership Code */}
-                      <td className="py-3 px-3 text-center">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      <td className="py-2 px-3 text-center border-r border-b border-slate-200 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 inline-block">
                           {facility.ownershipCode || 'GOV'}
                         </span>
                       </td>
 
                       {/* Ownership Description */}
-                      <td className="py-3 px-4 text-slate-700 whitespace-nowrap text-xs">
+                      <td className="py-2 px-4 font-sans text-slate-700 text-xs border-r border-b border-slate-200 whitespace-nowrap">
                         {facility.ownershipDescription || 'Public / Government'}
                       </td>
 
                       {/* Region */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200">
+                      <td className="py-2 px-3 border-r border-b border-slate-200 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-none text-[10px] font-semibold bg-cyan-50 text-cyan-900 border border-cyan-200 inline-block font-sans">
                           {facility.region}
                         </span>
                       </td>
 
                       {/* Zone Code */}
-                      <td className="py-3 px-3 text-center font-mono text-slate-500 whitespace-nowrap">
-                        {facility.zoneCode || '-'}
+                      <td className="py-2 px-3 text-center font-mono text-slate-600 border-r border-b border-slate-200 whitespace-nowrap">
+                        {facility.zoneCode || '—'}
                       </td>
 
                       {/* Zone Description */}
-                      <td className="py-3 px-3 text-slate-700 whitespace-nowrap">
-                        {facility.zoneDescription || '-'}
+                      <td className="py-2 px-3 font-sans text-slate-700 border-r border-b border-slate-200 whitespace-nowrap">
+                        {facility.zoneDescription || '—'}
                       </td>
 
                       {/* Woreda */}
-                      <td className="py-3 px-3 text-center font-mono text-slate-500 whitespace-nowrap">
-                        {facility.woreda || '-'}
+                      <td className="py-2 px-3 text-center font-mono text-slate-600 border-r border-b border-slate-200 whitespace-nowrap">
+                        {facility.woreda || '—'}
                       </td>
 
                       {/* Woreda Description */}
-                      <td className="py-3 px-3 text-slate-700 whitespace-nowrap">
-                        {facility.woredaDescription || '-'}
+                      <td className="py-2 px-3 font-sans text-slate-700 border-r border-b border-slate-200 whitespace-nowrap">
+                        {facility.woredaDescription || '—'}
                       </td>
 
                       {/* Cloud Sync */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-2 px-3 text-center border-r border-b border-slate-200 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-none text-[10px] font-bold font-mono border ${
                             syncStatus === 'pending'
-                              ? 'bg-amber-50 border-amber-200 text-amber-800'
+                              ? 'bg-amber-50 border-amber-300 text-amber-800'
                               : syncStatus === 'offline'
-                              ? 'bg-slate-100 border-slate-200 text-slate-600'
-                              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              ? 'bg-slate-100 border-slate-300 text-slate-600'
+                              : 'bg-emerald-50 border-emerald-300 text-emerald-800'
                           }`}
-                          title={
-                            syncStatus === 'pending'
-                              ? 'Health facility record pending write to Supabase'
-                              : syncStatus === 'offline'
-                              ? 'Offline health facility record saved locally'
-                              : 'Health facility record verified and active on Supabase'
-                          }
                         >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              syncStatus === 'pending'
-                                ? 'bg-amber-500 animate-pulse'
-                                : syncStatus === 'offline'
-                                ? 'bg-slate-400'
-                                : 'bg-emerald-500'
-                            }`}
-                          />
                           <span>{syncStatus === 'pending' ? 'Pending' : syncStatus === 'offline' ? 'Offline' : 'Synced'}</span>
                         </span>
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          onClick={() => setActiveFacilityModal(facility)}
-                          className="p-1 rounded-md text-slate-500 hover:text-cyan-700 hover:bg-slate-100 transition cursor-pointer"
-                          title="View Complete Record"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                        {onDeleteFacility && (
+                      <td className="py-2 px-3 text-center border-b border-slate-200 whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1">
                           <button
-                            onClick={() => onDeleteFacility(facility.id)}
-                            className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                            title="Delete Record"
+                            onClick={() => setActiveFacilityModal(facility)}
+                            className="p-1 rounded-none text-slate-500 hover:text-cyan-700 hover:bg-cyan-50 transition cursor-pointer border border-transparent hover:border-cyan-200"
+                            title="View Complete Record"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
+                          {onDeleteFacility && (
+                            <button
+                              onClick={() => onDeleteFacility(facility.id)}
+                              className="p-1 rounded-none text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer border border-transparent hover:border-rose-200"
+                              title="Delete Record"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -2128,24 +2090,7 @@ export const HFListView: React.FC<HFListViewProps> = ({
         </div>
       )}
 
-      {/* Upload Health Facility Master Data Modal - Admin Only */}
-      {isAdmin && isUploadModalOpen && (
-        <HFListUploadModal
-          isOpen={isUploadModalOpen}
-          onClose={() => {
-            setIsUploadModalOpen(false);
-            setStagedParsedItems([]);
-            setStagedFileName(null);
-          }}
-          onUploadHFData={(data, mode) => {
-            if (onUploadHFData) {
-              onUploadHFData(data, mode);
-            }
-          }}
-          initialItems={stagedParsedItems}
-          initialFileName={stagedFileName || undefined}
-        />
-      )}
+
     </div>
   );
 };
