@@ -2406,9 +2406,9 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                         <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
                           isOver ? 'bg-rose-600 text-white font-black animate-pulse' : 'bg-amber-200/80 text-amber-900'
                         }`}>
-                          {isOver ? `🚨 OVER (+${total - base})` : `Base: ${base}`}
+                          {isOver ? `🚨 OVER (+${total - base})` : ''}
                         </span>
-                        <span className="text-[10px] font-mono text-slate-700 font-bold">{total}/{base}</span>
+                        <span className="text-[10px] font-mono text-slate-700 font-bold">{total}</span>
                       </div>
                       {isEditingMode ? (
                         <input

@@ -9,11 +9,9 @@ import {
   Clock,
   AlertTriangle,
   Building2,
-  FileSpreadsheet,
   Warehouse,
   ArrowDownLeft,
   Barcode,
-  Layers,
   ShieldCheck,
   X,
   FileText,
@@ -54,7 +52,6 @@ import {
   DISTRIBUTION_DATA_COLUMNS,
   DEFAULT_DISTRIBUTION_DATA_RECORDS,
   downloadDistributionDataTemplateCSV,
-  downloadDistributionDataTemplateExcel,
   generateDistributionDataCSVText,
   getDistributionFundStream
 } from '../data/defaultDistributionData';
@@ -850,13 +847,7 @@ interface DeliveryFocusItem {
             <div>
               <div className="flex items-center space-x-2 flex-wrap">
                 <h1 className="text-lg sm:text-xl font-black tracking-tight">Distribution & MD Transfer Intelligence</h1>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">
-                  Movement 641 + SAP Distribution
-                </span>
               </div>
-              <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                Centralized distribution operations tracking inter-plant Medical Device transfers (Movement Type 641 hidden from receiving) and regional customer delivery dispatches with Proof of Delivery (POD).
-              </p>
             </div>
           </div>
 
@@ -869,14 +860,6 @@ interface DeliveryFocusItem {
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
-            </button>
-
-            <button
-              onClick={downloadDistributionDataTemplateExcel}
-              className="flex items-center space-x-1.5 px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold backdrop-blur-md transition-colors border border-white/10 cursor-pointer"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Templates</span>
             </button>
           </div>
         </div>
@@ -894,11 +877,6 @@ interface DeliveryFocusItem {
           >
             <ArrowDownLeft className="w-4 h-4 text-cyan-300" />
             <span>MD Transfer to Plant</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-              activeSubTab === 'transfers' ? 'bg-white/20 text-white' : 'bg-slate-700 text-slate-300'
-            }`}>
-              {all641Records.length} records
-            </span>
           </button>
 
           <button
@@ -912,30 +890,7 @@ interface DeliveryFocusItem {
           >
             <Truck className="w-4 h-4 text-emerald-300" />
             <span>MD Deliver to HF</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-              activeSubTab === 'deliveries' ? 'bg-white/20 text-white' : 'bg-slate-700 text-slate-300'
-            }`}>
-              {activeRecords.length} records
-            </span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('combined')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs ${
-              activeSubTab === 'combined'
-                ? 'bg-purple-600 text-white shadow-md border border-purple-400/30'
-                : 'bg-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700/50'
-            }`}
-          >
-            <Layers className="w-4 h-4 text-purple-300" />
-            <span>Combined Overview</span>
-          </button>
-
-          <div className="ml-auto text-xs text-slate-400 font-mono hidden md:flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Live EPSS Ledger Sync</span>
-          </div>
         </div>
       </div>
 
@@ -960,9 +915,6 @@ interface DeliveryFocusItem {
                     <h2 className="text-base font-black text-slate-900 uppercase tracking-tight">
                       MD Transfer to Plant
                     </h2>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
-                      Movement Type 641 &bull; Routed to Distribution
-                    </span>
                   </div>
                   <p className="hidden">
                     Analyzes cross-plant Medical Device transfers originating from Goods Receipt ledgers. All metrics broken down by Total Value, Amount (Quantity), Line Items, and RDF vs HP.
@@ -1119,7 +1071,7 @@ interface DeliveryFocusItem {
               ========================================================================= */}
           <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
             
-            {/* Smart Bar Graph Header & Interactive View Mode Switcher */}
+            {/* Smart Bar Graph Header */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-600 to-teal-600 text-white shadow-xs">
@@ -1130,75 +1082,8 @@ interface DeliveryFocusItem {
                     <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">
                       Smart Bar Graph: MD Transfer Multi-Metric Intelligence
                     </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                      Unified 1-Graph Architecture
-                    </span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Visualizes Total Value Transferred, Amount (Quantity), Line of Items, RDF, and HP in a single smart responsive chart.
-                  </p>
                 </div>
-              </div>
-
-              {/* Smart View Mode Selector */}
-              <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setSmartBarMode('all-in-one')}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 ${
-                    smartBarMode === 'all-in-one'
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                  title="All 3 dimensions in 1 smart bar chart"
-                >
-                  <span>⚡ All-in-One Multi-Metric</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSmartBarMode('stream-comparison')}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 ${
-                    smartBarMode === 'stream-comparison'
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                  title="Compare RDF, HP, and Combined Total side-by-side"
-                >
-                  <span>📊 Stream Comparison</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSmartBarMode('value')}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
-                    smartBarMode === 'value'
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  💰 Total Value
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSmartBarMode('amount')}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
-                    smartBarMode === 'amount'
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  📦 Amount (Qty)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSmartBarMode('lines')}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
-                    smartBarMode === 'lines'
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  📋 Line Items
-                </button>
               </div>
             </div>
 
