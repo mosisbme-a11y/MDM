@@ -1994,7 +1994,6 @@ _Official Dossier Resend Protocol_`;
               setSelectedRecord(req);
             }
           }}
-          onOpenUploadModal={() => setIsRegionBreakdownModalOpen(true)}
           onTransmitRecord={(newRec) => {
             setRecords(prev => [newRec, ...prev]);
             setSelectedRecord(newRec);
@@ -2175,7 +2174,7 @@ _Official Dossier Resend Protocol_`;
         />
       ) : (currentSubStep === '1.3.1' || (currentSubTab as string) === 'dsp-ho-1-3-1' || (currentSubTab as string) === 'map-hf-hub') ? (
         <div className="space-y-4">
-          {/* Sub-view toggle bar: Matrix Template (Official) vs Master Data / Upload */}
+          {/* Sub-view toggle bar: Matrix Template (Official) vs Master Facility & Mapping Engine */}
           <div className="flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-2.5 shadow-2xs">
             <div className="flex items-center gap-2">
               <button
@@ -2200,7 +2199,7 @@ _Official Dossier Resend Protocol_`;
                 }`}
               >
                 <FileSpreadsheet className="w-4 h-4 text-cyan-400" />
-                <span>Batch Upload & Master Facility Engine</span>
+                <span>Master Facility & Mapping Engine</span>
               </button>
             </div>
 
@@ -2236,7 +2235,6 @@ _Official Dossier Resend Protocol_`;
                   setSelectedRecord(req);
                 }
               }}
-              onOpenUploadModal={() => setIsRegionBreakdownModalOpen(true)}
               onProceedToAggregation={() => {
                 onSelectSubTab?.('dsp-ho-1-3-3');
               }}

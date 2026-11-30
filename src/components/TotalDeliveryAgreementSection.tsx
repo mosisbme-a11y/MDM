@@ -3,7 +3,6 @@ import {
   FileText,
   Truck,
   CheckCircle2,
-  AlertTriangle,
   Clock,
   Building2,
   Package,
@@ -32,7 +31,6 @@ import {
   X,
   Coins,
   Boxes,
-  Upload,
   FileSpreadsheet,
   Trash2,
   Edit3,
@@ -60,7 +58,6 @@ import { formatNumber, formatCurrency, downloadCSV } from '../utils/formatters';
 import { AgreementDetailModal } from './AgreementDetailModal';
 import { AddAgreementModal } from './AddAgreementModal';
 import { AgreementStatusBadge } from './AgreementStatusBadge';
-import { MultipleAgreementUploadModal } from './MultipleAgreementUploadModal';
 import { AgreementProcurementStatusView } from './AgreementProcurementStatusView';
 import { pushCentralMasterData } from '../utils/centralSyncService';
 
@@ -111,11 +108,9 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   onNavigateTab,
   onFilterStatus,
   language = 'en',
-  onUploadBatchesGlobal,
   currentSubTab,
   isAdmin = false,
   programMdRecords = [],
-  onUploadProgramMdData,
   onClearProgramMdData,
   onAddProgramMdRecord,
   onUpdateProgramMdRecord,
@@ -134,7 +129,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   // Uploaded Multi-Data Batches State - initialized to empty
   const [uploadedBatches, setUploadedBatches] = useState<UploadedAgreementBatch[]>([]);
   const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>('all'); // 'all', 'baseline', or batch id
-  const [isMultiUploadModalOpen, setIsMultiUploadModalOpen] = useState(false);
 
   // UI state & Multi-criteria filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -161,12 +155,8 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   const [pmdYearFilter, setPmdYearFilter] = useState<string>('all');
   const [pmdSupplierFilter, setPmdSupplierFilter] = useState('all');
   const [pmdOwnerFilter, setPmdOwnerFilter] = useState('all');
-  const [is10ColUploadOpen, setIs10ColUploadOpen] = useState(false);
-  const [upload10ColError, setUpload10ColError] = useState<string | null>(null);
   const [editing10ColRecord, setEditing10ColRecord] = useState<ProgramMdRecord | null>(null);
   const [isAdd10ColModalOpen, setIsAdd10ColModalOpen] = useState(false);
-  const [rawPasted10ColText, setRawPasted10ColText] = useState('');
-  const [tenColUploadTab, setTenColUploadTab] = useState<'file' | 'paste'>('file');
 
   // Form data for adding/editing 10-column record
   const [form10Col, setForm10Col] = useState<Omit<ProgramMdRecord, 'id'>>({
@@ -303,138 +293,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   const unique10ColPOsCount = useMemo(() => {
     return new Set(filtered10ColRecords.map(r => r.sapPo).filter(Boolean)).size;
   }, [filtered10ColRecords]);
-
-  const parse10ColRows = (rows: any[], fileName?: string): ProgramMdRecord[] => {
-    const normalizeKey = (key: string) => key.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const parsed: ProgramMdRecord[] = [];
-
-    rows.forEach((row: any, idx) => {
-      if (!row || typeof row !== 'object') return;
-      let sapPo = '';
-      let itemDescription = '';
-      let unit = 'PCS';
-      let quantity = 0;
-      let deliveryAmountEtb = 0;
-      let supplier = '';
-      let deviceOwner = '';
-      let currentStatus = 'Active';
-      let managementApproach = '';
-      let requestYear: string = new Date().getFullYear().toString();
-
-      Object.keys(row).forEach(rawKey => {
-        const norm = normalizeKey(rawKey);
-        const val = row[rawKey];
-        if (val === undefined || val === null) return;
-
-        if (norm.includes('sappo') || norm.includes('ponumber') || norm === 'po' || norm.includes('purchaseorder') || norm.includes('sap')) {
-          sapPo = String(val).trim();
-        } else if (norm.includes('itemdescription') || norm.includes('materialdescription') || norm === 'description' || norm === 'item') {
-          itemDescription = String(val).trim();
-        } else if (norm === 'unit' || norm === 'uom' || norm.includes('unitofmeasure')) {
-          unit = String(val).trim();
-        } else if (norm.includes('quantity') || norm === 'qty') {
-          quantity = Number(val) || 0;
-        } else if (norm.includes('deliveryamount') || norm.includes('amountinetb') || norm.includes('etb') || norm.includes('deliverycost') || norm.includes('totalamount') || norm === 'amount') {
-          deliveryAmountEtb = Number(val) || 0;
-        } else if (norm.includes('supplier') || norm.includes('vendor')) {
-          supplier = String(val).trim();
-        } else if (norm.includes('deviceowner') || norm.includes('owner') || norm.includes('facility') || norm.includes('healthfacility') || norm.includes('hospital')) {
-          deviceOwner = String(val).trim();
-        } else if (norm.includes('currentstatus') || norm === 'status' || norm === 'stage') {
-          currentStatus = String(val).trim();
-        } else if (norm.includes('managementapproach') || norm.includes('approach') || norm.includes('strategy')) {
-          managementApproach = String(val).trim();
-        } else if (norm.includes('requestyear') || norm === 'year' || norm.includes('reqyear')) {
-          requestYear = String(val).trim();
-        }
-      });
-
-      if (itemDescription || sapPo || supplier || deviceOwner) {
-        parsed.push({
-          id: `pmd-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 7)}`,
-          sapPo,
-          itemDescription: itemDescription || 'Medical Device Equipment Requisition',
-          unit: unit || 'PCS',
-          quantity,
-          deliveryAmountEtb,
-          supplier,
-          deviceOwner: deviceOwner || 'Health Facility',
-          currentStatus: currentStatus || 'Active',
-          managementApproach: managementApproach || 'Standard Procurement',
-          requestYear,
-          uploadedAt: new Date().toISOString(),
-          sourceFile: fileName || 'Uploaded File'
-        });
-      }
-    });
-
-    return parsed;
-  };
-
-  const handle10ColFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUpload10ColError(null);
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const data = evt.target?.result;
-        const workbook = XLSX.read(data, { type: 'binary' });
-        const sheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[sheetName];
-        const rows = XLSX.utils.sheet_to_json(sheet);
-        if (!rows || rows.length === 0) {
-          setUpload10ColError('The selected spreadsheet appears to be empty.');
-          return;
-        }
-        const parsed = parse10ColRows(rows, file.name);
-        if (parsed.length === 0) {
-          setUpload10ColError('Could not find valid columns. Required: SAP PO, Item Description, Unit, Quantity, Delivery Amount in ETB, Supplier, Device Owner, Current Status, Management Approach, Request Year.');
-          return;
-        }
-        onUploadProgramMdData?.(parsed, 'append', [{ name: file.name, url: '' }]);
-        setIs10ColUploadOpen(false);
-      } catch (err: any) {
-        setUpload10ColError(`Error parsing spreadsheet: ${err.message || err}`);
-      }
-    };
-    reader.readAsBinaryString(file);
-  };
-
-  const handle10ColPasteUpload = () => {
-    if (!rawPasted10ColText.trim()) {
-      setUpload10ColError('Please paste tab- or comma-separated rows.');
-      return;
-    }
-    try {
-      const lines = rawPasted10ColText.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
-      if (lines.length < 2) {
-        setUpload10ColError('Pasted text must include a header line and at least one data row.');
-        return;
-      }
-      const delimiter = lines[0].includes('\t') ? '\t' : ',';
-      const headers = lines[0].split(delimiter).map(h => h.trim().replace(/^["']|["']$/g, ''));
-      const rows: any[] = [];
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(delimiter).map(c => c.trim().replace(/^["']|["']$/g, ''));
-        const rowObj: any = {};
-        headers.forEach((h, hIdx) => {
-          rowObj[h] = cols[hIdx] !== undefined ? cols[hIdx] : '';
-        });
-        rows.push(rowObj);
-      }
-      const parsed = parse10ColRows(rows, 'Pasted Data');
-      if (parsed.length === 0) {
-        setUpload10ColError('Could not find valid columns in pasted content.');
-        return;
-      }
-      onUploadProgramMdData?.(parsed, 'append', [{ name: 'Pasted Agreement Requisitions', url: '' }]);
-      setRawPasted10ColText('');
-      setIs10ColUploadOpen(false);
-    } catch (err: any) {
-      setUpload10ColError(`Failed to parse pasted data: ${err.message || err}`);
-    }
-  };
 
   const export10ColToExcel = () => {
     if (filtered10ColRecords.length === 0) return;
@@ -1111,15 +969,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
     setAgreements((prev) => [newAgr, ...prev]);
   };
 
-  // Multiple Data Batches Handlers
-  const handleBatchesUploaded = (newBatches: UploadedAgreementBatch[]) => {
-    setUploadedBatches((prev) => [...prev, ...newBatches]);
-    setSelectedBatchFilter('all');
-    if (onUploadBatchesGlobal) {
-      onUploadBatchesGlobal(newBatches);
-    }
-  };
-
   const handleRemoveBatch = (batchId: string) => {
     setUploadedBatches((prev) => prev.filter((b) => b.id !== batchId));
     if (selectedBatchFilter === batchId) {
@@ -1199,13 +1048,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
 
 
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => setIsMultiUploadModalOpen(true)}
-                className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Upload More</span>
-              </button>
               <button
                 onClick={handleClearAllBatches}
                 className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition flex items-center gap-1 cursor-pointer"
@@ -1419,13 +1261,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={() => setIs10ColUploadOpen(true)}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload Agreement File</span>
-              </button>
               <button
                 onClick={download10ColTemplate}
                 className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition flex items-center gap-1.5 cursor-pointer"
@@ -1718,102 +1553,115 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
             </div>
           </div>
 
-          {/* The 10-Column Data Table */}
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 select-none">
+          {/* The 10-Column Square Grid Data Table */}
+          <div className="bg-white border border-slate-300 rounded-none overflow-hidden shadow-sm">
+            <div className="overflow-x-auto max-h-[680px] bg-white">
+              <table className="w-full text-left text-xs text-slate-800 border-collapse border border-slate-300">
+                <thead className="bg-slate-100 text-slate-800 border-b-2 border-slate-300 uppercase font-bold text-[11px] tracking-wider sticky top-0 z-10 select-none">
                   <tr>
+                    <th className="py-2.5 px-3 border-r border-slate-300 bg-slate-100 w-11 text-center text-slate-600">
+                      #
+                    </th>
                     {visibleColumns.sapPo && (
-                      <th className="py-3 px-3.5 font-bold tracking-tight whitespace-nowrap">
+                      <th className="py-2.5 px-3.5 border-r border-slate-300 font-bold whitespace-nowrap">
                         1. SAP PO
                       </th>
                     )}
                     {visibleColumns.itemDescription && (
-                      <th className="py-3 px-3.5 font-bold tracking-tight min-w-[220px]">
+                      <th className="py-2.5 px-3.5 border-r border-slate-300 font-bold min-w-[230px]">
                         2. Item Description
                       </th>
                     )}
                     {visibleColumns.unit && (
-                      <th className="py-3 px-3 font-bold tracking-tight text-center whitespace-nowrap">
+                      <th className="py-2.5 px-3 border-r border-slate-300 font-bold text-center whitespace-nowrap">
                         3. Unit
                       </th>
                     )}
                     {visibleColumns.quantity && (
-                      <th className="py-3 px-3.5 font-bold tracking-tight text-right whitespace-nowrap">
+                      <th className="py-2.5 px-3.5 border-r border-slate-300 font-bold text-right whitespace-nowrap">
                         4. Quantity
                       </th>
                     )}
                     {visibleColumns.deliveryAmountEtb && (
-                      <th className="py-3 px-3.5 font-bold tracking-tight text-right whitespace-nowrap">
+                      <th className="py-2.5 px-3.5 border-r border-slate-300 font-bold text-right whitespace-nowrap">
                         5. Delivery Amount in ETB
                       </th>
                     )}
                     {visibleColumns.supplier && (
-                      <th className="py-3 px-3.5 font-bold tracking-tight whitespace-nowrap">
+                      <th className="py-2.5 px-3.5 border-r border-slate-300 font-bold whitespace-nowrap">
                         6. Supplier
                       </th>
                     )}
                     {visibleColumns.deviceOwner && (
-                      <th className="py-3 px-3.5 font-bold tracking-tight whitespace-nowrap">
+                      <th className="py-2.5 px-3.5 border-r border-slate-300 font-bold whitespace-nowrap">
                         7. Device Owner
                       </th>
                     )}
                     {visibleColumns.currentStatus && (
-                      <th className="py-3 px-3.5 font-bold tracking-tight text-center whitespace-nowrap">
+                      <th className="py-2.5 px-3.5 border-r border-slate-300 font-bold text-center whitespace-nowrap">
                         8. Current Status
                       </th>
                     )}
                     {visibleColumns.managementApproach && (
-                      <th className="py-3 px-3.5 font-bold tracking-tight whitespace-nowrap">
+                      <th className="py-2.5 px-3.5 border-r border-slate-300 font-bold whitespace-nowrap">
                         9. Management Approach
                       </th>
                     )}
                     {visibleColumns.requestYear && (
-                      <th className="py-3 px-3 font-bold tracking-tight text-center whitespace-nowrap">
+                      <th className={`py-2.5 px-3 font-bold text-center whitespace-nowrap ${isAdmin ? 'border-r border-slate-300' : ''}`}>
                         10. Request Year
                       </th>
                     )}
                     {isAdmin && (
-                      <th className="py-3 px-3 font-bold tracking-tight text-center whitespace-nowrap">
+                      <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap bg-slate-100">
                         Action
                       </th>
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filtered10ColRecords.map((rec) => {
+                <tbody className="divide-y divide-slate-200 text-slate-800 text-[11px]">
+                  {filtered10ColRecords.map((rec, idx) => {
                     const statusStr = (rec.currentStatus || 'Active').toLowerCase();
-                    let badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
+                    let badgeClass = 'bg-slate-100 text-slate-700 border-slate-300';
                     if (statusStr.includes('deliver') || statusStr.includes('complet') || statusStr.includes('receiv')) {
-                      badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200 font-bold';
+                      badgeClass = 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold';
                     } else if (statusStr.includes('transit') || statusStr.includes('ship')) {
-                      badgeClass = 'bg-cyan-50 text-cyan-700 border-cyan-200 font-bold';
+                      badgeClass = 'bg-cyan-50 text-cyan-800 border-cyan-300 font-bold';
                     } else if (statusStr.includes('activ') || statusStr.includes('track') || statusStr.includes('progress')) {
-                      badgeClass = 'bg-blue-50 text-blue-700 border-blue-200 font-bold';
+                      badgeClass = 'bg-blue-50 text-blue-800 border-blue-300 font-bold';
                     } else if (statusStr.includes('pend') || statusStr.includes('approv') || statusStr.includes('deadlin')) {
-                      badgeClass = 'bg-amber-50 text-amber-700 border-amber-200 font-bold';
+                      badgeClass = 'bg-amber-50 text-amber-800 border-amber-300 font-bold';
                     } else if (statusStr.includes('delay') || statusStr.includes('crit') || statusStr.includes('cancel')) {
-                      badgeClass = 'bg-rose-50 text-rose-700 border-rose-200 font-bold';
+                      badgeClass = 'bg-rose-50 text-rose-800 border-rose-300 font-bold';
                     }
 
                     return (
-                      <tr key={rec.id} className="hover:bg-amber-50/30 transition">
+                      <tr key={rec.id} className="even:bg-slate-50/60 hover:bg-amber-50/50 transition-colors group">
+                        <td className="py-2.5 px-3 text-center text-slate-500 font-mono tabular-nums text-[11px] border-r border-b border-slate-200 bg-slate-50/70 font-semibold select-none">
+                          {idx + 1}
+                        </td>
+
                         {/* 1. SAP PO */}
                         {visibleColumns.sapPo && (
-                          <td className="py-3 px-3.5 font-mono font-bold text-amber-700 whitespace-nowrap">
-                            {rec.sapPo || <span className="text-slate-300 italic font-normal">N/A</span>}
+                          <td className="py-2.5 px-3.5 border-r border-b border-slate-200 whitespace-nowrap">
+                            {rec.sapPo ? (
+                              <span className="inline-block bg-amber-50 text-amber-800 px-2 py-0.5 border border-amber-200 rounded-none font-mono tabular-nums font-bold">
+                                {rec.sapPo}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 italic font-normal">N/A</span>
+                            )}
                           </td>
                         )}
 
                         {/* 2. Item Description */}
                         {visibleColumns.itemDescription && (
-                          <td className="py-3 px-3.5 font-semibold text-slate-900 max-w-[260px]">
-                            <div className="truncate" title={rec.itemDescription}>
+                          <td className="py-2.5 px-3.5 border-r border-b border-slate-200 max-w-[280px]">
+                            <div className="font-sans font-semibold text-slate-900 text-xs truncate" title={rec.itemDescription}>
                               {rec.itemDescription}
                             </div>
                             {rec.sourceFile && (
-                              <span className="text-[10px] text-slate-400 block truncate" title={rec.sourceFile}>
+                              <span className="text-[10px] text-slate-500 font-sans block truncate mt-0.5" title={rec.sourceFile}>
                                 {rec.sourceFile}
                               </span>
                             )}
@@ -1822,8 +1670,8 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
 
                         {/* 3. Unit */}
                         {visibleColumns.unit && (
-                          <td className="py-3 px-3 text-center whitespace-nowrap">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                          <td className="py-2.5 px-3 text-center border-r border-b border-slate-200 whitespace-nowrap">
+                            <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-300 inline-block">
                               {rec.unit || 'PCS'}
                             </span>
                           </td>
@@ -1831,30 +1679,30 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
 
                         {/* 4. Quantity */}
                         {visibleColumns.quantity && (
-                          <td className="py-3 px-3.5 font-bold text-slate-800 text-right whitespace-nowrap">
+                          <td className="py-2.5 px-3.5 font-mono tabular-nums font-bold text-slate-900 text-right border-r border-b border-slate-200 whitespace-nowrap">
                             {formatNumber(rec.quantity || 0)}
                           </td>
                         )}
 
                         {/* 5. Delivery Amount in ETB */}
                         {visibleColumns.deliveryAmountEtb && (
-                          <td className="py-3 px-3.5 font-mono font-bold text-emerald-700 text-right whitespace-nowrap">
+                          <td className="py-2.5 px-3.5 font-mono tabular-nums font-bold text-emerald-700 text-right border-r border-b border-slate-200 whitespace-nowrap">
                             {formatCurrency(rec.deliveryAmountEtb || 0, true)}
                           </td>
                         )}
 
                         {/* 6. Supplier */}
                         {visibleColumns.supplier && (
-                          <td className="py-3 px-3.5 text-slate-800 font-medium whitespace-nowrap max-w-[180px]">
+                          <td className="py-2.5 px-3.5 font-sans text-slate-800 font-medium border-r border-b border-slate-200 whitespace-nowrap max-w-[200px]">
                             <span className="truncate block" title={rec.supplier}>
-                              {rec.supplier || <span className="text-slate-300 italic font-normal">Unspecified</span>}
+                              {rec.supplier || <span className="text-slate-400 italic font-normal">Unspecified</span>}
                             </span>
                           </td>
                         )}
 
                         {/* 7. Device Owner */}
                         {visibleColumns.deviceOwner && (
-                          <td className="py-3 px-3.5 text-slate-700 whitespace-nowrap max-w-[180px]">
+                          <td className="py-2.5 px-3.5 font-sans text-slate-700 border-r border-b border-slate-200 whitespace-nowrap max-w-[180px]">
                             <div className="flex items-center gap-1.5 truncate" title={rec.deviceOwner}>
                               <Building2 className="w-3 h-3 text-indigo-500 shrink-0" />
                               <span className="truncate font-medium">{rec.deviceOwner || 'Health Facility'}</span>
@@ -1864,8 +1712,8 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
 
                         {/* 8. Current Status */}
                         {visibleColumns.currentStatus && (
-                          <td className="py-3 px-3.5 text-center whitespace-nowrap">
-                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] border ${badgeClass}`}>
+                          <td className="py-2.5 px-3.5 text-center border-r border-b border-slate-200 whitespace-nowrap">
+                            <span className={`px-2.5 py-0.5 rounded-none text-[10px] border inline-block ${badgeClass}`}>
                               {rec.currentStatus || 'Active'}
                             </span>
                           </td>
@@ -1873,8 +1721,8 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
 
                         {/* 9. Management Approach */}
                         {visibleColumns.managementApproach && (
-                          <td className="py-3 px-3.5 text-slate-600 whitespace-nowrap max-w-[160px]">
-                            <span className="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 text-[11px] truncate block" title={rec.managementApproach}>
+                          <td className="py-2.5 px-3.5 text-slate-700 border-r border-b border-slate-200 whitespace-nowrap max-w-[160px]">
+                            <span className="px-2 py-0.5 rounded-none bg-slate-50 border border-slate-300 text-[11px] truncate block" title={rec.managementApproach}>
                               {rec.managementApproach || 'Standard'}
                             </span>
                           </td>
@@ -1882,14 +1730,14 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
 
                         {/* 10. Request Year */}
                         {visibleColumns.requestYear && (
-                          <td className="py-3 px-3 text-center font-mono font-medium text-slate-700 whitespace-nowrap">
+                          <td className={`py-2.5 px-3 text-center font-mono tabular-nums font-semibold text-slate-800 border-b border-slate-200 whitespace-nowrap ${isAdmin ? 'border-r' : ''}`}>
                             {rec.requestYear || '-'}
                           </td>
                         )}
 
                         {/* Action */}
                         {isAdmin && (
-                          <td className="py-3 px-3 text-center whitespace-nowrap">
+                          <td className="py-2.5 px-3 text-center border-b border-slate-200 whitespace-nowrap">
                             <div className="flex items-center justify-center gap-1">
                               <button
                                 onClick={() => {
@@ -1908,7 +1756,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                                   });
                                   setIsAdd10ColModalOpen(true);
                                 }}
-                                className="p-1 hover:bg-slate-100 rounded text-slate-500 hover:text-slate-800 transition cursor-pointer"
+                                className="p-1.5 hover:bg-amber-50 rounded-none text-slate-500 hover:text-amber-700 border border-transparent hover:border-amber-200 transition cursor-pointer"
                                 title="Edit Requisition"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
@@ -1919,7 +1767,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                                     onDeleteProgramMdRecord?.(rec.id);
                                   }
                                 }}
-                                className="p-1 hover:bg-rose-50 rounded text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                                className="p-1.5 hover:bg-rose-50 rounded-none text-slate-400 hover:text-rose-600 border border-transparent hover:border-rose-200 transition cursor-pointer"
                                 title="Delete"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1931,12 +1779,62 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                     );
                   })}
                 </tbody>
+                {filtered10ColRecords.length > 0 && (
+                  <tfoot className="bg-slate-100 text-slate-900 font-bold text-[11px] border-t-2 border-slate-300 sticky bottom-0 z-10">
+                    <tr>
+                      <td className="py-2.5 px-3 text-center border-r border-slate-300 font-mono text-slate-600">
+                        &Sigma;
+                      </td>
+                      {visibleColumns.sapPo && (
+                        <td className="py-2.5 px-3.5 border-r border-slate-300 font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                          {filtered10ColRecords.length} Records
+                        </td>
+                      )}
+                      {visibleColumns.itemDescription && (
+                        <td className="py-2.5 px-3.5 border-r border-slate-300 uppercase tracking-wider text-slate-600">
+                          Filtered Totals
+                        </td>
+                      )}
+                      {visibleColumns.unit && (
+                        <td className="py-2.5 px-3 border-r border-slate-300" />
+                      )}
+                      {visibleColumns.quantity && (
+                        <td className="py-2.5 px-3.5 border-r border-slate-300 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
+                          {formatNumber(total10ColQuantity)}
+                        </td>
+                      )}
+                      {visibleColumns.deliveryAmountEtb && (
+                        <td className="py-2.5 px-3.5 border-r border-slate-300 text-right font-mono tabular-nums text-emerald-700 whitespace-nowrap">
+                          {formatCurrency(total10ColAmountETB, true)}
+                        </td>
+                      )}
+                      {visibleColumns.supplier && (
+                        <td className="py-2.5 px-3.5 border-r border-slate-300" />
+                      )}
+                      {visibleColumns.deviceOwner && (
+                        <td className="py-2.5 px-3.5 border-r border-slate-300" />
+                      )}
+                      {visibleColumns.currentStatus && (
+                        <td className="py-2.5 px-3.5 border-r border-slate-300" />
+                      )}
+                      {visibleColumns.managementApproach && (
+                        <td className="py-2.5 px-3.5 border-r border-slate-300" />
+                      )}
+                      {visibleColumns.requestYear && (
+                        <td className={`py-2.5 px-3 ${isAdmin ? 'border-r border-slate-300' : ''}`} />
+                      )}
+                      {isAdmin && (
+                        <td className="py-2.5 px-3" />
+                      )}
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
 
-            {/* Empty state inside 10-column table */}
+            {/* Empty state inside 10-column square table */}
             {filtered10ColRecords.length === 0 && (
-              <div className="py-16 text-center space-y-3 bg-slate-50/50">
+              <div className="py-16 text-center space-y-3 bg-slate-50/50 border-t border-slate-200">
                 <FileSpreadsheet className="w-10 h-10 text-amber-500/60 mx-auto" />
                 <div className="text-sm font-bold text-slate-800">
                   {programMdRecords.length === 0 ? 'No Agreement Requisitions Recorded Yet' : 'No Requisitions Match Your Filters'}
@@ -1950,15 +1848,8 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                   {programMdRecords.length === 0 ? (
                     <>
                       <button
-                        onClick={() => setIs10ColUploadOpen(true)}
-                        className="px-4 py-2 text-xs font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-white transition cursor-pointer shadow-xs flex items-center gap-1.5"
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Upload Agreement Spreadsheet</span>
-                      </button>
-                      <button
                         onClick={download10ColTemplate}
-                        className="px-3.5 py-2 text-xs font-bold rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 transition cursor-pointer flex items-center gap-1.5"
+                        className="px-3.5 py-2 text-xs font-bold rounded-none bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 transition cursor-pointer flex items-center gap-1.5"
                       >
                         <Download className="w-3.5 h-3.5 text-slate-500" />
                         <span>Download Template</span>
@@ -1973,7 +1864,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                         setPmdSupplierFilter('all');
                         setPmdOwnerFilter('all');
                       }}
-                      className="px-4 py-2 text-xs font-bold rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 transition cursor-pointer"
+                      className="px-4 py-2 text-xs font-bold rounded-none bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 transition cursor-pointer"
                     >
                       Clear Filters
                     </button>
@@ -2683,127 +2574,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
         onClose={() => setIsAddModalOpen(false)}
         onSave={handleAddAgreement}
       />
-
-      {isAdmin && isMultiUploadModalOpen && (
-        <MultipleAgreementUploadModal
-          isOpen={isMultiUploadModalOpen}
-          onClose={() => setIsMultiUploadModalOpen(false)}
-          onUploadBatches={handleBatchesUploaded}
-          existingBatchCount={uploadedBatches.length}
-        />
-      )}
-
-      {/* Upload 10-Column Agreement Requisitions Modal */}
-      {is10ColUploadOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 space-y-5 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-xl bg-amber-500 text-white shadow-xs">
-                  <Upload className="w-5 h-5" />
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Upload Agreement Requisitions</h3>
-                  <p className="text-xs text-slate-500">Spreadsheet matching the 10 standard columns</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIs10ColUploadOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Tabs: File / Paste */}
-            <div className="flex bg-slate-100 p-1 rounded-xl">
-              <button
-                onClick={() => setTenColUploadTab('file')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                  tenColUploadTab === 'file' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Upload Excel / CSV File
-              </button>
-              <button
-                onClick={() => setTenColUploadTab('paste')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                  tenColUploadTab === 'paste' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Paste Table Data
-              </button>
-            </div>
-
-            {upload10ColError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                <span>{upload10ColError}</span>
-              </div>
-            )}
-
-            {tenColUploadTab === 'file' ? (
-              <div className="space-y-4">
-                <label className="border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer bg-slate-50 hover:bg-amber-50/30 transition text-center group">
-                  <div className="p-3 rounded-full bg-white shadow-xs group-hover:scale-105 transition">
-                    <FileSpreadsheet className="w-8 h-8 text-amber-500" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-slate-800 block">Click to browse or drag & drop</span>
-                    <span className="text-[11px] text-slate-500">Supports .xlsx, .xls, .csv files</span>
-                  </div>
-                  <input
-                    type="file"
-                    accept=".xlsx,.xls,.csv"
-                    onChange={handle10ColFileUpload}
-                    className="hidden"
-                  />
-                </label>
-
-                <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200/60 text-[11px] text-amber-900 space-y-1">
-                  <span className="font-bold block">10 Required Columns:</span>
-                  <p className="leading-relaxed">
-                    1. SAP PO, 2. Item Description, 3. Unit, 4. Quantity, 5. Delivery Amount in ETB, 6. Supplier, 7. Device Owner, 8. Current Status, 9. Management Approach, 10. Request Year.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <textarea
-                  value={rawPasted10ColText}
-                  onChange={(e) => setRawPasted10ColText(e.target.value)}
-                  placeholder="Paste rows copied from Excel (tab-separated) or CSV with headers:
-SAP PO	Item Description	Unit	Quantity	Delivery Amount in ETB	Supplier	Device Owner	Current Status	Management Approach	Request Year"
-                  rows={8}
-                  className="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
-                />
-                <button
-                  onClick={handle10ColPasteUpload}
-                  className="w-full py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition shadow-xs cursor-pointer"
-                >
-                  Parse and Ingest Pasted Rows
-                </button>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <button
-                onClick={download10ColTemplate}
-                className="text-xs font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download Sample Template</span>
-              </button>
-              <button
-                onClick={() => setIs10ColUploadOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Add / Edit Single 10-Column Record Modal */}
       {isAdd10ColModalOpen && (

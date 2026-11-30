@@ -223,7 +223,6 @@ interface RegionBreakdownMatrixTableProps {
   data?: RegionBreakdownMatrixData;
   onUpdateData?: (updated: RegionBreakdownMatrixData) => void;
   isEditable?: boolean;
-  onOpenUploadModal?: () => void;
   title?: string;
   subtitle?: string;
   hfListItems?: HealthFacilityRecord[];
@@ -245,7 +244,6 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   data,
   onUpdateData,
   isEditable = false,
-  onOpenUploadModal,
   title = 'Stage 3: Regional Health Facility Allocation Matrix',
   subtitle = 'Official Region to MOH PMD format showing equipment quantities allocated per health facility',
   hfListItems = [],

@@ -16,10 +16,8 @@ import {
   Barcode,
   Layers,
   ShieldCheck,
-  Upload,
   X,
   FileText,
-  Sparkles,
   RefreshCw,
   Eye,
   Tag,
@@ -45,7 +43,6 @@ import {
 } from 'lucide-react';
 import { MedicalDeviceItem, ReceivingDataRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
-import { ReceivingDataUploadModal } from './ReceivingDataUploadModal';
 import { StockHoldingAlertModal } from './StockHoldingAlertModal';
 import {
   RECEIVING_DATA_COLUMNS,
@@ -85,7 +82,6 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
   const [sortField, setSortField] = useState<'default' | 'holdingDays' | 'postingDate' | 'quantity' | 'amt' | 'material' | 'materialDescription' | 'purchaseOrder' | 'plant' | 'storageLocation' | 'wbsElement'>('default');
   const [sortAsc, setSortAsc] = useState<boolean>(true);
 
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [inspectingRecord, setInspectingRecord] = useState<ReceivingDataRecord | null>(null);
   const [showLedgerTable, setShowLedgerTable] = useState(false);
 
@@ -683,7 +679,6 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
         receivingRecords={activeRecords}
         items={items}
         collapsible={true}
-        onOpenUploadModal={isAdmin ? () => setIsUploadModalOpen(true) : undefined}
       />
 
       {/* Collapsible Detailed Receiving Ledger (Collected matching Plant-by-Plant Receiving Matrix appearance) */}
@@ -970,16 +965,8 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
                         No receiving records uploaded or found matching criteria
                       </p>
                       <p className="text-xs text-slate-500">
-                        Please upload an Excel or CSV file containing your inbound receiving consignments
+                        Upload your Receiving Data spreadsheet via Settings → Data Upload Center to populate inbound consignments.
                       </p>
-                      {isAdmin && (
-                        <button
-                          onClick={() => setIsUploadModalOpen(true)}
-                          className="mt-2 px-3.5 py-1.5 bg-teal-600 text-white font-bold rounded-lg text-xs cursor-pointer shadow-xs"
-                        >
-                          Upload Receiving Data
-                        </button>
-                      )}
                     </div>
                   </td>
                 </tr>

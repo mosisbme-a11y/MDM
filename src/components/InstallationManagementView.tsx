@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
   Wrench,
@@ -10,12 +10,10 @@ import {
   Search,
   Hospital,
   FileSpreadsheet,
-  Upload,
   Plus,
   Edit3,
   Trash2,
   X,
-  AlertTriangle,
   Filter,
   RotateCcw,
   Eye
@@ -168,78 +166,6 @@ const NUMERIC_FIELDS = new Set<FieldKey>([
   'extWarrantyPayableAmountLabor'
 ]);
 
-const DATE_FIELDS = new Set<FieldKey>([
-  'dateOfInstallationRequestLetter',
-  'dateOfInstallation',
-  'endDateOfStandardWarranty',
-  'extendedWarrantyStartDate',
-  'endDateOfExtendedWarranty',
-  'paymentRequestedDate'
-]);
-
-const normalizeKey = (raw: unknown): string =>
-  String(raw ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-
-const HEADER_TO_FIELD: Record<string, FieldKey> = Object.fromEntries(
-  INSTALLATION_WARRANTY_HEADERS.map((h, i) => [normalizeKey(h), POSITIONAL_KEYS[i]])
-) as Record<string, FieldKey>;
-
-const HEADER_ALIASES: Record<string, FieldKey> = {
-  sn: 'sn',
-  sno: 'sn',
-  srno: 'sn',
-  no: 'sn',
-  ponumber: 'po',
-  purchaseorder: 'po',
-  inbound: 'inboundNo',
-  inboundnumber: 'inboundNo',
-  matcode: 'materialCode',
-  itemcode: 'materialCode',
-  materialdescr: 'materialDescription',
-  itemdescription: 'materialDescription',
-  model: 'modelNo',
-  manufacturer: 'manufacturerSupplierName',
-  supplier: 'manufacturerSupplierName',
-  manufacturersuppliername: 'manufacturerSupplierName',
-  facilityname: 'healthFacilityName',
-  healthfacility: 'healthFacilityName',
-  currency: 'currencyForeign',
-  lcnumber: 'lcNo',
-  lcno: 'lcNo',
-  remarks: 'remark'
-};
-
-const cleanCellText = (raw: unknown): string => {
-  if (raw === null || raw === undefined) return '';
-  if (typeof raw === 'number') {
-    if (!Number.isFinite(raw)) return '';
-    if (Math.abs(raw) >= 1e6 && Number.isInteger(raw)) {
-      return raw.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 0 });
-    }
-    return String(raw);
-  }
-  return String(raw).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
-};
-
-const formatDateCell = (raw: unknown): string => {
-  if (raw === null || raw === undefined || raw === '') return '';
-  if (typeof raw === 'number' && raw > 20000 && raw < 80000) {
-    try {
-      const parsed = XLSX.SSF.parse_date_code(raw);
-      if (parsed && parsed.y && parsed.m && parsed.d) {
-        const dd = String(parsed.d).padStart(2, '0');
-        const mm = String(parsed.m).padStart(2, '0');
-        return `${dd}/${mm}/${parsed.y}`;
-      }
-    } catch {
-      // fall through
-    }
-  }
-  return cleanCellText(raw);
-};
-
 const parseNullableNumber = (raw: unknown): number | null => {
   if (raw === null || raw === undefined || raw === '') return null;
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
@@ -271,7 +197,6 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
   currentSubTab = 'installation',
   onSelectSubTab,
   records = [],
-  onUploadRecords,
   onClearRecords,
   onAddRecord,
   onUpdateRecord,
@@ -283,13 +208,6 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
   const [selectedRegion, setSelectedRegion] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [selectedPaymentFilter, setSelectedPaymentFilter] = useState('all');
-
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [uploadTab, setUploadTab] = useState<'file' | 'paste'>('file');
-  const [uploadMode, setUploadMode] = useState<'replace' | 'append'>('replace');
-  const [rawPasteText, setRawPasteText] = useState('');
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<InstallationWarrantyRecord | null>(null);
@@ -447,150 +365,6 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
       color: palette[idx % palette.length]
     }));
   }, [filteredRecords]);
-
-  const parseAoaToRecords = (aoa: unknown[][], sourceName: string): InstallationWarrantyRecord[] => {
-    if (!aoa || aoa.length === 0) return [];
-
-    let headerIdx = -1;
-    let colMap: Partial<Record<FieldKey, number>> = {};
-
-    for (let r = 0; r < Math.min(aoa.length, 8); r++) {
-      const row = aoa[r] || [];
-      const found: Partial<Record<FieldKey, number>> = {};
-      row.forEach((cell, cIdx) => {
-        const norm = normalizeKey(cell);
-        if (!norm) return;
-        const field = HEADER_TO_FIELD[norm] || HEADER_ALIASES[norm];
-        if (field && found[field] === undefined) {
-          found[field] = cIdx;
-        }
-      });
-      if (Object.keys(found).length >= 5) {
-        headerIdx = r;
-        colMap = found;
-        break;
-      }
-    }
-
-    let startRow = headerIdx + 1;
-    if (headerIdx === -1) {
-      headerIdx = 0;
-      POSITIONAL_KEYS.forEach((key, idx) => {
-        colMap[key] = idx;
-      });
-      const firstCellNorm = normalizeKey(aoa[0]?.[0]);
-      startRow = firstCellNorm === 'sn' || firstCellNorm === 'sno' ? 1 : 0;
-    }
-
-    const nowIso = new Date().toISOString();
-    const parsed: InstallationWarrantyRecord[] = [];
-
-    for (let r = startRow; r < aoa.length; r++) {
-      const row = aoa[r];
-      if (!Array.isArray(row)) continue;
-
-      const recordObj: Record<string, any> = {
-        id: `iw-${Date.now()}-${r}-${Math.random().toString(36).slice(2, 6)}`,
-        uploadedAt: nowIso,
-        sourceFile: sourceName
-      };
-
-      let hasAnyValue = false;
-      POSITIONAL_KEYS.forEach((field) => {
-        const idx = colMap[field];
-        const raw = idx !== undefined ? row[idx] : undefined;
-        if (NUMERIC_FIELDS.has(field)) {
-          const num = parseNullableNumber(raw);
-          recordObj[field] = num;
-          if (num !== null) hasAnyValue = true;
-        } else if (DATE_FIELDS.has(field)) {
-          const txt = formatDateCell(raw);
-          recordObj[field] = txt;
-          if (txt) hasAnyValue = true;
-        } else {
-          const txt = cleanCellText(raw);
-          recordObj[field] = txt;
-          if (txt && field !== 'sn') hasAnyValue = true;
-        }
-      });
-
-      if (!hasAnyValue) continue;
-      if (
-        String(recordObj.po || '').toLowerCase() === 'total' ||
-        String(recordObj.materialCode || '').toLowerCase() === 'total' ||
-        String(recordObj.materialDescription || '').toLowerCase() === 'total' ||
-        String(recordObj.sn || '').toLowerCase() === 'total'
-      ) {
-        continue;
-      }
-
-      if (!recordObj.sn) recordObj.sn = parsed.length + 1;
-      if (recordObj.totalPrice === null && recordObj.poQuantity !== null && recordObj.unitPrice !== null) {
-        recordObj.totalPrice = recordObj.poQuantity * recordObj.unitPrice;
-      }
-
-      parsed.push(recordObj as InstallationWarrantyRecord);
-    }
-
-    return parsed;
-  };
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadError(null);
-
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const data = evt.target?.result;
-        if (!data) {
-          setUploadError('Could not read the uploaded file.');
-          return;
-        }
-        const workbook = XLSX.read(data, { type: 'array' });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        if (!firstSheet) {
-          setUploadError('The uploaded workbook contains no sheets.');
-          return;
-        }
-        const aoa = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, { header: 1, defval: '' });
-        const parsed = parseAoaToRecords(aoa, file.name);
-        if (parsed.length === 0) {
-          setUploadError('No valid rows detected. Please make sure the file uses the 52-column Installation & Warranty format.');
-          return;
-        }
-        onUploadRecords?.(parsed, uploadMode, file.name);
-        setIsUploadModalOpen(false);
-      } catch (err: any) {
-        setUploadError(err?.message || 'Failed to parse uploaded file.');
-      } finally {
-        if (fileInputRef.current) fileInputRef.current.value = '';
-      }
-    };
-    reader.readAsArrayBuffer(file);
-  };
-
-  const handlePasteImport = () => {
-    setUploadError(null);
-    const lines = rawPasteText
-      .split(/\r?\n/)
-      .map((l) => l.trimEnd())
-      .filter((l) => l.trim().length > 0);
-    if (lines.length === 0) {
-      setUploadError('Please paste tab-separated or comma-separated rows from Excel first.');
-      return;
-    }
-    const aoa = lines.map((line) => (line.includes('\t') ? line.split('\t') : line.split(',')));
-    const parsed = parseAoaToRecords(aoa, 'Pasted Table');
-    if (parsed.length === 0) {
-      setUploadError('Could not parse rows from the pasted text.');
-      return;
-    }
-    onUploadRecords?.(parsed, uploadMode, 'Pasted Table');
-    setRawPasteText('');
-    setIsUploadModalOpen(false);
-  };
 
   const handleDownloadTemplate = () => {
     const aoa: unknown[][] = [
@@ -753,18 +527,6 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setUploadError(null);
-              setIsUploadModalOpen(true);
-            }}
-            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Upload Excel / CSV</span>
-          </button>
-
           <button
             type="button"
             onClick={handleDownloadTemplate}
@@ -1117,14 +879,6 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
                           <>
                             <button
                               type="button"
-                              onClick={() => setIsUploadModalOpen(true)}
-                              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Upload className="w-3.5 h-3.5" />
-                              <span>Upload Excel / CSV</span>
-                            </button>
-                            <button
-                              type="button"
                               onClick={handleDownloadTemplate}
                               className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                             >
@@ -1266,106 +1020,6 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
           </table>
         </div>
       </div>
-
-      {/* Upload / Paste Modal */}
-      {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <div className="flex items-center gap-2">
-                <Upload className="w-4 h-4 text-indigo-600" />
-                <h3 className="text-sm font-extrabold text-slate-900">Upload Installation & Warranty Data</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsUploadModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2 bg-slate-100 p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setUploadTab('file')}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    uploadTab === 'file' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                  }`}
-                >
-                  Excel / CSV File
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUploadTab('paste')}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    uploadTab === 'paste' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                  }`}
-                >
-                  Paste from Excel
-                </button>
-              </div>
-
-              <div className="flex items-center gap-4 text-xs">
-                <span className="font-bold text-slate-700">Import Mode:</span>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input type="radio" checked={uploadMode === 'replace'} onChange={() => setUploadMode('replace')} />
-                  <span>Replace existing</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input type="radio" checked={uploadMode === 'append'} onChange={() => setUploadMode('append')} />
-                  <span>Append to existing</span>
-                </label>
-              </div>
-
-              {uploadError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{uploadError}</span>
-                </div>
-              )}
-
-              {uploadTab === 'file' ? (
-                <div className="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center space-y-3 bg-slate-50">
-                  <FileSpreadsheet className="w-9 h-9 text-indigo-600 mx-auto" />
-                  <div className="text-xs text-slate-700 font-medium">
-                    Select an <span className="font-bold">.xlsx</span>, <span className="font-bold">.xls</span>, or{' '}
-                    <span className="font-bold">.csv</span> file with the 52 Installation & Warranty columns.
-                  </div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".xlsx,.xls,.csv"
-                    onChange={handleFileUpload}
-                    className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer"
-                  />
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <textarea
-                    rows={7}
-                    value={rawPasteText}
-                    onChange={(e) => setRawPasteText(e.target.value)}
-                    placeholder="Copy rows directly from Excel (all 52 columns) and paste here..."
-                    className="w-full p-3 border border-slate-300 rounded-xl text-xs font-mono focus:outline-hidden focus:border-indigo-500"
-                  />
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={handlePasteImport}
-                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Import Pasted Rows</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Add / Edit 52-Column Row Modal */}
       {isFormOpen && (

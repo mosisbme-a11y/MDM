@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { 
   X, 
   Download, 
-  Upload, 
   FileSpreadsheet, 
   Plus, 
   CheckCircle2, 
@@ -43,7 +42,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  const [activeTab, setActiveTab] = useState<'matrix' | 'upload' | 'paste' | 'metadata'>('matrix');
+  const [activeTab, setActiveTab] = useState<'matrix' | 'paste' | 'metadata'>('matrix');
   const [date, setDate] = useState(initialData?.date || new Date().toISOString().split('T')[0]);
   const [columns, setColumns] = useState<RegionBreakdownColumn[]>(initialData?.columns || DEFAULT_STAGE_3_COLUMNS);
   const [rows, setRows] = useState<RegionBreakdownRow[]>(initialData?.rows || DEFAULT_STAGE_3_ROWS);
@@ -61,9 +60,6 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
   const [pastedText, setPastedText] = useState('');
   const [parseError, setParseError] = useState<string | null>(null);
   const [parseSuccessMsg, setParseSuccessMsg] = useState<string | null>(null);
-
-  // File upload state
-  const [uploadFileName, setUploadFileName] = useState<string | null>(null);
 
   // Update rows & columns from matrix table
   const handleMatrixUpdate = (updated: RegionBreakdownMatrixData) => {
@@ -180,116 +176,6 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
     } catch (err: any) {
       setParseError(`Parse error: ${err.message || 'Unknown parsing failure'}`);
     }
-  };
-
-  // Handle Excel file upload
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setParseError(null);
-    setParseSuccessMsg(null);
-
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const data = new Uint8Array(evt.target?.result as ArrayBuffer);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const sheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[sheetName];
-        const rawJson: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-
-        if (!rawJson || rawJson.length < 2) {
-          setParseError('The uploaded sheet does not contain enough rows.');
-          return;
-        }
-
-        // Detect Date
-        let curDate = date;
-        let startRowIdx = 0;
-        if (rawJson[0]?.[0]?.toString().toLowerCase().includes('date')) {
-          curDate = rawJson[0]?.[1]?.toString() || date;
-          startRowIdx = 1;
-        }
-
-        const headerRow1 = rawJson[startRowIdx] || [];
-        let headerRow2: any[] | null = null;
-
-        // Check if next row has codes
-        if (rawJson.length > startRowIdx + 2 && (!rawJson[startRowIdx + 1]?.[0] || rawJson[startRowIdx + 1]?.[0] === '')) {
-          headerRow2 = rawJson[startRowIdx + 1];
-          startRowIdx = startRowIdx + 2;
-        } else {
-          startRowIdx = startRowIdx + 1;
-        }
-
-        const colStart = 5;
-        const parsedColumns: RegionBreakdownColumn[] = [];
-        for (let c = colStart; c < headerRow1.length; c++) {
-          const colName = headerRow1[c]?.toString().trim();
-          if (colName) {
-            const colCode = (headerRow2 && headerRow2[c]?.toString().trim()) || `40${c}-CODE`;
-            parsedColumns.push({
-              id: `col-up-${c}`,
-              name: colName,
-              code: colCode
-            });
-          }
-        }
-
-        if (parsedColumns.length === 0) {
-          parsedColumns.push(...columns);
-        }
-
-        const parsedRows: RegionBreakdownRow[] = [];
-        for (let r = startRowIdx; r < rawJson.length; r++) {
-          const rowData = rawJson[r];
-          if (!rowData || rowData.length === 0) continue;
-          if (rowData[0]?.toString().toUpperCase() === 'TOTAL') continue;
-
-          const reg = rowData[0]?.toString().trim() || regionName;
-          const zone = rowData[1]?.toString().trim() || '';
-          const woreda = rowData[2]?.toString().trim() || '';
-          const facility = rowData[3]?.toString().trim() || '';
-          const pkg = rowData[4]?.toString().trim() || 'MCH';
-
-          if (!facility && !zone) continue;
-
-          const quantities: Record<string, number> = {};
-          parsedColumns.forEach((col, idx) => {
-            const rawVal = rowData[colStart + idx];
-            quantities[col.id] = rawVal ? Number(rawVal) || 0 : 0;
-          });
-
-          parsedRows.push({
-            id: `row-up-${r}-${Date.now()}`,
-            region: reg,
-            zone,
-            woreda,
-            hub: 'General Regional Hub',
-            healthFacility: facility,
-            packages: pkg,
-            quantities
-          });
-        }
-
-        if (parsedRows.length === 0) {
-          setParseError('No data rows found in the uploaded spreadsheet.');
-          return;
-        }
-
-        setDate(curDate);
-        setColumns(parsedColumns);
-        setRows(parsedRows);
-        if (parsedRows[0]?.region) setRegionName(parsedRows[0].region);
-        setParseSuccessMsg(`✓ Successfully imported ${parsedRows.length} facilities and ${parsedColumns.length} equipment columns from ${file.name}!`);
-        setTimeout(() => setActiveTab('matrix'), 1000);
-      } catch (err: any) {
-        setParseError(`Upload error: ${err.message || 'Failed to read file'}`);
-      }
-    };
-    reader.readAsArrayBuffer(file);
   };
 
   // Submit Dossier
@@ -431,18 +317,6 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
             </button>
 
             <button
-              onClick={() => setActiveTab('upload')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'upload'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-200/70'
-              }`}
-            >
-              <Upload size={14} />
-              <span>2. Upload File</span>
-            </button>
-
-            <button
               onClick={() => setActiveTab('paste')}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'paste'
@@ -451,7 +325,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
               }`}
             >
               <Clipboard size={14} />
-              <span>3. Paste from Sheets</span>
+              <span>2. Paste from Sheets</span>
             </button>
 
             <button
@@ -463,7 +337,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
               }`}
             >
               <FileText size={14} />
-              <span>4. Transmission Metadata</span>
+              <span>3. Transmission Metadata</span>
             </button>
           </div>
 
@@ -495,55 +369,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
             </div>
           )}
 
-          {/* TAB 2: EXCEL / CSV UPLOAD */}
-          {activeTab === 'upload' && (
-            <div className="max-w-xl mx-auto py-6 space-y-4">
-              <div className="bg-white border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-2xl p-8 text-center transition-colors">
-                <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-3 border border-amber-200">
-                  <Upload size={24} />
-                </div>
-                <h4 className="text-sm font-bold text-slate-900">Upload Regional Breakdown Spreadsheet</h4>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                  Upload an Excel (.xlsx, .xls) or CSV file formatted with the two-tier layout (Region, Zone, Woreda, Name of health facility, List of Packeges, Equipment).
-                </p>
-
-                <div className="mt-5">
-                  <label className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md inline-flex items-center gap-2">
-                    <FileSpreadsheet size={16} />
-                    <span>Choose Excel File</span>
-                    <input
-                      type="file"
-                      accept=".xlsx, .xls, .csv"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                {uploadFileName && (
-                  <div className="mt-3 text-xs font-mono text-slate-700">
-                    Selected file: <span className="font-bold">{uploadFileName}</span>
-                  </div>
-                )}
-              </div>
-
-              {parseError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-center gap-2">
-                  <AlertCircle size={16} className="text-rose-600 shrink-0" />
-                  <span>{parseError}</span>
-                </div>
-              )}
-
-              {parseSuccessMsg && (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-                  <span>{parseSuccessMsg}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 3: PASTE TSV TEXT */}
+          {/* TAB 2: PASTE TSV TEXT */}
           {activeTab === 'paste' && (
             <div className="max-w-2xl mx-auto py-4 space-y-4">
               <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs space-y-3">

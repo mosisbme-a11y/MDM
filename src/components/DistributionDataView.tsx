@@ -15,10 +15,8 @@ import {
   Barcode,
   Layers,
   ShieldCheck,
-  Upload,
   X,
   FileText,
-  Sparkles,
   RefreshCw,
   Eye,
   Tag,
@@ -52,7 +50,6 @@ import {
 } from 'recharts';
 import { DistributionDataRecord, ReceivingDataRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
-import { DistributionDataUploadModal } from './DistributionDataUploadModal';
 import {
   DISTRIBUTION_DATA_COLUMNS,
   DEFAULT_DISTRIBUTION_DATA_RECORDS,
@@ -429,7 +426,6 @@ export const DistributionDataView: React.FC<DistributionDataViewProps> = ({
   const [selectedPodStatus, setSelectedPodStatus] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [inspectingRecord, setInspectingRecord] = useState<DistributionDataRecord | null>(null);
 
   // Drill-down filter state for MD Deliver to HF smart bar graph
@@ -866,16 +862,6 @@ interface DeliveryFocusItem {
 
           {/* Quick Header Actions */}
           <div className="flex flex-wrap items-center gap-2">
-            {isAdmin && (
-              <button
-                onClick={() => setIsUploadModalOpen(true)}
-                className="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-900/30 cursor-pointer"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload Distribution</span>
-              </button>
-            )}
-
             <button
               onClick={activeSubTab === 'transfers' ? handleExportTrfCSV : handleExportCSV}
               className="flex items-center space-x-1.5 px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold backdrop-blur-md transition-colors border border-white/10 cursor-pointer"
@@ -3072,16 +3058,6 @@ interface DeliveryFocusItem {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Upload Modal - Admin Only */}
-      {isAdmin && isUploadModalOpen && onUploadDistributionData && (
-        <DistributionDataUploadModal
-          isOpen={isUploadModalOpen}
-          onClose={() => setIsUploadModalOpen(false)}
-          onUploadDistributionData={onUploadDistributionData}
-          initialRecordsCount={activeRecords.length}
-        />
       )}
 
     </div>

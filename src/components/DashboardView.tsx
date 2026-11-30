@@ -19,7 +19,6 @@ import {
   Columns,
   FileCheck,
   ArrowUpRight,
-  Upload,
   BarChart3,
   Sparkles,
   Download,
@@ -557,7 +556,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [toastNotification, setToastNotification] = useState<string | null>(null);
   const [isWarehouseReceivedModalOpen, setIsWarehouseReceivedModalOpen] = useState<boolean>(false);
   const [isSohModalOpen, setIsSohModalOpen] = useState<boolean>(false);
-  const [isMultipleUploadModalOpen, setIsMultipleUploadModalOpen] = useState<boolean>(false);
   const [isInstallationModalOpen, setIsInstallationModalOpen] = useState<boolean>(false);
   const [selectedInstallationStatus, setSelectedInstallationStatus] = useState<string>('all');
   const [warehouseReceivedSearch, setWarehouseReceivedSearch] = useState<string>('');
@@ -581,7 +579,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Non-Moving Items Filter & Analysis State
   const [isNonMovingModalOpen, setIsNonMovingModalOpen] = useState<boolean>(false);
-  const [multiUploadInitialMode, setMultiUploadInitialMode] = useState<'all' | 'nonMoving'>('all');
   const [nonMovingSearch, setNonMovingSearch] = useState<string>('');
   const [nonMovingBranchFilter, setNonMovingBranchFilter] = useState<string>('all');
   const [nonMovingRdfFilter, setNonMovingRdfFilter] = useState<string>('all');
@@ -2466,20 +2463,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {annualDeliveryMetrics.length === 0 ? (
               <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center bg-white/70 rounded-xl border border-dashed border-slate-300">
                 <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600 mb-2 shadow-2xs">
-                  <Upload className="w-6 h-6" />
+                  <BarChart3 className="w-6 h-6" />
                 </div>
                 <p className="text-xs font-black text-slate-800 uppercase tracking-wide">No MD Agreement Data Uploaded Yet</p>
                 <p className="text-[11px] text-slate-500 max-w-md mt-1 font-medium leading-relaxed">
-                  Upload your real <strong>MD Agreement Excel file</strong> or <strong>Program MD 10-column dataset</strong> in MD Agreement Management to automatically visualize total annual delivery values (ETB) and line of items.
+                  Upload your real <strong>MD Agreement Excel file</strong> or <strong>Program MD 10-column dataset</strong> via Settings → Data Upload Center to automatically visualize total annual delivery values (ETB) and line of items.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab('agreements')}
-                  className="mt-3 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5"
-                >
-                  <span>Upload MD Agreement Data</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </button>
               </div>
             ) : (
               <div className="flex-1 w-full min-h-0">
@@ -2860,11 +2849,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         rdfList={sohRdfList}
         progList={sohProgramList}
         stats={sohStats}
-        onOpenMultiUpload={() => {
-          setIsSohModalOpen(false);
-          setMultiUploadInitialMode('all');
-          setIsMultipleUploadModalOpen(true);
-        }}
       />
 
       {/* Non-Moving Item Analysis Modal */}
@@ -2872,11 +2856,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         isOpen={isNonMovingModalOpen}
         onClose={() => setIsNonMovingModalOpen(false)}
         items={items}
-        onOpenMultiUpload={() => {
-          setIsNonMovingModalOpen(false);
-          setMultiUploadInitialMode('nonMoving');
-          setIsMultipleUploadModalOpen(true);
-        }}
       />
 
       {/* Warehouse Received Analysis Modal */}
@@ -2914,27 +2893,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         endDate={warehouseReceivedEndDate}
         onNavigateToReceivingLedger={() => onNavigateTab('receiving-data')}
       />
-
-      {/* Multiple Data Batch Upload Modal - Admin Only */}
-      {isAdmin && onUploadBatches && (
-        <MultipleDataUploadModal
-          isOpen={isMultipleUploadModalOpen}
-          onClose={() => setIsMultipleUploadModalOpen(false)}
-          onUploadBatches={(batches) => {
-            onUploadBatches(batches);
-            setToastNotification(`Successfully imported ${batches.length} data batches for analysis!`);
-            setTimeout(() => setToastNotification(null), 5000);
-          }}
-          onAcceptAndConfirmBatch={(confirmedBatch) => {
-            onUploadBatches([], confirmedBatch);
-            setToastNotification(`✓ Ingestion Confirmed! Successfully accepted and distributed across each navigation bar.`);
-            setTimeout(() => setToastNotification(null), 5000);
-          }}
-          onAddDocument={onAddDocument}
-          existingBatchCount={0}
-          initialMode={multiUploadInitialMode}
-        />
-      )}
 
       {/* Medical Device Installation Task & Audit Modal */}
       <InstallationTaskModal

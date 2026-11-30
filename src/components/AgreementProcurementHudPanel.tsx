@@ -12,7 +12,6 @@ import {
   BarChart3,
   Layers,
   Database,
-  Upload,
   Eye
 } from 'lucide-react';
 import {
@@ -787,18 +786,8 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                 Upload Excel / CSV to populate Annual Procurement Performance
               </p>
               <p className="text-[11px] text-slate-400 max-w-md">
-                Chart automatically calculates Total Contract Value, Total Advanced Payment &amp; Total Line of Facility by Agreement Year.
+                Chart automatically calculates Total Contract Value, Total Advanced Payment &amp; Total Line of Facility by Agreement Year. Upload data via Settings &rarr; Data Upload Center.
               </p>
-              {onOpenFullView && (
-                <button
-                  type="button"
-                  onClick={onOpenFullView}
-                  className="mt-1 px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Agreement Procurement Data</span>
-                </button>
-              )}
             </div>
           ) : (
             <div className="flex-1 w-full min-h-0">

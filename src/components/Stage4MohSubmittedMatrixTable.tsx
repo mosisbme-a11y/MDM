@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Download,
   FileSpreadsheet,
@@ -17,7 +17,6 @@ import {
   Minimize2,
   CheckCircle2,
   FileText,
-  Upload,
   X,
   RefreshCw,
   Printer,
@@ -176,9 +175,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [activeTemplateTab, setActiveTemplateTab] = useState<'item-agg' | 'hf-matrix'>('item-agg');
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
-
-  // File upload input ref
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSelectItemOneByOne = (val: string) => {
     if (!val) return;
@@ -642,130 +638,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
     showToast('✓ Template downloaded successfully!');
   };
 
-  // Upload Excel / CSV file
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const bstr = evt.target?.result;
-        const wb = XLSX.read(bstr, { type: 'binary' });
-        const wsName = wb.SheetNames[0];
-        const ws = wb.Sheets[wsName];
-        const data: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1 });
-
-        if (!data || data.length < 2) {
-          alert('Uploaded sheet does not contain enough header rows.');
-          return;
-        }
-
-        const row1 = (data[0] || []).map(c => String(c || '').trim());
-        const row2 = (data[1] || []).map(c => String(c || '').trim());
-
-        const findHeaderIdx = (patterns: string[]) =>
-          row1.findIndex(h => patterns.some(p => h.toLowerCase().includes(p)));
-
-        const dateIdx = findHeaderIdx(['date']);
-        const regionIdx = findHeaderIdx(['region']);
-        const zoneIdx = findHeaderIdx(['zone']);
-        const woredaIdx = findHeaderIdx(['woreda']);
-        const facIdx = findHeaderIdx(['health facility', 'facility']);
-        const pkgIdx = findHeaderIdx(['packeges', 'packages', 'package']);
-        const hubIdx = findHeaderIdx(['hub', 'delivering plant', 'plant']);
-        const snIdx = row1.findIndex(h => {
-          const l = h.toLowerCase();
-          return l === 's/n' || l === 'sn';
-        });
-        const totalIdx = row1.findIndex(h => h.toLowerCase() === 'total');
-
-        const knownMetaIndices = new Set(
-          [snIdx, dateIdx, regionIdx, zoneIdx, woredaIdx, facIdx, pkgIdx, hubIdx, totalIdx].filter(i => i >= 0)
-        );
-
-        const newCols: Stage4Column[] = [];
-        const colIdxToId = new Map<number, string>();
-
-        if (regionIdx >= 0 || facIdx >= 0) {
-          row1.forEach((name, colIdx) => {
-            if (knownMetaIndices.has(colIdx)) return;
-            const code = row2[colIdx] || `403-MAT-010${colIdx}`;
-            if (name || code) {
-              const id = `col-${colIdx}-${Date.now()}`;
-              newCols.push({ id, name: name || `Equipment ${colIdx}`, code });
-              colIdxToId.set(colIdx, id);
-            }
-          });
-        } else {
-          for (let colIdx = 5; colIdx < row1.length; colIdx++) {
-            const name = row1[colIdx] || '';
-            const code = row2[colIdx] || `403-MAT-010${colIdx}`;
-            if (name || code) {
-              const id = `col-${colIdx}-${Date.now()}`;
-              newCols.push({ id, name: name || `Equipment ${colIdx - 4}`, code });
-              colIdxToId.set(colIdx, id);
-            }
-          }
-        }
-
-        const effectiveCols = newCols.length > 0 ? newCols : columns;
-        const parsedRows: Stage4Row[] = [];
-
-        for (let rowIdx = 2; rowIdx < data.length; rowIdx++) {
-          const row = data[rowIdx];
-          if (!row || row.length === 0) continue;
-
-          const reg = regionIdx >= 0 ? String(row[regionIdx] || '').trim() : String(row[0] || '').trim();
-          const zone = zoneIdx >= 0 ? String(row[zoneIdx] || '').trim() : String(row[1] || '').trim();
-          const woreda = woredaIdx >= 0 ? String(row[woredaIdx] || '').trim() : String(row[2] || '').trim();
-          const facility = facIdx >= 0 ? String(row[facIdx] || '').trim() : String(row[3] || '').trim();
-          const pkg = (pkgIdx >= 0 ? String(row[pkgIdx] || '').trim() : String(row[4] || '').trim()) || 'MCH';
-          const rowDate = dateIdx >= 0 ? String(row[dateIdx] || '').trim() : internalDate;
-
-          if (reg.toLowerCase().includes('total') || facility.toLowerCase().includes('total')) continue;
-          if (!facility && !reg && !zone) continue;
-
-          const quantities: Record<string, number> = {};
-          if (colIdxToId.size > 0) {
-            colIdxToId.forEach((colId, cIdx) => {
-              quantities[colId] = parseInt(row[cIdx], 10) || 0;
-            });
-          } else {
-            effectiveCols.forEach((col, idx) => {
-              quantities[col.id] = parseInt(row[5 + idx], 10) || 0;
-            });
-          }
-
-          parsedRows.push({
-            id: `s4-import-${rowIdx}-${Date.now()}`,
-            date: rowDate || internalDate,
-            region: reg || 'Oromia',
-            zone: zone || 'Addis ketema',
-            woreda: woreda || '01',
-            healthFacility: facility || `Health Center ${rowIdx - 1}`,
-            packages: pkg,
-            quantities
-          });
-        }
-
-        if (parsedRows.length > 0) {
-          setColumns(effectiveCols);
-          setRows(parsedRows);
-          notifyChange(effectiveCols, parsedRows);
-          showToast(`✓ Successfully imported ${parsedRows.length} facilities and ${effectiveCols.length} equipment columns!`);
-        } else {
-          alert('No valid facility rows found in the uploaded file.');
-        }
-      } catch (err) {
-        console.error('Error importing file:', err);
-        alert('Failed to parse uploaded Excel file. Please ensure it follows the two-tier header template.');
-      }
-    };
-    reader.readAsBinaryString(file);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
   return (
     <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-50 bg-slate-50 p-6 overflow-y-auto' : ''}`}>
       {/* Toast Notification */}
@@ -806,16 +678,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
               >
                 <Send size={15} className="text-slate-950" />
                 <span className="uppercase font-black tracking-wider">Send to EPSS</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                title="Import Excel or CSV matching this format"
-              >
-                <Upload size={14} />
-                <span>Upload / Import Matrix</span>
               </button>
             </>
           )}

@@ -1,5 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import * as XLSX from 'xlsx';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -12,12 +11,10 @@ import {
 } from 'recharts';
 import {
   Boxes,
-  Upload,
   FileSpreadsheet,
   Download,
   FileDown,
   Sparkles,
-  ClipboardPaste,
   CheckCircle2,
   AlertCircle,
   Search,
@@ -46,7 +43,6 @@ import {
 } from 'lucide-react';
 import { MultipleStockRecord, PlantSummary } from '../types';
 import { downloadCSV, formatCurrency, formatNumber } from '../utils/formatters';
-import { MultipleStockUploadModal, parseMultipleStockRows, parseMultipleStockWorkbook } from './MultipleStockUploadModal';
 import { DashboardViewMultipleStockAnalytics } from './DashboardViewMultipleStockAnalytics';
 
 interface MultipleStockViewProps {
@@ -63,19 +59,6 @@ interface MultipleStockViewProps {
   isAdmin?: boolean;
 }
 
-interface StagedFileSummary {
-  name: string;
-  count: number;
-  sizeStr?: string;
-}
-
-interface PendingStagedBatch {
-  files: StagedFileSummary[];
-  items: MultipleStockRecord[];
-  totalCount: number;
-  timestamp: number;
-}
-
 export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
   items,
   plants = [],
@@ -86,23 +69,10 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
   onAddMultipleStockItem,
   onUpdateMultipleStockItem,
   onDeleteMultipleStockItem,
-  onOpenMultiUploadModal,
   isAdmin = false
 }) => {
   console.log('MultipleStockView rendering, items count:', items.length);
-  // Mode: Auto-Replace Immediate vs Review & Confirm
   const [multipleStockViewMode, setMultipleStockViewMode] = useState<'combined' | 'table' | 'analytics'>('combined');
-  const [autoReplaceImmediate, setAutoReplaceImmediate] = useState<boolean>(false);
-
-  // Staged Batch State (Review mode)
-  const [pendingBatch, setPendingBatch] = useState<PendingStagedBatch | null>(null);
-  const [isPreviewBatchExpanded, setIsPreviewBatchExpanded] = useState(false);
-  const [isProcessingFiles, setIsProcessingFiles] = useState(false);
-  const [processingStatusText, setProcessingStatusText] = useState('');
-
-  const [isDragging, setIsDragging] = useState(false);
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [isUploadPanelOpen, setIsUploadPanelOpen] = useState(false);
 
   // Toast / Status Notification
   const [uploadToast, setUploadToast] = useState<{
@@ -135,9 +105,6 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
     }
   };
 
-  // Native Browser File Input Ref
-  const directFileInputRef = useRef<HTMLInputElement>(null);
-
   // Add Single Item Modal State
   const [formMaterial, setFormMaterial] = useState('');
   const [formDesc, setFormDesc] = useState('');
@@ -161,202 +128,6 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
       return () => clearTimeout(t);
     }
   }, [uploadToast]);
-
-  const toggleAutoReplace = () => {
-    const next = !autoReplaceImmediate;
-    setAutoReplaceImmediate(next);
-    setUploadToast({
-      type: 'info',
-      message: next
-        ? '✓ Auto-Clear Mode: ON — Uploading files will immediately clear previous data and display new records.'
-        : 'ℹ Review Mode: ON — Uploading files will stage records for confirmation before replacing or appending.'
-    });
-  };
-
-  const formatFileSize = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
-  // Asynchronously read a spreadsheet file (.xlsx, .xls, .csv, .ods)
-  const readFileAsync = (file: File): Promise<MultipleStockRecord[]> => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      const isCsv = file.name.endsWith('.csv') || file.name.endsWith('.tsv') || file.name.endsWith('.txt');
-
-      if (isCsv) {
-        reader.onload = (event) => {
-          try {
-            const text = event.target?.result as string;
-            const wb = XLSX.read(text, { type: 'string' });
-            const parsed = parseMultipleStockWorkbook(wb, file.name);
-            resolve(parsed);
-          } catch (err) {
-            console.error('Failed to parse CSV:', err);
-            resolve([]);
-          }
-        };
-        reader.onerror = () => resolve([]);
-        reader.readAsText(file);
-      } else {
-        reader.onload = (event) => {
-          try {
-            const data = new Uint8Array(event.target?.result as ArrayBuffer);
-            const wb = XLSX.read(data, { type: 'array' });
-            const parsed = parseMultipleStockWorkbook(wb, file.name);
-            resolve(parsed);
-          } catch (err) {
-            console.error('Failed to parse spreadsheet:', err);
-            resolve([]);
-          }
-        };
-        reader.onerror = () => resolve([]);
-        reader.readAsArrayBuffer(file);
-      }
-    });
-  };
-
-  // Directly handle file selection from native browser file picker
-  const handleDirectFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files;
-    if (!fileList || fileList.length === 0) return;
-
-    const files = Array.from(fileList);
-    setIsProcessingFiles(true);
-    setProcessingStatusText(`Reading ${files.length} file(s)... Parsing Multiple Stock records across 14 columns...`);
-
-    const allItems: MultipleStockRecord[] = [];
-    const fileSummaries: StagedFileSummary[] = [];
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      setProcessingStatusText(`Processing ${i + 1} of ${files.length}: ${file.name}...`);
-      const itemsParsed = await readFileAsync(file);
-      if (itemsParsed.length > 0) {
-        allItems.push(...itemsParsed);
-        fileSummaries.push({
-          name: file.name,
-          count: itemsParsed.length,
-          sizeStr: formatFileSize(file.size)
-        });
-      }
-    }
-
-    setIsProcessingFiles(false);
-    setProcessingStatusText('');
-    e.target.value = '';
-
-    if (allItems.length === 0) {
-      setUploadToast({
-        type: 'error',
-        message: '⚠️ No valid Multiple Stock records found in the selected file(s). Please verify column headers match the 14 supported fields.'
-      });
-      return;
-    }
-
-    // Always immediately record and display records in the Recorded Data Table
-    if (onUploadMultipleStockData) {
-      onUploadMultipleStockData(allItems, 'replace');
-    }
-    setUploadToast({
-      type: 'success',
-      message: `✓ Successfully uploaded & recorded ${allItems.length.toLocaleString()} stock records from ${files.length} file(s)! All 14 columns displayed below.`
-    });
-    setPendingBatch(null);
-    setIsUploadPanelOpen(false);
-  };
-
-  // Open native OS file picker reliably and immediately
-  const handleOpenBrowserFilePicker = () => {
-    if (directFileInputRef.current) {
-      directFileInputRef.current.value = '';
-      directFileInputRef.current.click();
-    }
-  };
-
-  // Commit Pending Staged Batch
-  const handleCommitPendingBatch = (mode: 'replace' | 'append') => {
-    if (!pendingBatch) return;
-    if (onUploadMultipleStockData) {
-      onUploadMultipleStockData(pendingBatch.items, mode);
-    }
-    const total = pendingBatch.totalCount;
-    setPendingBatch(null);
-    setIsPreviewBatchExpanded(false);
-    setUploadToast({
-      type: 'success',
-      message: mode === 'replace'
-        ? `✓ Successfully replaced ledger with ${total.toLocaleString()} records! Previous data cleared automatically.`
-        : `✓ Successfully appended ${total.toLocaleString()} records to existing stock ledger.`
-    });
-  };
-
-  // Drag & Drop handlers
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const fileList = e.dataTransfer.files;
-    if (!fileList || fileList.length === 0) return;
-
-    const files = Array.from(fileList);
-    setIsProcessingFiles(true);
-    setProcessingStatusText(`Processing dropped files...`);
-
-    const allItems: MultipleStockRecord[] = [];
-    const fileSummaries: StagedFileSummary[] = [];
-
-    for (const file of files) {
-      const itemsParsed = await readFileAsync(file);
-      if (itemsParsed.length > 0) {
-        allItems.push(...itemsParsed);
-        fileSummaries.push({
-          name: file.name,
-          count: itemsParsed.length,
-          sizeStr: formatFileSize(file.size)
-        });
-      }
-    }
-
-    setIsProcessingFiles(false);
-    setProcessingStatusText('');
-
-    if (allItems.length === 0) {
-      setUploadToast({
-        type: 'error',
-        message: '⚠️ No valid records found in dropped files. Please verify column headers.'
-      });
-      return;
-    }
-
-    if (autoReplaceImmediate) {
-      if (onUploadMultipleStockData) {
-        onUploadMultipleStockData(allItems, 'replace');
-      }
-      setUploadToast({
-        type: 'success',
-        message: `✓ Successfully uploaded ${allItems.length.toLocaleString()} records! Previous data cleared automatically.`
-      });
-      setPendingBatch(null);
-    } else {
-      setPendingBatch({
-        files: fileSummaries,
-        items: allItems,
-        totalCount: allItems.length,
-        timestamp: Date.now()
-      });
-    }
-  };
 
   // Download Sample Template CSV
   const handleDownloadTemplate = () => {
@@ -722,19 +493,6 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-5">
-      {/* Native Browser File Input linked to all upload triggers and labels */}
-      <input
-        id="multiple-stock-browser-file-picker"
-        type="file"
-        ref={directFileInputRef}
-        onChange={handleDirectFileUpload}
-        accept=".xlsx,.xls,.csv,.ods"
-        multiple
-        className="sr-only"
-      />
-
-
-
       {/* Duplicate Records Yellow Alert & Resolution Banner */}
       {duplicateMaterials.size > 0 && (
         <div className="bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-in duration-200">
@@ -778,16 +536,6 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
       {(multipleStockViewMode === 'table' || multipleStockViewMode === 'combined') && (
         <>
           <div className="bg-white border border-slate-300 rounded-none shadow-sm overflow-hidden w-full min-w-0 max-w-full">
-
-
-
-        {/* Real-time processing text */}
-        {isProcessingFiles && (
-          <div className="m-4 p-4 rounded-none bg-indigo-50 border border-indigo-200 flex items-center gap-3 text-indigo-900 text-xs font-bold animate-pulse">
-            <RefreshCw className="w-5 h-5 animate-spin text-indigo-600" />
-            <span>{processingStatusText || 'Reading spreadsheet and parsing stock records...'}</span>
-          </div>
-        )}
 
         {/* Toast Notification */}
         {uploadToast && (
@@ -1161,17 +909,10 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                         </h4>
                         <p className="text-xs text-slate-500 mt-1 text-center">
                           {items.length === 0
-                            ? 'Upload your Multiple Stock spreadsheet using the module above or load demo records to display recorded data.'
+                            ? 'Upload your Multiple Stock spreadsheet via Settings → Data Upload Center to display recorded data.'
                             : 'No records match your active search filter. Reset filters to view all recorded rows.'}
                         </p>
                         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                          <label
-                            htmlFor="multiple-stock-browser-file-picker"
-                            className="px-4 py-2 rounded-none bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-sm inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
-                          >
-                            <Upload className="w-3.5 h-3.5" />
-                            <span>Browse Spreadsheet Now</span>
-                          </label>
 
                           {items.length > 0 && (
                             <button

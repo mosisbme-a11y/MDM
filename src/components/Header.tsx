@@ -8,7 +8,6 @@ import {
   FileSpreadsheet,
   Cloud,
   Download,
-  Upload,
   User,
   LogOut,
   Layers,
@@ -38,7 +37,6 @@ import {
   PackageCheck,
   Package,
   Users,
-  CloudUpload,
   Server
 } from 'lucide-react';
 import DatePicker from 'react-datepicker';
@@ -58,7 +56,6 @@ interface HeaderProps {
   totalDevices: number;
   totalValuationText: string;
   onExportExcel: () => void;
-  onImportExcel: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onOpenAddDevice?: () => void;
   currentUser?: AuthUser | null;
   onLogout?: () => void;
@@ -83,7 +80,6 @@ interface HeaderProps {
   onToggleSystemLayout?: () => void;
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
-  onOpenMohUploadModal?: () => void;
   items?: MedicalDeviceItem[];
   onSelectItem?: (item: MedicalDeviceItem) => void;
   epssSubTab?: EpssSubTab;
@@ -115,7 +111,6 @@ interface HeaderProps {
   receivingAlertCount?: number;
   isAdmin?: boolean;
   fileCount?: number;
-  onOpenUploadAllVisibleSql?: () => void;
   onOpenActiveServerDataModal?: () => void;
 }
 
@@ -125,7 +120,6 @@ export const Header: React.FC<HeaderProps> = ({
   totalDevices,
   totalValuationText,
   onExportExcel,
-  onImportExcel,
   currentUser,
   onLogout,
   isOnline = true,
@@ -149,7 +143,6 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSystemLayout,
   isSidebarCollapsed = false,
   onToggleSidebar,
-  onOpenMohUploadModal,
   items = [],
   onSelectItem,
   epssSubTab = 'master',
@@ -181,10 +174,8 @@ export const Header: React.FC<HeaderProps> = ({
   availablePlants,
   availableGroups,
   receivingAlertCount = 0,
-  onOpenUploadAllVisibleSql,
   onOpenActiveServerDataModal
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [isSheetDropdownOpen, setIsSheetDropdownOpen] = useState(false);
   const [showAllSheets, setShowAllSheets] = useState(false);
@@ -377,18 +368,6 @@ export const Header: React.FC<HeaderProps> = ({
                 {fileCount} Files Stored
               </span>
 
-            {onOpenUploadAllVisibleSql && (
-              <button
-                onClick={onOpenUploadAllVisibleSql}
-                className="text-[11px] text-cyan-200 hover:text-white font-semibold flex items-center gap-1.5 px-2.5 py-1 bg-gradient-to-r from-blue-700/80 to-indigo-700/80 hover:from-blue-600 hover:to-indigo-600 border border-blue-400/40 rounded-lg shadow-sm transition-all cursor-pointer"
-                title="Save all visible tables to cloud or generate Supabase SQL code"
-              >
-                <CloudUpload className="w-3.5 h-3.5 text-cyan-300" />
-                <span className="hidden sm:inline">Upload All Visible (Cloud & SQL)</span>
-                <span className="sm:hidden">Upload All</span>
-              </button>
-            )}
-
             {onOpenActiveServerDataModal && (
               <button
                 onClick={onOpenActiveServerDataModal}
@@ -439,7 +418,7 @@ export const Header: React.FC<HeaderProps> = ({
             {activeTab === 'inventory' && onSelectEpssSubTab && (
               <div className="flex items-center gap-1.5 pl-3 border-l border-slate-700 overflow-x-auto no-scrollbar max-w-full min-w-0 py-1">
                 {[
-                  { id: 'multiple-stock', label: 'Multiple Stock (Upload Data)' },
+                  { id: 'multiple-stock', label: 'Multiple Stock' },
                   { id: 'material-master', label: 'Material Master' },
                   { id: 'hf-list', label: 'HF List' },
                   { id: 'receiving-data', label: 'Receiving Data' },
@@ -469,20 +448,6 @@ export const Header: React.FC<HeaderProps> = ({
                     )}
                   </button>
                 ))}
-
-                {isAdmin && epssSubTab === 'multiple-stock' && (
-                  <button
-                    onClick={() => {
-                      const picker = document.getElementById('multiple-stock-browser-file-picker') as HTMLInputElement;
-                      if (picker) picker.click();
-                    }}
-                    className="px-2.5 py-1 text-[11px] font-bold rounded-md bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 shadow-xs transition cursor-pointer"
-                    title="Upload Multiple Stock spreadsheet directly from browser"
-                  >
-                    <Upload className="w-3 h-3" />
-                    <span>Upload Data</span>
-                  </button>
-                )}
               </div>
             )}
 

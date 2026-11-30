@@ -60,9 +60,7 @@ import {
   Trash2,
   Zap
 } from 'lucide-react';
-import { AuthUser, MedicalDeviceItem, ConfirmedUploadBatch, HeaderNavThemeId, EpssSubTab, MultipleStockRecord } from '../types';
-import * as XLSX from 'xlsx';
-import { parseMultipleStockRows, parseMultipleStockWorkbook } from './MultipleStockUploadModal';
+import { AuthUser, MedicalDeviceItem, ConfirmedUploadBatch, HeaderNavThemeId, EpssSubTab } from '../types';
 import { Logo } from './Logo';
 import { Language, translations } from '../utils/localization';
 import { ThemeSelector } from './ThemeSelector';
@@ -77,7 +75,6 @@ export interface SidebarProps {
   totalValuationText: string;
   onExportExcel: () => void;
   onExportCSV?: () => void;
-  onImportExcel: (e: React.ChangeEvent<HTMLInputElement>) => void;
   currentUser?: AuthUser | null;
   onLogout?: () => void;
   isOnline?: boolean;
@@ -110,7 +107,6 @@ export interface SidebarProps {
   confirmedBatches?: ConfirmedUploadBatch[];
   headerNavThemeId: HeaderNavThemeId;
   onHeaderNavThemeChange: (themeId: HeaderNavThemeId) => void;
-  onUploadMultipleStockData?: (records: MultipleStockRecord[], mode?: 'append' | 'replace') => void;
   onClearAllData?: () => void;
   onClearProgramMdData?: () => void;
   receivingAlertCount?: number;
@@ -126,7 +122,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isAdmin = false,
   onExportExcel,
   onExportCSV,
-  onImportExcel,
   currentUser,
   onLogout,
   isOnline = true,
@@ -159,12 +154,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   confirmedBatches = [],
   headerNavThemeId,
   onHeaderNavThemeChange,
-  onUploadMultipleStockData,
   onClearAllData,
   onClearProgramMdData
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const sidebarMultipleStockFileInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [isOutboundOpen, setIsOutboundOpen] = useState(true);
   const [isInboundOpen, setIsInboundOpen] = useState(false);
@@ -307,39 +299,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onSearchChange]);
-
-  const handleSidebarMultipleStockFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    try {
-      const allParsed: MultipleStockRecord[] = [];
-      for (const file of Array.from(files)) {
-        let wb: XLSX.WorkBook;
-        if (file.name.endsWith('.csv') || file.name.endsWith('.tsv') || file.name.endsWith('.txt')) {
-          const text = await file.text();
-          wb = XLSX.read(text, { type: 'string' });
-        } else {
-          const buffer = await file.arrayBuffer();
-          wb = XLSX.read(new Uint8Array(buffer), { type: 'array' });
-        }
-        const parsed = parseMultipleStockWorkbook(wb, file.name);
-        if (parsed && parsed.length > 0) {
-          allParsed.push(...parsed);
-        }
-      }
-
-      if (allParsed.length > 0 && onUploadMultipleStockData) {
-        onUploadMultipleStockData(allParsed, 'replace');
-      }
-      setActiveTab('inventory');
-      setIsInventoryMgmtOpen(true);
-      onSelectEpssSubTab?.('multiple-stock');
-    } catch (err) {
-      console.error('Failed to parse multiple stock file from sidebar', err);
-    }
-    e.target.value = '';
-  };
 
   const navItems = [
     {
@@ -1418,6 +1377,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <Activity className="w-3.5 h-3.5 shrink-0 text-rose-500" />
                       <span className="truncate">{language === 'am' ? 'የስርዓት ምርመራ' : 'System Diagnostics'}</span>
                     </button>
+
+                    <button
+                      onClick={() => {
+                        setActiveTab('defective');
+                        setTimeout(() => {
+                          window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: 'upload-center' }));
+                        }, 40);
+                      }}
+                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-cyan-600 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-cyan-800 hover:bg-cyan-100' : `text-cyan-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <Upload className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+                      <span className="truncate">{language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center'}</span>
+                    </button>
                   </div>
                 )}
               </div>
@@ -1469,37 +1445,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </button>
             )}
 
-            <input
-              id="sidebar-browser-multiple-stock-picker"
-              type="file"
-              ref={sidebarMultipleStockFileInputRef}
-              onChange={handleSidebarMultipleStockFileChange}
-              accept=".xlsx,.xls,.csv,.ods"
-              multiple
-              className="sr-only"
-            />
-
-            {/* Import & Update Master Inventory */}
+            {/* Clear Master Inventory */}
             {isAdmin && (
               <>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={onImportExcel}
-                  accept=".xlsx,.xls,.csv,.ods"
-                  className="hidden"
-                />
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl border transition cursor-pointer ${
-                    navTheme.category === 'light'
-                      ? 'text-indigo-800 hover:text-indigo-950 bg-indigo-50 hover:bg-indigo-100 border-indigo-200 shadow-2xs'
-                      : 'text-indigo-300 hover:text-white bg-indigo-950/40 hover:bg-indigo-900/60 rounded-xl border-indigo-800/50'
-                  }`}
-                >
-                  <Upload className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Import Master Update</span>
-                </button>
 
                 {/* Clear Master Inventory */}
                 {onClearAllData && (

@@ -38,7 +38,6 @@ import {
   Package,
   Warehouse,
   Trash2,
-  Upload,
   Filter
 } from 'lucide-react';
 
@@ -79,7 +78,6 @@ import { MedicalDeviceItem, PlantSummary } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 import { DeviceExpandedDetails } from './DeviceExpandedDetails';
-import { HFMasterDataRegionalUploadModal } from './HFMasterDataRegionalUploadModal';
 import {
   WarehouseStatusFilterModal,
   checkItemMatchesFilters,
@@ -130,8 +128,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   documents,
   onAddDocument,
   onBulkUploadBreakdowns,
-  onClearAllData,
-  onImportExcel
+  onClearAllData
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -162,7 +159,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [selectedRdfFilter, setSelectedRdfFilter] = useState<string>('all');
   const [selectedProgramFilter, setSelectedProgramFilter] = useState<string>('all');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [isRegionalUploadOpen, setIsRegionalUploadOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLegendOpen, setIsLegendOpen] = useState(false);
   const itemsPerPage = 30;
@@ -1210,17 +1206,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </button>
             )}
 
-            {isAdmin && onBulkUpdateRegions && (
-              <button
-                onClick={() => setIsRegionalUploadOpen(true)}
-                title="HF MASTER DATA: Bulk regional mapping tool to upload multiple region names in one transaction"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-gradient-to-r from-cyan-700 to-indigo-700 hover:from-cyan-600 hover:to-indigo-600 rounded-lg transition cursor-pointer shadow-sm hover:shadow"
-              >
-                <Layers className="w-3.5 h-3.5 text-cyan-100" />
-                <span>HF MASTER DATA: Bulk Regions</span>
-              </button>
-            )}
-
             <button
               onClick={() => setIsScannerOpen(true)}
               title="Lookup Medical Device Barcode, QR Code, Tag Image or Material ID"
@@ -1239,22 +1224,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 <RefreshCw className="w-3.5 h-3.5 text-cyan-600" />
                 <span>Refresh Data</span>
               </button>
-            )}
-
-            {onImportExcel && (
-              <label
-                title="Import & Update EPSS Master Medical Device Inventory from Excel or CSV"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition cursor-pointer shadow-2xs"
-              >
-                <Upload className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Import Update (Excel/CSV)</span>
-                <input
-                  type="file"
-                  onChange={onImportExcel}
-                  accept=".xlsx,.xls,.csv,.ods"
-                  className="sr-only"
-                />
-              </label>
             )}
 
             {onClearAllData && (
@@ -2024,7 +1993,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <td colSpan={17} className="py-14 text-center">
                     <div className="flex flex-col items-center justify-center gap-2.5 max-w-md mx-auto text-center px-4">
                       <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shadow-2xs">
-                        <Upload className="w-6 h-6" />
+                        <Package className="w-6 h-6" />
                       </div>
                       <span className="font-bold text-slate-800 text-sm">
                         {items.length === 0
@@ -2033,7 +2002,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       </span>
                       <span className="text-xs text-slate-500 leading-relaxed">
                         {items.length === 0
-                          ? 'The system is ready for your update. Import your updated Excel or CSV spreadsheet to populate the master inventory and Multiple Stock ledger.'
+                          ? 'The system is ready for your update. Upload your updated Excel or CSV spreadsheet via Settings → Data Upload Center to populate the master inventory and Multiple Stock ledger.'
                           : 'Try resetting your targeted column filters, search scope, or adjusting plant/status criteria.'}
                       </span>
                       {isAnyColumnFilterActive && (
@@ -2045,18 +2014,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           <X className="w-3.5 h-3.5" />
                           <span>Reset Targeted Column Filters ({activeColumnFiltersCount})</span>
                         </button>
-                      )}
-                      {onImportExcel && (
-                        <label className="mt-2 inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl cursor-pointer transition shadow-xs">
-                          <Upload className="w-4 h-4" />
-                          <span>Import Update (Excel / CSV)</span>
-                          <input
-                            type="file"
-                            onChange={onImportExcel}
-                            accept=".xlsx,.xls,.csv,.ods"
-                            className="sr-only"
-                          />
-                        </label>
                       )}
                     </div>
                   </td>
@@ -2363,19 +2320,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           setCurrentPage(1);
         }}
       />
-
-      {/* HF Master Data Bulk Region Upload Modal */}
-      {onBulkUpdateRegions && (
-        <HFMasterDataRegionalUploadModal
-          isOpen={isRegionalUploadOpen}
-          onClose={() => setIsRegionalUploadOpen(false)}
-          items={items}
-          onApplyMappings={onBulkUpdateRegions}
-          documents={documents}
-          onAddDocument={onAddDocument}
-          onBulkUploadBreakdowns={onBulkUploadBreakdowns}
-        />
-      )}
 
       {/* Multi-Select Warehouse & Operational Status Filter Modal */}
       <WarehouseStatusFilterModal

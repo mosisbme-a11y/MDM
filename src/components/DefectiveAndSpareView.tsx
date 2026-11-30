@@ -11,7 +11,6 @@ import {
   FileDown,
   Printer,
   RefreshCw,
-  Upload,
   Filter,
   ShieldAlert,
   ArrowUpRight,
@@ -50,7 +49,6 @@ export const DefectiveAndSpareView: React.FC<DefectiveAndSpareViewProps> = ({
   isSyncing = false,
   onRefresh,
   onPrintReport,
-  onOpenUploadModal,
   onFilterStatus,
   onNavigateTab
 }) => {
@@ -163,20 +161,6 @@ export const DefectiveAndSpareView: React.FC<DefectiveAndSpareViewProps> = ({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {onOpenUploadModal && (
-            <button
-              type="button"
-              onClick={onOpenUploadModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition border border-emerald-700 bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer group shadow-xs"
-              title="MOH Portal: Upload dataset sheets & official authorization letters interlocked"
-            >
-              <Upload className="w-3.5 h-3.5 text-emerald-100 group-hover:scale-115 transition" />
-              <span>Ingest Spreadsheet Datasets</span>
-              <span className="px-1.5 py-0.2 rounded text-[9px] bg-emerald-900 text-emerald-100 font-mono">
-                Data + Letter
-              </span>
-            </button>
-          )}
           <button
             onClick={handleExportPDF}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition border shadow-xs text-teal-700 bg-teal-50 hover:bg-teal-100 border-teal-200 cursor-pointer"

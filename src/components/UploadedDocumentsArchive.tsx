@@ -7,7 +7,6 @@ import {
   ExternalLink,
   Eye,
   Plus,
-  UploadCloud,
   CheckCircle2,
   AlertTriangle,
   Clock,
@@ -26,20 +25,18 @@ import {
   ArrowUpDown
 } from 'lucide-react';
 import { DeviceDocument } from '../types';
-import { uploadAndRecordFile, fetchUploadedFilesFromDisk, UploadedFileRecord } from '../utils/fileUploadService';
+import { fetchUploadedFilesFromDisk, UploadedFileRecord } from '../utils/fileUploadService';
 import { supabase } from '../lib/supabase';
 
 
 interface UploadedDocumentsArchiveProps {
   documents: DeviceDocument[];
-  onAddDocument: (doc: DeviceDocument) => void;
+  onAddDocument?: (doc: DeviceDocument) => void;
   onOpenUploadLetterModal?: () => void;
 }
 
 export const UploadedDocumentsArchive: React.FC<UploadedDocumentsArchiveProps> = ({
-  documents,
-  onAddDocument,
-  onOpenUploadLetterModal
+  documents
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'Official MoH Letters' | 'Breakdown Reports' | 'Technical Documentation'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -92,17 +89,6 @@ export const UploadedDocumentsArchive: React.FC<UploadedDocumentsArchiveProps> =
     const uniqueDiskDocs = convertedFromDisk.filter(d => !existingIds.has(d.id));
     return [...uniqueDiskDocs, ...documents];
   }, [documents, diskFiles]);
-
-  // Quick Upload Form Modal State
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [uploadCategory, setUploadCategory] = useState<'Official MoH Letters' | 'Breakdown Reports' | 'Technical Documentation'>('Official MoH Letters');
-  const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadRefNumber, setUploadRefNumber] = useState('');
-  const [uploadDeviceModel, setUploadDeviceModel] = useState('');
-  const [uploadSender, setUploadSender] = useState('Ministry of Health - Medical Device Division');
-  const [uploadRecipient, setUploadRecipient] = useState('EPSS Central Operations Hub');
-  const [uploadNotes, setUploadNotes] = useState('');
-  const [uploadFileObj, setUploadFileObj] = useState<File | null>(null);
 
   // Filtered Documents
   const filteredDocuments = useMemo(() => {
@@ -178,66 +164,6 @@ export const UploadedDocumentsArchive: React.FC<UploadedDocumentsArchiveProps> =
     window.print();
   };
 
-  const handleUploadSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!uploadTitle.trim()) return;
-
-    let fileUrl: string | undefined;
-    if (uploadFileObj) {
-      const diskRec = await uploadAndRecordFile(uploadFileObj, uploadCategory);
-      if (diskRec) {
-        fileUrl = diskRec.downloadUrl;
-      }
-    }
-
-    const generatedRef = uploadRefNumber.trim() || (
-      uploadCategory === 'Official MoH Letters'
-        ? `MoH/EPSS/2026/${Math.floor(100 + Math.random() * 900)}`
-        : `BKD-2026-${Math.floor(100 + Math.random() * 900)}`
-    );
-
-    const newDoc: DeviceDocument = {
-      id: `DOC-${Date.now().toString().slice(-5)}`,
-      referenceNumber: generatedRef,
-      title: uploadTitle.trim(),
-      deviceModel: uploadDeviceModel.trim() || 'Medical Equipment Fleet',
-      type: uploadCategory === 'Official MoH Letters' ? 'Official MoH Allocation Letter' : 'Regional Breakdown Report',
-      category: uploadCategory,
-      fileSize: uploadFileObj ? `${(uploadFileObj.size / (1024 * 1024)).toFixed(1)} MB` : '1.8 MB',
-      fileType: uploadFileObj?.name.endsWith('.xlsx') ? 'XLSX' : uploadFileObj?.name.endsWith('.docx') ? 'DOCX' : 'PDF',
-      lastUpdated: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      issuedDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-      driveLink: 'https://drive.google.com',
-      manufacturer: uploadSender.trim(),
-      senderFacility: uploadSender.trim(),
-      recipientFacility: uploadRecipient.trim(),
-      status: uploadCategory === 'Official MoH Letters' ? 'Approved' : 'Action Required',
-      officialSeal: true,
-      notes: uploadNotes.trim() || undefined,
-      contentPreview: `${uploadCategory.toUpperCase()} SUMMARY
-Reference: ${generatedRef}
-Date: ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-Issuer: ${uploadSender}
-Recipient: ${uploadRecipient}
-Target: ${uploadDeviceModel || 'Medical Equipment'}
-
-SUBJECT: ${uploadTitle.toUpperCase()}
-
-${uploadNotes || 'Official archived documentation verified and synchronized into EPSS centralized repository.'}`,
-      fileUrl: fileUrl
-    };
-
-    onAddDocument(newDoc);
-    setIsUploadModalOpen(false);
-    // Reset form
-    setUploadTitle('');
-    setUploadRefNumber('');
-    setUploadDeviceModel('');
-    setUploadNotes('');
-    setUploadFileObj(null);
-    setSelectedDocumentForView(newDoc);
-  };
-
   return (
     <div className="space-y-6">
       {/* Archive Header Banner */}
@@ -256,35 +182,8 @@ ${uploadNotes || 'Official archived documentation verified and synchronized into
               </span>
             </div>
             <p className="text-xs text-indigo-200/80 max-w-2xl leading-relaxed">
-              Centralized repository for official Ministry of Health directives, ministerial allocation letters, and regional hospital equipment breakdown reports.
+              Centralized repository for official Ministry of Health directives, ministerial allocation letters, and regional hospital equipment breakdown reports. Upload new documents in Settings → Data Upload Center.
             </p>
-          </div>
-
-          {/* Quick Actions */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => {
-                setUploadCategory('Official MoH Letters');
-                setUploadSender('Ministry of Health - Medical Device Allocation Directorate');
-                setIsUploadModalOpen(true);
-              }}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl shadow-sm transition cursor-pointer"
-            >
-              <UploadCloud className="w-4 h-4" />
-              <span>Upload MoH Letter</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setUploadCategory('Breakdown Reports');
-                setUploadSender('Regional Referral Hospital - Clinical Engineering');
-                setIsUploadModalOpen(true);
-              }}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl shadow-sm transition cursor-pointer"
-            >
-              <Wrench className="w-4 h-4 text-amber-400" />
-              <span>Upload Breakdown Report</span>
-            </button>
           </div>
         </div>
 
@@ -835,185 +734,6 @@ Verified and authorized for national distribution and clinical operations.`}
         </div>
       )}
 
-      {/* MODAL: UPLOAD NEW DOCUMENT */}
-      {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className={`p-2 rounded-xl ${uploadCategory === 'Official MoH Letters' ? 'bg-indigo-50 text-indigo-600' : 'bg-amber-50 text-amber-600'}`}>
-                  {uploadCategory === 'Official MoH Letters' ? <Building2 className="w-5 h-5" /> : <Wrench className="w-5 h-5" />}
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-slate-900">
-                    Upload {uploadCategory === 'Official MoH Letters' ? 'Official MoH Letter' : 'Breakdown Report'}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">Add to centralized EPSS Google Workspace archive</p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setIsUploadModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleUploadSubmit} className="space-y-3.5">
-              {/* Category Selector */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Archive Classification</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUploadCategory('Official MoH Letters');
-                      setUploadSender('Ministry of Health - Medical Device Allocation Directorate');
-                    }}
-                    className={`py-2 px-3 text-xs font-bold rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer ${
-                      uploadCategory === 'Official MoH Letters'
-                        ? 'bg-indigo-50 border-indigo-300 text-indigo-700 ring-2 ring-indigo-500/20'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Building2 className="w-3.5 h-3.5" />
-                    <span>Official MoH Letters</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUploadCategory('Breakdown Reports');
-                      setUploadSender('Jimma Specialized Hospital - Biomedical Dept');
-                    }}
-                    className={`py-2 px-3 text-xs font-bold rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer ${
-                      uploadCategory === 'Breakdown Reports'
-                        ? 'bg-amber-50 border-amber-300 text-amber-700 ring-2 ring-amber-500/20'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Wrench className="w-3.5 h-3.5" />
-                    <span>Breakdown Reports</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Title */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Document Title / Subject *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder={
-                    uploadCategory === 'Official MoH Letters'
-                      ? 'e.g. MoH Allocation & Delivery Clearance for 20 Hemodialysis Consoles'
-                      : 'e.g. Regional Breakdown Report: Anesthesia Workstation O2 Sensor Failure'
-                  }
-                  value={uploadTitle}
-                  onChange={(e) => setUploadTitle(e.target.value)}
-                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Official Reference #</label>
-                  <input
-                    type="text"
-                    placeholder={uploadCategory === 'Official MoH Letters' ? 'MoH/EPSS/2026/...' : 'BKD-2026-...'}
-                    value={uploadRefNumber}
-                    onChange={(e) => setUploadRefNumber(e.target.value)}
-                    className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5 font-mono focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Target Device / Model</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Hamilton C6 / Dräger Fabius"
-                    value={uploadDeviceModel}
-                    onChange={(e) => setUploadDeviceModel(e.target.value)}
-                    className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5 focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Issuing Body / Sender</label>
-                  <input
-                    type="text"
-                    required
-                    value={uploadSender}
-                    onChange={(e) => setUploadSender(e.target.value)}
-                    className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5 focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Recipient Facility</label>
-                  <input
-                    type="text"
-                    required
-                    value={uploadRecipient}
-                    onChange={(e) => setUploadRecipient(e.target.value)}
-                    className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5 focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* File Attachment */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Attach Scanned File (PDF, DOCX, XLSX)</label>
-                <input
-                  type="file"
-                  accept=".pdf,.doc,.docx,.xlsx,.png,.jpg"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      setUploadFileObj(e.target.files[0]);
-                    }
-                  }}
-                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2 file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
-                />
-                {uploadFileObj && (
-                  <p className="text-[11px] text-emerald-700 mt-1 font-medium">Selected: {uploadFileObj.name} ({(uploadFileObj.size / (1024 * 1024)).toFixed(1)} MB)</p>
-                )}
-              </div>
-
-              {/* Remarks */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Executive Summary / Breakdown Findings</label>
-                <textarea
-                  rows={3}
-                  placeholder="Summarize key decision points, failure symptoms, or required spare parts..."
-                  value={uploadNotes}
-                  onChange={(e) => setUploadNotes(e.target.value)}
-                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5 focus:bg-white"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsUploadModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow cursor-pointer"
-                >
-                  <UploadCloud className="w-3.5 h-3.5" />
-                  <span>Archive Document</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

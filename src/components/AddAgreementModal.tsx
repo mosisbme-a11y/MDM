@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { X, Plus, FileText, Building2, Package, Calendar, CircleDollarSign, ShieldCheck, Check, Trash2, Upload, FileSpreadsheet } from 'lucide-react';
+import { X, Plus, FileText, Building2, Package, Calendar, CircleDollarSign, ShieldCheck, Check, Trash2 } from 'lucide-react';
 import { MedicalDeviceAgreement, AgreementStatus } from '../types';
-import * as XLSX from 'xlsx';
 
 interface AddAgreementModalProps {
   isOpen: boolean;
@@ -41,7 +40,7 @@ export const AddAgreementModal: React.FC<AddAgreementModalProps> = ({
   onClose,
   onSave
 }) => {
-  const [entryMode, setEntryMode] = useState<'single' | 'batch' | 'upload'>('single');
+  const [entryMode, setEntryMode] = useState<'single' | 'batch'>('single');
 
   // Single Entry State
   const [agreementNumber, setAgreementNumber] = useState('');
@@ -69,10 +68,6 @@ export const AddAgreementModal: React.FC<AddAgreementModalProps> = ({
     { id: '2', agreementNumber: 'AGR-2026-02', title: 'ICU Ventilators & Monitors', supplier: 'GE Healthcare', units: 80, value: 32000000 }
   ]);
 
-  // Upload Dataset State
-  const [uploadedFileName, setUploadedFileName] = useState<string>('');
-  const [uploadedFileRecords, setUploadedFileRecords] = useState<any[]>([]);
-
   const [isConfirmingSubmit, setIsConfirmingSubmit] = useState(false);
 
   if (!isOpen) return null;
@@ -96,62 +91,8 @@ export const AddAgreementModal: React.FC<AddAgreementModalProps> = ({
     setBatchRows(prev => prev.filter(r => r.id !== id));
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadedFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const data = new Uint8Array(evt.target?.result as ArrayBuffer);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const json = XLSX.utils.sheet_to_json(worksheet);
-        setUploadedFileRecords(json);
-      } catch (err) {
-        alert('Failed to parse uploaded spreadsheet. Please check format.');
-      }
-    };
-    reader.readAsArrayBuffer(file);
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (entryMode === 'upload' && uploadedFileRecords.length > 0) {
-      uploadedFileRecords.forEach((rec: any, idx: number) => {
-        const newAgreement: MedicalDeviceAgreement = {
-          id: `agr-upload-${Date.now()}-${idx}`,
-          agreementNumber: String(rec['Agreement Number'] || rec['SAP PO'] || rec['Contract Number'] || `AGR-EPSS-${Math.floor(1000 + Math.random() * 9000)}`),
-          title: String(rec['Title'] || rec['Item Description'] || rec['Scope'] || 'Uploaded Requisition Agreement'),
-          supplier: String(rec['Supplier'] || rec['Vendor'] || 'EPSS Certified Supplier'),
-          supplierCountry: 'Ethiopia / International',
-          procurementPackage,
-          fundingSource,
-          contractSignDate,
-          committedDeliveryDate,
-          totalAgreedUnits: Number(rec['Units'] || rec['Quantity'] || 100),
-          deliveredUnits: 0,
-          inTransitUnits: 0,
-          customsUnits: 0,
-          pendingUnits: Number(rec['Units'] || rec['Quantity'] || 100),
-          totalContractValueETB: Number(rec['Value'] || rec['Delivery Amount in ETB'] || 10000000),
-          deliveredValueETB: 0,
-          status: 'On Track',
-          slaComplianceScore: 92,
-          warrantyYears: 2,
-          maintenanceTerms: 'Standard 24-month comprehensive warranty',
-          penaltyRatePerDay: 0.1,
-          assignedPlants: ['Addis Ababa Central', 'Regional Hubs'],
-          linkedKeywords: [rec['Title'], rec['Supplier']].filter(Boolean),
-          isCustom: true
-        };
-        onSave(newAgreement);
-      });
-      onClose();
-      return;
-    }
 
     if (entryMode === 'batch') {
       batchRows.forEach((row, idx) => {
@@ -287,87 +228,11 @@ export const AddAgreementModal: React.FC<AddAgreementModalProps> = ({
               <Plus className="w-3.5 h-3.5" />
               <span>⚡ Multi-Agreement Batch ({batchRows.length})</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setEntryMode('upload')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 ${
-                entryMode === 'upload' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>📁 Upload Dataset (.xlsx/.csv)</span>
-            </button>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-xs text-slate-700 flex-1">
-          {entryMode === 'upload' ? (
-            <div className="space-y-4">
-              <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-5 text-center space-y-3">
-                <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
-                  <FileSpreadsheet className="w-6 h-6" />
-                </div>
-                <div>
-                  <h4 className="font-black text-slate-900 text-sm">Upload Agreement Dataset (Excel / CSV)</h4>
-                  <p className="text-slate-500 text-xs mt-0.5">Upload a spreadsheet containing columns like SAP PO, Item Description, Quantity, Delivery Amount, and Supplier.</p>
-                </div>
-
-                <div className="flex justify-center pt-2">
-                  <input
-                    type="file"
-                    id="agreement-dataset-upload"
-                    className="hidden"
-                    accept=".xlsx, .xls, .csv"
-                    onChange={handleFileUpload}
-                  />
-                  <label
-                    htmlFor="agreement-dataset-upload"
-                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs cursor-pointer shadow-sm transition-all flex items-center gap-2"
-                  >
-                    <Upload className="w-4 h-4" />
-                    <span>Choose Excel / CSV File</span>
-                  </label>
-                </div>
-
-                {uploadedFileName && (
-                  <div className="text-xs font-mono font-bold text-emerald-800 bg-white py-2 px-3 rounded-xl border border-emerald-200 inline-block shadow-2xs">
-                    ✓ Uploaded: {uploadedFileName} ({uploadedFileRecords.length} Records Found)
-                  </div>
-                )}
-              </div>
-
-              {uploadedFileRecords.length > 0 && (
-                <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
-                  <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 font-bold text-slate-700 flex items-center justify-between">
-                    <span>Parsed Dataset Preview ({uploadedFileRecords.length} rows)</span>
-                    <span className="text-[10px] font-mono text-emerald-700 font-bold">Ready to Import</span>
-                  </div>
-                  <div className="max-h-60 overflow-y-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                          <th className="p-2 border-r border-slate-200 w-10 text-center">#</th>
-                          {Object.keys(uploadedFileRecords[0] || {}).slice(0, 5).map(col => (
-                            <th key={col} className="p-2 border-r border-slate-200">{col}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {uploadedFileRecords.slice(0, 20).map((row, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50">
-                            <td className="p-2 border-r border-slate-200 text-center font-mono text-slate-400">{idx + 1}</td>
-                            {Object.values(row).slice(0, 5).map((val: any, i) => (
-                              <td key={i} className="p-2 border-r border-slate-200 text-slate-800 truncate max-w-[150px]">{String(val)}</td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : entryMode === 'batch' ? (
+          {entryMode === 'batch' ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -713,9 +578,7 @@ export const AddAgreementModal: React.FC<AddAgreementModalProps> = ({
               >
                 <Plus className="w-4 h-4" />
                 <span>
-                  {entryMode === 'upload'
-                    ? `Import ${uploadedFileRecords.length} Records`
-                    : entryMode === 'batch'
+                  {entryMode === 'batch'
                     ? `Save ${batchRows.length} Agreements`
                     : 'Save Delivery Agreement'}
                 </span>

@@ -1,5 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import * as XLSX from 'xlsx';
+import React, { useState, useMemo } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -27,25 +26,19 @@ import {
   Eye,
   CheckCircle2,
   Trash2,
-  Upload,
   Globe,
   ShieldCheck,
   X,
   Plus,
   RefreshCw,
-  Zap,
   Check,
   AlertTriangle,
-  Loader2,
-  FileCheck,
   BarChart3,
   PieChart
 } from 'lucide-react';
 import { HealthFacilityRecord, PlantSummary } from '../types';
 import { downloadCSV } from '../utils/formatters';
-import { HFListUploadModal, parseHealthFacilityRows, parseHealthFacilityWorkbook } from './HFListUploadModal';
 import { ALL_ETHIOPIAN_REGIONS } from './RegionBreakdownMatrixTable';
-import { uploadAndRecordFile } from '../utils/fileUploadService';
 import { ETHIOPIAN_HEALTH_FACILITIES_7500 } from '../data/ethiopianHealthFacilities7500';
 
 const REGION_BAR_COLORS = [
@@ -90,29 +83,9 @@ export const HFListView: React.FC<HFListViewProps> = ({
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
   const [selectedPlant, setSelectedPlant] = useState<string>('all');
   const [selectedOwnership, setSelectedOwnership] = useState<string>('all');
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [activeFacilityModal, setActiveFacilityModal] = useState<HealthFacilityRecord | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-
-  // Direct file browser picker refs and state
-  const directFileInputRef = useRef<HTMLInputElement>(null);
-  const [stagedParsedItems, setStagedParsedItems] = useState<HealthFacilityRecord[]>([]);
-  const [stagedFileName, setStagedFileName] = useState<string | null>(null);
-  const [isProcessingFiles, setIsProcessingFiles] = useState(false);
-  const [processingStatusText, setProcessingStatusText] = useState('');
-
-  const [autoRecordImmediate, setAutoRecordImmediate] = useState<boolean>(true);
-
-  // Pending multiple upload batch confirmation state (for review before save)
-  const [pendingBatch, setPendingBatch] = useState<{
-    files: { name: string; count: number; sizeStr?: string }[];
-    items: HealthFacilityRecord[];
-    totalCount: number;
-    timestamp: number;
-  } | null>(null);
-
-  const [isPreviewBatchExpanded, setIsPreviewBatchExpanded] = useState(false);
 
   // Regional bar graph display options
   const [isChartVisible, setIsChartVisible] = useState(true);
@@ -122,156 +95,6 @@ export const HFListView: React.FC<HFListViewProps> = ({
   // Region Drilldown Expansion State
   const [expandedRegions, setExpandedRegions] = useState<Record<string, boolean>>({});
   const [regionDrilldownSearch, setRegionDrilldownSearch] = useState<Record<string, string>>({});
-
-  // Success / notification alert toast
-  const [uploadToast, setUploadToast] = useState<{
-    type: 'success' | 'info' | 'error';
-    message: string;
-  } | null>(null);
-
-  useEffect(() => {
-    if (uploadToast) {
-      const t = setTimeout(() => setUploadToast(null), 6000);
-      return () => clearTimeout(t);
-    }
-  }, [uploadToast]);
-
-  // Read a single file asynchronously
-  const readFileAsync = (file: File): Promise<HealthFacilityRecord[]> => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-
-      if (file.name.endsWith('.json')) {
-        reader.onload = (event) => {
-          try {
-            const text = event.target?.result as string;
-            const parsed = JSON.parse(text);
-            const rawRows = Array.isArray(parsed) ? parsed : parsed.items || parsed.facilities || [];
-            const items = parseHealthFacilityRows(rawRows, file.name);
-            resolve(items);
-          } catch (err) {
-            console.error('Failed to parse JSON file:', err);
-            resolve([]);
-          }
-        };
-        reader.onerror = () => resolve([]);
-        reader.readAsText(file);
-      } else {
-        // Excel (.xlsx, .xls) or CSV (.csv)
-        reader.onload = (event) => {
-          try {
-            const data = new Uint8Array(event.target?.result as ArrayBuffer);
-            const wb = XLSX.read(data, { type: 'array' });
-            const items = parseHealthFacilityWorkbook(wb, file.name);
-            resolve(items);
-          } catch (err) {
-            console.error('Failed to process spreadsheet:', err);
-            resolve([]);
-          }
-        };
-        reader.onerror = () => resolve([]);
-        reader.readAsArrayBuffer(file);
-      }
-    });
-  };
-
-  const formatFileSize = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
-  // Directly handle file selection from the browser picker (supports multiple files at once)
-  const handleDirectFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files;
-    if (!fileList || fileList.length === 0) return;
-
-    const files = Array.from(fileList);
-    setIsProcessingFiles(true);
-    setProcessingStatusText(`Reading ${files.length} file(s)... Parsing Health Facility records...`);
-
-    const allItems: HealthFacilityRecord[] = [];
-    const fileSummaries: { name: string; count: number; sizeStr?: string }[] = [];
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      setProcessingStatusText(`Processing ${i + 1} of ${files.length}: ${file.name}...`);
-      const items = await readFileAsync(file);
-      if (items.length > 0) {
-        allItems.push(...items);
-        fileSummaries.push({
-          name: file.name,
-          count: items.length,
-          sizeStr: formatFileSize(file.size)
-        });
-        uploadAndRecordFile(file, 'HF Master List', items.length);
-      }
-    }
-
-    setIsProcessingFiles(false);
-    setProcessingStatusText('');
-    e.target.value = '';
-
-    if (allItems.length === 0) {
-      setUploadToast({
-        type: 'error',
-        message: '⚠️ No valid Health Facility records found in the selected file(s). Please verify file column headers.'
-      });
-      return;
-    }
-
-    if (autoRecordImmediate) {
-      // MODE 1: IMMEDIATELY RECORD AND SAVE DATA TO MEMORY & STORAGE
-      if (onUploadHFData) {
-        // Files were already stored in Supabase Storage above (uploadAndRecordFile)
-        const uploadedFiles: { name: string, url: string }[] = [];
-        setUploadToast({ type: 'success', message: `Saving ${allItems.length} facilities from ${files.length} file(s) to the server...` });
-        const ok = await onUploadHFData(allItems, 'append', uploadedFiles);
-        setUploadToast(ok === false
-          ? { type: 'error', message: `❌ ${allItems.length} facilities were read from ${files.length} file(s) but NOT saved to the server. Sign out, sign in again, then re-upload.` }
-          : { type: 'success', message: `✓ Saved ${allItems.length} facilities from ${files.length} file(s) to the server.` });
-      }
-    } else {
-      // MODE 2: DISPLAY MULTIPLE UPLOAD CONFIRMATION CARD FOR 1-CLICK SAVE
-      setPendingBatch({
-        files: fileSummaries,
-        items: allItems,
-        totalCount: allItems.length,
-        timestamp: Date.now()
-      });
-      setIsPreviewBatchExpanded(false);
-    }
-  };
-
-  // Opens native OS file picker reliably and immediately
-  const handleOpenBrowserFilePicker = () => {
-    if (directFileInputRef.current) {
-      directFileInputRef.current.value = '';
-      directFileInputRef.current.click();
-    }
-  };
-
-  const handleCommitPendingBatch = async (mode: 'append' | 'replace') => {
-    if (!pendingBatch) return;
-    const batch = pendingBatch;
-    setPendingBatch(null);
-    setUploadToast({ type: 'success', message: `Saving ${batch.totalCount} facilities to the server...` });
-    const ok = onUploadHFData ? await onUploadHFData(batch.items, mode) : undefined;
-    setUploadToast(ok === false
-      ? { type: 'error', message: `❌ ${batch.totalCount} facilities were NOT saved to the server. Sign out, sign in again, then re-upload.` }
-      : { type: 'success', message: `✓ Confirmed & saved ${batch.totalCount} facilities from ${batch.files.length} file(s) (${mode === 'append' ? 'Appended & Merged' : 'Fresh List'}).` });
-  };
-
-  const toggleAutoRecord = () => {
-    const next = !autoRecordImmediate;
-    setAutoRecordImmediate(next);
-    setUploadToast({
-      type: 'info',
-      message: next
-        ? '⚡ Instant Auto-Record Enabled: Uploaded spreadsheets are recorded immediately into HF List.'
-        : '📋 Review & Confirm Mode Enabled: Uploaded files will show a confirmation card before saving.'
-    });
-  };
 
   // New Facility Form State
   const [newFacility, setNewFacility] = useState<Omit<HealthFacilityRecord, 'id'>>({
@@ -519,187 +342,6 @@ export const HFListView: React.FC<HFListViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Off-screen Native Browser File Input - Triggers file selection immediately across all browsers and iframes */}
-      <input
-        id="hf-browser-file-picker"
-        type="file"
-        ref={directFileInputRef}
-        onChange={handleDirectFileUpload}
-        multiple
-        accept=".xlsx,.xls,.csv,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
-        style={{
-          position: 'fixed',
-          top: '-9999px',
-          left: '-9999px',
-          opacity: 0,
-          width: '1px',
-          height: '1px',
-          pointerEvents: 'none'
-        }}
-        tabIndex={-1}
-        aria-hidden="true"
-      />
-
-      {/* Upload Toast Banner */}
-      {uploadToast && (
-        <div
-          className={`flex items-center justify-between p-3.5 rounded-xl border text-xs font-semibold shadow-xs animate-in fade-in slide-in-from-top-2 duration-200 ${
-            uploadToast.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : uploadToast.type === 'error'
-              ? 'bg-rose-50 border-rose-200 text-rose-800'
-              : 'bg-cyan-50 border-cyan-200 text-cyan-800'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {uploadToast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : uploadToast.type === 'error' ? (
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-            ) : (
-              <Zap className="w-4 h-4 text-cyan-600 shrink-0" />
-            )}
-            <span>{uploadToast.message}</span>
-          </div>
-          <button
-            onClick={() => setUploadToast(null)}
-            className="p-1 rounded-md hover:bg-black/5 text-slate-500 hover:text-slate-800 cursor-pointer ml-3"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Processing Indicator */}
-      {isProcessingFiles && (
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs font-semibold flex items-center gap-2.5 animate-pulse">
-          <Loader2 className="w-4 h-4 animate-spin text-amber-600 shrink-0" />
-          <span>{processingStatusText || 'Reading spreadsheet files and parsing Health Facility records...'}</span>
-        </div>
-      )}
-
-      {/* Multiple Upload Confirmation & Staging Card */}
-      {pendingBatch && (
-        <div className="bg-gradient-to-r from-emerald-50/90 via-cyan-50/80 to-white border-2 border-emerald-300 rounded-2xl p-4 shadow-md space-y-3 animate-in fade-in slide-in-from-top-3 duration-200">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-200/80 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-emerald-600 text-white shadow-xs">
-                <FileCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">
-                    Multiple Upload Ingested — Ready to Confirm & Save
-                  </h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 font-mono">
-                    {pendingBatch.files.length} File{pendingBatch.files.length > 1 ? 's' : ''}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600">
-                  Detected <strong className="text-emerald-700">{pendingBatch.totalCount.toLocaleString()}</strong> health facility records matching the 10 standard schema attributes.
-                </p>
-              </div>
-            </div>
-
-            {/* Confirmation Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => handleCommitPendingBatch('append')}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer active:scale-95"
-                title="Append and merge new records with any existing health facilities"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Confirm & Append ({pendingBatch.totalCount})</span>
-              </button>
-
-              <button
-                onClick={() => handleCommitPendingBatch('replace')}
-                className="px-3 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer active:scale-95"
-                title="Replace all current records and start fresh with these uploaded files"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Confirm & Replace All</span>
-              </button>
-
-              <button
-                onClick={() => setPendingBatch(null)}
-                className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition cursor-pointer"
-                title="Dismiss and discard this upload batch"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-
-          {/* Files Breakdown Chips */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-              Batch Files:
-            </span>
-            {pendingBatch.files.map((f, i) => (
-              <div
-                key={i}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-xs text-slate-800 shadow-2xs font-mono"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span className="font-semibold text-slate-900 truncate max-w-[200px]" title={f.name}>
-                  {f.name}
-                </span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
-                  {f.count} records
-                </span>
-                {f.sizeStr && <span className="text-[10px] text-slate-400">({f.sizeStr})</span>}
-              </div>
-            ))}
-
-            <button
-              onClick={() => setIsPreviewBatchExpanded(!isPreviewBatchExpanded)}
-              className="ml-auto text-[11px] font-bold text-emerald-700 hover:text-emerald-900 flex items-center gap-1 cursor-pointer"
-            >
-              <span>{isPreviewBatchExpanded ? 'Hide Batch Preview' : 'Show Preview Rows'}</span>
-              {isPreviewBatchExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-          </div>
-
-          {/* Collapsible Staging Preview Table */}
-          {isPreviewBatchExpanded && (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden text-xs mt-2">
-              <div className="p-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-600">
-                <span>Staging Preview (Top {Math.min(6, pendingBatch.items.length)} of {pendingBatch.totalCount} Facilities)</span>
-                <span className="text-emerald-700 font-mono">10 Standard Schema Columns</span>
-              </div>
-              <div className="overflow-x-auto max-h-48">
-                <table className="w-full text-left text-[11px]">
-                  <thead className="bg-slate-100 text-slate-600 sticky top-0">
-                    <tr>
-                      <th className="py-1.5 px-2">Customer</th>
-                      <th className="py-1.5 px-2">Customer Description</th>
-                      <th className="py-1.5 px-2">Delivering Plant</th>
-                      <th className="py-1.5 px-2">Ownership</th>
-                      <th className="py-1.5 px-2">Region</th>
-                      <th className="py-1.5 px-2">Zone</th>
-                      <th className="py-1.5 px-2">Woreda</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-mono">
-                    {pendingBatch.items.slice(0, 6).map((item, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50">
-                        <td className="py-1 px-2 font-bold text-cyan-700">{item.customer}</td>
-                        <td className="py-1 px-2 font-sans font-medium text-slate-800">{item.customerDescription}</td>
-                        <td className="py-1 px-2 text-slate-700">{item.deliveringPlant}</td>
-                        <td className="py-1 px-2 text-slate-700">{item.ownershipDescription}</td>
-                        <td className="py-1 px-2 text-slate-700">{item.region}</td>
-                        <td className="py-1 px-2 text-slate-700">{item.zoneDescription}</td>
-                        <td className="py-1 px-2 text-slate-700">{item.woredaDescription}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Header Bar */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1018,7 +660,7 @@ export const HFListView: React.FC<HFListViewProps> = ({
               <div className="py-10 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
                 <Hospital className="w-6 h-6 mx-auto mb-2 text-slate-300" />
                 <p className="font-semibold text-slate-600">No regional data available to graph</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Upload a spreadsheet or add facilities above to generate the regional breakdown.</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">Upload HF Master List via Settings → Data Upload Center or add facilities above to generate the regional breakdown.</p>
               </div>
             ) : chartViewMode === 'bar' ? (
               <div className="h-64 sm:h-72 w-full pt-2">
@@ -1595,33 +1237,11 @@ export const HFListView: React.FC<HFListViewProps> = ({
                             No Health Facility Records on File
                           </h4>
                           <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                            Previous records have been removed. Ready to ingest new data formatted with the 10 standard labels:
-                            Customer, Customer Description, Delivering Plant, Ownership Code, Ownership Description, Region, Zone Code, Zone Description, Woreda, Woreda Description.
+                            Upload Health Facility datasets in Settings → Data Upload Center (HF Master List), or add a facility manually below.
                           </p>
                         </div>
                       )}
                       <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleOpenBrowserFilePicker}
-                          className="px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
-                          title="Open browser to choose your Excel or CSV file immediately"
-                        >
-                          <Upload className="w-4 h-4" />
-                          <span>Upload New HF Data</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStagedParsedItems([]);
-                            setStagedFileName(null);
-                            setIsUploadModalOpen(true);
-                          }}
-                          className="px-3.5 py-2 rounded-none border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                        >
-                          <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                          <span>Import Options / Paste</span>
-                        </button>
                         <button
                           type="button"
                           onClick={() => setIsAddModalOpen(true)}

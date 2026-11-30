@@ -2,7 +2,6 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   FileSpreadsheet, 
   Download, 
-  Upload, 
   Plus, 
   Trash2, 
   Edit3, 
@@ -38,8 +37,6 @@ import {
   Square,
   ArrowUpRight
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import Papa from 'papaparse';
 import { MultipleStockRecord, DspWorkflowRecord, HealthFacilityRecord } from '../types';
 import { pushCentralMasterData } from '../utils/centralSyncService';
 import { formatCurrency, formatNumber } from '../utils/formatters';
@@ -222,7 +219,6 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
   const [isTransmitModalOpen, setIsTransmitModalOpen] = useState(false);
   const [isTransmitModalFullView, setIsTransmitModalFullView] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isStockImportModalOpen, setIsStockImportModalOpen] = useState(false);
 
   // Email state
@@ -236,13 +232,9 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
   const [waPhone, setWaPhone] = useState('+251911234567');
   const [waCopied, setWaCopied] = useState(false);
 
-  // Upload State
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Covering Letter Attachment State
   const letterInputRef = useRef<HTMLInputElement>(null);
   const [uploadedLetterFile, setUploadedLetterFile] = useState<File | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [parsedUploadRows, setParsedUploadRows] = useState<DspRequestTemplateRow[]>([]);
-  const [uploadMode, setUploadMode] = useState<'replace' | 'append'>('replace');
 
   // Stock Import Search State
   const [stockSearchQuery, setStockSearchQuery] = useState('');
@@ -417,6 +409,18 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
   };
+
+  useEffect(() => {
+    const handleDspRowsUpdated = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (Array.isArray(detail)) {
+        setTemplateRows(detail);
+        showToast(`✓ Loaded ${detail.length} rows from Settings → Data Upload Center`);
+      }
+    };
+    window.addEventListener('epss:dsp_request_rows_updated', handleDspRowsUpdated);
+    return () => window.removeEventListener('epss:dsp_request_rows_updated', handleDspRowsUpdated);
+  }, []);
 
   // View Format Mode: List vs Plant x Material Matrix Format (matching screenshot)
   const [viewFormatMode, setViewFormatMode] = useState<'list' | 'matrix'>('list');
@@ -594,162 +598,6 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
       setTemplateRows([]);
       showToast('✓ Cleared table');
     }
-  };
-
-  // Excel / CSV Upload
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadError(null);
-    const reader = new FileReader();
-
-    if (file.name.endsWith('.csv')) {
-      reader.onload = (event) => {
-        try {
-          const csvText = event.target?.result as string;
-          Papa.parse(csvText, {
-            header: true,
-            skipEmptyLines: true,
-            complete: (results) => {
-              processUploadedData(results.data, results.meta?.fields);
-            },
-            error: (err: any) => {
-              setUploadError(`CSV Parse Error: ${err.message}`);
-            }
-          });
-        } catch (err: any) {
-          setUploadError(`Failed to read CSV: ${err.message}`);
-        }
-      };
-      reader.readAsText(file);
-    } else {
-      reader.onload = (event) => {
-        try {
-          const data = new Uint8Array(event.target?.result as ArrayBuffer);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const firstSheetName = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[firstSheetName];
-          const headerAoa = XLSX.utils.sheet_to_json<any[]>(worksheet, { header: 1 });
-          const headerFields = Array.isArray(headerAoa?.[0])
-            ? headerAoa[0].map((h: any) => String(h ?? '').trim()).filter(Boolean)
-            : undefined;
-          const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
-          processUploadedData(jsonData, headerFields);
-        } catch (err: any) {
-          setUploadError(`Failed to parse Excel file: ${err.message}`);
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    }
-  };
-
-  const processUploadedData = (rows: any[], explicitHeaders?: string[]) => {
-    if (!rows || rows.length === 0) {
-      setUploadError('Uploaded file contains no data rows.');
-      return;
-    }
-
-    const detectedHeaders =
-      explicitHeaders && explicitHeaders.length > 0
-        ? explicitHeaders
-        : Array.from(
-            rows.reduce((set: Set<string>, r: any) => {
-              Object.keys(r || {}).forEach((k) => {
-                if (k && !k.startsWith('__EMPTY')) set.add(k);
-              });
-              return set;
-            }, new Set<string>())
-          );
-
-    const mappedRows: DspRequestTemplateRow[] = [];
-
-    rows.forEach((row, idx) => {
-      const getVal = (possibleKeys: string[]) => {
-        for (const k of possibleKeys) {
-          for (const rowKey of Object.keys(row)) {
-            if (rowKey.trim().toLowerCase() === k.trim().toLowerCase()) {
-              return row[rowKey];
-            }
-          }
-        }
-        return '';
-      };
-
-      const rawSn = getVal(['S/N', 'Sr. No', 'Sr No', 'No', '#']);
-      const material = String(getVal(['Material', 'Material Code', 'Item Code', 'Item No', 'Material Number']) ?? '').trim();
-      const materialDescription = String(getVal(['Material Description', 'Description', 'Item Description', 'Equipment Name']) ?? '').trim();
-      const rawQty = getVal(['Qty', 'Quantity', 'Unrestricted Stock', 'Stock Qty']);
-      const qty = rawQty !== '' && rawQty !== null && rawQty !== undefined ? Number(rawQty) || 0 : 0;
-      const rawAmt = getVal(['Total Amount', 'Amount', 'Total Value', 'Current Value (ETB)', 'Total Price']);
-      const totalAmount = rawAmt !== '' && rawAmt !== null && rawAmt !== undefined ? Number(rawAmt) || 0 : 0;
-      const valuationTypeDesc = String(getVal(['Valuation Type Desc', 'Valuation Type', 'Manufacturer', 'Supplier', 'Make']) ?? '').trim();
-      const wbsElement = String(getVal(['WBS Element', 'WBS', 'Project Code', 'Grant Ref']) ?? '').trim();
-      const budgetSource = String(getVal(['Budget Source', 'Funding Source', 'Donor', 'Budget']) ?? '').trim();
-      const requestDate = String(getVal(['Request Date', 'Date']) ?? '').trim();
-      const dspRequestTo = String(getVal(['DSP request to', 'DSP Request To', 'Target', 'DSP Target', 'Recipient']) ?? '').trim();
-
-      const hasAnyValue = Object.values(row || {}).some((v) => String(v ?? '').trim() !== '');
-      if (hasAnyValue) {
-        const cleanRawRow: Record<string, any> = {};
-        detectedHeaders.forEach((col) => {
-          cleanRawRow[col] = row[col] ?? '';
-        });
-
-        mappedRows.push({
-          id: `uploaded-row-${idx}-${Date.now()}`,
-          srNo: Number(rawSn) || idx + 1,
-          material: material || String(cleanRawRow[detectedHeaders[1]] ?? cleanRawRow[detectedHeaders[0]] ?? `MAT-${1000 + idx}`).trim(),
-          materialDescription: materialDescription || String(cleanRawRow[detectedHeaders[2]] ?? '').trim(),
-          qty,
-          totalAmount,
-          valuationTypeDesc,
-          wbsElement,
-          budgetSource,
-          requestDate: requestDate || TODAY_ISO_DATE,
-          dspRequestTo: dspRequestTo || 'MOH',
-          rawColumns: detectedHeaders.length > 0 ? detectedHeaders : undefined,
-          rawRowData: detectedHeaders.length > 0 ? cleanRawRow : undefined
-        });
-      }
-    });
-
-    if (mappedRows.length === 0) {
-      setUploadError('Could not find recognizable rows in the uploaded file.');
-      return;
-    }
-
-    setParsedUploadRows(mappedRows);
-  };
-
-  const handleApplyUpload = () => {
-    if (parsedUploadRows.length === 0) return;
-
-    if (uploadMode === 'replace') {
-      const renumbered = parsedUploadRows.map((r, idx) => ({ 
-        ...r, 
-        srNo: r.srNo || idx + 1,
-        requestDate: r.requestDate || TODAY_ISO_DATE,
-        dspRequestTo: r.dspRequestTo || 'MOH'
-      }));
-      setTemplateRows(renumbered);
-      showToast(`✓ Loaded ${renumbered.length} rows with exact columns into DSP Request template`);
-    } else {
-      const offset = templateRows.length;
-      const renumbered = parsedUploadRows.map((r, idx) => ({ 
-        ...r, 
-        srNo: r.srNo || offset + idx + 1,
-        requestDate: r.requestDate || TODAY_ISO_DATE,
-        dspRequestTo: r.dspRequestTo || 'MOH'
-      }));
-      setTemplateRows(prev => [...prev, ...renumbered]);
-      showToast(`✓ Appended ${renumbered.length} rows to DSP Request template`);
-    }
-
-    setIsUploadModalOpen(false);
-    setParsedUploadRows([]);
-    setUploadError(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   // Stock Import filtering - strictly Program (HP) items
@@ -1301,17 +1149,6 @@ Authorized Directorate Desk`;
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
               <span className="uppercase">Excel (.xlsx)</span>
-            </button>
-
-            {/* Upload Excel / CSV with Exact Columns */}
-            <button
-              type="button"
-              onClick={() => setIsUploadModalOpen(true)}
-              className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-b-4 border-indigo-200 shadow-[0_4px_0_rgb(199,210,254)] text-xs font-bold flex items-center gap-1 transition cursor-pointer active:border-b-0 active:translate-y-[4px]"
-              title="Import Excel or CSV file preserving exact columns"
-            >
-              <Upload className="w-3.5 h-3.5 text-indigo-600" />
-              <span className="uppercase">Import Excel</span>
             </button>
 
             {/* Remove Selected Button - Only visible when items are selected */}
@@ -2929,132 +2766,6 @@ Authorized Directorate Desk`;
         </div>
       )}
 
-      {/* MODAL 5: UPLOAD TEMPLATE FILE */}
-      {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-5 shadow-2xl border border-slate-200 space-y-4 animate-scale-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
-                  <Upload className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900">Upload DSP Request Template</h3>
-                  <p className="text-[11px] text-slate-400">Import Excel (.xlsx) or CSV following the 10-column schema</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsUploadModalOpen(false);
-                  setParsedUploadRows([]);
-                  setUploadError(null);
-                }}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="border-2 border-dashed border-indigo-200 rounded-2xl p-6 text-center bg-indigo-50/30 hover:bg-indigo-50/50 transition">
-                <FileSpreadsheet className="w-10 h-10 text-indigo-500 mx-auto mb-2" />
-                <p className="text-xs font-bold text-slate-800">
-                  Select Excel file (.xlsx) or CSV
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Headers: S/N, Material, Material Description, Qty, Total Amount, Valuation Type Desc, WBS Element, Budget Source, Request Date, DSP request to
-                </p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx, .xls, .csv"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                  id="template-upload-input"
-                />
-                <label
-                  htmlFor="template-upload-input"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 mt-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold cursor-pointer transition shadow-xs text-xs"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Browse File</span>
-                </label>
-              </div>
-
-              {uploadError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <span className="text-xs font-medium">{uploadError}</span>
-                </div>
-              )}
-
-              {parsedUploadRows.length > 0 && (
-                <div className="space-y-2 border border-slate-200 rounded-xl p-3 bg-slate-50">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-800">
-                      ✓ Parsed {parsedUploadRows.length} rows (Date & MOH auto-filled)
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <label className="flex items-center gap-1 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="uploadMode"
-                          checked={uploadMode === 'replace'}
-                          onChange={() => setUploadMode('replace')}
-                        />
-                        <span className="text-[11px] font-bold">Replace Current</span>
-                      </label>
-                      <label className="flex items-center gap-1 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="uploadMode"
-                          checked={uploadMode === 'append'}
-                          onChange={() => setUploadMode('append')}
-                        />
-                        <span className="text-[11px] font-bold">Append</span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => downloadDspRequestTemplateExcel()}
-                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
-                >
-                  <Download className="w-3 h-3" />
-                  <span>Download Blank 10-Col Template</span>
-                </button>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsUploadModalOpen(false);
-                      setParsedUploadRows([]);
-                      setUploadError(null);
-                    }}
-                    className="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={parsedUploadRows.length === 0}
-                    onClick={handleApplyUpload}
-                    className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl font-bold transition cursor-pointer shadow-xs"
-                  >
-                    Apply to Table ({parsedUploadRows.length})
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

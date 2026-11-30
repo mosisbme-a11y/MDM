@@ -16,14 +16,12 @@ import {
   ShieldCheck,
   AlertTriangle,
   ChevronDown,
-  Upload,
   Calendar,
   CalendarRange,
   TrendingUp,
   Download,
   Trash2,
   Sparkles,
-  Plus,
   Info,
   BarChart3
 } from 'lucide-react';
@@ -43,7 +41,7 @@ import {
 } from 'recharts';
 import { MedicalDeviceItem, PlantSummary } from '../types';
 import { formatNumber, formatCurrency, downloadCSV } from '../utils/formatters';
-import { MultipleDataUploadModal, UploadedBatchInfo } from './MultipleDataUploadModal';
+import { UploadedBatchInfo } from './MultipleDataUploadModal';
 
 export interface TotalDeliveryPerformanceSectionProps {
   items: MedicalDeviceItem[];
@@ -271,11 +269,9 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
   onFilterStatus,
   onNavigateTab,
   language = 'en',
-  onUploadBatchesGlobal,
   isAdmin = false
 }) => {
-  // Multi-upload Modal & Batches State
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  // Multi-upload Batches State
   const [uploadedBatches, setUploadedBatches] = useState<UploadedBatchInfo[]>([]);
   const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>('all'); // 'all' | 'default' | batchId
 
@@ -678,14 +674,6 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
       }));
   }, [deliveryMetrics]);
 
-  // Handle batches received from MultipleDataUploadModal
-  const handleBatchesUploaded = (newBatches: UploadedBatchInfo[]) => {
-    setUploadedBatches((prev) => [...prev, ...newBatches]);
-    if (onUploadBatchesGlobal) {
-      onUploadBatchesGlobal(newBatches);
-    }
-  };
-
   // Remove a batch
   const handleRemoveBatch = (batchId: string) => {
     setUploadedBatches((prev) => prev.filter((b) => b.id !== batchId));
@@ -749,25 +737,8 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
           </div>
         </div>
 
-        {/* Action Controls: Multi-Upload & View Switcher */}
+        {/* Action Controls: View Switcher & Export */}
         <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-center">
-          {/* Upload Multiple Data in One Button - Admin Only */}
-          {isAdmin && (
-            <button
-              onClick={() => setIsUploadModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 shadow-xs flex items-center gap-2 transition cursor-pointer"
-              title="Upload multiple datasets (Excel, CSV, JSON) for comparative time ranging analysis"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Upload Multiple Data</span>
-              {uploadedBatches.length > 0 && (
-                <span className="bg-white/25 px-1.5 py-0.2 rounded-full text-[10px] font-mono">
-                  +{uploadedBatches.length}
-                </span>
-              )}
-            </button>
-          )}
-
           {/* Export Filtered Time Analysis CSV */}
           <button
             onClick={handleExportTimeAnalysis}
@@ -904,13 +875,6 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
               <span>Multi-Source Data Ingestion ({uploadedBatches.length} Uploaded Datasets)</span>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => setIsUploadModalOpen(true)}
-                className="text-[11px] font-bold text-purple-700 hover:text-purple-900 flex items-center gap-1 transition cursor-pointer hover:underline"
-              >
-                <Plus className="w-3 h-3" />
-                <span>Upload More Datasets</span>
-              </button>
               <button
                 onClick={() => {
                   setUploadedBatches([]);
@@ -1466,15 +1430,6 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
         </div>
       )}
 
-      {/* Multiple Data Upload Modal - Admin Only */}
-      {isAdmin && isUploadModalOpen && (
-        <MultipleDataUploadModal
-          isOpen={isUploadModalOpen}
-          onClose={() => setIsUploadModalOpen(false)}
-          onUploadBatches={handleBatchesUploaded}
-          existingBatchCount={uploadedBatches.length}
-        />
-      )}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, Upload, X, Search } from 'lucide-react';
+import { Layers, X, Search } from 'lucide-react';
 import { MedicalDeviceItem } from '../types';
 import { formatNumber, formatCurrency } from '../utils/formatters';
 
@@ -24,7 +24,6 @@ interface SohModalProps {
     lineItems: number;
     branchCount: number;
   };
-  onOpenMultiUpload: () => void;
 }
 
 export const SohModal: React.FC<SohModalProps> = ({
@@ -42,8 +41,7 @@ export const SohModal: React.FC<SohModalProps> = ({
   branchList,
   rdfList,
   progList,
-  stats,
-  onOpenMultiUpload
+  stats
 }) => {
   if (!isOpen) return null;
 
@@ -64,13 +62,6 @@ export const SohModal: React.FC<SohModalProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <button
-              onClick={onOpenMultiUpload}
-              className="px-3 py-1.5 rounded-lg bg-blue-700 text-white text-[10px] font-bold hover:bg-blue-600 transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Multi-Upload SOH Analysis</span>
-            </button>
             <button
               onClick={onClose}
               className="w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/20 transition cursor-pointer"

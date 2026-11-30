@@ -9,12 +9,10 @@ import {
   FileDown,
   FileText,
   Printer,
-  Upload,
   AlertTriangle,
   ArrowUpRight,
   Package,
   Layers,
-  Sparkles,
   ChevronRight,
   Send,
   CheckCircle2,
@@ -37,7 +35,6 @@ export const NonMovingModal: React.FC<NonMovingModalProps> = ({
   isOpen,
   onClose,
   items,
-  onOpenMultiUpload,
   onTransferItem
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -216,20 +213,6 @@ export const NonMovingModal: React.FC<NonMovingModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {onOpenMultiUpload && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenMultiUpload();
-                }}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold text-amber-900 bg-white hover:bg-amber-50 shadow-xs transition cursor-pointer flex items-center gap-1.5"
-                title="Upload multiple datasets for non-moving analysis"
-              >
-                <Upload className="w-3.5 h-3.5 text-amber-700" />
-                <span className="hidden sm:inline">Upload Multi-Data for Analysis</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={handleExportPDF}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -17,7 +17,6 @@ import {
   BarChart3,
   PieChart as PieChartIcon,
   Boxes,
-  Upload,
   Sparkles,
   Layers,
   Building2,
@@ -37,10 +36,8 @@ import {
   Eye,
   EyeOff
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import { MultipleStockRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
-import { parseMultipleStockWorkbook } from './MultipleStockUploadModal';
 import { PlantSourceDataModal, PlantBreakdownMetrics } from './PlantSourceDataModal';
 import { DashboardSourceDataModal } from './DashboardSourceDataModal';
 
@@ -118,7 +115,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
   streamFilter,
   onStreamFilterChange
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [internalPlantFilter, setInternalPlantFilter] = useState<string | string[]>('all');
   const [internalGroupFilter, setInternalGroupFilter] = useState<string>('all');
   const [internalStreamFilter, setInternalStreamFilter] = useState<'all' | 'RDF' | 'HP'>('all');
@@ -522,35 +518,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
       });
   }, [filteredItems]);
 
-  // Handle Quick File Upload
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    try {
-      const allParsed: MultipleStockRecord[] = [];
-      for (const file of Array.from(files)) {
-        let wb: XLSX.WorkBook;
-        if (file.name.endsWith('.csv') || file.name.endsWith('.tsv') || file.name.endsWith('.txt')) {
-          const text = await file.text();
-          wb = XLSX.read(text, { type: 'string' });
-        } else {
-          const buffer = await file.arrayBuffer();
-          wb = XLSX.read(new Uint8Array(buffer), { type: 'array' });
-        }
-        const parsed = parseMultipleStockWorkbook(wb, file.name);
-        if (parsed && parsed.length > 0) {
-          allParsed.push(...parsed);
-        }
-      }
-      if (allParsed.length > 0 && onUploadMultipleStockData) {
-        onUploadMultipleStockData(allParsed, 'replace');
-      }
-    } catch (err) {
-      console.error('Failed to parse multiple stock workbook', err);
-    }
-    e.target.value = '';
-  };
-
   // Handle Export CSV
   const handleExportCSV = () => {
     const data = filteredItems.map((item, idx) => ({
@@ -581,14 +548,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
     }
     return (
       <div className="w-full min-w-0 max-w-full bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white rounded-2xl border-2 border-indigo-400/40 shadow-xl p-6 sm:p-8 space-y-6 mt-6 transition-all duration-300">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".xlsx,.xls,.csv,.ods"
-          onChange={handleFileUpload}
-          className="sr-only"
-        />
-
         {/* Header Banner */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-indigo-800/80 pb-5">
           <div className="flex items-center gap-3.5">
@@ -616,18 +575,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
 
           {/* Action Triggers */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {!hideUpload && (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-indigo-950/60 cursor-pointer"
-                title="Upload Multiple Stock spreadsheet (.xlsx, .csv)"
-              >
-                <Upload className="w-4 h-4 animate-bounce" />
-                <span>Upload Stock Spreadsheet</span>
-              </button>
-            )}
-
           </div>
         </div>
 
@@ -706,7 +653,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
         </div>
 
         <div className="bg-white/5 border border-indigo-400/20 rounded-xl p-4 text-center text-xs text-indigo-200">
-          ✓ <strong>Auto-Save Active:</strong> Upload your multiple stock spreadsheet (.xlsx, .csv). All 14 columns and plant records will be automatically saved in real-time across both Dashboard and Multiple Stock views without any automatic clearing.
+          ✓ <strong>Auto-Save Active:</strong> Upload your multiple stock spreadsheet (.xlsx, .csv) via Settings → Data Upload Center. All 14 columns and plant records will be automatically saved in real-time across both Dashboard and Multiple Stock views without any automatic clearing.
         </div>
       </div>
     );
@@ -719,14 +666,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
   // =========================================================================
   return (
     <div className="w-full min-w-0 max-w-full bg-white rounded-2xl border-2 border-indigo-200 shadow-md p-5 sm:p-6 space-y-6 mt-6 transition-all duration-300">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".xlsx,.xls,.csv,.ods"
-        onChange={handleFileUpload}
-        className="sr-only"
-      />
-
       {/* Primary Header & Action Bar */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="flex items-center gap-3.5">
@@ -818,19 +757,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
               className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
             >
               Reset
-            </button>
-          )}
-
-          {/* Quick upload trigger */}
-          {!hideUpload && (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="hidden px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-              title="Upload new Multiple Stock records"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span className="hidden">Upload</span>
             </button>
           )}
 

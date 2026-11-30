@@ -1,9 +1,7 @@
-import React, { useState, useMemo, useRef } from 'react';
-import * as XLSX from 'xlsx';
+import React, { useState, useMemo } from 'react';
 import {
   Package,
   Search,
-  Upload,
   Download,
   Trash2,
   PlusCircle,
@@ -19,7 +17,6 @@ import {
 } from 'lucide-react';
 import { MaterialMasterRecord } from '../types';
 import { downloadCSV } from '../utils/formatters';
-import { MaterialMasterUploadModal, parseMaterialMasterRows, parseMaterialMasterWorkbook } from './MaterialMasterUploadModal';
 
 interface MaterialMasterViewProps {
   items: MaterialMasterRecord[];
@@ -54,8 +51,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
     productType: 'Medical Device',
     productGroup: 'Diagnostic Imaging'
   });
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredItems = useMemo(() => {
     return items.filter(item => {
@@ -112,26 +107,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
     return sorted;
   }, [items, activeChartDim]);
 
-  const handleDirectFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        try {
-          const data = new Uint8Array(event.target?.result as ArrayBuffer);
-          const wb = XLSX.read(data, { type: 'array' });
-          const parsed = parseMaterialMasterWorkbook(wb, file.name);
-          if (parsed.length > 0) {
-            onUploadMaterialMasterData(parsed, 'append');
-          }
-        } catch (err) {
-          console.error('Failed to parse file:', err);
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    }
-  };
-
   const handleSaveNewItem = () => {
     if (!newItemData.material?.trim() || !newItemData.product?.trim()) {
       alert('Please provide both Material Code and Product.');
@@ -167,8 +142,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
 
   return (
     <div id="view-material-master" className="space-y-6 pb-12">
-      <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv,.json" onChange={handleDirectFileChange} className="hidden" />
-
       {/* Header Bar */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -199,7 +172,7 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
 
         {items.length === 0 ? (
           <div className="text-center py-12 text-slate-400 text-xs">
-            No Material Master data available. Upload a file or add items to view the circular graph analytics.
+            No Material Master data available. Upload a file in Settings → Data Upload Center or add items to view the circular graph analytics.
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">

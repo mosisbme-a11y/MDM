@@ -3164,7 +3164,6 @@ export function App() {
           totalValuationText={displayedValuationText}
           onExportExcel={handleExportMasterExcel}
           onExportCSV={handleExportMasterCSV}
-          onImportExcel={handleImportExcel}
           currentUser={currentUser}
           onLogout={handleLogout}
           isOnline={isOnline}
@@ -3197,7 +3196,6 @@ export function App() {
           confirmedBatches={confirmedBatches}
           headerNavThemeId={headerNavThemeId}
           onHeaderNavThemeChange={setHeaderNavThemeId}
-          onUploadMultipleStockData={handleUploadMultipleStockData}
           onClearAllData={handleClearInventoryData}
           onClearProgramMdData={handleClearProgramMdData}
           isAdmin={isAdmin}
@@ -3256,7 +3254,6 @@ export function App() {
             totalDevices={displayedUnitsCount}
             totalValuationText={displayedValuationText}
             onExportExcel={handleExportMasterExcel}
-            onImportExcel={handleImportExcel}
             currentUser={currentUser}
             onLogout={handleLogout}
             isOnline={isOnline}
@@ -3280,7 +3277,6 @@ export function App() {
             onToggleSystemLayout={() => setSystemLayout(prev => prev === 'vertical' ? 'horizontal' : 'vertical')}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={() => setIsSidebarCollapsed(prev => !prev)}
-            onOpenMohUploadModal={() => setIsMohUploadModalOpen(true)}
             items={items}
             onSelectItem={(item) => setSelectedDevice(item)}
             epssSubTab={epssSubTab}
@@ -3311,7 +3307,6 @@ export function App() {
             availableGroups={availableGroups}
             isAdmin={isAdmin}
             fileCount={fileCount}
-            onOpenUploadAllVisibleSql={() => setIsUploadAllVisibleModalOpen(true)}
             onOpenActiveServerDataModal={() => setIsActiveServerDataModalOpen(true)}
           />
         ) : (
@@ -3584,14 +3579,6 @@ export function App() {
             <InventoryViewHeader
               currentSubTab={epssSubTab}
               onSelectSubTab={(tab) => setEpssSubTab(tab)}
-              onOpenUploadMultipleStock={() => {
-                setActiveTab('inventory');
-                setEpssSubTab('multiple-stock');
-                setTimeout(() => {
-                  const picker = document.getElementById('multiple-stock-browser-file-picker') as HTMLInputElement;
-                  if (picker) picker.click();
-                }, 100);
-              }}
               isAdmin={isAdmin}
             />
 
@@ -3628,10 +3615,6 @@ export function App() {
                   onUpdateMultipleStockItem={handleUpdateMultipleStockItem}
                   onDeleteMultipleStockItem={handleDeleteSingleMultipleStockItem}
                   onSelectItem={(item) => setSelectedDevice(item as any)}
-                  onOpenMultiUploadModal={() => {
-                    setMohUploadInitialMode('multipleStock');
-                    setIsMohUploadModalOpen(true);
-                  }}
                   isAdmin={isAdmin}
                 />
               </div>
@@ -3642,10 +3625,6 @@ export function App() {
                 onUploadReceivingData={handleUploadReceivingData}
                 onClearReceivingData={handleClearReceivingData}
                 onSelectItem={(item) => setSelectedDevice(item as any)}
-                onOpenMultiUploadModal={() => {
-                  setMohUploadInitialMode('breakdowns');
-                  setIsMohUploadModalOpen(true);
-                }}
                 onNavigateToDistribution={() => setEpssSubTab('distribution-data')}
                 isAdmin={isAdmin}
               />
@@ -3829,18 +3808,37 @@ export function App() {
               fontScale={fontScale}
               onFontScaleChange={setFontScale}
               userId={getActiveUserId()}
+              currentUser={currentUser}
+              items={items}
+              hfListItems={hfListItems}
+              materialMasterItems={materialMasterItems}
+              multipleStockItems={multipleStockItems}
+              receivingDataRecords={receivingDataRecords}
+              distributionDataRecords={distributionDataRecords}
+              supplyPlanRecords={supplyPlanRecords}
+              installationWarrantyRecords={installationWarrantyRecords}
+              contractManagementRecords={contractManagementRecords}
+              programMdRecords={programMdRecords}
+              agreementProcurementRecords={agreementProcurementRecords}
+              documents={documents}
               dspRecords={dspRecords}
+              onImportExcel={handleImportExcel}
               onUploadMultipleStockData={handleUploadMultipleStockData}
               onUploadHealthFacilities={handleUploadHfData}
               onUploadMaterialMaster={handleUploadMaterialMasterData}
               onUploadReceivingData={handleUploadReceivingData}
               onUploadDistributionData={handleUploadDistributionData}
-              onUploadAgreements={(agreements) => {
-                setAgreementProcurementRecords(prev => [...agreements, ...prev]);
-              }}
-              onUploadRegionalHFData={(records) => {
-                setHfListItems(prev => [...records, ...prev]);
-              }}
+              onUploadSupplyPlanData={handleUploadSupplyPlanData}
+              onUploadInstallationWarrantyData={handleUploadInstallationWarrantyData}
+              onUploadContractManagementData={handleUploadContractManagementData}
+              onUploadProgramMdData={handleUploadProgramMdData}
+              onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
+              onUploadBatches={handleUploadBatches}
+              onApplyRegionalMappings={handleBulkUpdateRegions}
+              onBulkUploadNoBkdItems={handleBulkUploadNoBkdItems}
+              onAddDocument={handleAddDocument}
+              onOpenMohUploadModal={() => setIsMohUploadModalOpen(true)}
+              onUploadRhbDspRecord={(rec) => setDspRecords(prev => [rec, ...prev])}
             />
           </motion.div>
         )}

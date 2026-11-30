@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   Layers, 
   Map as MapIcon, 
@@ -9,7 +9,6 @@ import {
   ArrowRight,
   ShieldCheck,
   Building2,
-  Upload,
   AlertCircle,
   X,
   CheckCircle2,
@@ -39,7 +38,6 @@ import {
 } from './RegionBreakdownMatrixTable';
 import { HealthFacilityRecord } from '../types';
 import { downloadCSV } from '../utils/formatters';
-import Papa from 'papaparse';
 import { pushCentralMasterData } from '../utils/centralSyncService';
 
 import { mapFacilityToHub, EPSS_HUBS_REGISTRY } from '../data/epssHubs';
@@ -349,7 +347,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
 }) => {
   const [matrixData, setMatrixData] = useState<RegionBreakdownMatrixData | undefined>(undefined);
   const [adHocDataActive, setAdHocDataActive] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [isHubMapped, setIsHubMapped] = useState(false);
   const [isDownloadDropdownOpen, setIsDownloadDropdownOpen] = useState(false);
   const [isHubSubmitDropdownOpen, setIsHubSubmitDropdownOpen] = useState(false);
@@ -362,7 +359,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
   const [signatoryOrg, setSignatoryOrg] = useState('EPSS Head Office - Distribution Directorate');
   const [selectedHubTarget, setSelectedHubTarget] = useState<'all' | string>('all');
   const [uploadFeedback, setUploadFeedback] = useState<{ message: string, type: 'success' | 'error' | 'info' } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const currentRows = matrixData
     ? matrixData.rows
@@ -512,84 +508,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
     }, 600);
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsUploading(true);
-    setUploadFeedback({ message: `Reading and analyzing file "${file.name}"...`, type: 'info' });
-
-    const processUniversal = (rawData: any) => {
-      try {
-        if (!rawData || (Array.isArray(rawData) && rawData.length === 0)) {
-          setUploadFeedback({ message: 'The uploaded file is empty.', type: 'error' });
-          setIsUploading(false);
-          return;
-        }
-
-        const parsedResult = processAnyFileRows(rawData, hfListItems);
-
-        setMatrixData({
-          date: new Date().toISOString().split('T')[0],
-          region: 'Uploaded File Matrix',
-          columns: parsedResult.columns,
-          rows: parsedResult.rows
-        });
-
-        setAdHocDataActive(true);
-        setIsHubMapped(false); // Reset mapped hub flag on new file upload until "MAP HF TO HUB" is clicked
-        setUploadFeedback({ 
-          message: `✓ Analysis complete for "${file.name}". Processed ${parsedResult.rows.length} facilities with exact uploaded HF Name, Woreda, and Zone preserved. Click "MAP HF TO HUB" to map all facilities to designated EPSS Hubs!`, 
-          type: 'success' 
-        });
-
-      } catch (err: any) {
-        console.error('Error in file analysis:', err);
-        setUploadFeedback({ message: `Failed to process file: ${err.message || 'Unknown format'}`, type: 'error' });
-      } finally {
-        setIsUploading(false);
-        if (fileInputRef.current) fileInputRef.current.value = '';
-      }
-    };
-
-    if (file.name.endsWith('.csv') || file.name.endsWith('.tsv') || file.name.endsWith('.txt')) {
-      Papa.parse(file, {
-        header: false,
-        skipEmptyLines: false,
-        complete: (results) => {
-          if (results.data && results.data.length > 0) {
-            processUniversal(results.data as any[][]);
-          } else {
-            setUploadFeedback({ message: 'Could not read CSV data rows.', type: 'error' });
-            setIsUploading(false);
-          }
-        },
-        error: (err) => {
-          setUploadFeedback({ message: `CSV parsing error: ${err.message}`, type: 'error' });
-          setIsUploading(false);
-        }
-      });
-    } else {
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        try {
-          const data = new Uint8Array(event.target?.result as ArrayBuffer);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const sheetName = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[sheetName];
-          const aoa = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' }) as any[][];
-
-          processUniversal(aoa);
-        } catch (err: any) {
-          console.error('Error reading workbook:', err);
-          setUploadFeedback({ message: 'Failed to parse file. Please verify it is a valid spreadsheet or CSV.', type: 'error' });
-          setIsUploading(false);
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    }
-  };
-
   const handleClearAllData = () => {
     setMatrixData({
       date: new Date().toISOString().split('T')[0],
@@ -601,7 +519,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
     setIsHubMapped(false);
     setIsDownloadDropdownOpen(false);
     setIsHubSubmitDropdownOpen(false);
-    if (fileInputRef.current) fileInputRef.current.value = '';
     setUploadFeedback({
       message: '✓ All Clear complete: All matrix rows, uploaded records, and hub mappings have been cleared. You can now upload fresh data and map cleanly.',
       type: 'info'
@@ -935,18 +852,10 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <input 
-              type="file" 
-              ref={fileInputRef} 
-              onChange={handleFileUpload} 
-              accept=".xlsx,.xls,.csv" 
-              className="hidden" 
-            />
-
             <button
               type="button"
               onClick={handleClearAllData}
-              disabled={isAnalyzing || isUploading || currentRows.length === 0}
+              disabled={isAnalyzing || currentRows.length === 0}
               className={`px-4 py-2.5 rounded-full font-black text-xs sm:text-sm shadow-lg transition-all transform active:scale-95 border tracking-wider uppercase flex items-center gap-2 ${
                 currentRows.length === 0
                   ? 'bg-slate-800/50 border-slate-700/60 text-slate-500 cursor-not-allowed'
@@ -1114,16 +1023,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
 
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              className="px-4 py-2.5 rounded-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs sm:text-sm transition shadow-lg cursor-pointer flex items-center gap-2 border border-cyan-400/40"
-            >
-              {isUploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload size={15} />}
-              <span>Upload File</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setShowTemplateModal(true)}
               className="px-4 py-2.5 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition shadow cursor-pointer flex items-center gap-2 border border-slate-600"
             >
@@ -1266,7 +1165,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
           hfListItems={hfListItems}
           showHubColumn={true}
           isHubMappedInitially={true}
-          onOpenUploadModal={() => fileInputRef.current?.click()}
         />
       </div>
 

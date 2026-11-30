@@ -27,7 +27,6 @@ import {
   Download,
   RefreshCw,
   FileText,
-  Sparkles,
   TrendingUp,
   ShieldCheck,
   Truck,
@@ -48,7 +47,6 @@ interface ReceivingDataAnalyticsSectionProps {
   receivingRecords?: ReceivingDataRecord[];
   items?: MedicalDeviceItem[];
   onNavigateTab?: (tab: string) => void;
-  onOpenUploadModal?: () => void;
   className?: string;
   isDashboardEmbedded?: boolean;
   collapsible?: boolean;
@@ -178,7 +176,6 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
   receivingRecords = [],
   items = [],
   onNavigateTab,
-  onOpenUploadModal,
   className = '',
   isDashboardEmbedded = false,
   collapsible = false
@@ -849,17 +846,6 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                 <FileText className="w-3.5 h-3.5" />
                 <span>Receiving Ledger</span>
                 <ArrowUpRight className="w-3 h-3" />
-              </button>
-            )}
-
-            {onOpenUploadModal && (
-              <button
-                type="button"
-                onClick={onOpenUploadModal}
-                className="px-3 py-1.5 rounded-xl bg-indigo-600/40 hover:bg-indigo-600 text-indigo-100 border border-indigo-400/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
-                <span>Upload GRN</span>
               </button>
             )}
 
