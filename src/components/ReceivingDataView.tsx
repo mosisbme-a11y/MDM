@@ -6,14 +6,11 @@ import {
   Download,
   Calendar,
   Truck,
-  CheckCircle2,
   Clock,
   AlertTriangle,
   Building2,
   FileSpreadsheet,
-  Warehouse,
   ArrowDownLeft,
-  Barcode,
   Layers,
   ShieldCheck,
   X,
@@ -21,7 +18,6 @@ import {
   RefreshCw,
   Eye,
   Tag,
-  DollarSign,
   User,
   Hash,
   SlidersHorizontal,
@@ -221,6 +217,20 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
       return 0;
     });
   }, [filteredRecords, sortField, sortAsc]);
+
+  // Unfiltered baselines for proportional bar scaling when filters are applied
+  const baselineStats = useMemo(() => {
+    const allUnits = activeRecords.reduce((sum, r) => sum + (r.quantity || 0), 0);
+    const allValuation = activeRecords.reduce((sum, r) => sum + (r.amtInLocCur || 0), 0);
+    const allPosCount = new Set(activeRecords.map(r => r.purchaseOrder)).size;
+    const allPlantsCount = new Set(activeRecords.map(r => r.plant).filter(Boolean)).size;
+    return {
+      allUnits,
+      allValuation,
+      allPosCount,
+      allPlantsCount
+    };
+  }, [activeRecords]);
 
   // Aggregated KPI metrics
   const totalReceivedUnits = useMemo(() => {
@@ -478,32 +488,77 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
     }
   };
 
+  // Dynamic Y-axis scale anchored cleanly to Total Inbound Units
+  const kpiChartScale = useMemo(() => {
+    const rawUnits = Math.max(baselineStats.allUnits, totalReceivedUnits, 1);
+    const targetUnitsAtRatio = rawUnits / 0.56;
+    const magnitude = Math.pow(10, Math.floor(Math.log10(Math.max(targetUnitsAtRatio, 120))));
+    const step = Math.max(20000, Math.ceil((targetUnitsAtRatio / 6) / (magnitude >= 10000 ? 10000 : 1000)) * (magnitude >= 10000 ? 10000 : 1000));
+    const yMax = activeRecords.length === 0 ? 120000 : Math.max(120000, step * 6);
+    const ticks = [6, 5, 4, 3, 2, 1, 0].map(i => Math.round((yMax / 6) * i));
+
+    const unitsHeight = totalReceivedUnits > 0
+      ? Math.min(84, Math.max(14, (totalReceivedUnits / yMax) * 100))
+      : 0;
+    const valuationHeight = totalReceivedValuation > 0
+      ? Math.min(88, Math.max(18, (totalReceivedValuation / Math.max(baselineStats.allValuation, 1)) * 80))
+      : 0;
+    const poHeight = distinctPosCount > 0
+      ? Math.min(80, Math.max(18, (distinctPosCount / Math.max(baselineStats.allPosCount, 1)) * 67))
+      : 0;
+    const plantHeight = uniquePlants.length > 0
+      ? Math.min(64, Math.max(16, (uniquePlants.length / Math.max(baselineStats.allPlantsCount, 1)) * 38))
+      : 0;
+    const alertHeight = alertCount > 0
+      ? Math.min(58, Math.max(14, (alertCount / Math.max(alertCount, 1)) * 29))
+      : 0;
+
+    const formatTick = (val: number) => {
+      if (val === 0) return '0';
+      if (val >= 1000000) return `${(val / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+      if (val >= 1000) return `${Math.round(val / 1000)}k`;
+      return `${val}`;
+    };
+
+    return {
+      ticks: ticks.map(t => ({ value: t, label: formatTick(t) })),
+      unitsHeight,
+      valuationHeight,
+      poHeight,
+      plantHeight,
+      alertHeight
+    };
+  }, [
+    activeRecords.length,
+    baselineStats,
+    totalReceivedUnits,
+    totalReceivedValuation,
+    distinctPosCount,
+    uniquePlants.length,
+    alertCount
+  ]);
+
   return (
     <div className="space-y-4">
       {/* Top Header Card */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3.5">
-          <div className="p-3 bg-linear-to-br from-teal-500 to-teal-700 text-white rounded-xl shadow-xs shrink-0">
-            <PackageCheck className="w-6 h-6" />
+      <div className="bg-white border border-slate-200/90 rounded-2xl px-5 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 bg-linear-to-br from-[#0d9488] to-[#0f766e] text-white rounded-xl shadow-xs flex items-center justify-center shrink-0">
+            <PackageCheck className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-black text-slate-900 tracking-tight">
-                Receiving Data (Inbound Goods Receipt & GRN Ledger)
-              </h2>
-            </div>
-          </div>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+            Receiving Data
+          </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap shrink-0"
             title="Export current filtered view with Stock Holding Days"
           >
-            <Download className="w-3.5 h-3.5 text-teal-600" />
+            <Download className="w-3.5 h-3.5" />
             <span>Export CSV</span>
           </button>
 
@@ -511,7 +566,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
             <button
               type="button"
               onClick={onClearReceivingData}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+              className="p-2 rounded-lg bg-slate-50 hover:bg-rose-50 border border-slate-200 text-slate-500 hover:text-rose-600 transition cursor-pointer shrink-0"
               title="Clear all receiving records"
             >
               <Trash2 className="w-4 h-4" />
@@ -519,8 +574,6 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
           )}
         </div>
       </div>
-
-
 
       {desktopNotifyStatus && (
         <div className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-900 text-white font-mono flex items-center justify-between shadow-xs">
@@ -531,120 +584,161 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
         </div>
       )}
 
-      {/* KPI Summary Cards including Stock Holding Days */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Total Inbound Units
+      {/* KPI Bar Chart Overview */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl px-5 sm:px-8 pt-6 pb-5 shadow-sm">
+        <div className="relative">
+          {/* Plot Area with Y-Axis Labels & Horizontal Gridlines */}
+          <div className="flex items-stretch">
+            {/* Y-Axis Scale */}
+            <div className="flex flex-col justify-between pr-3 sm:pr-4 text-right text-[11px] font-medium text-slate-400 tabular-nums select-none h-[270px] sm:h-[310px] shrink-0">
+              {kpiChartScale.ticks.map((tick) => (
+                <span key={tick.value} className="leading-none -translate-y-1/2 first:translate-y-0 last:translate-y-1">
+                  {tick.label}
+                </span>
+              ))}
             </div>
-            <div className="text-xl font-black text-slate-900 mt-0.5 font-mono">
-              {formatNumber(totalReceivedUnits)}
-            </div>
-            <div className="text-[10px] text-teal-600 font-medium mt-0.5 flex items-center gap-1">
-              <CheckCircle2 className="w-3 h-3" />
-              <span>{filteredRecords.length} Consignment Batches</span>
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-600">
-            <Truck className="w-5 h-5" />
-          </div>
-        </div>
 
-        <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Amt. in Loc. Cur. (ETB)
-            </div>
-            <div className="text-xl font-black text-emerald-600 mt-0.5 font-mono">
-              {formatCurrency(totalReceivedValuation)}
-            </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">
-              Valuation of Received Shipments
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
-            <DollarSign className="w-5 h-5" />
-          </div>
-        </div>
+            {/* Chart Plot Canvas */}
+            <div className="relative flex-1 min-w-0 h-[270px] sm:h-[310px]">
+              {/* Horizontal Gridlines */}
+              <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                {kpiChartScale.ticks.map((tick, idx) => (
+                  <div
+                    key={tick.value}
+                    className={`w-full border-b ${
+                      idx === kpiChartScale.ticks.length - 1
+                        ? 'border-slate-200'
+                        : 'border-slate-100'
+                    }`}
+                  />
+                ))}
+              </div>
 
-        <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Purchase Orders & SKUs
-            </div>
-            <div className="text-xl font-black text-purple-700 mt-0.5 font-mono">
-              {distinctPosCount} POs • {distinctMaterialsCount} Items
-            </div>
-            <div className="text-[10px] text-purple-600 font-medium mt-0.5">
-              Distinct Purchasing Orders
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-600">
-            <Barcode className="w-5 h-5" />
-          </div>
-        </div>
+              {/* 5 Proportional KPI Bars */}
+              <div className="relative z-10 h-full grid grid-cols-5 gap-3 sm:gap-7 lg:gap-10 px-2 sm:px-6 items-end">
+                {/* 1. Total Inbound Units */}
+                <div className="h-full min-w-0 flex flex-col justify-end items-center group">
+                  <div className="mb-2 max-w-full truncate text-center text-[11px] sm:text-xs md:text-sm lg:text-[15px] font-bold text-[#0b8f80] tabular-nums">
+                    {formatNumber(totalReceivedUnits)}
+                  </div>
+                  <div
+                    style={{ height: `${kpiChartScale.unitsHeight}%` }}
+                    className="w-full max-w-[138px] bg-[#0b8f80] rounded-t-xl transition-all duration-300 group-hover:brightness-105"
+                    title={`${formatNumber(totalReceivedUnits)} Total Inbound Units across ${filteredRecords.length} batches`}
+                  />
+                </div>
 
-        <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Receiving Plants & SLocs
-            </div>
-            <div className="text-xl font-black text-cyan-700 mt-0.5 font-mono">
-              {uniquePlants.length} Plants • {uniqueStorageLocs.length} SLocs
-            </div>
-            <div className="text-[10px] text-cyan-600 font-medium mt-0.5">
-              Multi-Warehouse Intake Points
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-600">
-            <Warehouse className="w-5 h-5" />
-          </div>
-        </div>
+                {/* 2. Total Amount (ETB) */}
+                <div className="h-full min-w-0 flex flex-col justify-end items-center group">
+                  <div className="mb-2 max-w-full truncate text-center text-[10px] sm:text-xs md:text-sm lg:text-[15px] font-bold text-[#059669] tabular-nums">
+                    {totalReceivedValuation.toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                    })}
+                  </div>
+                  <div
+                    style={{ height: `${kpiChartScale.valuationHeight}%` }}
+                    className="w-full max-w-[138px] bg-[#059669] rounded-t-xl transition-all duration-300 group-hover:brightness-105"
+                    title={`Total Valuation: ${formatCurrency(totalReceivedValuation)}`}
+                  />
+                </div>
 
-        {/* Stock Holding Alert Metric Card */}
-        <div
-          onClick={() => {
-            if (alertCount > 0) {
-              const next = selectedHoldingFilter === 'alertExceeded' ? 'all' : 'alertExceeded';
-              setSelectedHoldingFilter(next);
-              if (next === 'alertExceeded') setShowLedgerTable(true);
-            } else {
-              setIsAlertModalOpen(true);
-            }
-          }}
-          className={`p-3.5 rounded-xl shadow-xs flex items-center justify-between sm:col-span-2 lg:col-span-1 cursor-pointer transition border ${
-            alertCount > 0
-              ? 'bg-rose-50/70 border-rose-300 hover:bg-rose-100/80 ring-1 ring-rose-300'
-              : 'bg-white border-slate-200 hover:bg-slate-50'
-          }`}
-          title={alertCount > 0 ? `Click to filter ${alertCount} items exceeding ${alertThresholdDays}-day threshold` : 'Holding days overview'}
-        >
-          <div>
-            <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 ${
-              alertCount > 0 ? 'text-rose-700 font-black' : 'text-slate-500'
-            }`}>
-              <AlertTriangle className={`w-3.5 h-3.5 ${alertCount > 0 ? 'text-rose-600 animate-pulse' : 'text-slate-400'}`} />
-              <span>Alerts (&gt;{alertThresholdDays}d)</span>
-            </div>
-            <div className={`text-xl font-black mt-0.5 font-mono ${
-              alertCount > 0 ? 'text-rose-950 font-black' : 'text-slate-800'
-            }`}>
-              {alertCount} Batches
-            </div>
-            <div className={`text-[10px] mt-0.5 flex items-center gap-1 ${
-              alertCount > 0 ? 'text-rose-800 font-bold' : 'text-slate-500 font-medium'
-            }`}>
-              <span>{formatCurrency(alertTotalValuation)} at risk</span>
-              <span className="opacity-75">({avgHoldingDays}d avg)</span>
+                {/* 3. Purchase Orders & SKUs */}
+                <div className="h-full min-w-0 flex flex-col justify-end items-center group">
+                  <div className="mb-2 max-w-full truncate text-center text-[10px] sm:text-xs md:text-sm lg:text-[15px] font-bold text-[#4f46e5] tabular-nums">
+                    {distinctPosCount} POs &bull; {distinctMaterialsCount} Items
+                  </div>
+                  <div
+                    style={{ height: `${kpiChartScale.poHeight}%` }}
+                    className="w-full max-w-[138px] bg-[#4f46e5] rounded-t-xl transition-all duration-300 group-hover:brightness-105"
+                    title={`${distinctPosCount} Distinct Purchase Orders & ${distinctMaterialsCount} Material SKUs`}
+                  />
+                </div>
+
+                {/* 4. Receiving Plants & SLocs */}
+                <div className="h-full min-w-0 flex flex-col justify-end items-center group">
+                  <div className="mb-2 max-w-full truncate text-center text-[10px] sm:text-xs md:text-sm lg:text-[15px] font-bold text-[#1d63ed] tabular-nums">
+                    {uniquePlants.length} Plants &bull; {uniqueStorageLocs.length} SLocs
+                  </div>
+                  <div
+                    style={{ height: `${kpiChartScale.plantHeight}%` }}
+                    className="w-full max-w-[138px] bg-[#1d63ed] rounded-t-xl transition-all duration-300 group-hover:brightness-105"
+                    title={`${uniquePlants.length} Receiving Plants & ${uniqueStorageLocs.length} Storage Locations`}
+                  />
+                </div>
+
+                {/* 5. Alerts (>Threshold) - Interactive Filter Trigger */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (alertCount > 0) {
+                      const next = selectedHoldingFilter === 'alertExceeded' ? 'all' : 'alertExceeded';
+                      setSelectedHoldingFilter(next);
+                      if (next === 'alertExceeded') setShowLedgerTable(true);
+                    } else {
+                      setIsAlertModalOpen(true);
+                    }
+                  }}
+                  className="h-full min-w-0 flex flex-col justify-end items-center group cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500 rounded-t-xl"
+                  title={
+                    alertCount > 0
+                      ? `Click to filter ${alertCount} items exceeding ${alertThresholdDays}-day threshold (${formatCurrency(alertTotalValuation)} at risk, ${avgHoldingDays}d avg)`
+                      : 'Configure holding days threshold'
+                  }
+                >
+                  <div className="mb-2 max-w-full truncate text-center text-[11px] sm:text-xs md:text-sm lg:text-[15px] font-bold text-[#e11d48] tabular-nums">
+                    {alertCount} Batches
+                  </div>
+                  <div
+                    style={{ height: `${kpiChartScale.alertHeight}%` }}
+                    className={`w-full max-w-[138px] bg-[#e11d48] rounded-t-xl transition-all duration-300 group-hover:brightness-105 ${
+                      selectedHoldingFilter === 'alertExceeded' ? 'ring-2 ring-offset-2 ring-[#e11d48]' : ''
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
           </div>
-          <div className={`p-2.5 rounded-xl ${
-            alertCount > 0
-              ? 'bg-rose-600 text-white shadow-xs animate-pulse'
-              : 'bg-amber-50 border border-amber-200 text-amber-600'
-          }`}>
-            {alertCount > 0 ? <ShieldAlert className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
+
+          {/* Legend Row Aligned Under Each Bar */}
+          <div className="flex items-start mt-3">
+            <div className="pr-3 sm:pr-4 text-right text-[11px] font-medium text-transparent select-none tabular-nums shrink-0" aria-hidden="true">
+              {kpiChartScale.ticks[0]?.label || '120k'}
+            </div>
+            <div className="flex-1 min-w-0 grid grid-cols-5 gap-3 sm:gap-7 lg:gap-10 px-2 sm:px-6">
+              <div className="flex items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-slate-600 uppercase tracking-wide text-center">
+                <span className="w-2 h-2 rounded-full bg-[#0b8f80] shrink-0" />
+                <span className="truncate">Total Inbound Units</span>
+              </div>
+              <div className="flex items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-slate-600 uppercase tracking-wide text-center">
+                <span className="w-2 h-2 rounded-full bg-[#059669] shrink-0" />
+                <span className="truncate">Total Amount (ETB)</span>
+              </div>
+              <div className="flex items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-slate-600 uppercase tracking-wide text-center">
+                <span className="w-2 h-2 rounded-full bg-[#4f46e5] shrink-0" />
+                <span className="truncate">Purchase Orders &amp; SKUs</span>
+              </div>
+              <div className="flex items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-slate-600 uppercase tracking-wide text-center">
+                <span className="w-2 h-2 rounded-full bg-[#1d63ed] shrink-0" />
+                <span className="truncate">Receiving Plants &amp; SLocs</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (alertCount > 0) {
+                    const next = selectedHoldingFilter === 'alertExceeded' ? 'all' : 'alertExceeded';
+                    setSelectedHoldingFilter(next);
+                    if (next === 'alertExceeded') setShowLedgerTable(true);
+                  } else {
+                    setIsAlertModalOpen(true);
+                  }
+                }}
+                className="flex items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-slate-600 hover:text-[#e11d48] uppercase tracking-wide text-center cursor-pointer transition-colors"
+              >
+                <span className="w-2 h-2 rounded-full bg-[#e11d48] shrink-0" />
+                <span className="truncate">Alerts (&gt;{alertThresholdDays}d)</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
