@@ -2581,14 +2581,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     action: () => setIsInstallationUploadOpen(true)
                   },
                   {
-                    id: 'program-md-agreement',
-                    title: 'Agreement File & HP / Program MD Upload (10-Column)',
-                    targetView: 'Agreement & HP Program MD',
-                    countLabel: `${programMdRecords.length.toLocaleString()} records`,
-                    desc: 'Upload 10-column Agreement Requisitions / HP Program MD spreadsheet (SAP PO, Item Description, Amount ETB, Supplier, Device Owner).',
-                    buttonLabel: 'Upload Agreement / HP MD',
-                    icon: ShoppingBag,
-                    color: 'text-blue-400 bg-blue-500/20 border-blue-500/30',
+                    id: 'national-spec',
+                    title: 'National Spec Upload (Item List & Specifications)',
+                    targetView: 'Procurement Management -> National Spec',
+                    countLabel: `${programMdRecords.length.toLocaleString()} items`,
+                    desc: 'Upload National Specification spreadsheets containing item lists and full item specifications.',
+                    buttonLabel: 'Upload National Spec',
+                    icon: FileText,
+                    color: 'text-emerald-400 bg-emerald-500/20 border-emerald-500/30',
                     action: () => setIsProgramMdUploadOpen(true)
                   },
                   {

@@ -989,6 +989,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate">Procurement Workflow</span>
                       </div>
                     </button>
+
+                    {/* 5. National Spec */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('procurement-management');
+                        onSelectDeliverySubTab?.('agreement');
+                        onSelectEpssSubTab?.('national-spec' as any);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'procurement-management' && epssSubTab === ('national-spec' as any)
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                        <span className="truncate">National Spec</span>
+                      </div>
+                    </button>
                   </div>
                 )}
 
