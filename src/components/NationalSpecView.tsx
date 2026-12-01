@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShieldCheck,
   Search,
@@ -21,9 +21,114 @@ interface NationalSpecViewProps {
   isAdmin?: boolean;
 }
 
+export type FacilityCategoryKey = 'TH' | 'PH&HC' | 'GH';
+
+const FACILITY_CATEGORY_DEFS: Array<{
+  key: FacilityCategoryKey;
+  label: string;
+  fullTitle: string;
+  activeClass: string;
+  badgeClass: string;
+}> = [
+  {
+    key: 'TH',
+    label: 'TH',
+    fullTitle: 'Tertiary Hospital',
+    activeClass: 'bg-indigo-600 text-white border-indigo-600 shadow-xs',
+    badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200'
+  },
+  {
+    key: 'PH&HC',
+    label: 'PH&HC',
+    fullTitle: 'Primary Hospital & Health Center',
+    activeClass: 'bg-teal-600 text-white border-teal-600 shadow-xs',
+    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200'
+  },
+  {
+    key: 'GH',
+    label: 'GH',
+    fullTitle: 'General Hospital',
+    activeClass: 'bg-amber-600 text-white border-amber-600 shadow-xs',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200'
+  }
+];
+
 const isCategorized = (rec: NationalSpecRecord): boolean => {
   const cat = String(rec.category || '').trim();
   return cat !== '' && cat.toLowerCase() !== 'uncategorized';
+};
+
+export const extractFacilityCategoryTokens = (rawCategory: string): FacilityCategoryKey[] => {
+  const raw = String(rawCategory || '').trim().toUpperCase();
+  if (!raw) return [];
+
+  // Preserve compound PH&HC / PH & HC / PH/HC / PH and HC before splitting on & or /
+  const prepared = raw
+    .replace(/PRIMARY\s*HOSPITAL\s*(?:&|AND|\/)?\s*HEALTH\s*CENT(?:ER|RE)S?/g, '__PHHC__')
+    .replace(/TERTIARY\s*HOSPITALS?/g, 'TH')
+    .replace(/GENERAL\s*HOSPITALS?/g, 'GH')
+    .replace(/P\.?\s*H\.?\s*(?:&|AND|\/|\+)\s*H\.?\s*C\.?/g, '__PHHC__')
+    .replace(/\bPHHC\b/g, '__PHHC__')
+    .replace(/\bT\.?\s*H\.?\b/g, 'TH')
+    .replace(/\bG\.?\s*H\.?\b/g, 'GH');
+
+  const tokens = prepared
+    .split(/[,;/|&\n+]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  const found: FacilityCategoryKey[] = [];
+  if (tokens.includes('TH')) found.push('TH');
+  if (tokens.includes('__PHHC__') || (tokens.includes('PH') && tokens.includes('HC'))) {
+    found.push('PH&HC');
+  } else if (tokens.includes('PH') || tokens.includes('HC')) {
+    found.push('PH&HC');
+  }
+  if (tokens.includes('GH')) found.push('GH');
+  return found;
+};
+
+const matchesSelectedCategory = (rawCategory: string, selectedCategory: string): boolean => {
+  if (selectedCategory === 'all') return true;
+  if (selectedCategory === 'TH' || selectedCategory === 'PH&HC' || selectedCategory === 'GH') {
+    return extractFacilityCategoryTokens(rawCategory).includes(selectedCategory);
+  }
+  return String(rawCategory || '').trim() === selectedCategory;
+};
+
+const renderCategoryBadges = (rawCategory: string) => {
+  const trimmed = String(rawCategory || '').trim();
+  if (!trimmed) {
+    return <span className="text-slate-400 italic">Uncategorized</span>;
+  }
+
+  const facilityTokens = extractFacilityCategoryTokens(trimmed);
+  if (facilityTokens.length > 0) {
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {facilityTokens.map((tok) => {
+          const def = FACILITY_CATEGORY_DEFS.find((d) => d.key === tok);
+          return (
+            <span
+              key={tok}
+              title={def?.fullTitle || tok}
+              className={`inline-flex items-center px-2 py-0.5 text-[11px] font-bold border rounded-xs ${
+                def?.badgeClass || 'bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+            >
+              {tok}
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200 rounded-xs">
+      {trimmed}
+    </span>
+  );
 };
 
 export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
@@ -43,10 +148,30 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
     return categorized.length > 0 ? categorized : records;
   }, [records]);
 
-  const categories = useMemo(() => {
+  const facilityCounts = useMemo(() => {
+    const counts: Record<FacilityCategoryKey, number> = {
+      TH: 0,
+      'PH&HC': 0,
+      GH: 0
+    };
+    baseRecords.forEach((r) => {
+      const tokens = extractFacilityCategoryTokens(r.category || '');
+      tokens.forEach((t) => {
+        counts[t] += 1;
+      });
+    });
+    return counts;
+  }, [baseRecords]);
+
+  // Any additional category strings beyond TH / PH&HC / GH (if uploaded)
+  const extraCategories = useMemo(() => {
     const set = new Set<string>();
     baseRecords.forEach((r) => {
-      if (r.category && r.category.trim()) set.add(r.category.trim());
+      const cat = String(r.category || '').trim();
+      if (!cat) return;
+      if (extractFacilityCategoryTokens(cat).length === 0) {
+        set.add(cat);
+      }
     });
     return Array.from(set).sort();
   }, [baseRecords]);
@@ -55,7 +180,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
     const q = searchQuery.toLowerCase().trim();
     return baseRecords.filter((r) => {
       const cat = String(r.category || '').trim();
-      const matchesCat = selectedCategory === 'all' || cat === selectedCategory;
+      const matchesCat = matchesSelectedCategory(cat, selectedCategory);
       const matchesSearch =
         !q ||
         String(r.sn || '').toLowerCase().includes(q) ||
@@ -70,6 +195,22 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
     return filteredRecords.findIndex((r) => r.id === selectedSpecRecord.id);
   }, [filteredRecords, selectedSpecRecord]);
 
+  // Keyboard navigation inside Full Spec Modal (Left / Right / Escape)
+  useEffect(() => {
+    if (!selectedSpecRecord) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedSpecRecord(null);
+      } else if (e.key === 'ArrowLeft' && selectedIndex > 0) {
+        setSelectedSpecRecord(filteredRecords[selectedIndex - 1]);
+      } else if (e.key === 'ArrowRight' && selectedIndex >= 0 && selectedIndex < filteredRecords.length - 1) {
+        setSelectedSpecRecord(filteredRecords[selectedIndex + 1]);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedSpecRecord, selectedIndex, filteredRecords]);
+
   const handleExportCSV = () => {
     const rows = filteredRecords.map((r) => {
       const obj: Record<string, any> = {
@@ -82,7 +223,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
       });
       return obj;
     });
-    downloadCSV(`EPSS_National_Spec_${new Date().toISOString().split('T')[0]}.csv`, rows);
+    downloadCSV(`EPSS_National_Spec_${selectedCategory}_${new Date().toISOString().split('T')[0]}.csv`, rows);
   };
 
   const handleCopyFullSpec = () => {
@@ -109,7 +250,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Clean Header Bar (No Upload Button here — Upload lives inside Data Upload Center) */}
+      {/* Clean Header Bar (Upload lives inside Data Upload Center) */}
       <div className="bg-white border border-slate-200/90 rounded-2xl px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-10 h-10 bg-linear-to-br from-[#059669] to-[#0d9488] text-white rounded-xl shadow-xs flex items-center justify-center shrink-0">
@@ -120,7 +261,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
               National Spec — Medical Equipment Item List
             </h2>
             <p className="text-xs text-slate-500">
-              {formatNumber(baseRecords.length)} items across {formatNumber(categories.length)} categories. Click any item to view its full specification.
+              {formatNumber(baseRecords.length)} categorized items across TH, PH&amp;HC &amp; GH. Click any item one by one to view its full specifications.
             </p>
           </div>
         </div>
@@ -174,44 +315,100 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
         </div>
       </div>
 
-      {/* Search & Category Filter Toolbar */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by S/N, Item Name, or Category..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white"
-          />
+      {/* Category Switcher (TH, PH&HC, GH) + Search Bar */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Primary Facility Category Tabs: All | TH | PH&HC | GH */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('all')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-2 ${
+                selectedCategory === 'all'
+                  ? 'bg-[#0b132b] text-white border-[#0b132b] shadow-xs'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <span>All Categories</span>
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                  selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200'
+                }`}
+              >
+                {formatNumber(baseRecords.length)}
+              </span>
+            </button>
+
+            {FACILITY_CATEGORY_DEFS.map((catDef) => {
+              const isActive = selectedCategory === catDef.key;
+              const count = facilityCounts[catDef.key];
+              return (
+                <button
+                  key={catDef.key}
+                  type="button"
+                  title={catDef.fullTitle}
+                  onClick={() => setSelectedCategory(catDef.key)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-2 ${
+                    isActive
+                      ? catDef.activeClass
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>{catDef.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200'
+                    }`}
+                  >
+                    {formatNumber(count)}
+                  </span>
+                </button>
+              );
+            })}
+
+            {extraCategories.length > 0 && (
+              <select
+                value={extraCategories.includes(selectedCategory) ? selectedCategory : ''}
+                onChange={(e) => setSelectedCategory(e.target.value || 'all')}
+                className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-emerald-600"
+              >
+                <option value="">Other Categories ({extraCategories.length})</option>
+                {extraCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Search Input */}
+          <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by S/N, Item Name, or Category (TH, PH&HC, GH)..."
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white"
+              />
+            </div>
+
+            {(searchQuery || selectedCategory !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                }}
+                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer shrink-0"
+              >
+                Reset
+              </button>
+            )}
+          </div>
         </div>
-
-        <select
-          value={selectedCategory}
-          onChange={(e) => setSelectedCategory(e.target.value)}
-          className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-emerald-600"
-        >
-          <option value="all">All Categories ({categories.length})</option>
-          {categories.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
-
-        {(searchQuery || selectedCategory !== 'all') && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setSelectedCategory('all');
-            }}
-            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
-          >
-            Reset
-          </button>
-        )}
       </div>
 
       {/* Square Item List Table: S/N | Item Name | Category | Action */}
@@ -229,7 +426,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                 <th className="py-3 px-4 border-r border-slate-700 min-w-[180px]">
                   Category
                 </th>
-                <th className="py-3 px-4 w-40 text-center">
+                <th className="py-3 px-4 w-44 text-center">
                   Action
                 </th>
               </tr>
@@ -242,12 +439,14 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                     <p className="text-sm font-bold text-slate-700">
                       {records.length === 0
                         ? 'No National Spec Data Uploaded Yet'
+                        : selectedCategory !== 'all'
+                        ? `No Items Found Under Category "${selectedCategory}"`
                         : 'No Items Match Your Search'}
                     </p>
                     <p className="text-xs text-slate-400 mt-1">
                       {records.length === 0
-                        ? 'Open Settings → Data Upload Center → National Spec Upload to import your National Spec item list.'
-                        : 'Try clearing your search or category filter.'}
+                        ? 'Open Settings → Data Upload Center → National Spec Upload to import your National Spec item list (TH, PH&HC, GH).'
+                        : 'Try selecting another category tab (TH, PH&HC, GH) or clearing your search.'}
                     </p>
                   </td>
                 </tr>
@@ -268,8 +467,8 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                     <td className="py-2.5 px-4 border-r border-slate-200 font-bold text-slate-900">
                       {rec.itemName}
                     </td>
-                    <td className="py-2.5 px-4 border-r border-slate-200 text-slate-700 font-medium">
-                      {rec.category || 'Uncategorized'}
+                    <td className="py-2.5 px-4 border-r border-slate-200">
+                      {renderCategoryBadges(rec.category)}
                     </td>
                     <td className="py-2.5 px-4 text-center">
                       <button
@@ -309,16 +508,18 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                   <FileText className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-emerald-300 font-semibold">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-emerald-300 font-semibold">
                     <span>S/N #{selectedSpecRecord.sn}</span>
                     {selectedSpecRecord.category && (
                       <>
                         <span>&bull;</span>
-                        <span>{selectedSpecRecord.category}</span>
+                        <span className="px-2 py-0.5 rounded bg-white/10 text-white border border-white/20">
+                          Category: {selectedSpecRecord.category}
+                        </span>
                       </>
                     )}
                   </div>
-                  <h3 className="text-base font-bold text-white mt-0.5 leading-snug">
+                  <h3 className="text-base font-bold text-white mt-1 leading-snug">
                     {selectedSpecRecord.itemName}
                   </h3>
                 </div>

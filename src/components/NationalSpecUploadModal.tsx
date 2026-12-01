@@ -22,6 +22,31 @@ const normalizeHeader = (h: string): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
 
+function normalizeSheetCategoryName(sheetName: string): string | null {
+  const clean = String(sheetName || '').trim();
+  const norm = normalizeHeader(clean);
+  if (norm === 'th' || norm === 'tertiaryhospital' || norm === 'tertiaryhospitals') return 'TH';
+  if (
+    norm === 'phhc' ||
+    norm === 'phandhc' ||
+    norm === 'primaryhospitalandhealthcenter' ||
+    norm === 'primaryhospitalhealthcenter' ||
+    norm === 'ph' ||
+    norm === 'hc'
+  ) {
+    return 'PH&HC';
+  }
+  if (norm === 'gh' || norm === 'generalhospital' || norm === 'generalhospitals') return 'GH';
+  return null;
+}
+
+function isTruthyMarker(val: string): boolean {
+  const trimmed = String(val || '').trim();
+  if (!trimmed) return false;
+  const lower = trimmed.toLowerCase();
+  return !['no', 'false', '0', '-', '--', 'n/a', 'na', 'none'].includes(lower);
+}
+
 function extractSheetRows(sheet: XLSX.WorkSheet): any[][] {
   const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as any[][];
   const merges = sheet['!merges'] || [];
@@ -40,24 +65,28 @@ function extractSheetRows(sheet: XLSX.WorkSheet): any[][] {
   return aoa;
 }
 
-function parseWorkbookToNationalSpecRecords(
-  workbook: XLSX.WorkBook,
-  fileName: string
-): NationalSpecRecord[] {
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) return [];
+interface DetectedColumns {
+  headerRowIdx: number;
+  snColIdx: number;
+  itemNameColIdx: number;
+  categoryColIdx: number;
+  actionColIdx: number;
+  thColIdx: number;
+  phHcColIdx: number;
+  ghColIdx: number;
+}
 
-  const aoa = extractSheetRows(workbook.Sheets[firstSheetName]);
-  if (!aoa || aoa.length === 0) return [];
-
-  // Scan first 10 rows to locate the table header row (supports Excel templates with a top title/banner row)
+function detectTableColumns(aoa: any[][]): DetectedColumns {
   let headerRowIdx = -1;
   let snColIdx = -1;
   let itemNameColIdx = -1;
   let categoryColIdx = -1;
   let actionColIdx = -1;
+  let thColIdx = -1;
+  let phHcColIdx = -1;
+  let ghColIdx = -1;
 
-  for (let r = 0; r < Math.min(aoa.length, 10); r++) {
+  for (let r = 0; r < Math.min(aoa.length, 12); r++) {
     const row = aoa[r];
     if (!Array.isArray(row)) continue;
 
@@ -65,6 +94,9 @@ function parseWorkbookToNationalSpecRecords(
     let tmpItem = -1;
     let tmpCat = -1;
     let tmpAction = -1;
+    let tmpTh = -1;
+    let tmpPhHc = -1;
+    let tmpGh = -1;
 
     row.forEach((cell, idx) => {
       const raw = String(cell || '').trim();
@@ -101,6 +133,8 @@ function parseWorkbookToNationalSpecRecords(
         norm === 'equipmentcategory' ||
         norm === 'medicaldevicecategory' ||
         norm === 'productcategory' ||
+        norm === 'facilitylevel' ||
+        norm === 'level' ||
         norm === 'group' ||
         norm === 'classification' ||
         norm === 'section' ||
@@ -110,145 +144,294 @@ function parseWorkbookToNationalSpecRecords(
         if (tmpCat === -1) tmpCat = idx;
       } else if (norm === 'action' || norm === 'actions') {
         if (tmpAction === -1) tmpAction = idx;
+      } else if (norm === 'th' || norm === 'tertiaryhospital') {
+        if (tmpTh === -1) tmpTh = idx;
+      } else if (norm === 'phhc' || norm === 'phandhc' || norm === 'primaryhospitalandhealthcenter') {
+        if (tmpPhHc === -1) tmpPhHc = idx;
+      } else if (norm === 'gh' || norm === 'generalhospital') {
+        if (tmpGh === -1) tmpGh = idx;
       }
     });
 
-    if (tmpItem !== -1 || (tmpSn !== -1 && tmpCat !== -1)) {
+    const hasLevelCols = tmpTh !== -1 || tmpPhHc !== -1 || tmpGh !== -1;
+    if (tmpItem !== -1 || (tmpSn !== -1 && (tmpCat !== -1 || hasLevelCols))) {
       headerRowIdx = r;
       snColIdx = tmpSn;
       itemNameColIdx = tmpItem;
       categoryColIdx = tmpCat;
       actionColIdx = tmpAction;
+      thColIdx = tmpTh;
+      phHcColIdx = tmpPhHc;
+      ghColIdx = tmpGh;
       break;
     }
   }
 
-  // Fallback to first non-empty row if headers weren't explicit
-  if (headerRowIdx === -1) {
-    headerRowIdx = aoa.findIndex((row) => Array.isArray(row) && row.some((c) => String(c || '').trim() !== ''));
-    if (headerRowIdx === -1) return [];
-    const fallbackRow = aoa[headerRowIdx];
-    snColIdx = 0;
-    itemNameColIdx = fallbackRow.length > 1 ? 1 : 0;
-    categoryColIdx = fallbackRow.length > 2 ? 2 : -1;
-  }
+  return {
+    headerRowIdx,
+    snColIdx,
+    itemNameColIdx,
+    categoryColIdx,
+    actionColIdx,
+    thColIdx,
+    phHcColIdx,
+    ghColIdx
+  };
+}
 
-  const headerCells = (aoa[headerRowIdx] || []).map((c, idx) => {
-    const label = String(c || '').trim();
-    return label || `Column ${idx + 1}`;
+function parseHyperlinkTarget(target: string): { sheetName: string; rowIdx: number } | null {
+  if (!target || typeof target !== 'string') return null;
+  let cleaned = target.trim();
+  if (cleaned.startsWith('#')) cleaned = cleaned.slice(1);
+  const bangIdx = cleaned.lastIndexOf('!');
+  if (bangIdx === -1) return null;
+  let sheetPart = cleaned.slice(0, bangIdx).trim();
+  if (sheetPart.startsWith("'") && sheetPart.endsWith("'")) {
+    sheetPart = sheetPart.slice(1, -1).replace(/''/g, "'");
+  }
+  const cellPart = cleaned.slice(bangIdx + 1).trim();
+  const rowMatch = cellPart.match(/(\d+)/);
+  const rowIdx = rowMatch ? Math.max(0, parseInt(rowMatch[1], 10) - 1) : 0;
+  return { sheetName: sheetPart, rowIdx };
+}
+
+function extractSpecFieldsFromTargetSheet(aoa: any[][], startRowIdx: number): NationalSpecField[] {
+  const extra: NationalSpecField[] = [];
+  if (!Array.isArray(aoa) || aoa.length === 0) return extra;
+
+  const isTopOfSheet = startRowIdx <= 2;
+  const start = isTopOfSheet ? 0 : startRowIdx;
+  const maxEnd = isTopOfSheet ? aoa.length : Math.min(aoa.length, startRowIdx + 80);
+  let consecutiveBlanks = 0;
+
+  for (let r = start; r < maxEnd; r++) {
+    const sRow = aoa[r];
+    if (!Array.isArray(sRow)) continue;
+    const cells = sRow.map((c) => String(c || '').trim()).filter(Boolean);
+    if (cells.length === 0) {
+      consecutiveBlanks++;
+      if (!isTopOfSheet && extra.length > 0 && consecutiveBlanks >= 3) break;
+      continue;
+    }
+    consecutiveBlanks = 0;
+
+    // Stop if hitting a "Back" navigation link or the start of another numbered spec section
+    if (!isTopOfSheet && r > startRowIdx && /^(back|return|home|go back)/i.test(cells[0])) {
+      break;
+    }
+
+    if (cells.length >= 2) {
+      extra.push({ label: cells[0], value: cells.slice(1).join(' — ') });
+    } else {
+      extra.push({ label: 'Specification Detail', value: cells[0] });
+    }
+  }
+  return extra;
+}
+
+function parseWorkbookToNationalSpecRecords(
+  workbook: XLSX.WorkBook,
+  fileName: string
+): NationalSpecRecord[] {
+  if (!workbook.SheetNames || workbook.SheetNames.length === 0) return [];
+
+  const rawSheets = workbook.SheetNames.map((name, idx) => {
+    const sheet = workbook.Sheets[name];
+    const aoa = extractSheetRows(sheet);
+    const cols = detectTableColumns(aoa);
+    const canonicalSheetCategory = normalizeSheetCategoryName(name);
+    const hasExplicitCategoryCol =
+      cols.categoryColIdx !== -1 || cols.thColIdx !== -1 || cols.phHcColIdx !== -1 || cols.ghColIdx !== -1;
+
+    return {
+      idx,
+      name,
+      norm: normalizeHeader(name),
+      sheet,
+      aoa,
+      cols,
+      canonicalSheetCategory,
+      hasExplicitCategoryCol
+    };
   });
 
-  // Index secondary sheets (if the workbook stores per-item specification sheets)
-  const secondarySheets = workbook.SheetNames.slice(1).map((name) => ({
-    name,
-    norm: normalizeHeader(name),
-    aoa: extractSheetRows(workbook.Sheets[name])
-  }));
+  const firstSheetHasHeader = rawSheets[0]?.cols.headerRowIdx !== -1;
+  const sheetData = rawSheets.map((s) => {
+    const isTableSheet =
+      (s.idx === 0 && (s.cols.headerRowIdx !== -1 || rawSheets.length === 1)) ||
+      s.canonicalSheetCategory !== null ||
+      (s.cols.headerRowIdx !== -1 && s.cols.itemNameColIdx !== -1 && s.hasExplicitCategoryCol) ||
+      (!firstSheetHasHeader && s.cols.headerRowIdx !== -1 && s.cols.itemNameColIdx !== -1 && s.cols.snColIdx !== -1);
+    return { ...s, isTableSheet };
+  });
 
-  const findMatchingSheetSpec = (itemName: string, sn: string, actionText: string): NationalSpecField[] => {
-    if (secondarySheets.length === 0) return [];
+  const secondarySpecSheets = sheetData.filter((s) => !s.isTableSheet);
+  const sheetByName = new Map(sheetData.map((s) => [s.name.toLowerCase(), s]));
+
+  const findMatchingSheetSpec = (
+    sourceSheet: XLSX.WorkSheet,
+    rowIdx: number,
+    cols: DetectedColumns,
+    itemName: string,
+    sn: string,
+    actionText: string
+  ): NationalSpecField[] => {
+    // 1. Check Excel hyperlinks on Action or Item Name cell
+    const linkCandidateCols = [cols.actionColIdx, cols.itemNameColIdx].filter((c) => c >= 0);
+    for (const cIdx of linkCandidateCols) {
+      const cellAddr = XLSX.utils.encode_cell({ r: rowIdx, c: cIdx });
+      const target = sourceSheet[cellAddr]?.l?.Target;
+      if (target) {
+        const parsedLink = parseHyperlinkTarget(target);
+        if (parsedLink) {
+          const targetSheet = sheetByName.get(parsedLink.sheetName.toLowerCase());
+          if (targetSheet) {
+            const linkedFields = extractSpecFieldsFromTargetSheet(targetSheet.aoa, parsedLink.rowIdx);
+            if (linkedFields.length > 0) return linkedFields;
+          }
+        }
+      }
+    }
+
+    // 2. Fallback: match non-table secondary sheets by Action text, Item Name, or S/N
+    if (secondarySpecSheets.length === 0) return [];
     const normItem = normalizeHeader(itemName);
     const normSn = normalizeHeader(sn);
     const normAction = normalizeHeader(actionText);
 
-    const matched = secondarySheets.find((s) =>
+    const matched = secondarySpecSheets.find((s) =>
       (normAction && (s.norm === normAction || s.norm.includes(normAction))) ||
       (normItem && (s.norm === normItem || (normItem.length >= 4 && (s.norm.includes(normItem) || normItem.includes(s.norm))))) ||
       (normSn && s.norm === normSn)
     );
     if (!matched) return [];
 
-    const extra: NationalSpecField[] = [];
-    matched.aoa.forEach((sRow) => {
-      if (!Array.isArray(sRow)) return;
-      const cells = sRow.map((c) => String(c || '').trim()).filter(Boolean);
-      if (cells.length >= 2) {
-        extra.push({ label: cells[0], value: cells.slice(1).join(' — ') });
-      } else if (cells.length === 1) {
-        extra.push({ label: 'Specification Detail', value: cells[0] });
-      }
-    });
-    return extra;
+    return extractSpecFieldsFromTargetSheet(matched.aoa, 0);
   };
 
+  const tableSheets = sheetData.filter((s) => s.isTableSheet);
   const records: NationalSpecRecord[] = [];
   const nowIso = new Date().toISOString();
 
-  for (let r = headerRowIdx + 1; r < aoa.length; r++) {
-    const row = aoa[r];
-    if (!Array.isArray(row)) continue;
-    const hasAnyValue = row.some((c) => String(c || '').trim() !== '');
-    if (!hasAnyValue) continue;
+  tableSheets.forEach((ts) => {
+    const { aoa, sheet, canonicalSheetCategory } = ts;
+    if (!aoa || aoa.length === 0) return;
 
-    const rawItemName = itemNameColIdx >= 0 ? String(row[itemNameColIdx] || '').trim() : '';
-    const rawSn = snColIdx >= 0 ? String(row[snColIdx] || '').trim() : '';
-    const rawCategory = categoryColIdx >= 0 ? String(row[categoryColIdx] || '').trim() : '';
-    const rawAction = actionColIdx >= 0 ? String(row[actionColIdx] || '').trim() : '';
-
-    // Skip duplicate repeated header rows inside sheets
-    const normItemCell = normalizeHeader(rawItemName);
-    if (
-      normItemCell === 'itemname' ||
-      normItemCell === 'genericname' ||
-      normItemCell === 'genericnameofitem' ||
-      normalizeHeader(rawSn) === 'sn'
-    ) {
-      continue;
+    let cols = { ...ts.cols };
+    if (cols.headerRowIdx === -1) {
+      const firstNonEmpty = aoa.findIndex((row) => Array.isArray(row) && row.some((c) => String(c || '').trim() !== ''));
+      if (firstNonEmpty === -1) return;
+      const fallbackRow = aoa[firstNonEmpty];
+      cols.headerRowIdx = firstNonEmpty;
+      cols.snColIdx = 0;
+      cols.itemNameColIdx = fallbackRow.length > 1 ? 1 : 0;
+      cols.categoryColIdx = fallbackRow.length > 2 ? 2 : -1;
     }
 
-    const itemName = rawItemName || String(row.find((c, i) => i !== snColIdx && String(c || '').trim() !== '') || '').trim();
-    if (!itemName) continue;
+    const headerCells = (aoa[cols.headerRowIdx] || []).map((c, idx) => {
+      const label = String(c || '').trim();
+      return label || `Column ${idx + 1}`;
+    });
 
-    const sn = rawSn || String(records.length + 1);
-    const category = rawCategory;
+    for (let r = cols.headerRowIdx + 1; r < aoa.length; r++) {
+      const row = aoa[r];
+      if (!Array.isArray(row)) continue;
+      const hasAnyValue = row.some((c) => String(c || '').trim() !== '');
+      if (!hasAnyValue) continue;
 
-    const specFields: NationalSpecField[] = [];
-    const primarySpecChunks: string[] = [];
+      const rawItemName = cols.itemNameColIdx >= 0 ? String(row[cols.itemNameColIdx] || '').trim() : '';
+      const rawSn = cols.snColIdx >= 0 ? String(row[cols.snColIdx] || '').trim() : '';
+      const rawCategory = cols.categoryColIdx >= 0 ? String(row[cols.categoryColIdx] || '').trim() : '';
+      const rawAction = cols.actionColIdx >= 0 ? String(row[cols.actionColIdx] || '').trim() : '';
 
-    headerCells.forEach((colLabel, colIdx) => {
-      if (colIdx === snColIdx || colIdx === itemNameColIdx || colIdx === categoryColIdx) return;
-      const cellVal = String(row[colIdx] || '').trim();
-      if (!cellVal) return;
-
-      // If Action column only contains placeholder words like "View" or "Detail", skip clutter unless meaningful
-      if (colIdx === actionColIdx && /^(view|detail|details|open|click|spec|specs)$/i.test(cellVal)) {
-        return;
-      }
-
-      specFields.push({ label: colLabel, value: cellVal });
-      const normCol = normalizeHeader(colLabel);
+      // Skip duplicate repeated header rows inside sheets
+      const normItemCell = normalizeHeader(rawItemName);
       if (
-        normCol.includes('spec') ||
-        normCol.includes('technical') ||
-        normCol.includes('requirement') ||
-        normCol.includes('detail') ||
-        normCol.includes('feature') ||
-        normCol.includes('parameter')
+        normItemCell === 'itemname' ||
+        normItemCell === 'genericname' ||
+        normItemCell === 'genericnameofitem' ||
+        normalizeHeader(rawSn) === 'sn'
       ) {
-        primarySpecChunks.push(`${colLabel}:\n${cellVal}`);
+        continue;
       }
-    });
 
-    // Attach any matching secondary sheet specs if present
-    const linkedSheetFields = findMatchingSheetSpec(itemName, sn, rawAction);
-    linkedSheetFields.forEach((f) => specFields.push(f));
+      const itemName =
+        rawItemName || String(row.find((c, i) => i !== cols.snColIdx && String(c || '').trim() !== '') || '').trim();
+      if (!itemName) continue;
 
-    const fullSpecification =
-      primarySpecChunks.length > 0
-        ? primarySpecChunks.join('\n\n')
-        : specFields.map((f) => `${f.label}: ${f.value}`).join('\n');
+      const sn = rawSn || String(records.length + 1);
 
-    records.push({
-      id: `natspec-${Date.now()}-${r}-${Math.random().toString(36).substring(2, 7)}`,
-      sn,
-      itemName,
-      category,
-      fullSpecification,
-      specFields,
-      uploadedAt: nowIso,
-      sourceFile: fileName
-    });
-  }
+      // Determine category from explicit Category column, TH/PH&HC/GH columns, or sheet name
+      let category = rawCategory;
+      const hasLevelCols = cols.thColIdx !== -1 || cols.phHcColIdx !== -1 || cols.ghColIdx !== -1;
+      if (!category && hasLevelCols) {
+        const levelTags: string[] = [];
+        if (cols.thColIdx >= 0 && isTruthyMarker(String(row[cols.thColIdx] || ''))) levelTags.push('TH');
+        if (cols.phHcColIdx >= 0 && isTruthyMarker(String(row[cols.phHcColIdx] || ''))) levelTags.push('PH&HC');
+        if (cols.ghColIdx >= 0 && isTruthyMarker(String(row[cols.ghColIdx] || ''))) levelTags.push('GH');
+        if (levelTags.length > 0) category = levelTags.join(', ');
+      }
+      if (!category && canonicalSheetCategory) {
+        category = canonicalSheetCategory;
+      }
+
+      const specFields: NationalSpecField[] = [];
+      const primarySpecChunks: string[] = [];
+
+      headerCells.forEach((colLabel, colIdx) => {
+        if (
+          colIdx === cols.snColIdx ||
+          colIdx === cols.itemNameColIdx ||
+          colIdx === cols.categoryColIdx ||
+          colIdx === cols.thColIdx ||
+          colIdx === cols.phHcColIdx ||
+          colIdx === cols.ghColIdx
+        ) {
+          return;
+        }
+        const cellVal = String(row[colIdx] || '').trim();
+        if (!cellVal) return;
+
+        // If Action column only contains placeholder words like "View" or "Detail", skip clutter unless meaningful
+        if (colIdx === cols.actionColIdx && /^(view|detail|details|open|click|click here|spec|specs|view spec)$/i.test(cellVal)) {
+          return;
+        }
+
+        specFields.push({ label: colLabel, value: cellVal });
+        const normCol = normalizeHeader(colLabel);
+        if (
+          normCol.includes('spec') ||
+          normCol.includes('technical') ||
+          normCol.includes('requirement') ||
+          normCol.includes('detail') ||
+          normCol.includes('feature') ||
+          normCol.includes('parameter')
+        ) {
+          primarySpecChunks.push(`${colLabel}:\n${cellVal}`);
+        }
+      });
+
+      // Attach any matching hyperlinked or secondary sheet specs if present
+      const linkedSheetFields = findMatchingSheetSpec(sheet, r, cols, itemName, sn, rawAction);
+      linkedSheetFields.forEach((f) => specFields.push(f));
+
+      const fullSpecification =
+        primarySpecChunks.length > 0
+          ? primarySpecChunks.join('\n\n')
+          : specFields.map((f) => `${f.label}: ${f.value}`).join('\n');
+
+      records.push({
+        id: `natspec-${Date.now()}-${records.length}-${r}-${Math.random().toString(36).substring(2, 7)}`,
+        sn,
+        itemName,
+        category,
+        fullSpecification,
+        specFields,
+        uploadedAt: nowIso,
+        sourceFile: fileName
+      });
+    }
+  });
 
   return records;
 }
@@ -347,10 +530,10 @@ export const NationalSpecUploadModal: React.FC<NationalSpecUploadModalProps> = (
       {
         'S/N': 1,
         'Item Name': 'Patient Monitor - Multiparameter (ICU)',
-        'Category': 'Monitoring & Diagnostic',
+        'Category': 'TH',
         'Technical Specification':
           '12.1" high-resolution color TFT display; 5-lead ECG, NIBP, SpO2, Temp, Resp, IBP; Built-in thermal recorder; 4-hour rechargeable Li-ion battery.',
-        'Intended Use': 'Continuous bedside vital signs monitoring for ICU, OR, and Emergency units.',
+        'Intended Use': 'Continuous bedside vital signs monitoring for Tertiary Hospital ICU and OR units.',
         'Power Supply': '100-240V AC, 50/60Hz with internal battery backup',
         'Accessories': 'Adult/Pediatric/Neonatal SpO2 sensors, NIBP cuffs (3 sizes), ECG cable, 2 rolls thermal paper',
         'Standards & Certification': 'ISO 13485, CE Marked or US FDA Cleared',
@@ -358,11 +541,23 @@ export const NationalSpecUploadModal: React.FC<NationalSpecUploadModalProps> = (
       },
       {
         'S/N': 2,
+        'Item Name': 'Pulse Oximeter - Tabletop / Handheld',
+        'Category': 'PH&HC',
+        'Technical Specification':
+          'Dual-wavelength LED SpO2 and pulse rate monitor; Range 0-100% SpO2, 25-250 bpm; Audible and visual alarms; 24-hour internal battery.',
+        'Intended Use': 'Routine oxygen saturation screening in Primary Hospitals and Health Centers.',
+        'Power Supply': '100-240V AC / Rechargeable battery',
+        'Accessories': 'Adult & Pediatric reusable SpO2 probes',
+        'Standards & Certification': 'ISO 80601-2-61, CE / FDA',
+        'Action': 'View Spec'
+      },
+      {
+        'S/N': 3,
         'Item Name': 'Anesthesia Machine with Ventilator',
-        'Category': 'Operating Theatre',
+        'Category': 'GH',
         'Technical Specification':
           'Integrated electronic anesthesia ventilator (VCV, PCV, SIMV, PSV); Dual vaporizer mount; O2/N2O/Air flowmeters with hypoxic guard; CO2 absorber.',
-        'Intended Use': 'Administration of inhalational anesthesia and mechanical ventilation in operating rooms.',
+        'Intended Use': 'Administration of inhalational anesthesia and mechanical ventilation in General Hospital operating rooms.',
         'Power Supply': '220-240V AC, 50Hz with 90-minute backup battery',
         'Accessories': 'Breathing circuits, reservoir bags, masks (Adult/Pediatric), scavenging hose',
         'Standards & Certification': 'ISO 80601-2-13, CE / FDA',
@@ -470,7 +665,7 @@ export const NationalSpecUploadModal: React.FC<NationalSpecUploadModalProps> = (
                 {selectedFileName ? `Selected: ${selectedFileName}` : 'Click to select National Spec Excel / CSV file'}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Extracts S/N, Item Name &amp; Category for the list view, and keeps all specification columns ready when an item is clicked.
+                Supports single or multi-sheet Excel files (including TH, PH&amp;HC, GH sheets/columns &amp; hyperlinked specs).
               </p>
             </div>
           ) : (
@@ -479,7 +674,7 @@ export const NationalSpecUploadModal: React.FC<NationalSpecUploadModalProps> = (
                 rows={7}
                 value={rawPastedText}
                 onChange={(e) => setRawPastedText(e.target.value)}
-                placeholder={'S/N\tItem Name\tCategory\tTechnical Specification\n1\tPatient Monitor\tICU Equipment\t12.1 inch TFT display...'}
+                placeholder={'S/N\tItem Name\tCategory\tTechnical Specification\n1\tPatient Monitor\tTH\t12.1 inch TFT display...'}
                 className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs text-slate-800 focus:outline-hidden focus:border-emerald-600"
               />
               <button
