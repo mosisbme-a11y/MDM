@@ -134,41 +134,13 @@ async function readMeta() {
   }
 }
 
-/**
- * Returns the complete central dataset (all datasets + meta).
- */
-export async function getMasterData() {
-  const client = requireClient();
-  if (!client) {
-    const local = readLocalStore();
-    const result = { ...DEFAULT_META(), ...local };
-    for (const f of ARRAY_FIELDS) {
-      if (!Array.isArray(result[f])) result[f] = [];
-    }
-    result.categoryThresholds = result.categoryThresholds || {};
-    result.counts = { ...EMPTY_COUNTS, ...(result.counts || {}) };
-    return result;
-  }
+// In-memory cache for fast response and protection against Postgres statement timeouts
+let cachedMasterData = null;
+let cachedVersion = -1;
+let inflightFetchPromise = null;
 
-  let data = [];
-  try {
-    const { data: dbData, error } = await client.from(TABLE).select('dataset,payload');
-    if (error) {
-      if (error.message?.includes('does not exist')) {
-        console.warn('[Supabase Store] Table missing during getMasterData, using defaults');
-        const def = DEFAULT_META();
-        for (const f of ARRAY_FIELDS) def[f] = [];
-        return def;
-      }
-      throw new Error(`Supabase read failed: ${error.message}`);
-    }
-    data = dbData || [];
-  } catch (e) {
-    console.warn('[Supabase Store] getMasterData error:', e.message);
-    return readLocalStore();
-  }
-
-  const result = { ...DEFAULT_META() };
+function parseMasterDataRows(data, meta) {
+  const result = { ...DEFAULT_META(), ...(meta || {}) };
   for (const f of ARRAY_FIELDS) result[f] = [];
   result.categoryThresholds = {};
 
@@ -200,6 +172,92 @@ export async function getMasterData() {
   result.counts = { ...EMPTY_COUNTS, ...(result.counts || {}) };
   delete result.chunks;
   return result;
+}
+
+async function fetchAllMasterRowsPaginated(client) {
+  const BATCH_SIZE = 30;
+  let from = 0;
+  const allRows = [];
+  while (true) {
+    const to = from + BATCH_SIZE - 1;
+    const { data: page, error } = await client
+      .from(TABLE)
+      .select('dataset,payload')
+      .range(from, to);
+    if (error) {
+      if (error.message?.includes('does not exist')) {
+        console.warn('[Supabase Store] Table missing during getMasterData, using defaults');
+        return [];
+      }
+      throw new Error(`Supabase read failed: ${error.message}`);
+    }
+    if (!page || page.length === 0) break;
+    allRows.push(...page);
+    if (page.length < BATCH_SIZE) break;
+    from += BATCH_SIZE;
+  }
+  return allRows;
+}
+
+/**
+ * Returns the complete central dataset (all datasets + meta).
+ * Uses in-memory caching and paginated database reads to avoid Postgres statement timeouts.
+ */
+export async function getMasterData() {
+  const client = requireClient();
+  if (!client) {
+    const local = readLocalStore();
+    const result = { ...DEFAULT_META(), ...local };
+    for (const f of ARRAY_FIELDS) {
+      if (!Array.isArray(result[f])) result[f] = [];
+    }
+    result.categoryThresholds = result.categoryThresholds || {};
+    result.counts = { ...EMPTY_COUNTS, ...(result.counts || {}) };
+    return result;
+  }
+
+  // 1. Check meta version first (1 row, <100ms)
+  let meta = null;
+  try {
+    meta = await readMeta();
+    if (cachedMasterData && meta && cachedVersion === meta.version) {
+      return cachedMasterData;
+    }
+  } catch (err) {
+    console.warn('[Supabase Store] readMeta in getMasterData failed:', err?.message || err);
+  }
+
+  // 2. Reuse in-flight fetch if multiple requests arrive simultaneously
+  if (inflightFetchPromise) {
+    return inflightFetchPromise;
+  }
+
+  inflightFetchPromise = (async () => {
+    try {
+      const rows = await fetchAllMasterRowsPaginated(client);
+      if (rows.length === 0 && !meta) {
+        const def = DEFAULT_META();
+        for (const f of ARRAY_FIELDS) def[f] = [];
+        return def;
+      }
+      const result = parseMasterDataRows(rows, meta);
+      cachedMasterData = result;
+      cachedVersion = result.version || (meta && meta.version) || 0;
+      writeLocalStore(result);
+      return result;
+    } catch (e) {
+      console.warn('[Supabase Store] getMasterData error:', e.message);
+      if (cachedMasterData) {
+        console.warn('[Supabase Store] Using cached in-memory master data as fallback');
+        return cachedMasterData;
+      }
+      return readLocalStore();
+    } finally {
+      inflightFetchPromise = null;
+    }
+  })();
+
+  return inflightFetchPromise;
 }
 
 /**
@@ -368,6 +426,29 @@ async function doSave(updates) {
   if (metaError) throw new Error(`Supabase write (_meta) failed: ${metaError.message}`);
 
   console.log(`[Supabase Store] master data v${newMeta.version} (${newMeta.updateKind}) by ${newMeta.lastUpdatedBy}`);
+
+  if (cachedMasterData) {
+    for (const field of ARRAY_FIELDS) {
+      if (Array.isArray(updates[field])) {
+        cachedMasterData[field] = updates[field];
+      }
+    }
+    for (const field of OBJECT_FIELDS) {
+      if (updates[field] && typeof updates[field] === 'object' && !Array.isArray(updates[field])) {
+        cachedMasterData[field] = updates[field];
+      }
+    }
+    cachedMasterData.version = newMeta.version;
+    cachedMasterData.lastUpdated = newMeta.lastUpdated;
+    cachedMasterData.lastUpdatedBy = newMeta.lastUpdatedBy;
+    cachedMasterData.updateKind = newMeta.updateKind;
+    cachedMasterData.counts = counts;
+    cachedVersion = newMeta.version;
+    writeLocalStore(cachedMasterData);
+  } else {
+    cachedVersion = -1;
+  }
+
   return {
     success: true,
     version: newMeta.version,

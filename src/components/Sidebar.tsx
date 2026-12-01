@@ -446,9 +446,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       setIsOutboundOpen(prev => !prev);
                     }
                     if (item.id === 'procurement-management') {
-                      setIsProcurementMgmtOpen(prev => !prev);
-                      onSelectDeliverySubTab?.('agreement');
-                      onSelectEpssSubTab?.('agreement-columns');
+                      if (activeTab !== 'procurement-management') {
+                        setIsProcurementMgmtOpen(true);
+                      } else {
+                        setIsProcurementMgmtOpen(prev => !prev);
+                      }
+                      if (!['hp', 'cdss', 'agreement', 'workflow', 'national-spec'].includes(deliverySubTab)) {
+                        onSelectDeliverySubTab?.('hp');
+                        onSelectEpssSubTab?.('hp-procurement-request-list');
+                      }
                     }
                     if (item.id === 'delivery') {
                       setIsInboundOpen(prev => !prev);
@@ -923,7 +929,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onSelectEpssSubTab?.('hp-procurement-request-list');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        (activeTab === 'procurement-management' || activeTab === 'delivery') && deliverySubTab === 'hp'
+                        activeTab === 'procurement-management' && deliverySubTab === 'hp'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
@@ -942,7 +948,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onSelectEpssSubTab?.('cdss-procurement-status');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        (activeTab === 'procurement-management' || activeTab === 'delivery') && deliverySubTab === 'cdss'
+                        activeTab === 'procurement-management' && deliverySubTab === 'cdss'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
@@ -961,7 +967,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onSelectEpssSubTab?.('agreement-columns');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        (activeTab === 'procurement-management' || activeTab === 'delivery') && deliverySubTab === 'agreement'
+                        activeTab === 'procurement-management' && deliverySubTab === 'agreement'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
@@ -977,6 +983,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onClick={() => {
                         setActiveTab('procurement-management');
                         onSelectDeliverySubTab?.('workflow');
+                        onSelectEpssSubTab?.('outbound-contract');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                         activeTab === 'procurement-management' && deliverySubTab === 'workflow'
@@ -998,7 +1005,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onSelectEpssSubTab?.('national-spec');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && (deliverySubTab === 'national-spec' || epssSubTab === 'national-spec')
+                        activeTab === 'procurement-management' && deliverySubTab === 'national-spec'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}

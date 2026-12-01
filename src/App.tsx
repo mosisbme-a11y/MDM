@@ -77,6 +77,7 @@ import { HpMdManagementView } from './components/HpMdManagementView';
 import { DonationManagementView } from './components/DonationManagementView';
 import { ProcurementWorkflowView } from './components/ProcurementWorkflowView';
 import { NationalSpecView } from './components/NationalSpecView';
+import { ProcurementManagementView } from './components/ProcurementManagementView';
 import { SettingsView } from './components/SettingsView';
 import {
   SystemSettingsConfig,
@@ -1035,6 +1036,21 @@ export function App() {
         payload: newRecords
       }
     );
+  };
+
+  const handleUpdateNationalSpecRecord = (record: NationalSpecRecord) => {
+    const updated = nationalSpecRecords.map((r) => (r.id === record.id ? record : r));
+    setNationalSpecRecords(updated);
+    pushCentralMasterData({
+      nationalSpecRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Update National Spec Item: ${record.itemName}`
+    });
+    triggerCloudSyncToast(`Updated "${record.itemName}" (${record.category || 'Uncategorized'}).`, {
+      type: 'UPDATE',
+      title: 'Update National Spec Item',
+      payload: record
+    });
   };
 
   const handleClearNationalSpecData = () => {
@@ -3602,32 +3618,39 @@ export function App() {
 
         {(activeTab === 'procurement-management' || activeTab === 'procurement') && (
           <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} id="tab-view-procurement-management">
-            {deliverySubTab === 'national-spec' || epssSubTab === 'national-spec' ? (
-              <NationalSpecView
-                records={nationalSpecRecords}
-                onClearRecords={handleClearNationalSpecData}
-                isAdmin={isAdmin}
-              />
-            ) : (
-              <TotalDeliveryAgreementSection
-                items={epssFilteredItems}
-                currentSubTab={epssSubTab}
-                programMdRecords={programMdRecords}
-                onUploadProgramMdData={handleUploadProgramMdData}
-                onClearProgramMdData={handleClearProgramMdData}
-                onAddProgramMdRecord={handleAddProgramMdRecord}
-                onUpdateProgramMdRecord={handleUpdateProgramMdRecord}
-                onDeleteProgramMdRecord={handleDeleteProgramMdRecord}
-                agreementProcurementRecords={agreementProcurementRecords}
-                onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
-                onClearAgreementProcurementData={handleClearAgreementProcurementData}
-                onAddAgreementProcurementRecord={handleAddAgreementProcurementRecord}
-                onUpdateAgreementProcurementRecord={handleUpdateAgreementProcurementRecord}
-                onDeleteAgreementProcurementRecord={handleDeleteAgreementProcurementRecord}
-                isAdmin={isAdmin}
-                onSelectItem={(item) => setSelectedDevice(item)}
-              />
-            )}
+            <ProcurementManagementView
+              currentSubTab={deliverySubTab as any}
+              onSelectSubTab={(tab) => setDeliverySubTab(tab)}
+              epssSubTab={epssSubTab}
+              onSelectEpssSubTab={(tab) => setEpssSubTab(tab)}
+              items={items}
+              epssFilteredItems={epssFilteredItems}
+              programMdRecords={programMdRecords}
+              onUploadProgramMdData={handleUploadProgramMdData}
+              onClearProgramMdData={handleClearProgramMdData}
+              onAddProgramMdRecord={handleAddProgramMdRecord}
+              onUpdateProgramMdRecord={handleUpdateProgramMdRecord}
+              onDeleteProgramMdRecord={handleDeleteProgramMdRecord}
+              agreementProcurementRecords={agreementProcurementRecords}
+              onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
+              onClearAgreementProcurementData={handleClearAgreementProcurementData}
+              onAddAgreementProcurementRecord={handleAddAgreementProcurementRecord}
+              onUpdateAgreementProcurementRecord={handleUpdateAgreementProcurementRecord}
+              onDeleteAgreementProcurementRecord={handleDeleteAgreementProcurementRecord}
+              contractManagementRecords={contractManagementRecords}
+              onUploadContractManagementData={handleUploadContractManagementData}
+              onClearContractManagementData={handleClearContractManagementData}
+              onAddContractManagementRecord={handleAddContractManagementRecord}
+              onUpdateContractManagementRecord={handleUpdateContractManagementRecord}
+              onDeleteContractManagementRecord={handleDeleteContractManagementRecord}
+              nationalSpecRecords={nationalSpecRecords}
+              onUpdateNationalSpecRecord={handleUpdateNationalSpecRecord}
+              onClearNationalSpecData={handleClearNationalSpecData}
+              isAdmin={isAdmin}
+              language={language}
+              onSelectItem={(item) => setSelectedDevice(item)}
+              onNavigateTab={setActiveTab}
+            />
           </motion.div>
         )}
 

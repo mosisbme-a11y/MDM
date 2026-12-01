@@ -59,6 +59,7 @@ import { AgreementDetailModal } from './AgreementDetailModal';
 import { AddAgreementModal } from './AddAgreementModal';
 import { AgreementStatusBadge } from './AgreementStatusBadge';
 import { AgreementProcurementStatusView } from './AgreementProcurementStatusView';
+import { AgreementFacilityListView } from './AgreementFacilityListView';
 import { pushCentralMasterData } from '../utils/centralSyncService';
 
 export interface TotalDeliveryAgreementSectionProps {
@@ -367,15 +368,18 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   useEffect(() => {
     if (currentSubTab === 'agreement-delivery-rate') {
       setViewMode('analytics');
-    } else if (currentSubTab === 'agreement-cards') {
+    } else if (currentSubTab === 'agreement-cards' || currentSubTab === 'agreement-columns' || currentSubTab === 'agreement') {
       setViewMode('cards');
     } else if (currentSubTab === 'agreement-procurement-status') {
       setViewMode('procurement-status');
     } else if (currentSubTab === 'agreement-official-letter') {
       setViewMode('letters');
-    } else {
-      // Default view when clicking Agreement: 10 standard columns are visible immediately!
+    } else if (currentSubTab === 'agreement-list-facility' || currentSubTab === 'agreement-table') {
+      setViewMode('table');
+    } else if (currentSubTab === 'hp' || currentSubTab === 'program-md' || currentSubTab === 'hp-procurement-request-list') {
       setViewMode('uploaded-10col');
+    } else {
+      setViewMode('cards');
     }
   }, [currentSubTab]);
 
@@ -1041,8 +1045,86 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
 
   return (
     <div id="total-delivery-agreement-section" className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
+      {/* Agreement Sub-Navigation Bar (visible in Agreement mode) */}
+      {viewMode !== 'uploaded-10col' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div className="flex items-center gap-2">
+            <span className="p-2 bg-blue-50 text-blue-700 rounded-xl border border-blue-200">
+              <Layers className="w-5 h-5" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Medical Device Agreement Management</h3>
+              <p className="text-[11px] text-slate-500">Framework accords, institutional allocations, official letters & fulfillment</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                viewMode === 'cards'
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Framework Agreements</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                viewMode === 'table'
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              <span>Facility List</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('letters')}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                viewMode === 'letters'
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Official Letters</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('procurement-status')}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                viewMode === 'procurement-status'
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Procurement Status (9-Col)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('analytics')}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                viewMode === 'analytics'
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Delivery Rate</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Multi-Source Ingestion Management & Batch Filter Strip */}
-      {uploadedBatches.length > 0 && (
+      {uploadedBatches.length > 0 && viewMode !== 'uploaded-10col' && (
         <div className="bg-gradient-to-r from-indigo-50/90 via-slate-50 to-purple-50/80 p-4 rounded-2xl border border-indigo-200/80 shadow-xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
 
@@ -1135,7 +1217,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
 
 
       {/* Schedule Health Performance Indicator Filter Bar - Framework Agreements */}
-      {viewMode !== 'uploaded-10col' && viewMode !== 'procurement-status' && (
+      {viewMode !== 'uploaded-10col' && viewMode !== 'procurement-status' && viewMode !== 'table' && (
         <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
 
           <button
@@ -2406,107 +2488,12 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
         </div>
       )}
 
-      {/* Detailed Table View */}
+      {/* List of Agreement Facility (sourced directly from Agreement Procurement Status) */}
       {viewMode === 'table' && (
-        <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4">Agreement Ref & Title</th>
-                  <th className="py-3 px-4">Supplier</th>
-                  <th className="py-3 px-4">Assigned Health Facilities</th>
-                  <th className="py-3 px-4 text-center">Deadline</th>
-                  <th className="py-3 px-4 text-right">Target Units</th>
-                  <th className="py-3 px-4 text-right">Delivered</th>
-                  <th className="py-3 px-4 text-right">Remains</th>
-                  <th className="py-3 px-4 text-center">Fulfillment</th>
-                  <th className="py-3 px-4 text-right">Contract Value</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredAgreements.map((agr) => {
-                  const fulfillment = agr.totalAgreedUnits > 0
-                    ? Math.min(100, Math.round((agr.deliveredUnits / agr.totalAgreedUnits) * 100))
-                    : 0;
-                  const remains = Math.max(0, agr.totalAgreedUnits - agr.deliveredUnits);
-
-                  return (
-                    <tr key={agr.id} className="hover:bg-slate-50/80 transition">
-                      <td className="py-3 px-4 max-w-[220px]">
-                        <div className="font-bold text-slate-900 truncate" title={agr.title}>{agr.title}</div>
-                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                          <span className="font-mono text-[11px] text-cyan-700 font-semibold">{agr.agreementNumber}</span>
-                          <span className="text-[10px] text-indigo-700 font-medium">{agr.procurementPackage.split(':')[0]}</span>
-                          {agr.uploadBatchName && (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-200 font-semibold truncate max-w-[120px]" title={agr.uploadBatchName}>
-                              {agr.uploadBatchName}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-slate-700 font-medium">
-                        <div>{agr.supplier}</div>
-                        {agr.supplierCountry && <span className="text-[10px] text-slate-400">{agr.supplierCountry}</span>}
-                      </td>
-                      <td className="py-3 px-4 max-w-[200px]">
-                        <div className="flex items-center gap-1 text-slate-700 font-medium truncate" title={agr.assignedPlants.join(', ')}>
-                          <MapPin className="w-3 h-3 text-indigo-600 shrink-0" />
-                          <span className="truncate">{agr.assignedPlants.join(', ')}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-center font-mono text-slate-600 whitespace-nowrap">
-                        {agr.committedDeliveryDate}
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-900">
-                        {formatNumber(agr.totalAgreedUnits)}
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold text-emerald-700">
-                        {formatNumber(agr.deliveredUnits)}
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold">
-                        {remains === 0 ? (
-                          <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 text-[11px]">
-                            0 (Complete)
-                          </span>
-                        ) : (
-                          <span className="text-cyan-950 bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-200 text-[11px]">
-                            {formatNumber(remains)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <div className="inline-flex items-center gap-1 font-bold text-cyan-800">
-                          <span>{fulfillment}%</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
-                        {formatCurrency(agr.totalContractValueETB, true)}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <AgreementStatusBadge
-                          agreement={agr}
-                          variant="pill"
-                          size="xs"
-                        />
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <button
-                          onClick={() => setSelectedAgreementForModal(agr)}
-                          className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-cyan-50 text-cyan-700 hover:bg-cyan-100 border border-cyan-200 transition cursor-pointer"
-                        >
-                          Dossier
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <AgreementFacilityListView
+          records={agreementProcurementRecords}
+          onOpenProcurementStatus={() => setViewMode('procurement-status')}
+        />
       )}
 
       {/* Agreement Procurement Status View */}
@@ -2523,7 +2510,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
       )}
 
       {/* Zero State if Filter Yields Nothing */}
-      {filteredAgreements.length === 0 && viewMode !== 'uploaded-10col' && viewMode !== 'procurement-status' && (
+      {filteredAgreements.length === 0 && viewMode !== 'uploaded-10col' && viewMode !== 'procurement-status' && viewMode !== 'table' && (
         <div className="py-12 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-3">
           <FileText className="w-8 h-8 text-slate-400 mx-auto" />
           <div className="text-sm font-bold text-slate-700">No Medical Device Agreements match your filters</div>

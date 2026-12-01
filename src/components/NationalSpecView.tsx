@@ -10,13 +10,17 @@ import {
   ChevronRight,
   Copy,
   Check,
-  FileText
+  FileText,
+  Edit3,
+  Save,
+  Plus
 } from 'lucide-react';
-import { NationalSpecRecord } from '../types';
+import { NationalSpecField, NationalSpecRecord } from '../types';
 import { downloadCSV, formatNumber } from '../utils/formatters';
 
 interface NationalSpecViewProps {
   records: NationalSpecRecord[];
+  onUpdateRecord?: (record: NationalSpecRecord) => void;
   onClearRecords?: () => void;
   isAdmin?: boolean;
 }
@@ -96,6 +100,20 @@ const matchesSelectedCategory = (rawCategory: string, selectedCategory: string):
   return String(rawCategory || '').trim() === selectedCategory;
 };
 
+const toggleFacilityCategoryString = (currentCategory: string, targetKey: FacilityCategoryKey): string => {
+  const currentTokens = extractFacilityCategoryTokens(currentCategory);
+  const exists = currentTokens.includes(targetKey);
+  const nextTokens = exists
+    ? currentTokens.filter((t) => t !== targetKey)
+    : [...currentTokens, targetKey];
+
+  // Preserve standard ordering TH, PH&HC, GH
+  const ordered: FacilityCategoryKey[] = (['TH', 'PH&HC', 'GH'] as FacilityCategoryKey[]).filter((k) =>
+    nextTokens.includes(k)
+  );
+  return ordered.join(', ');
+};
+
 const renderCategoryBadges = (rawCategory: string) => {
   const trimmed = String(rawCategory || '').trim();
   if (!trimmed) {
@@ -131,8 +149,103 @@ const renderCategoryBadges = (rawCategory: string) => {
   );
 };
 
+// Detects section heading lines inside vertical National Spec spreadsheets
+const NAMED_SECTION_HEADING_RE =
+  /^(TECHNICAL\s+SPECIFICATIONS?|CLINICAL\s+PURPOSE(?:\s*\/\s*DESCRIPTION)?|GMDN\s*\/\s*UMDN(?:\s+NAME\/CODE)?|SYSTEM\s+CONFIGURATION(?:\s+ACCESSORIES)?|OPERATING\s+ENVIRONMENT|UTILITY\s+REQUIREMENTS?|STANDARDS\s+AND\s+SAFETY(?:\s+REQUIREMENTS?)?|INSTALLATION(?:\s*\/\s*TRAINING(?:\s*\/\s*COMMISSIONING)?)?|WARRANTY(?:\s+AND\s+AFTER\s+SALE\s+SERVICE)?|DOCUMENTATION|PACKAGING\s+AND\s+LABELING)\s*[:;]?\s*(.*)$/i;
+
+const NUMBERED_SECTION_HEADING_RE = /^(\d{1,2})\.\s*([^:;]+?)\s*(?:[:;]\s*(.*))?$/;
+
+const isNewItemHeaderRow = (rec: NationalSpecRecord): boolean => {
+  if (isCategorized(rec)) return true;
+  const name = String(rec.itemName || '').trim();
+  return /^\s*1\.\s*generic\s*name\b/i.test(name);
+};
+
+/**
+ * Reconstructs structured specification sections for a National Spec item.
+ * Works both for records with explicit `specFields` / `fullSpecification` AND
+ * for vertical multi-row uploads where specification rows follow each `1. Generic Name` row.
+ */
+function extractSpecSectionsForRecord(
+  rec: NationalSpecRecord,
+  allRecords: NationalSpecRecord[],
+  recordIndexById: Map<string, number>
+): NationalSpecField[] {
+  if (rec.specFields && rec.specFields.length > 0) {
+    return rec.specFields;
+  }
+
+  if (rec.fullSpecification && rec.fullSpecification.trim()) {
+    return [{ label: 'Full Specification', value: rec.fullSpecification.trim() }];
+  }
+
+  const startIdx = recordIndexById.get(rec.id) ?? allRecords.indexOf(rec);
+  if (startIdx < 0) return [];
+
+  const rawLines: string[] = [];
+  for (let j = startIdx + 1; j < allRecords.length; j++) {
+    const candidate = allRecords[j];
+    if (!candidate) continue;
+    if (isNewItemHeaderRow(candidate)) break;
+
+    const line = String(candidate.itemName || '').trim();
+    if (line) rawLines.push(line);
+
+    if (candidate.specFields && candidate.specFields.length > 0) {
+      candidate.specFields.forEach((sf) => {
+        if (sf.value) rawLines.push(`${sf.label}: ${sf.value}`);
+      });
+    }
+  }
+
+  if (rawLines.length === 0) return [];
+
+  const sections: Array<{ label: string; lines: string[] }> = [];
+  let currentSection: { label: string; lines: string[] } | null = null;
+
+  for (const line of rawLines) {
+    const namedMatch = line.match(NAMED_SECTION_HEADING_RE);
+    const numMatch = !namedMatch ? line.match(NUMBERED_SECTION_HEADING_RE) : null;
+
+    if (namedMatch) {
+      const label = namedMatch[1].replace(/[:;]+$/, '').trim();
+      const rest = (namedMatch[2] || '').trim();
+      currentSection = { label, lines: rest ? [rest] : [] };
+      sections.push(currentSection);
+      continue;
+    }
+
+    if (numMatch) {
+      const secNum = parseInt(numMatch[1], 10);
+      const headingText = numMatch[2].trim();
+      const rest = (numMatch[3] || '').trim();
+      // Section headings are typically 2..20 and short labels (avoid treating measurement lines like "10. 5 ml" as headings)
+      if (secNum >= 2 && secNum <= 25 && /[a-zA-Z]{3,}/.test(headingText) && headingText.length <= 75) {
+        currentSection = {
+          label: `${secNum}. ${headingText}`,
+          lines: rest ? [rest] : []
+        };
+        sections.push(currentSection);
+        continue;
+      }
+    }
+
+    if (!currentSection) {
+      currentSection = { label: 'Specification Details', lines: [] };
+      sections.push(currentSection);
+    }
+    currentSection.lines.push(line);
+  }
+
+  return sections.map((sec) => ({
+    label: sec.label,
+    value: sec.lines.join('\n')
+  }));
+}
+
 export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   records = [],
+  onUpdateRecord,
   onClearRecords,
   isAdmin = false
 }) => {
@@ -141,6 +254,23 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   const [selectedSpecRecord, setSelectedSpecRecord] = useState<NationalSpecRecord | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [copiedSpec, setCopiedSpec] = useState(false);
+
+  // Editing state inside Full Specification modal
+  const [isEditingModal, setIsEditingModal] = useState(false);
+  const [editSn, setEditSn] = useState('');
+  const [editItemName, setEditItemName] = useState('');
+  const [editCategory, setEditCategory] = useState('');
+  const [editSections, setEditSections] = useState<NationalSpecField[]>([]);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  // Fast O(1) index lookup for vertical spec grouping
+  const recordIndexById = useMemo(() => {
+    const map = new Map<string, number>();
+    records.forEach((r, idx) => {
+      if (r.id) map.set(r.id, idx);
+    });
+    return map;
+  }, [records]);
 
   // Show only categorized items whenever categorized rows exist in the uploaded dataset
   const baseRecords = useMemo(() => {
@@ -195,21 +325,97 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
     return filteredRecords.findIndex((r) => r.id === selectedSpecRecord.id);
   }, [filteredRecords, selectedSpecRecord]);
 
-  // Keyboard navigation inside Full Spec Modal (Left / Right / Escape)
+  // Extract full specification sections for whichever item is currently open
+  const activeSpecSections = useMemo(() => {
+    if (!selectedSpecRecord) return [];
+    return extractSpecSectionsForRecord(selectedSpecRecord, records, recordIndexById);
+  }, [selectedSpecRecord, records, recordIndexById]);
+
+  const openSpecModal = (rec: NationalSpecRecord, startInEditMode = false) => {
+    const sections = extractSpecSectionsForRecord(rec, records, recordIndexById);
+    setSelectedSpecRecord(rec);
+    setEditSn(String(rec.sn ?? ''));
+    setEditItemName(rec.itemName || '');
+    setEditCategory(rec.category || '');
+    setEditSections(sections.length > 0 ? sections.map((s) => ({ ...s })) : [{ label: '4. Technical Specifications', value: '' }]);
+    setIsEditingModal(startInEditMode);
+    setSavedNotice(null);
+  };
+
+  // Sync edit form whenever navigating Previous/Next while modal is open
+  const navigateToRecord = (rec: NationalSpecRecord) => {
+    openSpecModal(rec, false);
+  };
+
+  // Keyboard navigation inside Full Spec Modal (Escape when not typing)
   useEffect(() => {
     if (!selectedSpecRecord) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA');
       if (e.key === 'Escape') {
-        setSelectedSpecRecord(null);
-      } else if (e.key === 'ArrowLeft' && selectedIndex > 0) {
-        setSelectedSpecRecord(filteredRecords[selectedIndex - 1]);
-      } else if (e.key === 'ArrowRight' && selectedIndex >= 0 && selectedIndex < filteredRecords.length - 1) {
-        setSelectedSpecRecord(filteredRecords[selectedIndex + 1]);
+        if (isEditingModal) {
+          setIsEditingModal(false);
+        } else {
+          setSelectedSpecRecord(null);
+        }
+      } else if (!isTyping && !isEditingModal && e.key === 'ArrowLeft' && selectedIndex > 0) {
+        navigateToRecord(filteredRecords[selectedIndex - 1]);
+      } else if (!isTyping && !isEditingModal && e.key === 'ArrowRight' && selectedIndex >= 0 && selectedIndex < filteredRecords.length - 1) {
+        navigateToRecord(filteredRecords[selectedIndex + 1]);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedSpecRecord, selectedIndex, filteredRecords]);
+  }, [selectedSpecRecord, selectedIndex, filteredRecords, isEditingModal]);
+
+  const showSavedFeedback = (msg: string) => {
+    setSavedNotice(msg);
+    setTimeout(() => setSavedNotice(null), 2600);
+  };
+
+  const handleQuickCategoryToggle = (catKey: FacilityCategoryKey) => {
+    if (!selectedSpecRecord || !onUpdateRecord) return;
+    const nextCat = toggleFacilityCategoryString(selectedSpecRecord.category || '', catKey);
+    const preservedSections = extractSpecSectionsForRecord(selectedSpecRecord, records, recordIndexById);
+    const updatedRecord: NationalSpecRecord = {
+      ...selectedSpecRecord,
+      category: nextCat,
+      specFields: preservedSections,
+      fullSpecification:
+        selectedSpecRecord.fullSpecification ||
+        preservedSections.map((f) => `${f.label}: ${f.value}`).join('\n')
+    };
+    onUpdateRecord(updatedRecord);
+    setSelectedSpecRecord(updatedRecord);
+    setEditCategory(nextCat);
+    showSavedFeedback(nextCat ? `Category updated to "${nextCat}"` : 'Category cleared');
+  };
+
+  const handleSaveModalEdits = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!selectedSpecRecord || !onUpdateRecord) return;
+
+    const cleanedSections = editSections
+      .map((s) => ({ label: s.label.trim(), value: s.value.trim() }))
+      .filter((s) => s.label !== '' || s.value !== '');
+
+    const updatedRecord: NationalSpecRecord = {
+      ...selectedSpecRecord,
+      sn: editSn.trim() || selectedSpecRecord.sn,
+      itemName: editItemName.trim() || selectedSpecRecord.itemName,
+      category: editCategory.trim(),
+      specFields: cleanedSections,
+      fullSpecification: cleanedSections
+        .map((f) => (f.value ? `${f.label}:\n${f.value}` : `${f.label}:`))
+        .join('\n\n')
+    };
+
+    onUpdateRecord(updatedRecord);
+    setSelectedSpecRecord(updatedRecord);
+    setIsEditingModal(false);
+    showSavedFeedback('Specification & category saved');
+  };
 
   const handleExportCSV = () => {
     const rows = filteredRecords.map((r) => {
@@ -218,7 +424,8 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
         'Item Name': r.itemName,
         'Category': r.category || 'Uncategorized'
       };
-      (r.specFields || []).forEach((f) => {
+      const sections = extractSpecSectionsForRecord(r, records, recordIndexById);
+      sections.forEach((f) => {
         obj[f.label] = f.value;
       });
       return obj;
@@ -234,9 +441,9 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
       `Category: ${selectedSpecRecord.category || 'Uncategorized'}`,
       ''
     ];
-    if (selectedSpecRecord.specFields && selectedSpecRecord.specFields.length > 0) {
-      selectedSpecRecord.specFields.forEach((f) => {
-        lines.push(`${f.label}:\n${f.value}\n`);
+    if (activeSpecSections.length > 0) {
+      activeSpecSections.forEach((f) => {
+        lines.push(`${f.label}:\n${f.value || '—'}\n`);
       });
     } else if (selectedSpecRecord.fullSpecification) {
       lines.push(selectedSpecRecord.fullSpecification);
@@ -261,7 +468,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
               National Spec — Medical Equipment Item List
             </h2>
             <p className="text-xs text-slate-500">
-              {formatNumber(baseRecords.length)} categorized items across TH, PH&amp;HC &amp; GH. Click any item one by one to view its full specifications.
+              {formatNumber(baseRecords.length)} categorized items across TH, PH&amp;HC &amp; GH. Double-click or click any row to view full specifications and edit details or category.
             </p>
           </div>
         </div>
@@ -426,7 +633,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                 <th className="py-3 px-4 border-r border-slate-700 min-w-[180px]">
                   Category
                 </th>
-                <th className="py-3 px-4 w-44 text-center">
+                <th className="py-3 px-4 w-56 text-center">
                   Action
                 </th>
               </tr>
@@ -454,8 +661,10 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                 filteredRecords.map((rec, idx) => (
                   <tr
                     key={rec.id || idx}
-                    onClick={() => setSelectedSpecRecord(rec)}
-                    className={`cursor-pointer transition-colors ${
+                    onClick={() => openSpecModal(rec, false)}
+                    onDoubleClick={() => openSpecModal(rec, false)}
+                    title="Double-click or click to view full specification and edit category/sections"
+                    className={`cursor-pointer select-none transition-colors ${
                       selectedSpecRecord?.id === rec.id
                         ? 'bg-emerald-50'
                         : 'hover:bg-slate-50'
@@ -471,17 +680,33 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                       {renderCategoryBadges(rec.category)}
                     </td>
                     <td className="py-2.5 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedSpecRecord(rec);
-                        }}
-                        className="px-3 py-1.5 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>View Full Spec</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openSpecModal(rec, false);
+                          }}
+                          className="px-3 py-1.5 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View Full Spec</span>
+                        </button>
+                        {onUpdateRecord && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openSpecModal(rec, true);
+                            }}
+                            className="px-2.5 py-1.5 rounded-none bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                            title="Edit specification sections or category"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -491,14 +716,14 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
         </div>
       </div>
 
-      {/* Full Specification Detail Modal when clicking an item one by one */}
+      {/* Full Specification & Inline Edit Modal */}
       {selectedSpecRecord && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setSelectedSpecRecord(null)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -510,11 +735,15 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-emerald-300 font-semibold">
                     <span>S/N #{selectedSpecRecord.sn}</span>
-                    {selectedSpecRecord.category && (
+                    <span>&bull;</span>
+                    <span className="px-2 py-0.5 rounded bg-white/10 text-white border border-white/20">
+                      Category: {selectedSpecRecord.category || 'Uncategorized'}
+                    </span>
+                    {activeSpecSections.length > 0 && (
                       <>
                         <span>&bull;</span>
-                        <span className="px-2 py-0.5 rounded bg-white/10 text-white border border-white/20">
-                          Category: {selectedSpecRecord.category}
+                        <span className="text-slate-300">
+                          {activeSpecSections.length} specification section{activeSpecSections.length === 1 ? '' : 's'}
                         </span>
                       </>
                     )}
@@ -524,37 +753,211 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                   </h3>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedSpecRecord(null)}
-                className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {onUpdateRecord && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isEditingModal) {
+                        openSpecModal(selectedSpecRecord, true);
+                      } else {
+                        setIsEditingModal(false);
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                      isEditingModal
+                        ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                        : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
+                    }`}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>{isEditingModal ? 'Cancel Edit' : 'Edit Sections'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedSpecRecord(null)}
+                  className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            {/* Modal Specification Body */}
+            {/* Quick Category Change & Save Feedback Bar */}
+            {onUpdateRecord && (
+              <div className="bg-slate-50 border-b border-slate-200 px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Category Change:
+                  </span>
+                  {FACILITY_CATEGORY_DEFS.map((catDef) => {
+                    const activeTokens = extractFacilityCategoryTokens(
+                      isEditingModal ? editCategory : selectedSpecRecord.category || ''
+                    );
+                    const isSelected = activeTokens.includes(catDef.key);
+                    return (
+                      <button
+                        key={catDef.key}
+                        type="button"
+                        title={`Toggle ${catDef.fullTitle} (${catDef.key})`}
+                        onClick={() => {
+                          if (isEditingModal) {
+                            setEditCategory((prev) => toggleFacilityCategoryString(prev, catDef.key));
+                          } else {
+                            handleQuickCategoryToggle(catDef.key);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                          isSelected
+                            ? catDef.activeClass
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3 h-3" />}
+                        <span>{catDef.label}</span>
+                      </button>
+                    );
+                  })}
+                  <span className="text-[11px] text-slate-500 hidden sm:inline">
+                    Click TH, PH&amp;HC, or GH to change facility category
+                  </span>
+                </div>
+
+                {savedNotice && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{savedNotice}</span>
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Modal Specification Body (View Mode vs Edit Sections Mode) */}
             <div className="p-6 overflow-y-auto space-y-4 flex-1 text-xs">
-              {selectedSpecRecord.specFields && selectedSpecRecord.specFields.length > 0 ? (
+              {isEditingModal ? (
+                <form id="national-spec-edit-form" onSubmit={handleSaveModalEdits} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">S/N</label>
+                      <input
+                        type="text"
+                        value={editSn}
+                        onChange={(e) => setEditSn(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono text-xs focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Generic / Item Name</label>
+                      <input
+                        type="text"
+                        required
+                        value={editItemName}
+                        onChange={(e) => setEditItemName(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Category (e.g. TH, PH&amp;HC, GH)</label>
+                      <input
+                        type="text"
+                        value={editCategory}
+                        onChange={(e) => setEditCategory(e.target.value)}
+                        placeholder="TH, PH&HC, GH"
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        Specification Sections ({editSections.length})
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditSections((prev) => [
+                            ...prev,
+                            { label: `${prev.length + 2}. Additional Section`, value: '' }
+                          ])
+                        }
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Section</span>
+                      </button>
+                    </div>
+
+                    {editSections.map((sec, sIdx) => (
+                      <div key={sIdx} className="border border-slate-200 rounded-xl p-3.5 bg-white space-y-2 shadow-2xs">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={sec.label}
+                            onChange={(e) =>
+                              setEditSections((prev) =>
+                                prev.map((item, idx) => (idx === sIdx ? { ...item, label: e.target.value } : item))
+                              )
+                            }
+                            placeholder="Section Heading (e.g. 4. Technical Specifications)"
+                            className="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-emerald-900 focus:bg-white focus:outline-none focus:border-emerald-600"
+                          />
+                          {editSections.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditSections((prev) => prev.filter((_, idx) => idx !== sIdx))
+                              }
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Remove section"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <textarea
+                          rows={Math.min(8, Math.max(2, sec.value.split('\n').length))}
+                          value={sec.value}
+                          onChange={(e) =>
+                            setEditSections((prev) =>
+                              prev.map((item, idx) => (idx === sIdx ? { ...item, value: e.target.value } : item))
+                            )
+                          }
+                          placeholder="Enter full technical specifications for this section..."
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 leading-relaxed focus:bg-white focus:outline-none focus:border-emerald-600"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </form>
+              ) : activeSpecSections.length > 0 ? (
                 <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
-                  {selectedSpecRecord.specFields.map((field, fIdx) => (
+                  {activeSpecSections.map((field, fIdx) => (
                     <div key={fIdx} className="bg-white p-4 space-y-1.5">
                       <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
                         {field.label}
                       </div>
                       <div className="text-xs text-slate-800 whitespace-pre-line leading-relaxed">
-                        {field.value}
+                        {field.value ? field.value : <span className="text-slate-400 italic">—</span>}
                       </div>
                     </div>
                   ))}
                 </div>
-              ) : selectedSpecRecord.fullSpecification ? (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-800 whitespace-pre-line leading-relaxed">
-                  {selectedSpecRecord.fullSpecification}
-                </div>
               ) : (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-slate-500">
-                  No additional specification columns were included for this item in the uploaded file.
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-slate-500 space-y-2">
+                  <p>No additional specification lines were found for this item in the uploaded file.</p>
+                  {onUpdateRecord && (
+                    <button
+                      type="button"
+                      onClick={() => openSpecModal(selectedSpecRecord, true)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Add Specifications</span>
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -565,13 +968,13 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
               )}
             </div>
 
-            {/* Modal Footer: One-by-One Navigation & Copy */}
+            {/* Modal Footer: One-by-One Navigation, Copy & Save */}
             <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={selectedIndex <= 0}
-                  onClick={() => selectedIndex > 0 && setSelectedSpecRecord(filteredRecords[selectedIndex - 1])}
+                  onClick={() => selectedIndex > 0 && navigateToRecord(filteredRecords[selectedIndex - 1])}
                   className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 transition ${
                     selectedIndex > 0
                       ? 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer'
@@ -582,7 +985,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                   <span>Previous</span>
                 </button>
                 <span className="text-[11px] font-mono text-slate-500 tabular-nums px-1">
-                  {selectedIndex + 1} / {filteredRecords.length}
+                  {selectedIndex >= 0 ? `${selectedIndex + 1} / ${filteredRecords.length}` : 'Filtered'}
                 </span>
                 <button
                   type="button"
@@ -590,7 +993,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                   onClick={() =>
                     selectedIndex >= 0 &&
                     selectedIndex < filteredRecords.length - 1 &&
-                    setSelectedSpecRecord(filteredRecords[selectedIndex + 1])
+                    navigateToRecord(filteredRecords[selectedIndex + 1])
                   }
                   className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 transition ${
                     selectedIndex >= 0 && selectedIndex < filteredRecords.length - 1
@@ -604,21 +1007,43 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopyFullSpec}
-                  className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  {copiedSpec ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedSpec ? 'Copied' : 'Copy Spec'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedSpecRecord(null)}
-                  className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
-                >
-                  Close
-                </button>
+                {isEditingModal ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingModal(false)}
+                      className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      form="national-spec-edit-form"
+                      className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Save Changes</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleCopyFullSpec}
+                      className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedSpec ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedSpec ? 'Copied' : 'Copy Spec'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSpecRecord(null)}
+                      className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>

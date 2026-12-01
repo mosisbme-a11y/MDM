@@ -37,7 +37,8 @@ import {
   PackageCheck,
   Package,
   Users,
-  Server
+  Server,
+  Zap
 } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -312,6 +313,11 @@ export const Header: React.FC<HeaderProps> = ({
       badge: latestConfirmed && latestConfirmed.distribution.epssCount > 0 ? `+${latestConfirmed.distribution.epssCount}` : undefined
     },
     {
+      id: 'procurement-management',
+      label: language === 'am' ? 'የግዥ አስተዳደር' : 'PROCUREMENT MANAGEMENT',
+      icon: ShoppingBag,
+    },
+    {
       id: 'delivery',
       label: t.deliveryStatus,
       icon: HeartPulse,
@@ -533,6 +539,43 @@ export const Header: React.FC<HeaderProps> = ({
                     <span>{sub.label}</span>
                   </button>
                 ))}
+              </div>
+            )}
+
+            {/* In-Navbar Procurement Management Sub-Navigation Switcher */}
+            {(activeTab === 'procurement-management' || activeTab === 'procurement') && onSelectDeliverySubTab && (
+              <div className="flex items-center gap-1.5 pl-3 border-l border-slate-700 shrink-0 flex-wrap">
+                {[
+                  { id: 'hp', label: 'Program MD', icon: Building2, activeClass: 'bg-amber-600/30 text-amber-300 border-amber-500/50' },
+                  { id: 'cdss', label: 'CDSS', icon: ShoppingBag, activeClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/50' },
+                  { id: 'agreement', label: 'Agreement', icon: Layers, activeClass: 'bg-blue-600/30 text-blue-300 border-blue-500/50' },
+                  { id: 'workflow', label: 'Procurement Workflow', icon: Zap, activeClass: 'bg-yellow-600/30 text-yellow-300 border-yellow-500/50' },
+                  { id: 'national-spec', label: 'National Spec', icon: ShieldCheck, activeClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50' }
+                ].map(sub => {
+                  const SubIcon = sub.icon;
+                  const isCurrent = deliverySubTab === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      onClick={() => {
+                        onSelectDeliverySubTab(sub.id as any);
+                        if (sub.id === 'hp') onSelectEpssSubTab?.('hp-procurement-request-list' as any);
+                        else if (sub.id === 'cdss') onSelectEpssSubTab?.('cdss-procurement-status');
+                        else if (sub.id === 'agreement') onSelectEpssSubTab?.('agreement-columns');
+                        else if (sub.id === 'workflow') onSelectEpssSubTab?.('outbound-contract' as any);
+                        else if (sub.id === 'national-spec') onSelectEpssSubTab?.('national-spec' as any);
+                      }}
+                      className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                        isCurrent
+                          ? `${sub.activeClass} border shadow-xs font-bold`
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                      }`}
+                    >
+                      <SubIcon className="w-3.5 h-3.5" />
+                      <span>{sub.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
 
