@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   ShieldCheck,
   Search,
-  Eye,
   Download,
   Trash2,
   X,
@@ -27,31 +26,20 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   isAdmin = false
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedSpecRecord, setSelectedSpecRecord] = useState<NationalSpecRecord | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [copiedSpec, setCopiedSpec] = useState(false);
 
-  const categories = useMemo(() => {
-    const set = new Set<string>();
-    records.forEach((r) => {
-      if (r.category && r.category.trim()) set.add(r.category.trim());
-    });
-    return Array.from(set).sort();
-  }, [records]);
-
   const filteredRecords = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return records.filter((r) => {
-      const matchesCat = selectedCategory === 'all' || r.category === selectedCategory;
-      const matchesSearch =
-        !q ||
-        String(r.sn).toLowerCase().includes(q) ||
+      if (!q) return true;
+      return (
         r.itemName.toLowerCase().includes(q) ||
-        r.category.toLowerCase().includes(q);
-      return matchesCat && matchesSearch;
+        String(r.sn || '').toLowerCase().includes(q)
+      );
     });
-  }, [records, searchQuery, selectedCategory]);
+  }, [records, searchQuery]);
 
   const selectedIndex = useMemo(() => {
     if (!selectedSpecRecord) return -1;
@@ -61,10 +49,10 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   const handleExportCSV = () => {
     const rows = filteredRecords.map((r) => {
       const obj: Record<string, any> = {
-        'S/N': r.sn,
-        'Item Name': r.itemName,
-        'Category': r.category
+        'Generic Name of Item': r.itemName
       };
+      if (r.sn) obj['S/N'] = r.sn;
+      if (r.category && r.category !== 'Uncategorized') obj['Category'] = r.category;
       (r.specFields || []).forEach((f) => {
         obj[f.label] = f.value;
       });
@@ -76,11 +64,13 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   const handleCopyFullSpec = () => {
     if (!selectedSpecRecord) return;
     const lines: string[] = [
-      `S/N: ${selectedSpecRecord.sn}`,
-      `Item Name: ${selectedSpecRecord.itemName}`,
-      `Category: ${selectedSpecRecord.category}`,
-      ''
+      `Generic Name: ${selectedSpecRecord.itemName}`
     ];
+    if (selectedSpecRecord.sn) lines.push(`S/N: ${selectedSpecRecord.sn}`);
+    if (selectedSpecRecord.category && selectedSpecRecord.category !== 'Uncategorized') {
+      lines.push(`Category: ${selectedSpecRecord.category}`);
+    }
+    lines.push('');
     if (selectedSpecRecord.specFields && selectedSpecRecord.specFields.length > 0) {
       selectedSpecRecord.specFields.forEach((f) => {
         lines.push(`${f.label}:\n${f.value}\n`);
@@ -105,10 +95,10 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-              National Spec — Medical Equipment Item List
+              National Spec — Generic Item List
             </h2>
             <p className="text-xs text-slate-500">
-              {formatNumber(records.length)} items across {formatNumber(categories.length)} categories. Click any item to view its full specification.
+              {formatNumber(records.length)} items loaded. Click any item to view its full specification.
             </p>
           </div>
         </div>
@@ -162,7 +152,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
         </div>
       </div>
 
-      {/* Search & Category Filter Toolbar */}
+      {/* Search Toolbar */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -170,31 +160,15 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by S/N, Item Name, or Category..."
+            placeholder="Search by Generic Name of Item..."
             className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white"
           />
         </div>
 
-        <select
-          value={selectedCategory}
-          onChange={(e) => setSelectedCategory(e.target.value)}
-          className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-emerald-600"
-        >
-          <option value="all">All Categories ({categories.length})</option>
-          {categories.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
-
-        {(searchQuery || selectedCategory !== 'all') && (
+        {searchQuery && (
           <button
             type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setSelectedCategory('all');
-            }}
+            onClick={() => setSearchQuery('')}
             className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
           >
             Reset
@@ -202,30 +176,21 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
         )}
       </div>
 
-      {/* Square Item List Table: S/N | Item Name | Category | Action */}
+      {/* Square Item List Table: Generic Name of Item Only */}
       <div className="bg-white border border-slate-300 rounded-none shadow-sm overflow-hidden">
         <div className="overflow-x-auto max-h-[680px]">
           <table className="w-full text-left border-collapse text-xs text-slate-800">
             <thead className="bg-[#0b132b] text-slate-100 font-bold uppercase text-[11px] tracking-wider sticky top-0 z-10 select-none border-b border-slate-800">
               <tr>
-                <th className="py-3 px-4 border-r border-slate-700 w-20 text-center font-mono">
-                  S/N
-                </th>
-                <th className="py-3 px-4 border-r border-slate-700 min-w-[280px]">
-                  Item Name
-                </th>
-                <th className="py-3 px-4 border-r border-slate-700 min-w-[180px]">
-                  Category
-                </th>
-                <th className="py-3 px-4 w-40 text-center">
-                  Action
+                <th className="py-3 px-5">
+                  Generic Name of Item
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-16 px-4 text-center text-slate-500">
+                  <td className="py-16 px-4 text-center text-slate-500">
                     <ShieldCheck className="w-10 h-10 text-slate-300 mx-auto mb-3" />
                     <p className="text-sm font-bold text-slate-700">
                       {records.length === 0
@@ -235,7 +200,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                     <p className="text-xs text-slate-400 mt-1">
                       {records.length === 0
                         ? 'Open Settings → Data Upload Center → National Spec Upload to import your National Spec item list.'
-                        : 'Try clearing your search or category filter.'}
+                        : 'Try clearing your search filter.'}
                     </p>
                   </td>
                 </tr>
@@ -247,30 +212,11 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                     className={`cursor-pointer transition-colors ${
                       selectedSpecRecord?.id === rec.id
                         ? 'bg-emerald-50'
-                        : 'hover:bg-slate-50'
+                        : 'hover:bg-emerald-50/60'
                     }`}
                   >
-                    <td className="py-2.5 px-4 border-r border-slate-200 text-center font-mono font-bold text-slate-700 tabular-nums">
-                      {rec.sn || idx + 1}
-                    </td>
-                    <td className="py-2.5 px-4 border-r border-slate-200 font-bold text-slate-900">
+                    <td className="py-3 px-5 font-semibold text-slate-900">
                       {rec.itemName}
-                    </td>
-                    <td className="py-2.5 px-4 border-r border-slate-200 text-slate-700 font-medium">
-                      {rec.category}
-                    </td>
-                    <td className="py-2.5 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedSpecRecord(rec);
-                        }}
-                        className="px-3 py-1.5 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>View Full Spec</span>
-                      </button>
                     </td>
                   </tr>
                 ))
@@ -297,11 +243,17 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                   <FileText className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-emerald-300 font-semibold">
-                    <span>S/N #{selectedSpecRecord.sn}</span>
-                    <span>&bull;</span>
-                    <span>{selectedSpecRecord.category}</span>
-                  </div>
+                  {(selectedSpecRecord.sn || (selectedSpecRecord.category && selectedSpecRecord.category !== 'Uncategorized')) && (
+                    <div className="flex items-center gap-2 text-[11px] font-mono text-emerald-300 font-semibold">
+                      {selectedSpecRecord.sn && <span>S/N #{selectedSpecRecord.sn}</span>}
+                      {selectedSpecRecord.sn && selectedSpecRecord.category && selectedSpecRecord.category !== 'Uncategorized' && (
+                        <span>&bull;</span>
+                      )}
+                      {selectedSpecRecord.category && selectedSpecRecord.category !== 'Uncategorized' && (
+                        <span>{selectedSpecRecord.category}</span>
+                      )}
+                    </div>
+                  )}
                   <h3 className="text-base font-bold text-white mt-0.5 leading-snug">
                     {selectedSpecRecord.itemName}
                   </h3>

@@ -60,13 +60,24 @@ function parseWorkbookToNationalSpecRecords(
       if (norm === 'sn' || norm === 'sno' || norm === 'no' || norm === 'serialno' || norm === 'serialnumber' || norm === 'itemno') {
         if (tmpSn === -1) tmpSn = idx;
       } else if (
+        norm === 'genericname' ||
+        norm === 'genericnameofitem' ||
+        norm === 'genericnameofitems' ||
+        norm === 'genericitemname' ||
+        norm === 'itemgenericname' ||
+        norm === 'equipmentgenericname' ||
+        norm === 'medicaldevicegenericname' ||
+        norm === 'generic' ||
+        norm === 'nameofitem' ||
+        norm === 'nameoftheitem' ||
         norm === 'itemname' ||
         norm === 'devicename' ||
         norm === 'equipmentname' ||
         norm === 'medicaldevicename' ||
         norm === 'itemdescription' ||
         norm === 'description' ||
-        norm === 'item'
+        norm === 'item' ||
+        norm.includes('genericname')
       ) {
         if (tmpItem === -1) tmpItem = idx;
       } else if (norm === 'category' || norm === 'devicecategory' || norm === 'equipmentcategory' || norm === 'group' || norm === 'classification') {
@@ -149,7 +160,13 @@ function parseWorkbookToNationalSpecRecords(
     const rawAction = actionColIdx >= 0 ? String(row[actionColIdx] || '').trim() : '';
 
     // Skip duplicate repeated header rows inside sheets
-    if (normalizeHeader(rawItemName) === 'itemname' || normalizeHeader(rawSn) === 'sn') {
+    const normItemCell = normalizeHeader(rawItemName);
+    if (
+      normItemCell === 'itemname' ||
+      normItemCell === 'genericname' ||
+      normItemCell === 'genericnameofitem' ||
+      normalizeHeader(rawSn) === 'sn'
+    ) {
       continue;
     }
 
@@ -157,7 +174,7 @@ function parseWorkbookToNationalSpecRecords(
     if (!itemName) continue;
 
     const sn = rawSn || String(records.length + 1);
-    const category = rawCategory || 'Uncategorized';
+    const category = rawCategory;
 
     const specFields: NationalSpecField[] = [];
     const primarySpecChunks: string[] = [];
@@ -344,7 +361,7 @@ export const NationalSpecUploadModal: React.FC<NationalSpecUploadModalProps> = (
             <div>
               <h2 className="text-base font-bold tracking-tight">Upload National Spec Dataset</h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Columns: S/N, Item Name, Category &amp; Full Specification columns (Excel / CSV)
+                Lists Generic Name of Item in the main table and opens Full Specification on click (Excel / CSV)
               </p>
             </div>
           </div>
@@ -462,18 +479,14 @@ export const NationalSpecUploadModal: React.FC<NationalSpecUploadModalProps> = (
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="bg-slate-100 border-b border-slate-300 sticky top-0 font-bold text-slate-800">
                     <tr>
-                      <th className="py-2 px-3 border-r border-slate-300 w-16">S/N</th>
-                      <th className="py-2 px-3 border-r border-slate-300">Item Name</th>
-                      <th className="py-2 px-3 border-r border-slate-300">Category</th>
-                      <th className="py-2 px-3 text-center">Detected Spec Fields</th>
+                      <th className="py-2 px-3 border-r border-slate-300">Generic Name of Item</th>
+                      <th className="py-2 px-3 text-center w-40">Detected Spec Fields</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {previewRecords.slice(0, 25).map((rec, i) => (
                       <tr key={rec.id || i} className="hover:bg-slate-50">
-                        <td className="py-1.5 px-3 border-r border-slate-200 font-mono text-slate-600">{rec.sn}</td>
                         <td className="py-1.5 px-3 border-r border-slate-200 font-semibold text-slate-900">{rec.itemName}</td>
-                        <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700">{rec.category}</td>
                         <td className="py-1.5 px-3 text-center font-mono text-emerald-700 font-semibold">
                           {rec.specFields?.length || 0} fields
                         </td>
