@@ -2623,22 +2623,22 @@ interface DeliveryFocusItem {
           </div>
 
           {/* Main Records Table */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-none border border-slate-200 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-900 text-white font-semibold">
-                    <th className="py-3 px-4">Plant / Hub</th>
-                    <th className="py-3 px-4">Customer Name</th>
-                    <th className="py-3 px-4">Material Code & Description</th>
-                    <th className="py-3 px-4 text-right">Quantity & Unit</th>
-                    <th className="py-3 px-4 text-right">Net Value</th>
-                    <th className="py-3 px-4">Region / Zone</th>
-                    <th className="py-3 px-4">WBS Element Descr</th>
-                    <th className="py-3 px-4">POD Status</th>
-                    <th className="py-3 px-4">Delivery Date</th>
-                    <th className="py-3 px-4">POD Number</th>
-                    <th className="py-3 px-4 text-center">Action</th>
+                  <tr className="bg-[#0b132b] text-slate-100 font-bold border-b border-slate-800">
+                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Plant / Hub</th>
+                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Customer Name</th>
+                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Material Code & Description</th>
+                    <th className="py-3.5 px-4 text-right font-mono tracking-wide uppercase text-[11px]">Quantity & Unit</th>
+                    <th className="py-3.5 px-4 text-right font-mono tracking-wide uppercase text-[11px]">Net Value</th>
+                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Region / Zone</th>
+                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">WBS Element Descr</th>
+                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">POD Status</th>
+                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Delivery Date</th>
+                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">POD Number</th>
+                    <th className="py-3.5 px-4 text-center font-mono tracking-wide uppercase text-[11px]">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
