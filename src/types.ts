@@ -227,6 +227,22 @@ export interface AgreementProcurementRecord {
   sourceFile?: string;
 }
 
+export interface NationalSpecField {
+  label: string;
+  value: string;
+}
+
+export interface NationalSpecRecord {
+  id: string;
+  sn: string | number;
+  itemName: string;
+  category: string;
+  fullSpecification?: string;
+  specFields?: NationalSpecField[];
+  uploadedAt?: string;
+  sourceFile?: string;
+}
+
 export type EpssSubTab =
   | 'master'
   | 'material-master'
@@ -299,6 +315,7 @@ export type EpssSubTab =
   | 'workspace'
   | 'dashboard'
   | 'procurement'
+  | 'national-spec'
   | 'regional-aggregator'
   | 'mapping-breakdown';
 

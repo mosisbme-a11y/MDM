@@ -6,6 +6,7 @@ import {
   RefreshCw,
   CheckCircle2,
   Shield,
+  ShieldCheck,
   Bell,
   Sliders,
   Palette,
@@ -64,6 +65,7 @@ import {
   InstallationWarrantyRecord,
   ContractManagementRecord,
   ProgramMdRecord,
+  NationalSpecRecord,
   AgreementProcurementRecord,
   DeviceDocument,
   AuthUser,
@@ -83,6 +85,7 @@ import { SupplyPlanUploadModal } from './SupplyPlanUploadModal';
 import { InstallationWarrantyUploadModal } from './InstallationWarrantyUploadModal';
 import { ContractManagementUploadModal } from './ContractManagementUploadModal';
 import { ProgramMdAgreementUploadModal } from './ProgramMdAgreementUploadModal';
+import { NationalSpecUploadModal } from './NationalSpecUploadModal';
 import { AgreementProcurementUploadModal } from './AgreementProcurementUploadModal';
 import { DocumentArchiveUploadModal } from './DocumentArchiveUploadModal';
 import { DspRequestTemplateUploadModal } from './DspRequestTemplateUploadModal';
@@ -131,6 +134,7 @@ interface SettingsViewProps {
   installationWarrantyRecords?: InstallationWarrantyRecord[];
   contractManagementRecords?: ContractManagementRecord[];
   programMdRecords?: ProgramMdRecord[];
+  nationalSpecRecords?: NationalSpecRecord[];
   agreementProcurementRecords?: AgreementProcurementRecord[];
   documents?: DeviceDocument[];
   dspRecords?: DspWorkflowRecord[];
@@ -144,6 +148,7 @@ interface SettingsViewProps {
   onUploadInstallationWarrantyData?: (records: InstallationWarrantyRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
   onUploadContractManagementData?: (records: ContractManagementRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
   onUploadProgramMdData?: (records: ProgramMdRecord[], mode?: 'append' | 'replace', files?: { name: string; url: string }[]) => void;
+  onUploadNationalSpecData?: (records: NationalSpecRecord[], mode: 'append' | 'replace', fileName?: string) => void;
   onUploadAgreementProcurementData?: (records: AgreementProcurementRecord[], mode?: 'append' | 'replace') => void;
   onUploadBatches?: (batches: any[], confirmedBatch?: any) => void;
   onApplyRegionalMappings?: (mappings: Record<string, string>) => void;
@@ -178,6 +183,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   installationWarrantyRecords = [],
   contractManagementRecords = [],
   programMdRecords = [],
+  nationalSpecRecords = [],
   agreementProcurementRecords = [],
   documents = [],
   dspRecords = [],
@@ -191,6 +197,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUploadInstallationWarrantyData,
   onUploadContractManagementData,
   onUploadProgramMdData,
+  onUploadNationalSpecData,
   onUploadAgreementProcurementData,
   onUploadBatches,
   onApplyRegionalMappings,
@@ -219,6 +226,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isInstallationUploadOpen, setIsInstallationUploadOpen] = useState(false);
   const [isContractMgmtUploadOpen, setIsContractMgmtUploadOpen] = useState(false);
   const [isProgramMdUploadOpen, setIsProgramMdUploadOpen] = useState(false);
+  const [isNationalSpecUploadOpen, setIsNationalSpecUploadOpen] = useState(false);
   const [isAgreementProcurementUploadOpen, setIsAgreementProcurementUploadOpen] = useState(false);
   const [isDocumentArchiveUploadOpen, setIsDocumentArchiveUploadOpen] = useState(false);
   const [docArchiveDefaultCategory, setDocArchiveDefaultCategory] = useState<'Official MoH Letters' | 'Breakdown Reports'>('Official MoH Letters');
@@ -2556,7 +2564,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               },
               {
                 groupTitle: 'Supply Plan, Agreements, Contracts & Installation',
-                groupBadge: '6 Upload Tools',
+                groupBadge: '7 Upload Tools',
                 cards: [
                   {
                     id: 'supply-plan',
@@ -2581,15 +2589,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     action: () => setIsInstallationUploadOpen(true)
                   },
                   {
+                    id: 'program-md-agreement',
+                    title: 'Agreement File & HP / Program MD Upload (10-Column)',
+                    targetView: 'Program MD Management',
+                    countLabel: `${programMdRecords.length.toLocaleString()} records`,
+                    desc: 'Upload 10-column Agreement / HP Program MD spreadsheet (SAP PO, Item Description, Unit, Qty, Delivery ETB, Supplier, Device Owner).',
+                    buttonLabel: 'Upload Agreement / HP MD',
+                    icon: Package,
+                    color: 'text-emerald-400 bg-emerald-500/20 border-emerald-500/30',
+                    action: () => setIsProgramMdUploadOpen(true)
+                  },
+                  {
                     id: 'national-spec',
                     title: 'National Spec Upload (Item List & Specifications)',
                     targetView: 'Procurement Management -> National Spec',
-                    countLabel: `${programMdRecords.length.toLocaleString()} items`,
+                    countLabel: `${nationalSpecRecords.length.toLocaleString()} items`,
                     desc: 'Upload National Specification spreadsheets containing item lists and full item specifications.',
                     buttonLabel: 'Upload National Spec',
-                    icon: FileText,
+                    icon: ShieldCheck,
                     color: 'text-emerald-400 bg-emerald-500/20 border-emerald-500/30',
-                    action: () => setIsProgramMdUploadOpen(true)
+                    action: () => setIsNationalSpecUploadOpen(true)
                   },
                   {
                     id: 'agreement-procurement-status',
@@ -2879,6 +2898,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onUploadProgramMdData?.(records, mode, files);
             setIsProgramMdUploadOpen(false);
             triggerSuccess(`Successfully uploaded ${records.length} Agreement / Program MD records`);
+          }}
+        />
+      )}
+
+      {isNationalSpecUploadOpen && (
+        <NationalSpecUploadModal
+          isOpen={isNationalSpecUploadOpen}
+          onClose={() => setIsNationalSpecUploadOpen(false)}
+          onUploadRecords={(records, mode, fileName) => {
+            onUploadNationalSpecData?.(records, mode, fileName);
+            setIsNationalSpecUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${records.length} National Spec items`);
           }}
         />
       )}

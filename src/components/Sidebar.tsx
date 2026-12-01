@@ -102,8 +102,8 @@ export interface SidebarProps {
   onSelectItem?: (item: MedicalDeviceItem) => void;
   epssSubTab?: EpssSubTab;
   onSelectEpssSubTab?: (subTab: EpssSubTab) => void;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'workflow';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'workflow') => void;
+  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'workflow' | 'national-spec';
+  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'workflow' | 'national-spec') => void;
   confirmedBatches?: ConfirmedUploadBatch[];
   headerNavThemeId: HeaderNavThemeId;
   onHeaderNavThemeChange: (themeId: HeaderNavThemeId) => void;
@@ -994,11 +994,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <button
                       onClick={() => {
                         setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('agreement');
-                        onSelectEpssSubTab?.('national-spec' as any);
+                        onSelectDeliverySubTab?.('national-spec');
+                        onSelectEpssSubTab?.('national-spec');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && epssSubTab === ('national-spec' as any)
+                        activeTab === 'procurement-management' && (deliverySubTab === 'national-spec' || epssSubTab === 'national-spec')
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}

@@ -76,6 +76,7 @@ import { TotalDeliveryAgreementSection } from './components/TotalDeliveryAgreeme
 import { HpMdManagementView } from './components/HpMdManagementView';
 import { DonationManagementView } from './components/DonationManagementView';
 import { ProcurementWorkflowView } from './components/ProcurementWorkflowView';
+import { NationalSpecView } from './components/NationalSpecView';
 import { SettingsView } from './components/SettingsView';
 import {
   SystemSettingsConfig,
@@ -111,6 +112,7 @@ import {
   ReceivingDataRecord,
   DistributionDataRecord,
   ProgramMdRecord,
+  NationalSpecRecord,
   SupplyPlanRecord,
   MasterDataLog,
   DspWorkflowRecord,
@@ -225,7 +227,7 @@ export function App() {
     setEpssSubTab(subTab);
   };
 
-  const [deliverySubTab, setDeliverySubTab] = useState<'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'workflow'>('cdss');
+  const [deliverySubTab, setDeliverySubTab] = useState<'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'workflow' | 'national-spec'>('cdss');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
   const [isCdssDropdownOpen, setIsCdssDropdownOpen] = useState(false);
   const [isUploadAllVisibleModalOpen, setIsUploadAllVisibleModalOpen] = useState(false);
@@ -408,6 +410,7 @@ export function App() {
       if (centralData.confirmedBatches !== undefined) setConfirmedBatches(centralData.confirmedBatches);
       if (centralData.categoryThresholds !== undefined) setCategoryThresholds(centralData.categoryThresholds);
       if (centralData.programMdRecords !== undefined) setProgramMdRecords(centralData.programMdRecords);
+      if (centralData.nationalSpecRecords !== undefined) setNationalSpecRecords(centralData.nationalSpecRecords);
       if (centralData.agreementProcurementRecords !== undefined) setAgreementProcurementRecords(centralData.agreementProcurementRecords);
       if (centralData.supplyPlanRecords !== undefined) setSupplyPlanRecords(centralData.supplyPlanRecords);
       if (centralData.contractManagementRecords !== undefined) setContractManagementRecords(centralData.contractManagementRecords);
@@ -540,6 +543,14 @@ export function App() {
           });
           return changed ? Array.from(map.values()) : prev;
         });
+      }
+
+      if (remoteData.nationalSpecRecords !== undefined) {
+        if (remoteData.nationalSpecRecords.length === 0 && /clear/i.test(remoteData.updateKind || '')) {
+          setNationalSpecRecords([]);
+        } else if (remoteData.nationalSpecRecords.length > 0) {
+          setNationalSpecRecords(remoteData.nationalSpecRecords);
+        }
       }
 
       if (remoteData.agreementProcurementRecords !== undefined) {
@@ -991,6 +1002,51 @@ export function App() {
     triggerCloudSyncToast(`Deleted Program MD record.`, {
       type: 'DELETE',
       title: `Delete Program MD Record`
+    });
+  };
+
+  // Dedicated National Spec Dataset (independent of Program MD / Agreements)
+  const [nationalSpecRecords, setNationalSpecRecords] = useState<NationalSpecRecord[]>([]);
+
+  const handleUploadNationalSpecData = (
+    newRecords: NationalSpecRecord[],
+    mode: 'append' | 'replace' = 'replace',
+    fileName?: string
+  ) => {
+    const updated = mode === 'replace' ? newRecords : [...newRecords, ...nationalSpecRecords];
+    setNationalSpecRecords(updated);
+    pushCentralMasterData({
+      nationalSpecRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Upload National Spec (${newRecords.length} Items)`
+    });
+    recordMasterDataLog({
+      type: 'Agreement',
+      fileName: fileName || 'National Spec Upload',
+      rowCount: newRecords.length,
+      uploadedAt: new Date().toISOString(),
+      status: 'Success'
+    });
+    triggerCloudSyncToast(
+      `✓ Successfully saved ${newRecords.length} National Spec items to Supabase (Total: ${updated.length}).`,
+      {
+        type: 'CREATE',
+        title: `Upload ${newRecords.length} National Spec Items`,
+        payload: newRecords
+      }
+    );
+  };
+
+  const handleClearNationalSpecData = () => {
+    setNationalSpecRecords([]);
+    pushCentralMasterData({
+      nationalSpecRecords: [],
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: 'Clear National Spec Records'
+    });
+    triggerCloudSyncToast('All National Spec items have been removed.', {
+      type: 'DELETE',
+      title: 'Clear National Spec Records'
     });
   };
 
@@ -3546,24 +3602,32 @@ export function App() {
 
         {(activeTab === 'procurement-management' || activeTab === 'procurement') && (
           <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} id="tab-view-procurement-management">
-            <TotalDeliveryAgreementSection
-              items={epssFilteredItems}
-              currentSubTab={epssSubTab}
-              programMdRecords={programMdRecords}
-              onUploadProgramMdData={handleUploadProgramMdData}
-              onClearProgramMdData={handleClearProgramMdData}
-              onAddProgramMdRecord={handleAddProgramMdRecord}
-              onUpdateProgramMdRecord={handleUpdateProgramMdRecord}
-              onDeleteProgramMdRecord={handleDeleteProgramMdRecord}
-              agreementProcurementRecords={agreementProcurementRecords}
-              onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
-              onClearAgreementProcurementData={handleClearAgreementProcurementData}
-              onAddAgreementProcurementRecord={handleAddAgreementProcurementRecord}
-              onUpdateAgreementProcurementRecord={handleUpdateAgreementProcurementRecord}
-              onDeleteAgreementProcurementRecord={handleDeleteAgreementProcurementRecord}
-              isAdmin={isAdmin}
-              onSelectItem={(item) => setSelectedDevice(item)}
-            />
+            {deliverySubTab === 'national-spec' || epssSubTab === 'national-spec' ? (
+              <NationalSpecView
+                records={nationalSpecRecords}
+                onClearRecords={handleClearNationalSpecData}
+                isAdmin={isAdmin}
+              />
+            ) : (
+              <TotalDeliveryAgreementSection
+                items={epssFilteredItems}
+                currentSubTab={epssSubTab}
+                programMdRecords={programMdRecords}
+                onUploadProgramMdData={handleUploadProgramMdData}
+                onClearProgramMdData={handleClearProgramMdData}
+                onAddProgramMdRecord={handleAddProgramMdRecord}
+                onUpdateProgramMdRecord={handleUpdateProgramMdRecord}
+                onDeleteProgramMdRecord={handleDeleteProgramMdRecord}
+                agreementProcurementRecords={agreementProcurementRecords}
+                onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
+                onClearAgreementProcurementData={handleClearAgreementProcurementData}
+                onAddAgreementProcurementRecord={handleAddAgreementProcurementRecord}
+                onUpdateAgreementProcurementRecord={handleUpdateAgreementProcurementRecord}
+                onDeleteAgreementProcurementRecord={handleDeleteAgreementProcurementRecord}
+                isAdmin={isAdmin}
+                onSelectItem={(item) => setSelectedDevice(item)}
+              />
+            )}
           </motion.div>
         )}
 
@@ -3819,6 +3883,7 @@ export function App() {
               installationWarrantyRecords={installationWarrantyRecords}
               contractManagementRecords={contractManagementRecords}
               programMdRecords={programMdRecords}
+              nationalSpecRecords={nationalSpecRecords}
               agreementProcurementRecords={agreementProcurementRecords}
               documents={documents}
               dspRecords={dspRecords}
@@ -3832,6 +3897,7 @@ export function App() {
               onUploadInstallationWarrantyData={handleUploadInstallationWarrantyData}
               onUploadContractManagementData={handleUploadContractManagementData}
               onUploadProgramMdData={handleUploadProgramMdData}
+              onUploadNationalSpecData={handleUploadNationalSpecData}
               onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
               onUploadBatches={handleUploadBatches}
               onApplyRegionalMappings={handleBulkUpdateRegions}
