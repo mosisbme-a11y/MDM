@@ -23,7 +23,21 @@ const normalizeHeader = (h: string): string =>
     .replace(/[^a-z0-9]/g, '');
 
 function extractSheetRows(sheet: XLSX.WorkSheet): any[][] {
-  return XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as any[][];
+  const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as any[][];
+  const merges = sheet['!merges'] || [];
+  merges.forEach((m) => {
+    const topVal = aoa[m.s.r]?.[m.s.c];
+    if (topVal === undefined || topVal === '') return;
+    for (let r = m.s.r; r <= m.e.r; r++) {
+      if (!aoa[r]) continue;
+      for (let c = m.s.c; c <= m.e.c; c++) {
+        if (aoa[r][c] === undefined || aoa[r][c] === '') {
+          aoa[r][c] = topVal;
+        }
+      }
+    }
+  });
+  return aoa;
 }
 
 function parseWorkbookToNationalSpecRecords(
@@ -80,7 +94,19 @@ function parseWorkbookToNationalSpecRecords(
         norm.includes('genericname')
       ) {
         if (tmpItem === -1) tmpItem = idx;
-      } else if (norm === 'category' || norm === 'devicecategory' || norm === 'equipmentcategory' || norm === 'group' || norm === 'classification') {
+      } else if (
+        norm === 'category' ||
+        norm === 'itemcategory' ||
+        norm === 'devicecategory' ||
+        norm === 'equipmentcategory' ||
+        norm === 'medicaldevicecategory' ||
+        norm === 'productcategory' ||
+        norm === 'group' ||
+        norm === 'classification' ||
+        norm === 'section' ||
+        norm === 'department' ||
+        norm.includes('category')
+      ) {
         if (tmpCat === -1) tmpCat = idx;
       } else if (norm === 'action' || norm === 'actions') {
         if (tmpAction === -1) tmpAction = idx;
@@ -361,7 +387,7 @@ export const NationalSpecUploadModal: React.FC<NationalSpecUploadModalProps> = (
             <div>
               <h2 className="text-base font-bold tracking-tight">Upload National Spec Dataset</h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Lists Generic Name of Item in the main table and opens Full Specification on click (Excel / CSV)
+                Columns: S/N, Item Name, Category &amp; Full Specification columns (Excel / CSV)
               </p>
             </div>
           </div>
@@ -479,14 +505,18 @@ export const NationalSpecUploadModal: React.FC<NationalSpecUploadModalProps> = (
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="bg-slate-100 border-b border-slate-300 sticky top-0 font-bold text-slate-800">
                     <tr>
-                      <th className="py-2 px-3 border-r border-slate-300">Generic Name of Item</th>
-                      <th className="py-2 px-3 text-center w-40">Detected Spec Fields</th>
+                      <th className="py-2 px-3 border-r border-slate-300 w-16">S/N</th>
+                      <th className="py-2 px-3 border-r border-slate-300">Item Name</th>
+                      <th className="py-2 px-3 border-r border-slate-300">Category</th>
+                      <th className="py-2 px-3 text-center">Detected Spec Fields</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {previewRecords.slice(0, 25).map((rec, i) => (
                       <tr key={rec.id || i} className="hover:bg-slate-50">
+                        <td className="py-1.5 px-3 border-r border-slate-200 font-mono text-slate-600">{rec.sn}</td>
                         <td className="py-1.5 px-3 border-r border-slate-200 font-semibold text-slate-900">{rec.itemName}</td>
+                        <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700">{rec.category || 'Uncategorized'}</td>
                         <td className="py-1.5 px-3 text-center font-mono text-emerald-700 font-semibold">
                           {rec.specFields?.length || 0} fields
                         </td>
