@@ -566,36 +566,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ];
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+    <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6 pb-16 bg-[#eef2f6] border border-slate-300/80 rounded-3xl shadow-sm">
       {/* Toast Notification */}
       {successMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200">
           <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
           <span className="text-xs font-semibold">{successMessage}</span>
         </div>
       )}
 
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 rounded-2xl p-6 text-white shadow-xl border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="bg-gradient-to-r from-[#334155] via-[#475569] to-[#1e3a5f] rounded-2xl p-6 text-white shadow-md border border-slate-500/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="p-3.5 bg-cyan-500/20 border border-cyan-500/30 rounded-2xl text-cyan-400 shrink-0">
+          <div className="p-3.5 bg-white/15 border border-white/25 rounded-2xl text-cyan-200 shrink-0">
             <Settings className="w-8 h-8 animate-spin-slow" />
           </div>
           <div>
             <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 text-xs font-bold border border-cyan-500/30">
+              <span className="px-2.5 py-0.5 rounded-md bg-white/15 text-cyan-100 text-xs font-bold border border-white/20">
                 {language === 'am' ? 'የስርዓት ውቅር' : 'System Configuration'}
               </span>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-200">
                 {language === 'am' ? 'የኢትዮጵያ መድኃኒት አቅራቢ አገልግሎት (EPSS)' : 'Ethiopian Pharmaceuticals Supply Service (EPSS)'}
               </span>
-              <span className="text-slate-500 text-xs">·</span>
-              <span className="text-slate-400 text-xs font-mono">v2.6.4 Production</span>
+              <span className="text-slate-300 text-xs">·</span>
+              <span className="text-slate-200 text-xs font-mono">v2.6.4 Production</span>
             </div>
             <h2 className="text-2xl font-black tracking-tight text-white">
               {language === 'am' ? 'የስርዓት ቅንብሮች እና ምርጫዎች' : 'System Settings & Operational Preferences'}
             </h2>
-            <p className="text-slate-300 text-xs mt-1 max-w-2xl leading-relaxed">
+            <p className="text-slate-200 text-xs mt-1 max-w-2xl leading-relaxed">
               {language === 'am'
                 ? 'የማሳያ ቋንቋ፣ የክልል ቅርንጫፍ ማዕከላት፣ የክምችት ዝቅተኛ ማስጠንቀቂያ ወሰኖች፣ የድምፅ ግብረ-መልስ፣ የመረጃ መጠባበቂያ እና የምርመራ መሳሪያዎችን ያስተዳድሩ።'
                 : 'Configure language, regional hubs, stock threshold triggers, audio feedback chimes, automated data backups, and live diagnostic health tests.'}
@@ -605,8 +605,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* Network & Quick Actions */}
         <div className="flex items-center gap-3 shrink-0">
-          <div className="bg-slate-900/90 px-3.5 py-2 rounded-xl border border-slate-800 text-left">
-            <span className="text-[10px] text-slate-400 block font-semibold uppercase">
+          <div className="bg-slate-800/60 px-3.5 py-2 rounded-xl border border-white/15 text-left">
+            <span className="text-[10px] text-slate-300 block font-semibold uppercase">
               {language === 'am' ? 'የኔትወርክ ሁኔታ' : 'Network Link'}
             </span>
             <div className="flex items-center gap-2 mt-0.5">
@@ -619,7 +619,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <button
             onClick={() => setIsResetConfirmOpen(true)}
-            className="px-3.5 py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 hover:text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2.5 rounded-xl border border-rose-300/40 bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 hover:text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             title={language === 'am' ? 'ቅንብሮችን ወደ ነባሪ መልስ' : 'Reset to default configuration'}
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -629,7 +629,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Segmented Section Navigation Tabs */}
-      <div className="flex items-center gap-2 p-1.5 bg-slate-900 rounded-2xl border border-slate-800 overflow-x-auto scrollbar-none">
+      <div className="flex items-center gap-2 p-1.5 bg-slate-200/80 rounded-2xl border border-slate-300/90 overflow-x-auto scrollbar-none shadow-xs">
         {sections.map(sec => {
           const Icon = sec.icon;
           const isActive = activeSection === sec.id;
@@ -644,11 +644,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               }}
               className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 ${
                 isActive
-                  ? 'bg-cyan-600 text-white shadow-md shadow-cyan-900/40 border border-cyan-400/40'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-[#0b6fb8] text-white shadow-sm border border-[#095d9b]'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/80'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+              <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
               <span>{sec.label}</span>
             </button>
           );
@@ -659,16 +659,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {activeSection === 'general' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Language Selection */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-blue-500/20 border border-blue-500/30 rounded-xl text-blue-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-blue-700">
                 <Globe className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የማሳያ ቋንቋ ምርጫ' : 'Display Language'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'የመተግበሪያውን ዋና ቋንቋ ይምረጡ' : 'Select primary interface language'}
                 </p>
               </div>
@@ -683,15 +683,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }}
                 className={`p-4 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
                   language === 'en'
-                    ? 'bg-blue-600/20 border-blue-500 text-white shadow-md'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                    ? 'bg-blue-50 border-blue-500 text-blue-950 shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:bg-white'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold">English</span>
-                  {language === 'en' && <CheckCircle2 className="w-4 h-4 text-blue-400" />}
+                  {language === 'en' && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
                 </div>
-                <span className="text-[10px] text-slate-400 mt-2">
+                <span className="text-[10px] text-slate-500 mt-2">
                   Standard Federal Health Terminology
                 </span>
               </button>
@@ -704,15 +704,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }}
                 className={`p-4 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
                   language === 'am'
-                    ? 'bg-cyan-600/20 border-cyan-500 text-white shadow-md'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                    ? 'bg-cyan-50 border-cyan-500 text-cyan-950 shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:bg-white'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold">አማርኛ (Amharic)</span>
-                  {language === 'am' && <CheckCircle2 className="w-4 h-4 text-cyan-400" />}
+                  {language === 'am' && <CheckCircle2 className="w-4 h-4 text-cyan-600" />}
                 </div>
-                <span className="text-[10px] text-slate-400 mt-2">
+                <span className="text-[10px] text-slate-500 mt-2">
                   የኢትዮጵያ ፌዴራላዊ ዲሞክራሲያዊ ሪፐብሊክ
                 </span>
               </button>
@@ -720,23 +720,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Primary Assigned Regional Hub */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-emerald-500/20 border border-emerald-500/30 rounded-xl text-emerald-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700">
                 <Building2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'ነባሪ የክልል ቅርንጫፍ ማዕከል' : 'Default Assigned Regional Hub'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'በስራ ማስጀመሪያ ላይ ቅድሚያ የሚሰጠው ማዕከል' : 'Initial hub filter when accessing inventory'}
                 </p>
               </div>
             </div>
 
             <div className="space-y-3 pt-2">
-              <label className="text-xs font-semibold text-slate-300 block">
+              <label className="text-xs font-semibold text-slate-700 block">
                 {language === 'am' ? 'የተመረጠ ማዕከል' : 'Selected EPSS Branch / Hub'}
               </label>
               <select
@@ -745,13 +745,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   updateSetting('defaultRegionalHub', e.target.value);
                   triggerSuccess(language === 'am' ? `ነባሪ ማዕከል: ${e.target.value}` : `Default hub set to: ${e.target.value}`);
                 }}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white"
               >
                 {REGIONAL_HUBS.map(hub => (
                   <option key={hub} value={hub}>{hub}</option>
                 ))}
               </select>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
+              <p className="text-[11px] text-slate-500 leading-relaxed">
                 {language === 'am'
                   ? 'ይህ አማራጭ በክምችት እና በስርጭት ገጾች ላይ የትኛውን ማዕከል በቅድሚያ ማየት እንደሚፈልጉ ይወስናል።'
                   : 'Pre-selects this distribution hub across the inventory, warehouse, and maintenance breakdown modules.'}
@@ -760,16 +760,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Currency Preference */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-amber-500/20 border border-amber-500/30 rounded-xl text-amber-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-700">
                 <Coins className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የንብረት ግምት የገንዘብ አይነት' : 'Asset Valuation Currency'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'በዳሽቦርድ እና ሪፖርቶች ላይ የሚታይ' : 'Currency display for stock valuations and procurement'}
                 </p>
               </div>
@@ -783,15 +783,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }}
                 className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                   settings.currency === 'ETB'
-                    ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                    ? 'bg-amber-50 border-amber-500 text-amber-950 font-bold shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs">ETB (Ethiopian Birr)</span>
-                  {settings.currency === 'ETB' && <CheckCircle2 className="w-4 h-4 text-amber-400" />}
+                  {settings.currency === 'ETB' && <CheckCircle2 className="w-4 h-4 text-amber-600" />}
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-1">የኢትዮጵያ ብር (ብሔራዊ ባንክ)</span>
+                <span className="text-[10px] text-slate-500 block mt-1">የኢትዮጵያ ብር (ብሔራዊ ባንክ)</span>
               </button>
 
               <button
@@ -801,30 +801,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }}
                 className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                   settings.currency === 'USD'
-                    ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                    ? 'bg-amber-50 border-amber-500 text-amber-950 font-bold shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs">USD ($ Dollars)</span>
-                  {settings.currency === 'USD' && <CheckCircle2 className="w-4 h-4 text-amber-400" />}
+                  {settings.currency === 'USD' && <CheckCircle2 className="w-4 h-4 text-amber-600" />}
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-1">Donor & International Procurement</span>
+                <span className="text-[10px] text-slate-500 block mt-1">Donor & International Procurement</span>
               </button>
             </div>
           </div>
 
           {/* Date Formatting */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-violet-500/20 border border-violet-500/30 rounded-xl text-violet-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-violet-50 border border-violet-200 rounded-xl text-violet-700">
                 <Calendar className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የቀን አቀራረብ ቅርጸት' : 'Date Display Format'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'የስርጭት እና የመጨረሻ ቀናት አቀራረብ' : 'Formatting for expiry dates and delivery schedules'}
                 </p>
               </div>
@@ -844,37 +844,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className={`w-full p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between text-xs ${
                     settings.dateFormat === fmt.id
-                      ? 'bg-violet-600/20 border-violet-500 text-white font-bold'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-violet-50 border-violet-500 text-violet-950 font-bold shadow-sm'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
                   }`}
                 >
                   <div>
                     <span className="font-semibold block">{fmt.label}</span>
-                    <span className="text-[10px] text-slate-400">{fmt.desc}</span>
+                    <span className="text-[10px] text-slate-500">{fmt.desc}</span>
                   </div>
-                  {settings.dateFormat === fmt.id && <Check className="w-4 h-4 text-violet-400" />}
+                  {settings.dateFormat === fmt.id && <Check className="w-4 h-4 text-violet-600" />}
                 </button>
               ))}
             </div>
           </div>
 
           {/* Strict Cloud Persistence Card */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-emerald-500/40 shadow-xl space-y-4 md:col-span-2 bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/30">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div className="bg-gradient-to-r from-white via-white to-emerald-50/70 rounded-2xl p-6 border border-emerald-200 shadow-sm space-y-4 md:col-span-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-emerald-500/20 border border-emerald-500/40 rounded-xl text-emerald-400">
+                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700">
                   <Database className="w-6 h-6 animate-pulse" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-white">
+                    <h3 className="text-sm font-bold text-slate-900">
                       {language === 'am' ? 'ጥብቅ የክላውድ ማከማቻ (Strict Cloud Persistence)' : 'Strict Cloud Persistence (Supabase Only)'}
                     </h3>
-                    <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 rounded-md">
+                    <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
                       ACTIVE & ENFORCED
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     {language === 'am'
                       ? 'ሁሉንም የአካባቢ ማከማቻ (localStorage) እና IndexedDB ሸለቆዎችን በመዝጋት መረጃዎችን በቀጥታ ወደ Supabase ክላውድ ብቻ ያስቀምጣል።'
                       : 'Explicitly disables all local browser storage and IndexedDB caches, ensuring that all data mutations exclusively persist to Supabase in real-time.'}
@@ -891,7 +891,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     triggerSuccess(nextVal ? 'Strict Cloud Persistence Enabled (Supabase Only)' : 'Strict Cloud Persistence is required for multi-device sync');
                   }}
                   className={`relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                    settings.strictCloudPersistence ? 'bg-emerald-600' : 'bg-slate-700'
+                    settings.strictCloudPersistence ? 'bg-emerald-600' : 'bg-slate-300'
                   }`}
                 >
                   <span
@@ -900,34 +900,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }`}
                   />
                 </button>
-                <span className="text-xs font-bold text-emerald-400">
+                <span className="text-xs font-bold text-emerald-700">
                   {settings.strictCloudPersistence ? 'Enabled' : 'Disabled'}
                 </span>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white block">Zero Local Caching</span>
-                  <span className="text-[10px] text-slate-400">No reliance on browser storage or cookies for business records.</span>
+                  <span className="font-semibold text-slate-900 block">Zero Local Caching</span>
+                  <span className="text-[10px] text-slate-500">No reliance on browser storage or cookies for business records.</span>
                 </div>
               </div>
 
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white block">Real-Time Supabase Sync</span>
-                  <span className="text-[10px] text-slate-400">Instant multi-device persistence across all inventory & DSP modules.</span>
+                  <span className="font-semibold text-slate-900 block">Real-Time Supabase Sync</span>
+                  <span className="text-[10px] text-slate-500">Instant multi-device persistence across all inventory & DSP modules.</span>
                 </div>
               </div>
 
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white block">Browser Wipe Proof</span>
-                  <span className="text-[10px] text-slate-400">Clearing browser cache never loses your uploaded building data.</span>
+                  <span className="font-semibold text-slate-900 block">Browser Wipe Proof</span>
+                  <span className="text-[10px] text-slate-500">Clearing browser cache never loses your uploaded building data.</span>
                 </div>
               </div>
             </div>
@@ -939,31 +939,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {activeSection === 'appearance' && (
         <div className="space-y-6">
           {/* Font Size Selection */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+                <div className="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
                   <Sliders className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-white">
+                    <h3 className="text-sm font-bold text-slate-900">
                       {language === 'am' ? 'የቅርጸ-ቁምፊ መጠን' : 'Font Size'}
                     </h3>
                     {settings.fontScale === 'maximize' && (
-                      <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-md animate-pulse">
+                      <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200 rounded-md animate-pulse">
                         MAXIMIZED
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {language === 'am' ? 'የመተግበሪያውን ጽሁፍ መጠን ያስተካክሉ' : 'Adjust the global text size for the interface'}
                   </p>
                 </div>
               </div>
 
               {/* Quick Stepper & Scale Indicator */}
-              <div className="flex items-center gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+              <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
                 <button
                   type="button"
                   title="Decrease font size"
@@ -977,15 +977,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }
                   }}
                   disabled={settings.fontScale === 'compact'}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                  className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition"
                 >
                   <ZoomOut className="w-4 h-4" />
                 </button>
                 <div className="px-3 text-center min-w-[90px]">
-                  <span className="text-xs font-mono font-bold text-cyan-300 block">
+                  <span className="text-xs font-mono font-bold text-cyan-700 block">
                     {settings.fontScale === 'compact' ? '85%' : settings.fontScale === 'normal' ? '100%' : settings.fontScale === 'large' ? '115%' : '138%'}
                   </span>
-                  <span className="text-[9px] uppercase tracking-wider text-slate-400 block font-semibold">
+                  <span className="text-[9px] uppercase tracking-wider text-slate-500 block font-semibold">
                     {settings.fontScale === 'maximize' ? '22px Base' : settings.fontScale === 'large' ? '18.5px Base' : settings.fontScale === 'compact' ? '14px Base' : '16px Base'}
                   </span>
                 </div>
@@ -1002,7 +1002,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }
                   }}
                   disabled={settings.fontScale === 'maximize'}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                  className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition"
                 >
                   <ZoomIn className="w-4 h-4" />
                 </button>
@@ -1054,30 +1054,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className={`relative p-3.5 rounded-xl border text-center transition cursor-pointer flex flex-col items-center justify-between min-h-[92px] ${
                       isSelected
                         ? isMaximize
-                          ? 'bg-gradient-to-b from-amber-500/20 via-cyan-950/40 to-slate-900 border-amber-400/80 text-white shadow-lg shadow-amber-500/10 ring-2 ring-amber-500/30'
-                          : 'bg-cyan-600/25 border-cyan-500 text-white font-bold shadow-md shadow-cyan-500/10'
+                          ? 'bg-gradient-to-b from-amber-50 to-cyan-50 border-amber-500 text-slate-900 shadow-sm ring-2 ring-amber-400/30'
+                          : 'bg-cyan-50 border-cyan-500 text-cyan-950 font-bold shadow-sm'
                         : isMaximize
-                          ? 'bg-slate-950/80 border-amber-500/30 text-amber-300 hover:border-amber-400 hover:text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                          ? 'bg-amber-50/40 border-amber-300 text-amber-900 hover:border-amber-400 hover:bg-amber-50'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:text-slate-900 hover:border-slate-300 hover:bg-white'
                     }`}
                   >
                     {option.badge && (
-                      <span className="absolute -top-2.5 right-2 px-1.5 py-0.5 text-[9px] font-black bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 rounded uppercase shadow">
+                      <span className="absolute -top-2.5 right-2 px-1.5 py-0.5 text-[9px] font-black bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded uppercase shadow">
                         {option.badge}
                       </span>
                     )}
                     <div className="w-full">
                       <div className="flex items-center justify-center gap-1.5">
-                        {isMaximize && <Maximize2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
-                        <span className={`text-xs font-bold block ${isSelected ? 'text-white' : ''}`}>
+                        {isMaximize && <Maximize2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+                        <span className={`text-xs font-bold block ${isSelected ? 'text-slate-900' : ''}`}>
                           {option.label}
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono text-cyan-400 font-semibold block mt-0.5">
+                      <span className="text-[10px] font-mono text-cyan-700 font-semibold block mt-0.5">
                         {option.sub}
                       </span>
                     </div>
-                    <span className="text-[10px] text-slate-400 block mt-1.5 leading-tight">
+                    <span className="text-[10px] text-slate-500 block mt-1.5 leading-tight">
                       {option.desc}
                     </span>
                   </button>
@@ -1087,9 +1087,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {/* Quick Maximize CTA if not currently maximized */}
             {settings.fontScale !== 'maximize' ? (
-              <div className="bg-gradient-to-r from-amber-950/30 via-slate-950 to-slate-950 border border-amber-500/30 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 text-amber-300">
-                  <Maximize2 className="w-4 h-4 shrink-0 text-amber-400" />
+              <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-amber-900">
+                  <Maximize2 className="w-4 h-4 shrink-0 text-amber-600" />
                   <p className="text-xs">
                     {language === 'am'
                       ? 'የጠረጴዛዎች እና የጽሁፍ መጠኖችን በአንድ ጠቅታ ወደ ከፍተኛ መጠን ከፍ ያድርጉ (138% / 22px)'
@@ -1102,15 +1102,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     updateSetting('fontScale', 'maximize');
                     triggerSuccess(language === 'am' ? 'የጽሁፍ መጠን በከፍተኛ ተለቅ ተደርጓል' : 'Text size maximized across the entire interface');
                   }}
-                  className="px-3 py-1.5 text-xs font-bold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-lg shadow transition cursor-pointer flex items-center gap-1.5 shrink-0"
+                  className="px-3 py-1.5 text-xs font-bold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white rounded-lg shadow transition cursor-pointer flex items-center gap-1.5 shrink-0"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                   <span>{language === 'am' ? 'አሁን አጎላ (Maximize Now)' : 'Maximize Text Now'}</span>
                 </button>
               </div>
             ) : (
-              <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 flex items-center gap-2.5 text-emerald-300">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-2.5 text-emerald-800">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                 <p className="text-xs font-medium">
                   {language === 'am'
                     ? 'የጽሁፍ መጠን በአሁኑ ወቅት በከፍተኛ መጠን (Maximized) ላይ ተቀምጧል - ሁሉም መረጃዎች በግልጽ ይታያሉ'
@@ -1120,52 +1120,52 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
 
             {/* Interactive Live Preview Sandbox */}
-            <div className="bg-slate-950/80 rounded-xl p-4 border border-slate-800 space-y-2">
+            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-slate-400">
-                  <Eye className="w-3.5 h-3.5 text-cyan-400" />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                <div className="flex items-center gap-2 text-slate-600">
+                  <Eye className="w-3.5 h-3.5 text-cyan-700" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
                     {language === 'am' ? 'የቀጥታ የጽሁፍ እይታ (Live Preview Sandbox)' : 'Live Text Preview at Current Scale'}
                   </span>
                 </div>
-                <span className="text-[10px] text-slate-400 font-mono">
+                <span className="text-[10px] text-slate-500 font-mono">
                   Active: {settings.fontScale.toUpperCase()}
                 </span>
               </div>
-              <div className="bg-slate-900/90 rounded-lg p-3 border border-slate-800/80 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/60 pb-2">
+              <div className="bg-white rounded-lg p-3 border border-slate-200 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-white">ICU Ventilator Series-X</span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    <span className="font-bold text-slate-900">ICU Ventilator Series-X</span>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       OPERATIONAL
                     </span>
                   </div>
-                  <span className="text-xs text-slate-400 font-mono">SN: EPSS-MED-2026-8841</span>
+                  <span className="text-xs text-slate-500 font-mono">SN: EPSS-MED-2026-8841</span>
                 </div>
-                <div className="flex flex-wrap items-center justify-between text-xs text-slate-300 gap-2">
+                <div className="flex flex-wrap items-center justify-between text-xs text-slate-600 gap-2">
                   <span>Plant: Addis Ababa Central Hub (AA01)</span>
-                  <span className="text-cyan-400 font-semibold">Qty: 24 Units Allocated</span>
+                  <span className="text-cyan-700 font-semibold">Qty: 24 Units Allocated</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Custom Theme Creator Quick Access Banner */}
-          <div className="bg-gradient-to-r from-cyan-950/70 via-slate-900 to-purple-950/70 rounded-2xl p-5 border border-cyan-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+          <div className="bg-gradient-to-r from-slate-100 via-cyan-50/70 to-indigo-50/70 rounded-2xl p-5 border border-cyan-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
             <div className="flex items-center gap-3.5">
-              <div className="p-3 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 shrink-0">
+              <div className="p-3 rounded-xl bg-white text-cyan-700 border border-cyan-200 shrink-0 shadow-xs">
                 <Sparkles className="w-6 h-6 animate-pulse" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h4 className="text-sm font-bold text-white">
+                  <h4 className="text-sm font-bold text-slate-900">
                     {language === 'am' ? 'ብጁ የገጽታ ቀለም ፈጣሪ (Theme Creator)' : 'Custom Theme Creator for Administrators'}
                   </h4>
-                  <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded border border-cyan-500/30">
+                  <span className="text-[10px] font-bold bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded border border-cyan-300">
                     ADMIN STUDIO
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 mt-1 max-w-xl leading-relaxed">
+                <p className="text-xs text-slate-600 mt-1 max-w-xl leading-relaxed">
                   {language === 'am'
                     ? 'የመጀመሪያ እና የሁለተኛ ደረጃ ቀለሞችን በከለር መራጭ ያዘጋጁ እና በቋሚነት ለመላው መተግበሪያ ያስቀምጡ።'
                     : 'Define custom corporate primary & secondary color schemes using color pickers and save them to localStorage for the entire app.'}
@@ -1175,7 +1175,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <button
               onClick={() => setActiveSection('theme-creator')}
-              className="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition flex items-center gap-2 shrink-0 cursor-pointer shadow-lg shadow-cyan-950/50"
+              className="px-4 py-2.5 rounded-xl bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold transition flex items-center gap-2 shrink-0 cursor-pointer shadow-sm"
             >
               <Palette className="w-4 h-4" />
               <span>{language === 'am' ? 'የገጽታ ፈጣሪን ክፈት' : 'Launch Theme Creator'}</span>
@@ -1183,16 +1183,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Header Navigation Theme Selector */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-purple-500/20 border border-purple-500/30 rounded-xl text-purple-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-purple-50 border border-purple-200 rounded-xl text-purple-700">
                 <Palette className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የራስጌ እና የዳሰሳ ገጽታ' : 'Header & Navigation Theme'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'የዳሽቦርድ ዋና ቀለም እና የንድፍ ስልት ይምረጡ' : 'Select color scheme and contrast profile'}
                 </p>
               </div>
@@ -1211,16 +1211,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }}
                     className={`p-3.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
                       isSelected
-                        ? 'bg-purple-600/25 border-purple-500 text-white shadow-lg shadow-purple-950/40 ring-1 ring-purple-400/50'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                        ? 'bg-purple-50 border-purple-500 text-purple-950 shadow-sm ring-1 ring-purple-400/40'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:text-slate-900 hover:border-slate-300 hover:bg-white'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold truncate text-white">{theme.name}</span>
-                      {isSelected && <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0 ml-2" />}
+                      <span className="text-xs font-bold truncate text-slate-900">{theme.name}</span>
+                      {isSelected && <CheckCircle2 className="w-4 h-4 text-purple-600 shrink-0 ml-2" />}
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">{theme.description}</p>
-                    <div className={`mt-3 h-2 rounded-full w-full bg-gradient-to-r ${theme.previewGradient} border border-white/10`} />
+                    <p className="text-[11px] text-slate-500 mt-1 line-clamp-1">{theme.description}</p>
+                    <div className={`mt-3 h-2 rounded-full w-full bg-gradient-to-r ${theme.previewGradient} border border-slate-300/60`} />
                   </button>
                 );
               })}
@@ -1229,16 +1229,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Table Row Density */}
-            <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-              <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-                <div className="p-2.5 bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+            <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+              <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+                <div className="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
                   <Layers className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">
+                  <h3 className="text-sm font-bold text-slate-900">
                     {language === 'am' ? 'የሰንጠረዥ መስመር ጥግግት' : 'Table Row Density'}
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {language === 'am' ? 'የእቃ ዝርዝሮች ከፍታ እና ክፍተት' : 'Adjust spacing for large inventory lists'}
                   </p>
                 </div>
@@ -1258,28 +1258,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }}
                     className={`p-3 rounded-xl border text-center transition cursor-pointer ${
                       settings.tableRowDensity === item.id
-                        ? 'bg-cyan-600/25 border-cyan-500 text-white font-bold'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                        ? 'bg-cyan-50 border-cyan-500 text-cyan-950 font-bold shadow-sm'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
                     }`}
                   >
                     <span className="text-xs font-bold block">{item.label}</span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">{item.desc}</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">{item.desc}</span>
                   </button>
                 ))}
               </div>
             </div>
 
             {/* High Contrast Mode */}
-            <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-              <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-                <div className="p-2.5 bg-yellow-500/20 border border-yellow-500/30 rounded-xl text-yellow-400">
+            <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+              <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-600">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">
+                  <h3 className="text-sm font-bold text-slate-900">
                     {language === 'am' ? 'ከፍተኛ ንፅፅር ሁነታ' : 'High Contrast Borders'}
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {language === 'am' ? 'የዳርቻ መስመሮችን እና ፅሁፎችን ያጎላል' : 'Enhance visibility in bright warehouse environments'}
                   </p>
                 </div>
@@ -1287,12 +1287,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="flex items-center justify-between pt-2">
                 <div>
-                  <span className="text-xs font-semibold text-white block">
+                  <span className="text-xs font-semibold text-slate-900 block">
                     {settings.highContrast
                       ? (language === 'am' ? 'ንቁ (በርቷል)' : 'Enabled')
                       : (language === 'am' ? 'ቦዝኗል (ጠፍቷል)' : 'Standard Contrast')}
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-slate-500">
                     {language === 'am' ? 'ለዝቅተኛ ብርሃን ወይም ለደማቅ ማሳያዎች ተስማሚ' : 'Boosts border strokes and sharpens table dividers'}
                   </span>
                 </div>
@@ -1303,11 +1303,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     triggerSuccess(next ? 'High contrast enabled' : 'Standard contrast restored');
                   }}
                   className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer ${
-                    settings.highContrast ? 'bg-cyan-500' : 'bg-slate-800'
+                    settings.highContrast ? 'bg-cyan-600' : 'bg-slate-300'
                   }`}
                 >
                   <span
-                    className={`block w-5 h-5 rounded-full bg-white transition-transform ${
+                    className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
                       settings.highContrast ? 'translate-x-6' : 'translate-x-0.5'
                     }`}
                   />
@@ -1331,16 +1331,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {activeSection === 'thresholds' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Critical Low Stock Threshold */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-rose-500/20 border border-rose-500/30 rounded-xl text-rose-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-600">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'አስቸኳይ ዝቅተኛ ክምችት ወሰን (Critical ≤ N)' : 'Critical Stock Threshold (≤ N)'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'ቀይ ማስጠንቀቂያ የሚቀሰቅስበት የንጥል ብዛት' : 'Trigger urgent red procurement alert'}
                 </p>
               </div>
@@ -1348,10 +1348,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-300 font-semibold">
+                <span className="text-xs text-slate-700 font-semibold">
                   {language === 'am' ? 'የተመረጠ ወሰን:' : 'Current Threshold:'}
                 </span>
-                <span className="text-sm font-mono font-bold text-rose-400 bg-rose-500/10 px-3 py-1 rounded-lg border border-rose-500/20">
+                <span className="text-sm font-mono font-bold text-rose-700 bg-rose-50 px-3 py-1 rounded-lg border border-rose-200">
                   ≤ {settings.criticalStockThreshold} {language === 'am' ? 'ንጥሎች' : 'Units'}
                 </span>
               </div>
@@ -1362,10 +1362,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 max="25"
                 value={settings.criticalStockThreshold}
                 onChange={(e) => updateSetting('criticalStockThreshold', parseInt(e.target.value, 10))}
-                className="w-full accent-rose-500 cursor-pointer"
+                className="w-full accent-rose-600 cursor-pointer"
               />
 
-              <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+              <div className="flex justify-between text-[10px] text-slate-500 font-mono">
                 <span>1 Unit (Urgent)</span>
                 <span>Default: 5 Units</span>
                 <span>25 Units (Buffer)</span>
@@ -1374,16 +1374,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Reorder Warning Level */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-amber-500/20 border border-amber-500/30 rounded-xl text-amber-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-600">
                 <Sliders className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የድጋሚ ትዕዛዝ ደረጃ (Reorder Level)' : 'Reorder Warning Level'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'ቢጫ ማስጠንቀቂያ የሚቀሰቅስበት ክልል' : 'Trigger amber replenishment warning'}
                 </p>
               </div>
@@ -1391,10 +1391,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-300 font-semibold">
+                <span className="text-xs text-slate-700 font-semibold">
                   {language === 'am' ? 'የድጋሚ ትዕዛዝ ወሰን:' : 'Reorder Ceiling:'}
                 </span>
-                <span className="text-sm font-mono font-bold text-amber-400 bg-amber-500/10 px-3 py-1 rounded-lg border border-amber-500/20">
+                <span className="text-sm font-mono font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-lg border border-amber-200">
                   ≤ {settings.reorderStockThreshold} {language === 'am' ? 'ንጥሎች' : 'Units'}
                 </span>
               </div>
@@ -1405,10 +1405,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 max="50"
                 value={settings.reorderStockThreshold}
                 onChange={(e) => updateSetting('reorderStockThreshold', parseInt(e.target.value, 10))}
-                className="w-full accent-amber-500 cursor-pointer"
+                className="w-full accent-amber-600 cursor-pointer"
               />
 
-              <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+              <div className="flex justify-between text-[10px] text-slate-500 font-mono">
                 <span>6 Units</span>
                 <span>Default: 15 Units</span>
                 <span>50 Units</span>
@@ -1417,16 +1417,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Near-Expiry Warning Window */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-blue-500/20 border border-blue-500/30 rounded-xl text-blue-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-blue-700">
                 <Clock className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የመጨረሻ ቀን ማስጠንቀቂያ መስኮት' : 'Near-Expiry Notice Window'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'መድሃኒቶች እና ሬጀንቶች ከማለቃቸው በፊት' : 'Lead-time before medical consumables or reagents expire'}
                 </p>
               </div>
@@ -1442,8 +1442,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className={`py-2.5 px-2 rounded-xl border text-center transition cursor-pointer text-xs font-bold ${
                     settings.nearExpiryDays === days
-                      ? 'bg-blue-600/25 border-blue-500 text-white shadow-md'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-blue-50 border-blue-500 text-blue-950 shadow-sm'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
                   }`}
                 >
                   <span>{days} {language === 'am' ? 'ቀን' : 'Days'}</span>
@@ -1453,16 +1453,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Biomedical Equipment Maintenance Interval */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-emerald-500/20 border border-emerald-500/30 rounded-xl text-emerald-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700">
                 <Shield className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የባዮሜዲካል ጥገና ምርመራ ክፍተት' : 'Biomedical Service Interval'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'የመከላከያ ጥገና (PPM) መርሐግብር' : 'Recommended preventative maintenance interval'}
                 </p>
               </div>
@@ -1482,8 +1482,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className={`py-2.5 px-2 rounded-xl border text-center transition cursor-pointer text-xs font-bold ${
                     settings.biomedicalServiceIntervalMonths === item.months
-                      ? 'bg-emerald-600/25 border-emerald-500 text-white shadow-md'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-950 shadow-sm'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
                   }`}
                 >
                   <span>{item.label}</span>
@@ -1498,16 +1498,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {activeSection === 'notifications' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Audio Chime Feedback */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
                 {settings.audioFeedbackEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የድምፅ ግብረ-መልስ (Audio Chime)' : 'Operational Audio Chimes'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'በባርኮድ ስካን እና ማረጋገጫ ወቅት ድምፅ ይሰማ' : 'Audible feedback during barcode scans and uploads'}
                 </p>
               </div>
@@ -1516,12 +1516,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="space-y-4 pt-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-semibold text-white block">
+                  <span className="text-xs font-semibold text-slate-900 block">
                     {settings.audioFeedbackEnabled
                       ? (language === 'am' ? 'በርቷል (ንቁ)' : 'Enabled')
                       : (language === 'am' ? 'ጠፍቷል' : 'Muted')}
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-slate-500">
                     {language === 'am' ? 'የድር አውዲዮ ሲንተሳይዘር ቴክኖሎጂ' : 'Synthesized Web Audio tones'}
                   </span>
                 </div>
@@ -1533,11 +1533,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     triggerSuccess(next ? 'Sound feedback enabled' : 'Sound feedback muted');
                   }}
                   className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer ${
-                    settings.audioFeedbackEnabled ? 'bg-cyan-500' : 'bg-slate-800'
+                    settings.audioFeedbackEnabled ? 'bg-cyan-600' : 'bg-slate-300'
                   }`}
                 >
                   <span
-                    className={`block w-5 h-5 rounded-full bg-white transition-transform ${
+                    className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
                       settings.audioFeedbackEnabled ? 'translate-x-6' : 'translate-x-0.5'
                     }`}
                   />
@@ -1545,10 +1545,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               {settings.audioFeedbackEnabled && (
-                <div className="space-y-2 pt-2 border-t border-slate-800">
-                  <div className="flex items-center justify-between text-xs text-slate-300">
+                <div className="space-y-2 pt-2 border-t border-slate-200">
+                  <div className="flex items-center justify-between text-xs text-slate-700">
                     <span>{language === 'am' ? 'የድምፅ መጠን:' : 'Chime Volume:'}</span>
-                    <span className="font-mono font-bold text-cyan-400">{settings.soundVolume}%</span>
+                    <span className="font-mono font-bold text-cyan-700">{settings.soundVolume}%</span>
                   </div>
                   <input
                     type="range"
@@ -1556,11 +1556,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     max="100"
                     value={settings.soundVolume}
                     onChange={(e) => updateSetting('soundVolume', parseInt(e.target.value, 10))}
-                    className="w-full accent-cyan-500 cursor-pointer"
+                    className="w-full accent-cyan-600 cursor-pointer"
                   />
                   <button
                     onClick={handleTestAudio}
-                    className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer border border-cyan-500/30"
+                    className="w-full py-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer border border-cyan-200"
                   >
                     <Volume2 className="w-3.5 h-3.5" />
                     <span>{language === 'am' ? 'የድምፅ ፍተሻ አድርግ' : 'Test Audio Chime Now'}</span>
@@ -1571,16 +1571,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Auto-Sync Polling Interval */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-emerald-500/20 border border-emerald-500/30 rounded-xl text-emerald-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700">
                 <RefreshCw className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'ራስ-ሰር የማመሳሰል ድግግሞሽ' : 'Auto-Sync Polling Frequency'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'ከGoogle Sheets ጋር በየስንት ደቂቃው ይመሳሰል' : 'Automated spreadsheet background pull'}
                 </p>
               </div>
@@ -1601,12 +1601,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                     settings.autoSyncIntervalMinutes === item.minutes
-                      ? 'bg-emerald-600/25 border-emerald-500 text-white font-bold'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-bold shadow-sm'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
                   }`}
                 >
                   <span className="text-xs font-bold block">{item.label}</span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">{item.desc}</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">{item.desc}</span>
                 </button>
               ))}
             </div>
@@ -1617,7 +1617,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 triggerSuccess('Instant sync initiated');
               }}
               disabled={isSyncing}
-              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
+              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
               <span>{isSyncing ? 'Synchronizing Live Data...' : 'Synchronize Live Data Now'}</span>
@@ -1630,20 +1630,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {activeSection === 'backup' && (
         <div className="space-y-6">
           {/* Supabase & Cloud SQL Hub Banner */}
-          <div className="bg-gradient-to-r from-blue-950 via-indigo-950 to-slate-900 rounded-2xl p-6 border border-blue-500/30 shadow-2xl space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-blue-800/50 pb-4">
+          <div className="bg-gradient-to-r from-[#334155] via-[#475569] to-[#1e3a5f] rounded-2xl p-6 border border-slate-500/40 shadow-md space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-blue-500/20 border border-blue-400/30 rounded-xl text-blue-300">
+                <div className="p-3 bg-white/10 border border-white/20 rounded-xl text-cyan-200">
                   <Database className="w-6 h-6" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-white flex items-center gap-2">
                     PostgreSQL & Supabase SQL Hub
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 font-mono">
                       13 Tables Configured
                     </span>
                   </h3>
-                  <p className="text-xs text-blue-200/70">
+                  <p className="text-xs text-slate-200/85">
                     Upload all visible data in one click or export complete SQL DDL & seeds for Supabase
                   </p>
                 </div>
@@ -1652,7 +1652,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.dispatchEvent(new CustomEvent('epss:open_upload_all_sql'))}
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-900/50 transition flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2.5 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer"
                 >
                   <Upload className="w-4 h-4" />
                   <span>Open Unified Upload & SQL Hub</span>
@@ -1660,23 +1660,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-blue-100">
-              <div className="p-3 rounded-xl bg-blue-900/30 border border-blue-700/40">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-100">
+              <div className="p-3 rounded-xl bg-white/10 border border-white/15">
                 <span className="font-bold text-white block">1. One-Click Cloud Upload</span>
-                <p className="text-blue-200/80 mt-1">
+                <p className="text-slate-200/85 mt-1">
                   Uploads all visible records from inventory, facilities, multiple stock, receiving, and distribution in one operation.
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-blue-900/30 border border-blue-700/40">
+              <div className="p-3 rounded-xl bg-white/10 border border-white/15">
                 <span className="font-bold text-white block">2. Complete Supabase Schema</span>
-                <p className="text-blue-200/80 mt-1">
-                  Ready-to-run <code className="text-cyan-300">/supabase_schema.sql</code> script with RLS policies and high-speed B-Tree indexes.
+                <p className="text-slate-200/85 mt-1">
+                  Ready-to-run <code className="text-cyan-200">/supabase_schema.sql</code> script with RLS policies and high-speed B-Tree indexes.
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-blue-900/30 border border-blue-700/40">
+              <div className="p-3 rounded-xl bg-white/10 border border-white/15">
                 <span className="font-bold text-white block">3. Drizzle ORM Sync</span>
-                <p className="text-blue-200/80 mt-1">
-                  All 13 tables are mapped in <code className="text-cyan-300">src/db/schema.ts</code> for TypeScript type safety.
+                <p className="text-slate-200/85 mt-1">
+                  All 13 tables are mapped in <code className="text-cyan-200">src/db/schema.ts</code> for TypeScript type safety.
                 </p>
               </div>
             </div>
@@ -1684,22 +1684,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Export Settings & Local Cache Backup */}
-            <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-              <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-                <div className="p-2.5 bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+            <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+              <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+                <div className="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
                   <Download className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">
+                  <h3 className="text-sm font-bold text-slate-900">
                     {language === 'am' ? 'የስርዓት ውቅር መጠባበቂያ ፋይል አውርድ' : 'Export System Configuration Backup'}
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {language === 'am' ? 'ሁሉንም ቅንብሮች እና የመሸጎጫ መረጃዎች በJSON አስቀምጥ' : 'Download complete settings profile as a JSON backup file'}
                   </p>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-300 leading-relaxed pt-1">
+              <p className="text-xs text-slate-600 leading-relaxed pt-1">
                 {language === 'am'
                   ? 'ይህ እርምጃ የተመረጡትን የማዕከል ምርጫዎች፣ የክምችት ወሰኖች፣ የገጽታ ቅንብሮች እና የመረጃ መሸጎጫዎች የያዘ የJSON ፋይል ያወርዳል።'
                   : 'Exports current preferences, threshold limits, assigned hub configurations, and cache metadata for disaster recovery.'}
@@ -1707,7 +1707,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <button
                 onClick={handleExportBackup}
-                className="w-full py-3 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-cyan-950/50 transition flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span>{language === 'am' ? 'መጠባበቂያ ፋይል አውርድ (JSON)' : 'Download Backup File (.json)'}</span>
@@ -1715,22 +1715,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Import / Restore Settings */}
-            <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-              <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-                <div className="p-2.5 bg-indigo-500/20 border border-indigo-500/30 rounded-xl text-indigo-400">
+            <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+              <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+                <div className="p-2.5 bg-indigo-50 border border-indigo-200 rounded-xl text-indigo-700">
                   <Upload className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">
+                  <h3 className="text-sm font-bold text-slate-900">
                     {language === 'am' ? 'ቅንብሮችን ከመጠባበቂያ ፋይል መልስ' : 'Restore Configuration from JSON'}
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {language === 'am' ? 'ቀደም ሲል የተዘጋጀ የJSON መጠባበቂያ ፋይል ጫን' : 'Import settings profile from an existing backup'}
                   </p>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-300 leading-relaxed pt-1">
+              <p className="text-xs text-slate-600 leading-relaxed pt-1">
                 {language === 'am'
                   ? 'ቀደም ሲል ያወረዱትን የስርዓት ውቅር ፋይል በመምረጥ ሁሉንም ምርጫዎችዎን ወዲያውኑ መልሰው ማግኘት ይችላሉ።'
                   : 'Upload an EPSS backup JSON file to immediately restore your team preferences and threshold alerts.'}
@@ -1746,7 +1746,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-950/50 transition flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>{language === 'am' ? 'ፋይል ምረጥ እና አስገባ' : 'Upload Backup File (.json)'}</span>
@@ -1755,51 +1755,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Cache Maintenance & Reset */}
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="p-2.5 bg-rose-500/20 border border-rose-500/30 rounded-xl text-rose-400">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+              <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700">
                 <Database className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የአካባቢ ማህደረ ትውስታ እና መሸጎጫ አስተዳደር' : 'LocalStorage & Cache Maintenance'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'ጊዜያዊ መረጃዎችን ማጽዳት ወይም ወደ ነባሪ መመለስ' : 'Purge transient cache items or perform factory reset'}
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <span className="text-xs font-bold text-white block">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <span className="text-xs font-bold text-slate-900 block">
                   {language === 'am' ? 'ጊዜያዊ መሸጎጫ አጽዳ' : 'Purge Temporary Local Cache'}
                 </span>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
+                <p className="text-[11px] text-slate-500 leading-relaxed">
                   {language === 'am'
                     ? 'የመግቢያ መረጃዎችን ሳያጠፋ ጊዜያዊ የመረጃ ቅጂዎችን እና የሰንጠረዥ ማጣሪያዎችን ያጸዳል።'
                     : 'Removes cached spreadsheet rows and filter states while preserving your active credentials and key settings.'}
                 </p>
                 <button
                   onClick={handleClearCache}
-                  className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer border border-slate-700 mt-1"
+                  className="px-3.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer border border-slate-300 mt-1"
                 >
                   {language === 'am' ? 'ጊዜያዊ መሸጎጫ አጽዳ' : 'Clear Temporary Cache'}
                 </button>
               </div>
 
-              <div className="p-4 rounded-xl bg-rose-950/20 border border-rose-900/40 space-y-2">
-                <span className="text-xs font-bold text-rose-300 block">
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                <span className="text-xs font-bold text-rose-900 block">
                   {language === 'am' ? 'ሁሉንም ቅንብሮች ወደ ፋብሪካ ነባሪ መልስ' : 'Factory Reset All Settings'}
                 </span>
-                <p className="text-[11px] text-rose-200/70 leading-relaxed">
+                <p className="text-[11px] text-rose-700 leading-relaxed">
                   {language === 'am'
                     ? 'ሁሉንም ብጁ ምርጫዎች፣ ወሰኖች እና ገጽታዎች ወደ መጀመሪያው የመጫኛ ሁኔታ ይመልሳል።'
                     : 'Reverts language, threshold limits, assigned hub, and themes to initial factory defaults.'}
                 </p>
                 <button
                   onClick={() => setIsResetConfirmOpen(true)}
-                  className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer shadow-sm mt-1"
+                  className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer shadow-sm mt-1"
                 >
                   {language === 'am' ? 'ወደ ነባሪ መልስ' : 'Reset to Defaults'}
                 </button>
@@ -1811,17 +1811,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* TAB CONTENT: 6. SYSTEM DIAGNOSTICS & HEALTH */}
       {activeSection === 'diagnostics' && (
-        <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+              <div className="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
                 <Activity className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የቀጥታ የስርዓት ጤና እና ምርመራ' : 'Live System Health & Diagnostic Suite'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'የኔትወርክ ፍጥነት፣ የማህደረ ትውስታ እና የአሳሽ ዝግጁነት ፍተሻ' : 'Measure network latency, local storage quota, and browser environment health'}
                 </p>
               </div>
@@ -1831,9 +1831,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {diagnosticReport && (
                 <button
                   onClick={handleCopyDiagnosticReport}
-                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-slate-700"
+                  className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-slate-300"
                 >
-                  {copiedReport ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedReport ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedReport ? (language === 'am' ? 'ተቀድቷል' : 'Copied!') : (language === 'am' ? 'ቅጂ አድርግ' : 'Copy Report')}</span>
                 </button>
               )}
@@ -1841,7 +1841,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 onClick={handleRunDiagnostics}
                 disabled={isRunningDiag}
-                className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <Activity className={`w-3.5 h-3.5 ${isRunningDiag ? 'animate-spin' : ''}`} />
                 <span>{isRunningDiag ? (language === 'am' ? 'በመመርመር ላይ...' : 'Running Diagnostics...') : (language === 'am' ? 'ምርመራ ጀምር' : 'Run Diagnostics Now')}</span>
@@ -1850,37 +1850,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {!diagnosticReport && !isRunningDiag ? (
-            <div className="text-center py-12 px-4 border border-dashed border-slate-800 rounded-xl">
-              <Activity className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-              <h4 className="text-sm font-bold text-white mb-1">
+            <div className="text-center py-12 px-4 border border-dashed border-slate-300 bg-slate-50/60 rounded-xl">
+              <Activity className="w-12 h-12 text-slate-400 mx-auto mb-3" />
+              <h4 className="text-sm font-bold text-slate-900 mb-1">
                 {language === 'am' ? 'ምንም የምርመራ ሪፖርት አልተሰራም' : 'No Diagnostic Run Yet'}
               </h4>
-              <p className="text-xs text-slate-400 max-w-md mx-auto mb-4 leading-relaxed">
+              <p className="text-xs text-slate-500 max-w-md mx-auto mb-4 leading-relaxed">
                 {language === 'am'
                   ? 'የኔትወርክ ፍጥነትዎን፣ የአካባቢ ማከማቻዎን እና የድረ-ገጽ ችሎታዎችን ለመፈተሽ "ምርመራ ጀምር" የሚለውን ቁልፍ ይጫኑ።'
                   : 'Click "Run Diagnostics Now" to verify network round-trip latency, LocalStorage quota, and Web Audio synthesizer hardware.'}
               </p>
               <button
                 onClick={handleRunDiagnostics}
-                className="px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl transition cursor-pointer"
+                className="px-4 py-2.5 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl transition cursor-pointer shadow-sm"
               >
                 {language === 'am' ? 'የስርዓት ምርመራ ጀምር' : 'Execute Diagnostic Check'}
               </button>
             </div>
           ) : isRunningDiag ? (
             <div className="text-center py-12 space-y-3">
-              <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto" />
-              <p className="text-xs font-bold text-slate-300">
+              <RefreshCw className="w-8 h-8 text-cyan-600 animate-spin mx-auto" />
+              <p className="text-xs font-bold text-slate-700">
                 {language === 'am' ? 'የስርዓት ፍተሻዎች እየተካሄዱ ነው...' : 'Testing network round-trip, storage quota, and browser engines...'}
               </p>
             </div>
           ) : (
             diagnosticReport && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs">
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="text-slate-400">{language === 'am' ? 'የጤና ሁኔታ:' : 'Overall System Status:'}</span>
-                    <span className={`font-bold ${diagnosticReport.overallHealth === 'optimal' ? 'text-emerald-400' : 'text-amber-400'}`}>
+                    <span className="text-slate-600 font-medium">{language === 'am' ? 'የጤና ሁኔታ:' : 'Overall System Status:'}</span>
+                    <span className={`font-bold ${diagnosticReport.overallHealth === 'optimal' ? 'text-emerald-700' : 'text-amber-700'}`}>
                       {diagnosticReport.overallHealth === 'optimal' ? '● OPTIMAL & HEALTHY' : '▲ ATTENTION ADVISED'}
                     </span>
                   </div>
@@ -1889,25 +1889,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </span>
                 </div>
 
-                <div className="divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
+                <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
                   {diagnosticReport.items.map((item) => (
-                    <div key={item.id} className="p-3.5 flex items-center justify-between gap-4">
+                    <div key={item.id} className="p-3.5 flex items-center justify-between gap-4 bg-white/80">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-white">{item.name}</span>
-                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded ${
+                          <span className="text-xs font-bold text-slate-900">{item.name}</span>
+                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-semibold ${
                             item.status === 'optimal'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : item.status === 'warning'
-                              ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                              : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : 'bg-blue-50 text-blue-700 border border-blue-200'
                           }`}>
                             {item.status.toUpperCase()}
                           </span>
                         </div>
-                        <span className="text-[11px] text-slate-400 block">{item.details}</span>
+                        <span className="text-[11px] text-slate-500 block">{item.details}</span>
                       </div>
-                      <span className="text-xs font-mono font-bold text-cyan-400 shrink-0">
+                      <span className="text-xs font-mono font-bold text-cyan-700 shrink-0">
                         {item.value}
                       </span>
                     </div>
@@ -1921,16 +1921,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* TAB CONTENT: 7. MASTER DATA UPLOAD LOGS */}
       {activeSection === 'logs' && (
-        <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-6">
-          <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
-            <div className="p-3 bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
+          <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
+            <div className="p-3 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
               <Clock className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-base font-bold text-slate-900">
                 {language === 'am' ? 'የመረጃ መዝገቦች' : 'Master Data Upload Logs'}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 {language === 'am'
                   ? 'የፋይል ጭነት ታሪክ እና ዝርዝር መረጃ'
                   : 'Complete audit history of Health Facility Master and Inventory bulk uploads.'}
@@ -1938,9 +1938,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-500 uppercase font-bold text-[10px] tracking-wider">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full text-left text-xs text-slate-700">
+              <thead className="bg-slate-100 text-slate-600 border-b border-slate-200 uppercase font-bold text-[10px] tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Upload Date</th>
                   <th className="py-3 px-4">Data Type</th>
@@ -1950,7 +1950,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800">
+              <tbody className="divide-y divide-slate-200 bg-white">
                 {uploadLogs.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-slate-500 italic">
@@ -1959,27 +1959,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </tr>
                 ) : (
                   uploadLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-800/40 transition-colors">
-                      <td className="py-4 px-4 whitespace-nowrap font-mono text-slate-400">
+                    <tr key={log.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="py-4 px-4 whitespace-nowrap font-mono text-slate-500">
                         {new Date(log.uploadedAt).toLocaleString()}
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap">
                         <span className={`px-2 py-1 rounded text-[10px] font-bold border ${
-                          log.type === 'HF Master' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
-                          log.type === 'Material Master' ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' :
-                          'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                          log.type === 'HF Master' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                          log.type === 'Material Master' ? 'bg-cyan-50 text-cyan-700 border-cyan-200' :
+                          'bg-indigo-50 text-indigo-700 border-indigo-200'
                         }`}>
                           {log.type}
                         </span>
                       </td>
-                      <td className="py-4 px-4 font-medium text-slate-200">
+                      <td className="py-4 px-4 font-medium text-slate-900">
                         {log.fileName}
                       </td>
-                      <td className="py-4 px-4 text-center font-mono font-bold text-cyan-400">
+                      <td className="py-4 px-4 text-center font-mono font-bold text-cyan-700">
                         {log.rowCount.toLocaleString()}
                       </td>
                       <td className="py-4 px-4 text-center">
-                        <span className="flex items-center justify-center gap-1.5 text-emerald-400 font-bold">
+                        <span className="flex items-center justify-center gap-1.5 text-emerald-700 font-bold">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>{log.status}</span>
                         </span>
@@ -1990,13 +1990,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             href={log.fileUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-cyan-400 hover:text-cyan-300 font-bold flex items-center justify-end gap-1.5"
+                            className="text-[#0b6fb8] hover:text-[#095d9b] font-bold flex items-center justify-end gap-1.5"
                           >
                             <Download className="w-3.5 h-3.5" />
                             <span>Download Source</span>
                           </a>
                         ) : (
-                          <span className="text-slate-600 text-[10px] italic">No File Stored</span>
+                          <span className="text-slate-400 text-[10px] italic">No File Stored</span>
                         )}
                       </td>
                     </tr>
@@ -2010,16 +2010,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* TAB CONTENT: MOH EXPORT HISTORY */}
       {activeSection === 'moh-history' && (
-        <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-6">
-          <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
-            <div className="p-3 bg-amber-500/20 border border-amber-500/30 rounded-xl text-amber-400">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
+          <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-700">
               <ExternalLink className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-base font-bold text-slate-900">
                 {language === 'am' ? 'የMOH ኤክስፖርት ታሪክ' : 'MOH Submission & Export History'}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 {language === 'am'
                   ? 'ወደ ጤና ጥበቃ ሚኒስቴር በተሳካ ሁኔታ የተላኩ የመረጃ ስብስቦች'
                   : 'Audit trail of all Distribution Suggestion Plans successfully transmitted to the Ministry of Health portal.'}
@@ -2027,9 +2027,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-500 uppercase font-bold text-[10px] tracking-wider">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full text-left text-xs text-slate-700">
+              <thead className="bg-slate-100 text-slate-600 border-b border-slate-200 uppercase font-bold text-[10px] tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Transmission Date</th>
                   <th className="py-3 px-4">DSP Reference</th>
@@ -2040,12 +2040,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <th className="py-3 px-4 text-center">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800">
+              <tbody className="divide-y divide-slate-200 bg-white">
                 {dspRecords.filter(r => r.status === 'Submitted & Pending' || r.status === 'Endorsed & Approved' || r.status === 'Dispatched to Plants').length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-16 text-center text-slate-500 italic">
                       <div className="flex flex-col items-center gap-2">
-                        <Activity className="w-8 h-8 opacity-20" />
+                        <Activity className="w-8 h-8 opacity-30" />
                         <span>No successful transmissions to MOH found in the audit history.</span>
                       </div>
                     </td>
@@ -2055,40 +2055,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     .filter(r => r.status === 'Submitted & Pending' || r.status === 'Endorsed & Approved' || r.status === 'Dispatched to Plants')
                     .sort((a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime())
                     .map((rec) => (
-                      <tr key={rec.id} className="hover:bg-slate-800/40 transition-colors">
-                        <td className="py-4 px-4 whitespace-nowrap font-mono text-slate-400">
+                      <tr key={rec.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-4 px-4 whitespace-nowrap font-mono text-slate-500">
                           {rec.dateSubmitted}
                         </td>
-                        <td className="py-4 px-4 font-bold text-white">
+                        <td className="py-4 px-4 font-bold text-slate-900">
                           {rec.dspRefNumber}
                         </td>
                         <td className="py-4 px-4">
-                          <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded border border-slate-700 uppercase">
+                          <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-300 uppercase">
                             {rec.stageTitle || rec.stage}
                           </span>
                         </td>
-                        <td className="py-4 px-4 text-right font-mono font-bold text-cyan-400">
+                        <td className="py-4 px-4 text-right font-mono font-bold text-cyan-700">
                           {rec.totalDevices}
                         </td>
-                        <td className="py-4 px-4 text-right font-mono font-bold text-emerald-400">
+                        <td className="py-4 px-4 text-right font-mono font-bold text-emerald-700">
                           {rec.totalQuantity.toLocaleString()}
                         </td>
                         <td className="py-4 px-4">
                           <div className="flex flex-col gap-1 max-w-[200px]">
                             {rec.excelFile && (
-                              <div className="flex items-center gap-1.5 text-[10px] text-emerald-500 font-bold truncate" title={rec.excelFile.name}>
+                              <div className="flex items-center gap-1.5 text-[10px] text-emerald-700 font-bold truncate" title={rec.excelFile.name}>
                                 <FileSpreadsheet className="w-3 h-3 shrink-0" />
                                 <span className="truncate">{rec.excelFile.name}</span>
                               </div>
                             )}
                             {rec.pdfFile && (
-                              <div className="flex items-center gap-1.5 text-[10px] text-rose-500 font-bold truncate" title={rec.pdfFile.name}>
+                              <div className="flex items-center gap-1.5 text-[10px] text-rose-700 font-bold truncate" title={rec.pdfFile.name}>
                                 <FileText className="w-3 h-3 shrink-0" />
                                 <span className="truncate">{rec.pdfFile.name}</span>
                               </div>
                             )}
                             {rec.zipFile && (
-                              <div className="flex items-center gap-1.5 text-[10px] text-indigo-400 font-bold truncate" title={rec.zipFile.name}>
+                              <div className="flex items-center gap-1.5 text-[10px] text-indigo-700 font-bold truncate" title={rec.zipFile.name}>
                                 <Archive className="w-3 h-3 shrink-0" />
                                 <span className="truncate">{rec.zipFile.name}</span>
                               </div>
@@ -2097,9 +2097,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         </td>
                         <td className="py-4 px-4 text-center">
                           <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border ${
-                            rec.status === 'Endorsed & Approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
-                            rec.status === 'Dispatched to Plants' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30' :
-                            'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                            rec.status === 'Endorsed & Approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                            rec.status === 'Dispatched to Plants' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :
+                            'bg-amber-50 text-amber-700 border-amber-200'
                           }`}>
                             {rec.status}
                           </span>
@@ -2111,9 +2111,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </table>
           </div>
           
-          <div className="p-4 bg-slate-950/50 rounded-xl border border-slate-800 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2 text-xs text-slate-400 font-medium">
-              <Shield className="w-4 h-4 text-emerald-500" />
+          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 text-xs text-slate-600 font-medium">
+              <Shield className="w-4 h-4 text-emerald-600" />
               <span>All transmissions verified with immutable binary payload hashing.</span>
             </div>
             <div className="text-[10px] font-mono text-slate-500 uppercase tracking-widest">
@@ -2125,17 +2125,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* TAB CONTENT: 8. USER & ACCESS MANAGEMENT */}
       {activeSection === 'users' && (
-        <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+              <div className="p-3 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
                 <User className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">
+                <h3 className="text-base font-bold text-slate-900">
                   {language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User Access & Credential Management'}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   {language === 'am'
                     ? 'ለሌሎች ተጠቃሚዎች የግል ኢሜይል መለያዎችን መፍጠር እና በአስተዳዳሪ ብቻ የሚሰጥ የይለፍ ቃል ማስተዳደር።'
                     : 'Except Inventory Administrator, all users log in via the system link using individual email usernames with passwords created and given by admin only.'}
@@ -2145,7 +2145,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <button
               onClick={() => setIsAddUserModalOpen(true)}
-              className="px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl transition flex items-center gap-2 cursor-pointer shadow-md shadow-cyan-950/40"
+              className="px-4 py-2.5 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm"
             >
               <Plus className="w-4 h-4" />
               <span>{language === 'am' ? 'አዲስ ተጠቃሚ ጨምር' : 'Add Authorized User'}</span>
@@ -2153,38 +2153,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {usersError && (
-            <div className="mb-3 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+            <div className="mb-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
               {usersError}
             </div>
           )}
           <div className="grid grid-cols-1 gap-3">
             {usersList.map((u) => (
-              <div key={u.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div key={u.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${u.isAdmin ? 'bg-cyan-600 text-white' : 'bg-slate-800 text-cyan-300 border border-slate-700'}`}>
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${u.isAdmin ? 'bg-[#0b6fb8] text-white' : 'bg-white text-cyan-700 border border-slate-300'}`}>
                     {u.name.charAt(0)}
                   </div>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-bold text-white">{u.name}</span>
+                      <span className="text-sm font-bold text-slate-900">{u.name}</span>
                       {u.isAdmin ? (
-                        <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-bold border border-cyan-500/30">
+                        <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-800 text-[10px] font-bold border border-cyan-200">
                           Inventory Administrator
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-medium border border-slate-700">
+                        <span className="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[10px] font-medium border border-slate-300">
                           {u.role}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-400 mt-1 flex-wrap">
-                      <span>Email: <strong className="text-slate-200">{u.email}</strong></span>
+                    <div className="flex items-center gap-3 text-xs text-slate-500 mt-1 flex-wrap">
+                      <span>Email: <strong className="text-slate-800">{u.email}</strong></span>
                       <span>•</span>
-                      <span>Hub: <strong className="text-slate-200">{u.hub}</strong></span>
+                      <span>Hub: <strong className="text-slate-800">{u.hub}</strong></span>
                       {!u.isActive && (
                         <>
                           <span>•</span>
-                          <span className="font-semibold text-rose-400">Deactivated</span>
+                          <span className="font-semibold text-rose-600">Deactivated</span>
                         </>
                       )}
                     </div>
@@ -2197,17 +2197,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       setResetModalUserId(u.id);
                       setAssignedPasswordInput('');
                     }}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer border border-slate-700"
+                    className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer border border-slate-300 shadow-xs"
                     title="Change or reset user password"
                   >
-                    <KeyRound className="w-3.5 h-3.5 text-cyan-400" />
+                    <KeyRound className="w-3.5 h-3.5 text-cyan-700" />
                     <span>{language === 'am' ? 'የይለፍ ቃል ቀይር' : 'Assign Password'}</span>
                   </button>
 
                   {u.id !== userId && (
                     <button
                       onClick={() => handleDeleteUser(u.id, u.username)}
-                      className="p-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-lg transition cursor-pointer border border-rose-500/20"
+                      className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer border border-rose-200"
                       title="Revoke user access"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -2222,16 +2222,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Add User Modal */}
       {isAddUserModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <User className="w-5 h-5 text-cyan-400" />
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <User className="w-5 h-5 text-cyan-700" />
                 <span>{language === 'am' ? 'አዲስ የተፈቀደ ተጠቃሚ ጨምር' : 'Add Authorized System User'}</span>
               </h3>
               <button
                 onClick={() => setIsAddUserModalOpen(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 ✕
               </button>
@@ -2239,31 +2239,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <form onSubmit={handleCreateUser} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Full Name</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
                 <input
                   type="text"
                   required
                   value={newUserName}
                   onChange={(e) => setNewUserName(e.target.value)}
                   placeholder="e.g. Dr. Abebe Kebede"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Individual Email Username</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Individual Email Username</label>
                 <input
                   type="email"
                   required
                   value={newUserEmail}
                   onChange={(e) => setNewUserEmail(e.target.value)}
                   placeholder="e.g. abebe@epss.gov.et"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Initial Password (min. 8 characters)</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Initial Password (min. 8 characters)</label>
                 <input
                   type="password"
                   autoComplete="new-password"
@@ -2272,30 +2272,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={newUserPassword}
                   onChange={(e) => setNewUserPassword(e.target.value)}
                   placeholder="At least 8 characters"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500 font-mono text-cyan-400"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600 font-mono"
                 />
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-[10px] text-slate-500 mt-1">
                   This password is created and given by the admin only for the user to access via the system link.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Role / Designation</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Role / Designation</label>
                 <input
                   type="text"
                   value={newUserRole}
                   onChange={(e) => setNewUserRole(e.target.value)}
                   placeholder="e.g. Regional Biomedical Officer"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Assigned Hub / Location</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Location</label>
                 <select
                   value={newUserHub}
                   onChange={(e) => setNewUserHub(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
                 >
                   {REGIONAL_HUBS.map(h => (
                     <option key={h} value={h}>{h}</option>
@@ -2309,24 +2309,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   id="isAdminCheckbox"
                   checked={isNewUserAdmin}
                   onChange={(e) => setIsNewUserAdmin(e.target.checked)}
-                  className="w-4 h-4 rounded bg-slate-950 border-slate-800 text-cyan-600 focus:ring-cyan-500"
+                  className="w-4 h-4 rounded bg-slate-50 border-slate-300 text-cyan-600 focus:ring-cyan-500"
                 />
-                <label htmlFor="isAdminCheckbox" className="text-xs text-slate-300 cursor-pointer">
+                <label htmlFor="isAdminCheckbox" className="text-xs text-slate-700 cursor-pointer">
                   Grant Inventory Administrator privileges
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsAddUserModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-500 transition cursor-pointer shadow-lg shadow-cyan-950/40"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0b6fb8] hover:bg-[#095d9b] transition cursor-pointer shadow-sm"
                 >
                   Create & Assign Password
                 </button>
@@ -2338,16 +2338,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Reset Password Modal */}
       {resetModalUserId && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <KeyRound className="w-5 h-5 text-cyan-400" />
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-cyan-700" />
                 <span>Assign New Password</span>
               </h3>
               <button
                 onClick={() => setResetModalUserId(null)}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 ✕
               </button>
@@ -2355,7 +2355,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">New Password (min. 8 characters)</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">New Password (min. 8 characters)</label>
                 <input
                   type="password"
                   autoComplete="new-password"
@@ -2363,24 +2363,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   required
                   value={assignedPasswordInput}
                   onChange={(e) => setAssignedPasswordInput(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500 font-mono text-cyan-400"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600 font-mono"
                 />
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-[10px] text-slate-500 mt-1">
                   Give this password to the user to securely log in with their email address.
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setResetModalUserId(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-500 transition cursor-pointer shadow-lg shadow-cyan-950/40"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0b6fb8] hover:bg-[#095d9b] transition cursor-pointer shadow-sm"
                 >
                   Update Password
                 </button>
@@ -2392,38 +2392,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* RESET CONFIRMATION MODAL */}
       {isResetConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-rose-500/20 border border-rose-500/30 rounded-xl text-rose-400">
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-600">
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">
+                <h3 className="text-base font-bold text-slate-900">
                   {language === 'am' ? 'ቅንብሮችን ወደ ነባሪ መመለስ እርግጠኛ ነዎት?' : 'Confirm Factory Settings Reset'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {language === 'am' ? 'ይህ እርምጃ ሊቀለበስ አይችልም' : 'This action cannot be undone'}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               {language === 'am'
                 ? 'ይህ የተመረጡትን የማዕከል ምርጫዎች፣ የክምችት ዝቅተኛ ማስጠንቀቂያ ወሰኖች እና የገጽታ ቀለሞችን ወደ መጀመሪያው ሁኔታ ይመልሳል።'
                 : 'This will reset all your custom thresholds, assigned regional hubs, sound volume preferences, and visual themes back to factory defaults.'}
             </p>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200">
               <button
                 onClick={() => setIsResetConfirmOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer"
               >
                 {language === 'am' ? 'ተወው' : 'Cancel'}
               </button>
               <button
                 onClick={handleConfirmReset}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition cursor-pointer shadow-lg shadow-rose-950/40"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer shadow-sm"
               >
                 {language === 'am' ? 'አዎ፣ ወደ ነባሪ መልስ' : 'Yes, Reset Defaults'}
               </button>
@@ -2435,17 +2435,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* TAB CONTENT: DATA UPLOAD CENTER */}
       {activeSection === 'upload-center' && (
         <div className="space-y-6">
-          <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+                <div className="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
                   <Upload className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">
+                  <h3 className="text-base font-bold text-slate-900">
                     {language === 'am' ? 'የመረጃ ጭነት ማዕከል (Data Upload Center)' : 'Centralized Data Upload Center'}
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {language === 'am'
                       ? 'ሁሉም የስርዓቱ መረጃ ጭነት አዝራሮች በግልፅ ስም እና ቅርጸት በአንድ ቦታ'
                       : 'All system dataset upload tools grouped clearly by module and schema. Upload datasets here to populate views across the system.'}
@@ -2457,7 +2457,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 value={uploadCenterSearch}
                 onChange={(e) => setUploadCenterSearch(e.target.value)}
                 placeholder="Filter upload tools by name..."
-                className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 w-full md:w-64"
+                className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 w-full md:w-64"
               />
             </div>
 
@@ -2485,7 +2485,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload primary Master Medical Device Inventory spreadsheet to populate master inventory tables and system analytics.',
                     buttonLabel: 'Upload Master Inventory',
                     icon: FileSpreadsheet,
-                    color: 'text-sky-400 bg-sky-500/20 border-sky-500/30',
+                    color: 'text-sky-700 bg-sky-50 border-sky-200',
                     action: () => masterInventoryInputRef.current?.click()
                   },
                   {
@@ -2496,7 +2496,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload multi-hub stock records, batch numbers, quantities, plant codes, storage locations, and WBS elements.',
                     buttonLabel: 'Upload Multiple Stock',
                     icon: Boxes,
-                    color: 'text-indigo-400 bg-indigo-500/20 border-indigo-500/30',
+                    color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
                     action: () => setIsMultipleStockUploadOpen(true)
                   },
                   {
@@ -2507,7 +2507,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload Ethiopian health facilities, hospitals, health centers, regions, zones, and delivering hubs.',
                     buttonLabel: 'Upload Health Facility List',
                     icon: Hospital,
-                    color: 'text-emerald-400 bg-emerald-500/20 border-emerald-500/30',
+                    color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
                     action: () => setIsHfListUploadOpen(true)
                   },
                   {
@@ -2518,7 +2518,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload medical device material master catalog items, product codes, descriptions, and equipment classifications.',
                     buttonLabel: 'Upload Material Master',
                     icon: Package,
-                    color: 'text-cyan-400 bg-cyan-500/20 border-cyan-500/30',
+                    color: 'text-cyan-700 bg-cyan-50 border-cyan-200',
                     action: () => setIsMaterialMasterUploadOpen(true)
                   },
                   {
@@ -2529,7 +2529,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload regional health facility hierarchical mappings to update facility regions and institutional rosters.',
                     buttonLabel: 'Upload Regional HF Map',
                     icon: Building2,
-                    color: 'text-purple-400 bg-purple-500/20 border-purple-500/30',
+                    color: 'text-purple-700 bg-purple-50 border-purple-200',
                     action: () => setIsRegionalHfUploadOpen(true)
                   }
                 ]
@@ -2546,7 +2546,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload warehouse receiving records, movement types (e.g. 641), GRN references, and incoming stock logs.',
                     buttonLabel: 'Upload Receiving Data',
                     icon: PackageCheck,
-                    color: 'text-teal-400 bg-teal-500/20 border-teal-500/30',
+                    color: 'text-teal-700 bg-teal-50 border-teal-200',
                     action: () => setIsReceivingUploadOpen(true)
                   },
                   {
@@ -2557,7 +2557,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload health facility distribution ledgers, issue quantities, regional allocations, and SOH consumption logs.',
                     buttonLabel: 'Upload Distribution Data',
                     icon: HeartPulse,
-                    color: 'text-emerald-400 bg-emerald-500/20 border-emerald-500/30',
+                    color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
                     action: () => setIsDistributionUploadOpen(true)
                   }
                 ]
@@ -2574,7 +2574,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload two-tier MD CDSS Supply Plan Excel/CSV covering Demand Status, Tender Status, Contract Status & Action Plan.',
                     buttonLabel: 'Upload Supply Plan',
                     icon: ClipboardList,
-                    color: 'text-indigo-400 bg-indigo-500/20 border-indigo-500/30',
+                    color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
                     action: () => setIsSupplyPlanUploadOpen(true)
                   },
                   {
@@ -2585,7 +2585,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload 52-column installation readiness, commissioning dates, standard/extended warranties & payable tracking.',
                     buttonLabel: 'Upload Installation & Warranty',
                     icon: Wrench,
-                    color: 'text-teal-400 bg-teal-500/20 border-teal-500/30',
+                    color: 'text-teal-700 bg-teal-50 border-teal-200',
                     action: () => setIsInstallationUploadOpen(true)
                   },
                   {
@@ -2596,7 +2596,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload 10-column Agreement / HP Program MD spreadsheet (SAP PO, Item Description, Unit, Qty, Delivery ETB, Supplier, Device Owner).',
                     buttonLabel: 'Upload Agreement / HP MD',
                     icon: Package,
-                    color: 'text-emerald-400 bg-emerald-500/20 border-emerald-500/30',
+                    color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
                     action: () => setIsProgramMdUploadOpen(true)
                   },
                   {
@@ -2607,7 +2607,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload National Specification spreadsheets containing item lists and full item specifications.',
                     buttonLabel: 'Upload National Spec',
                     icon: ShieldCheck,
-                    color: 'text-emerald-400 bg-emerald-500/20 border-emerald-500/30',
+                    color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
                     action: () => setIsNationalSpecUploadOpen(true)
                   },
                   {
@@ -2618,7 +2618,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload facility procurement agreements (Agreement Year, Execution Date, Facility, Total Contract Value, Advance Payment, Fulfillment Status).',
                     buttonLabel: 'Upload Procurement Status',
                     icon: FileText,
-                    color: 'text-amber-400 bg-amber-500/20 border-amber-500/30',
+                    color: 'text-amber-700 bg-amber-50 border-amber-200',
                     action: () => setIsAgreementProcurementUploadOpen(true)
                   },
                   {
@@ -2629,7 +2629,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload 14-column contract tracking sheet across all 12 logistics & LC clearance stages (Production to Deliver To WOS).',
                     buttonLabel: 'Upload Contract Tracking',
                     icon: FileText,
-                    color: 'text-orange-400 bg-orange-500/20 border-orange-500/30',
+                    color: 'text-orange-700 bg-orange-50 border-orange-200',
                     action: () => setIsContractMgmtUploadOpen(true)
                   },
                   {
@@ -2640,7 +2640,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload multi-sheet procurement agreement batch files with linked award/agreement letters into master inventory.',
                     buttonLabel: 'Upload Agreement Batches',
                     icon: Layers,
-                    color: 'text-amber-400 bg-amber-500/20 border-amber-500/30',
+                    color: 'text-amber-700 bg-amber-50 border-amber-200',
                     action: () => setIsAgreementUploadOpen(true)
                   }
                 ]
@@ -2657,7 +2657,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload interlocked MoH breakdown datasets paired with official Stock-on-Hand records and Ministerial Directive letters.',
                     buttonLabel: 'Upload MOH Dual Dataset',
                     icon: Sparkles,
-                    color: 'text-rose-400 bg-rose-500/20 border-rose-500/30',
+                    color: 'text-rose-700 bg-rose-50 border-rose-200',
                     action: () => {
                       if (onOpenMohUploadModal) {
                         onOpenMohUploadModal();
@@ -2674,7 +2674,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload Excel/CSV containing Material, Description, Qty, Amount, Valuation Type, WBS Element & Budget Source.',
                     buttonLabel: 'Upload DSP Request Sheet',
                     icon: Send,
-                    color: 'text-indigo-400 bg-indigo-500/20 border-indigo-500/30',
+                    color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
                     action: () => setIsDspRequestUploadOpen(true)
                   },
                   {
@@ -2685,7 +2685,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload an individual Regional Health Bureau facility breakdown Excel file into MOH Regional Aggregation.',
                     buttonLabel: 'Upload RHB Breakdown',
                     icon: Building2,
-                    color: 'text-teal-400 bg-teal-500/20 border-teal-500/30',
+                    color: 'text-teal-700 bg-teal-50 border-teal-200',
                     action: () => setIsRhbUploadOpen(true)
                   },
                   {
@@ -2696,7 +2696,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload two-tier consolidated MOH-to-EPSS facility equipment allocation matrix directly into Stage 2.5.',
                     buttonLabel: 'Upload Stage 2.5 Matrix',
                     icon: FileSpreadsheet,
-                    color: 'text-purple-400 bg-purple-500/20 border-purple-500/30',
+                    color: 'text-purple-700 bg-purple-50 border-purple-200',
                     action: () => setIsStage4MatrixUploadOpen(true)
                   },
                   {
@@ -2707,7 +2707,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Upload official Ministry of Health directives, ministerial allocation letters, and regional hospital breakdown reports.',
                     buttonLabel: 'Upload Official Letter / Report',
                     icon: Archive,
-                    color: 'text-indigo-400 bg-indigo-500/20 border-indigo-500/30',
+                    color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
                     action: () => {
                       setDocArchiveDefaultCategory('Official MoH Letters');
                       setIsDocumentArchiveUploadOpen(true);
@@ -2721,7 +2721,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     desc: 'Push all active tables, inventory items, facilities, receiving, distribution, and DSP records to Supabase Cloud SQL.',
                     buttonLabel: 'Sync All Visible to SQL',
                     icon: Database,
-                    color: 'text-violet-400 bg-violet-500/20 border-violet-500/30',
+                    color: 'text-violet-700 bg-violet-50 border-violet-200',
                     action: () => setIsSqlUploadOpen(true)
                   }
                 ]
@@ -2742,11 +2742,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               return (
                 <div key={group.groupTitle} className="space-y-3 pt-2">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-cyan-300">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-[#0b132b]">
                       {group.groupTitle}
                     </h4>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300">
                       {visibleCards.length} {visibleCards.length === 1 ? 'Tool' : 'Tools'}
                     </span>
                   </div>
@@ -2757,26 +2757,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       return (
                         <div
                           key={card.id}
-                          className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between hover:border-cyan-500/50 transition"
+                          className="bg-slate-50/90 hover:bg-white p-4 rounded-xl border border-slate-200 flex flex-col justify-between hover:border-cyan-500/60 hover:shadow-md transition"
                         >
                           <div className="space-y-2">
                             <div className="flex items-center justify-between gap-2">
                               <div className={`p-2 rounded-xl border ${card.color}`}>
                                 <CardIcon className="w-4 h-4" />
                               </div>
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white text-slate-700 border border-slate-300">
                                 {card.countLabel}
                               </span>
                             </div>
-                            <h5 className="text-xs font-bold text-white leading-snug pt-1">{card.title}</h5>
-                            <div className="text-[10px] font-semibold text-cyan-400/90">Target: {card.targetView}</div>
-                            <p className="text-[11px] text-slate-400 leading-relaxed">{card.desc}</p>
+                            <h5 className="text-xs font-bold text-slate-900 leading-snug pt-1">{card.title}</h5>
+                            <div className="text-[10px] font-semibold text-cyan-700">Target: {card.targetView}</div>
+                            <p className="text-[11px] text-slate-600 leading-relaxed">{card.desc}</p>
                           </div>
-                          <div className="pt-3 mt-3 border-t border-slate-900 flex justify-end">
+                          <div className="pt-3 mt-3 border-t border-slate-200 flex justify-end">
                             <button
                               type="button"
                               onClick={card.action}
-                              className="w-full justify-center px-3 py-2 rounded-xl text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-500 transition cursor-pointer flex items-center gap-1.5 shadow-md shadow-cyan-950/40"
+                              className="w-full justify-center px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#0b6fb8] hover:bg-[#095d9b] transition cursor-pointer flex items-center gap-1.5 shadow-sm"
                             >
                               <Upload className="w-3.5 h-3.5" />
                               <span>{card.buttonLabel}</span>

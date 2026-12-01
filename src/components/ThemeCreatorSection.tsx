@@ -185,23 +185,23 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
   };
 
   return (
-    <div className="bg-slate-900 rounded-2xl p-6 border border-slate-800 shadow-xl space-y-6">
+    <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
       {/* Header & Title */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-gradient-to-br from-cyan-500/20 to-purple-500/20 border border-cyan-500/30 rounded-xl text-cyan-400">
+          <div className="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
             <Palette className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-white">
+              <h3 className="text-sm font-bold text-slate-900">
                 {language === 'am' ? 'ብጁ የገጽታ ቀለም ፈጣሪ (Theme Creator)' : 'Custom Theme Creator for Administrators'}
               </h3>
-              <span className="text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/20">
+              <span className="text-[10px] font-mono font-bold bg-cyan-50 text-cyan-700 px-2 py-0.5 rounded border border-cyan-200">
                 PRO ADMIN
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               {language === 'am'
                 ? 'የመጀመሪያ እና የሁለተኛ ደረጃ ቀለሞችን በከለር መራጭ ያዘጋጁ እና ለመላው መተግበሪያ በቋሚነት ያስቀምጡ'
                 : 'Define custom primary and secondary color palettes using color pickers for the entire app session'}
@@ -212,14 +212,14 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={handleExportThemeJSON}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border border-slate-700"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border border-slate-300"
             title="Download theme as JSON file"
           >
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Export</span>
           </button>
 
-          <label className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border border-slate-700">
+          <label className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border border-slate-300">
             <Upload className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Import</span>
             <input type="file" accept=".json" onChange={handleImportThemeJSON} className="hidden" />
@@ -227,7 +227,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
 
           <button
             onClick={handleResetToDefault}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border border-slate-700"
+            className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border border-rose-200"
             title="Revert to factory defaults"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -238,7 +238,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
 
       {/* Preset Swatches Palette Ribbon */}
       <div className="space-y-2">
-        <label className="text-xs font-semibold text-slate-300 block">
+        <label className="text-xs font-semibold text-slate-700 block">
           {language === 'am' ? 'የተዘጋጁ ተቋማዊ የቀለም ቅድመ-ውቅሮች (Presets):' : 'Institutional Brand Presets:'}
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
@@ -250,22 +250,22 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
                 onClick={() => handleSelectPreset(preset)}
                 className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
                   isSelected
-                    ? 'border-cyan-500 bg-slate-800/80 shadow-md ring-1 ring-cyan-500/50'
-                    : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'
+                    ? 'border-cyan-600 bg-cyan-50 shadow-sm ring-1 ring-cyan-500/40'
+                    : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-white'
                 }`}
               >
                 <div className="flex items-center gap-1.5 mb-2">
                   <div
-                    className="w-4 h-4 rounded-full border border-white/20 shadow-xs shrink-0"
+                    className="w-4 h-4 rounded-full border border-slate-300 shadow-xs shrink-0"
                     style={{ backgroundColor: preset.primaryColor }}
                   />
                   <div
-                    className="w-4 h-4 rounded-full border border-white/20 shadow-xs shrink-0"
+                    className="w-4 h-4 rounded-full border border-slate-300 shadow-xs shrink-0"
                     style={{ backgroundColor: preset.secondaryColor }}
                   />
                 </div>
-                <span className="text-[11px] font-bold text-white truncate block">{preset.name}</span>
-                <span className="text-[9px] text-slate-400 font-mono block mt-0.5">{preset.primaryColor}</span>
+                <span className="text-[11px] font-bold text-slate-900 truncate block">{preset.name}</span>
+                <span className="text-[9px] text-slate-500 font-mono block mt-0.5">{preset.primaryColor}</span>
               </button>
             );
           })}
@@ -278,7 +278,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
         <div className="lg:col-span-7 space-y-4">
           {/* Theme Name Input */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300 block">
+            <label className="text-xs font-semibold text-slate-700 block">
               {language === 'am' ? 'የገጽታ ስም (Theme Name):' : 'Custom Theme Name:'}
             </label>
             <input
@@ -286,18 +286,18 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
               value={themeName}
               onChange={(e) => setThemeName(e.target.value)}
               placeholder="e.g. EPSS Addis Central Corporate"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 focus:bg-white"
             />
           </div>
 
           {/* Primary Color Picker */}
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <label className="text-xs font-bold text-white block">
+                <label className="text-xs font-bold text-slate-900 block">
                   {language === 'am' ? 'ዋና ቀለም (Primary Brand Color)' : 'Primary Brand Color'}
                 </label>
-                <span className="text-[11px] text-slate-400 block">
+                <span className="text-[11px] text-slate-500 block">
                   {language === 'am'
                     ? 'ለአክቲቭ ምናሌዎች፣ አዝራሮች እና አመልካቾች የሚያገለግል'
                     : 'Active tab highlight, primary action buttons & key indicators'}
@@ -308,14 +308,14 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
                   type="color"
                   value={primaryColor}
                   onChange={(e) => setPrimaryColor(e.target.value)}
-                  className="w-9 h-9 rounded-lg border border-slate-700 cursor-pointer bg-transparent"
+                  className="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer bg-white"
                 />
                 <input
                   type="text"
                   value={primaryColor}
                   onChange={(e) => setPrimaryColor(e.target.value)}
                   maxLength={7}
-                  className="w-22 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white text-center uppercase focus:outline-none focus:border-cyan-500"
+                  className="w-22 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 text-center uppercase focus:outline-none focus:border-cyan-600"
                 />
               </div>
             </div>
@@ -327,7 +327,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
                   key={hex}
                   onClick={() => setPrimaryColor(hex)}
                   className={`w-6 h-6 rounded-full border transition cursor-pointer shrink-0 ${
-                    primaryColor.toLowerCase() === hex.toLowerCase() ? 'border-white ring-2 ring-cyan-500 scale-110' : 'border-white/20 hover:scale-105'
+                    primaryColor.toLowerCase() === hex.toLowerCase() ? 'border-slate-900 ring-2 ring-cyan-500 scale-110' : 'border-slate-300 hover:scale-105'
                   }`}
                   style={{ backgroundColor: hex }}
                   title={hex}
@@ -337,13 +337,13 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
           </div>
 
           {/* Secondary Color Picker */}
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <label className="text-xs font-bold text-white block">
+                <label className="text-xs font-bold text-slate-900 block">
                   {language === 'am' ? 'ሁለተኛ ቀለም / የዳራ ገጽታ (Secondary Surface Color)' : 'Secondary Surface Color'}
                 </label>
-                <span className="text-[11px] text-slate-400 block">
+                <span className="text-[11px] text-slate-500 block">
                   {language === 'am'
                     ? 'ለጎን አምድ (Sidebar)፣ ለካርዶች እና ለዳራ ማሳያዎች የሚያገለግል'
                     : 'System vertical sidebar, card backdrops & navigation containers'}
@@ -359,7 +359,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
                     setSidebarBgColor(val);
                     setHeaderBgColor(val);
                   }}
-                  className="w-9 h-9 rounded-lg border border-slate-700 cursor-pointer bg-transparent"
+                  className="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer bg-white"
                 />
                 <input
                   type="text"
@@ -371,7 +371,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
                     setHeaderBgColor(val);
                   }}
                   maxLength={7}
-                  className="w-22 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white text-center uppercase focus:outline-none focus:border-cyan-500"
+                  className="w-22 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 text-center uppercase focus:outline-none focus:border-cyan-600"
                 />
               </div>
             </div>
@@ -388,7 +388,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
                     setMode(isColorDark(hex) ? 'dark' : 'light');
                   }}
                   className={`w-6 h-6 rounded-full border transition cursor-pointer shrink-0 ${
-                    secondaryColor.toLowerCase() === hex.toLowerCase() ? 'border-white ring-2 ring-cyan-500 scale-110' : 'border-white/20 hover:scale-105'
+                    secondaryColor.toLowerCase() === hex.toLowerCase() ? 'border-slate-900 ring-2 ring-cyan-500 scale-110' : 'border-slate-300 hover:scale-105'
                   }`}
                   style={{ backgroundColor: hex }}
                   title={hex}
@@ -398,13 +398,13 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
           </div>
 
           {/* Accent Highlight Color */}
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <label className="text-xs font-bold text-white block">
+                <label className="text-xs font-bold text-slate-900 block">
                   {language === 'am' ? 'የማድመቂያ ቀለም (Accent Highlight Color)' : 'Accent Highlight Color'}
                 </label>
-                <span className="text-[11px] text-slate-400 block">
+                <span className="text-[11px] text-slate-500 block">
                   {language === 'am' ? 'ለባጅ፣ ለማሳወቂያ ቁጥሮች እና ለትኩረት ቀለበቶች' : 'Badge counters, live sync status & border focus highlights'}
                 </span>
               </div>
@@ -413,38 +413,38 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
                   type="color"
                   value={accentColor}
                   onChange={(e) => setAccentColor(e.target.value)}
-                  className="w-9 h-9 rounded-lg border border-slate-700 cursor-pointer bg-transparent"
+                  className="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer bg-white"
                 />
                 <input
                   type="text"
                   value={accentColor}
                   onChange={(e) => setAccentColor(e.target.value)}
                   maxLength={7}
-                  className="w-22 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white text-center uppercase focus:outline-none focus:border-cyan-500"
+                  className="w-22 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 text-center uppercase focus:outline-none focus:border-cyan-600"
                 />
               </div>
             </div>
           </div>
 
           {/* Accessibility & Contrast Indicator */}
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
             <div className="flex items-center gap-2.5">
               {isAccessiblePrimary ? (
-                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                <ShieldCheck className="w-5 h-5 text-emerald-600" />
               ) : (
-                <AlertTriangle className="w-5 h-5 text-amber-400" />
+                <AlertTriangle className="w-5 h-5 text-amber-600" />
               )}
               <div>
-                <span className="font-bold text-white block">
+                <span className="font-bold text-slate-900 block">
                   {language === 'am' ? 'የተደራሽነት እና የንፅፅር ደረጃ (WCAG Contrast)' : 'Accessibility Contrast Rating'}
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  Primary Text Contrast: <strong className="text-white">{primaryTextContrast}:1</strong> ({isAccessiblePrimary ? 'WCAG AA Compliant' : 'Low Contrast Warning'})
+                <span className="text-[11px] text-slate-500">
+                  Primary Text Contrast: <strong className="text-slate-900">{primaryTextContrast}:1</strong> ({isAccessiblePrimary ? 'WCAG AA Compliant' : 'Low Contrast Warning'})
                 </span>
               </div>
             </div>
             <span className={`px-2 py-1 rounded text-[10px] font-mono font-bold ${
-              isAccessiblePrimary ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+              isAccessiblePrimary ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
             }`}>
               {primaryTextContrast >= 7 ? 'WCAG AAA' : isAccessiblePrimary ? 'WCAG AA' : 'CAUTION'}
             </span>
@@ -453,7 +453,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
           {/* Save & Apply Primary Action Button */}
           <button
             onClick={handleSaveAndApply}
-            className="w-full py-3.5 rounded-xl text-white font-black text-xs shadow-xl transition flex items-center justify-center gap-2 cursor-pointer hover:opacity-95"
+            className="w-full py-3.5 rounded-xl text-white font-black text-xs shadow-md transition flex items-center justify-center gap-2 cursor-pointer hover:opacity-95"
             style={{
               backgroundColor: primaryColor,
               color: isColorDark(primaryColor) ? '#ffffff' : '#0f172a'
@@ -471,19 +471,19 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
         {/* Right Column: Live Interactive Preview Canvas (5 cols) */}
         <div className="lg:col-span-5 space-y-3">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-bold text-white flex items-center gap-1.5">
-              <Eye className="w-4 h-4 text-cyan-400" />
+            <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <Eye className="w-4 h-4 text-cyan-700" />
               <span>{language === 'am' ? 'የቀጥታ ቅድመ-ዕይታ (Live Preview Canvas)' : 'Live Interactive App Preview'}</span>
             </label>
-            <span className="text-[10px] text-slate-400 font-mono">Real-time simulation</span>
+            <span className="text-[10px] text-slate-500 font-mono">Real-time simulation</span>
           </div>
 
           {/* Mini Mockup Window Container */}
           <div
-            className="rounded-2xl border overflow-hidden shadow-2xl transition-all duration-300"
+            className="rounded-2xl border overflow-hidden shadow-lg transition-all duration-300"
             style={{
               borderColor: secondaryColor,
-              backgroundColor: isColorDark(secondaryColor) ? '#020617' : '#f1f5f9'
+              backgroundColor: isColorDark(secondaryColor) ? '#0f172a' : '#f1f5f9'
             }}
           >
             {/* 1. Mockup Header Bar */}
@@ -619,7 +619,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
             </div>
           </div>
 
-          <p className="text-[11px] text-slate-400 leading-relaxed pt-1">
+          <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
             {language === 'am'
               ? 'ይህ የቀጥታ ቅድመ-ዕይታ የእርስዎ የቀለም ምርጫ በዳሽቦርዱ አርእስት፣ በጎን አምድ እና በአዝራሮች ላይ እንዴት እንደሚታይ ወዲያውኑ ያሳያል።'
               : 'The live preview dynamically reacts to color picker and hex adjustments, illustrating how navigation tabs, headers, and action buttons will render across your EPSS session.'}
@@ -629,24 +629,24 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
 
       {/* Saved Custom Themes Library */}
       {savedThemes.length > 0 && (
-        <div className="pt-4 border-t border-slate-800 space-y-2.5">
-          <label className="text-xs font-semibold text-slate-300 block">
+        <div className="pt-4 border-t border-slate-200 space-y-2.5">
+          <label className="text-xs font-semibold text-slate-700 block">
             {language === 'am' ? 'የተቀመጡ ብጁ ገጽታዎች ታሪክ (Saved Custom Themes):' : 'Saved Custom Themes Library:'}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {savedThemes.map((saved, idx) => (
               <div
                 key={idx}
-                className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3"
+                className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="w-5 h-5 rounded-full border border-white/20 shrink-0"
+                    className="w-5 h-5 rounded-full border border-slate-300 shrink-0"
                     style={{ backgroundColor: saved.primaryColor }}
                   />
                   <div className="min-w-0">
-                    <span className="text-xs font-bold text-white truncate block">{saved.name}</span>
-                    <span className="text-[10px] text-slate-400 font-mono block">
+                    <span className="text-xs font-bold text-slate-900 truncate block">{saved.name}</span>
+                    <span className="text-[10px] text-slate-500 font-mono block">
                       {saved.primaryColor} · {saved.secondaryColor}
                     </span>
                   </div>
@@ -658,7 +658,7 @@ export const ThemeCreatorSection: React.FC<ThemeCreatorSectionProps> = ({
                     onThemeChange('custom-admin' as HeaderNavThemeId);
                     onTriggerToast(`Activated: ${saved.name}`);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 text-[11px] font-bold border border-cyan-500/30 transition cursor-pointer shrink-0"
+                  className="px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-700 text-[11px] font-bold border border-cyan-200 transition cursor-pointer shrink-0"
                 >
                   Apply
                 </button>
