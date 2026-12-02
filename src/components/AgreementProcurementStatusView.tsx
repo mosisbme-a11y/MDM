@@ -341,9 +341,6 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                 {records.length} {records.length === 1 ? 'Record' : 'Records'}
               </span>
             </h3>
-            <p className="text-xs text-slate-500">
-              Uploaded contract &amp; procurement tracking columns: <strong>S/N, Agreement Year, Execution Date, Facility Name, Total Contract Value, Advance Payment, Amount, Delivery Date, Fulfillment Status</strong>.
-            </p>
           </div>
         </div>
 

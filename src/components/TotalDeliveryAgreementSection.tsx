@@ -1191,13 +1191,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
             </span>
             <div>
               <h3 className="text-sm font-bold text-slate-900">Medical Device Agreement Management</h3>
-              <p className="text-[11px] text-slate-500">
-                {viewMode === 'table' && 'Showing List of Agreement Facility separately'}
-                {viewMode === 'letters' && 'Showing Agreement Official Letters & Attached Documents separately'}
-                {viewMode === 'procurement-status' && 'Showing Agreement Procurement Status (9-Column) separately'}
-                {viewMode === 'analytics' && 'Showing Agreement Delivery Rate & Performance Analytics separately'}
-                {viewMode === 'cards' && 'Showing Framework Accords separately'}
-              </p>
             </div>
           </div>
 
@@ -1474,15 +1467,9 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                   <FileSpreadsheet className="w-5 h-5" />
                 </span>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <span>Uploaded Agreement Requisitions & Purchase Orders</span>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                      10 Standard Columns
-                    </span>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Agreement Requisitions &amp; Purchase Orders
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Live view matching your uploaded columns: <strong>SAP PO, Item Description, Unit, Quantity, Delivery Amount in ETB, Supplier, Device Owner, Current Status, Management Approach, Request Year</strong>.
-                  </p>
                 </div>
               </div>
             </div>
@@ -1581,9 +1568,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
               <div className="text-2xl font-black text-slate-900">
                 {formatNumber(total10ColQuantity)}
               </div>
-              <div className="text-[11px] text-slate-500 mt-1">
-                Total contracted & requisitioned device units
-              </div>
             </div>
 
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
@@ -1595,9 +1579,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
               </div>
               <div className="text-2xl font-black text-emerald-700 font-mono">
                 {formatCurrency(total10ColAmountETB, true)}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-1">
-                Total valuation in Ethiopian Birr
               </div>
             </div>
 
@@ -2066,11 +2047,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                 <div className="text-sm font-bold text-slate-800">
                   {programMdRecords.length === 0 ? 'No Agreement Requisitions Recorded Yet' : 'No Requisitions Match Your Filters'}
                 </div>
-                <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  {programMdRecords.length === 0
-                    ? 'Upload an Excel (.xlsx/.xls) or CSV spreadsheet matching the 10 required columns: SAP PO, Item Description, Unit, Quantity, Delivery Amount in ETB, Supplier, Device Owner, Current Status, Management Approach, and Request Year.'
-                    : 'Try clearing your search query or adjusting status, year, supplier, or device owner dropdowns.'}
-                </p>
                 <div className="flex items-center justify-center gap-2 pt-1">
                   {programMdRecords.length === 0 ? (
                     <>
@@ -2173,9 +2149,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                       <BarChart3 className="w-4 h-4 text-emerald-600" />
                       <span>Delivery Rate by Agreement Year</span>
                     </h4>
-                    <p className="text-xs text-slate-500">
-                      Delivered vs Not Delivered agreements and fulfillment percentage by year.
-                    </p>
                   </div>
                 </div>
                 <div className="h-72 w-full">
@@ -2225,9 +2198,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                       <Building2 className="w-4 h-4 text-blue-600" />
                       <span>Facility Delivery Rate Breakdown</span>
                     </h4>
-                    <p className="text-xs text-slate-500">
-                      Delivery fulfillment rate per agreement facility.
-                    </p>
                   </div>
                   <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
                     {deliveryRateAnalytics.byFacility.length} Facilities
@@ -2653,18 +2623,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
         </div>
       )}
 
-      {/* Bottom Information Callout (Framework Accords Cards View Only) */}
-      {viewMode === 'cards' && (
-        <div className="p-4 bg-gradient-to-r from-blue-50/60 via-indigo-50/60 to-cyan-50/60 rounded-2xl border border-blue-200 flex items-start gap-3 text-xs text-slate-700">
-          <Sparkles className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
-          <div className="space-y-0.5">
-            <span className="font-bold text-indigo-950 block">Contractual SLA &amp; Liquidated Damages Standard</span>
-            <p className="leading-relaxed text-slate-600">
-              Agreements registered under the EPSS National Supply Framework enforce a standard <strong>0.1% daily liquidated damages clause</strong> for unfulfilled consignments past the committed delivery milestone, capped at 10% contract value. Warranty and spare parts availability agreements are backed by dedicated local biomedical service centers in Addis Ababa, Hawassa, and Jimma.
-            </p>
-          </div>
-        </div>
-      )}
 
       {/* Modals */}
       <AgreementPreviewModal

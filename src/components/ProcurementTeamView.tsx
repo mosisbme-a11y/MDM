@@ -240,9 +240,6 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
             <h2 className="text-lg font-bold text-slate-900 tracking-tight">
               Procurement Team — Official Equipment Dispatches
             </h2>
-            <p className="text-xs text-slate-500">
-              Selected National Spec items officially dispatched to the Procurement Team with attached letters, specifications, and status tracking.
-            </p>
           </div>
         </div>
 
@@ -315,7 +312,6 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
           <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
             {formatNumber(stats.totalDispatches)}
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">Submitted packages to Procurement Team</p>
         </div>
 
         <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
@@ -326,7 +322,6 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
           <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
             {formatNumber(stats.totalItems)}
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">Total medical equipment line items</p>
         </div>
 
         <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
@@ -337,7 +332,6 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
           <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
             {formatNumber(stats.lettersCount)}
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">Official signed letters uploaded</p>
         </div>
 
         <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
@@ -349,7 +343,6 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
             {formatNumber(stats.activeCount)}{' '}
             <span className="text-sm font-bold text-emerald-600">/ {formatNumber(stats.completedCount)}</span>
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">In progress vs. completed</p>
         </div>
       </div>
 
@@ -407,11 +400,6 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
             {records.length === 0
               ? 'No Official Requests Sent to Procurement Team Yet'
               : 'No Matching Dispatches Found'}
-          </p>
-          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-            {records.length === 0
-              ? 'Open National Spec, select equipment rows using the checkboxes, and click "Send to PMD" at the top to attach an official letter and dispatch to the Procurement Team.'
-              : 'Try clearing your search query or switching the status filter.'}
           </p>
           {records.length === 0 && onNavigateToNationalSpec && (
             <button

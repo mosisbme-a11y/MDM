@@ -434,7 +434,6 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
               <h3 className="text-xs font-bold text-white uppercase tracking-wider">
                 Procurement Pipeline Stage Distribution
               </h3>
-              <p className="text-[11px] text-slate-400">Live progression of international and local medical equipment tenders</p>
             </div>
             <span className="text-[10px] font-mono text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-800">
               Procurement Lifecycle

@@ -190,20 +190,11 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
           <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-xs shrink-0">
             <Building2 className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h4 className="text-sm font-bold text-slate-900">List of Agreement Facility</h4>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                <Clock className="w-3 h-3" />
-                <span>Synced from Agreement Procurement Status</span>
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-100 text-blue-800 border border-blue-200">
-                {formatNumber(filteredRecords.length)} Agreements • {formatNumber(summary.facilityCount)} Facilities
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Live facility agreement directory automatically populated from Agreement Procurement Status records.
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-sm font-bold text-slate-900">List of Agreement Facility</h4>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-100 text-blue-800 border border-blue-200">
+              {formatNumber(filteredRecords.length)} Agreements • {formatNumber(summary.facilityCount)} Facilities
+            </span>
           </div>
         </div>
 

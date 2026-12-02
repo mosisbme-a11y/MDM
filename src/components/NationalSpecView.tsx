@@ -1109,9 +1109,6 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                       </button>
                     );
                   })}
-                  <span className="text-[11px] text-slate-500 hidden sm:inline">
-                    Click TH, PH&amp;HC, or GH to change facility category
-                  </span>
                 </div>
 
                 {savedNotice && (
@@ -1436,9 +1433,6 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                       ? `Officially Sent to Procurement Team — ${dispatchSentRecord.referenceNo}`
                       : `Send Selected Items to Procurement Team (${dispatchItems.length})`}
                   </h3>
-                  <p className="text-xs text-slate-300">
-                    Attach your official signed letter, verify item quantities, and dispatch to Procurement Team, WhatsApp, or Email.
-                  </p>
                 </div>
               </div>
               <button
@@ -1584,9 +1578,6 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                         <p className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
                           <Paperclip className="w-4 h-4 text-indigo-600" />
                           <span>Attach Official Letter (PDF, Word, or Scanned Image)</span>
-                        </p>
-                        <p className="text-[11px] text-indigo-700 mt-0.5">
-                          The attached letter will be stored together with these items inside the Procurement Team workspace.
                         </p>
                       </div>
                       <label className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition">
