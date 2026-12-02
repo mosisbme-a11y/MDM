@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShieldCheck,
   Search,
-  Eye,
+  Filter,
   Download,
   Trash2,
   X,
@@ -130,39 +130,44 @@ const toggleFacilityCategoryString = (currentCategory: string, targetKey: Facili
   return ordered.join(', ');
 };
 
+const formatCleanItemName = (rawName: string): string => {
+  const cleaned = String(rawName || '')
+    .replace(/^\s*(?:\d+\s*[.)]\s*)?generic\s*name\s*[:;-]?\s*/i, '')
+    .trim();
+  return cleaned || String(rawName || '').trim();
+};
+
 const renderCategoryBadges = (rawCategory: string) => {
   const trimmed = String(rawCategory || '').trim();
   if (!trimmed) {
-    return <span className="text-slate-400 italic">Uncategorized</span>;
+    return <span className="text-slate-400 text-xs">Uncategorized</span>;
   }
 
   const facilityTokens = extractFacilityCategoryTokens(trimmed);
   if (facilityTokens.length > 0) {
+    const colorMap: Record<FacilityCategoryKey, string> = {
+      TH: 'text-indigo-700',
+      'PH&HC': 'text-teal-700',
+      GH: 'text-amber-700'
+    };
     return (
-      <div className="flex flex-wrap items-center gap-1.5">
-        {facilityTokens.map((tok) => {
+      <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold tracking-tight">
+        {facilityTokens.map((tok, i) => {
           const def = FACILITY_CATEGORY_DEFS.find((d) => d.key === tok);
           return (
-            <span
-              key={tok}
-              title={def?.fullTitle || tok}
-              className={`inline-flex items-center px-2 py-0.5 text-[11px] font-bold border rounded-xs ${
-                def?.badgeClass || 'bg-slate-100 text-slate-700 border-slate-200'
-              }`}
-            >
-              {tok}
-            </span>
+            <React.Fragment key={tok}>
+              {i > 0 && <span className="text-slate-300 font-normal" aria-hidden="true">/</span>}
+              <span title={def?.fullTitle || tok} className={colorMap[tok] || 'text-slate-800'}>
+                {tok}
+              </span>
+            </React.Fragment>
           );
         })}
       </div>
     );
   }
 
-  return (
-    <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200 rounded-xs">
-      {trimmed}
-    </span>
-  );
+  return <span className="text-xs font-medium text-slate-700">{trimmed}</span>;
 };
 
 // Detects section heading lines inside vertical National Spec spreadsheets
@@ -718,19 +723,19 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Clean Header Bar (Upload lives inside Data Upload Center) */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 bg-linear-to-br from-[#059669] to-[#0d9488] text-white rounded-xl shadow-xs flex items-center justify-center shrink-0">
+    <div className="space-y-3.5">
+      {/* Compact Header Bar */}
+      <div className="bg-white border border-slate-200 rounded-none px-5 py-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 bg-emerald-600 text-white rounded-none flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-              National Spec — Medical Equipment Item List
+            <h2 className="text-base font-bold text-slate-900 tracking-tight">
+              National Spec
             </h2>
-            <p className="text-xs text-slate-500">
-              {formatNumber(baseRecords.length)} categorized items across TH, PH&amp;HC &amp; GH. Double-click or click any row to view full specifications and edit details or category.
+            <p className="text-xs text-slate-500 tabular-nums">
+              {formatNumber(filteredRecords.length)} of {formatNumber(baseRecords.length)} items
             </p>
           </div>
         </div>
@@ -741,17 +746,17 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
               <button
                 type="button"
                 onClick={handleSendSelectedToPmd}
-                className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap ${
+                className={`px-4 py-2 rounded-none text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   selectedRecordIds.length > 0
                     ? 'bg-amber-500 hover:bg-amber-600 text-white'
                     : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300'
                 }`}
-                title="Select items using the checkboxes below, then click to send to Program MD (PMD)"
+                title="Select items below and click to send to Procurement Team"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>
                   {selectedRecordIds.length > 0
-                    ? `Send to PMD (${selectedRecordIds.length} Selected)`
+                    ? `Send to PMD (${selectedRecordIds.length})`
                     : 'Send to PMD'}
                 </span>
               </button>
@@ -759,8 +764,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedRecordIds([])}
-                  className="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-                  title="Clear selected items"
+                  className="px-3 py-2 rounded-none bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                 >
                   Clear
                 </button>
@@ -772,7 +776,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
             <button
               type="button"
               onClick={handleExportCSV}
-              className="px-4 py-2 rounded-lg bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+              className="px-4 py-2 rounded-none bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
@@ -781,8 +785,8 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
 
           {isAdmin && records.length > 0 && onClearRecords && (
             confirmClearAll ? (
-              <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-300 rounded-lg px-2.5 py-1">
-                <span className="text-[11px] font-bold text-rose-800">Clear all?</span>
+              <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-300 rounded-none px-2.5 py-1">
+                <span className="text-xs font-bold text-rose-800">Clear all?</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -790,14 +794,14 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                     setConfirmClearAll(false);
                     setSelectedSpecRecord(null);
                   }}
-                  className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                  className="px-2 py-1 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
                 >
                   Confirm
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClearAll(false)}
-                  className="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                  className="px-2 py-1 rounded-none bg-white border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -806,7 +810,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClearAll(true)}
-                className="p-2 rounded-lg bg-slate-50 hover:bg-rose-50 border border-slate-200 text-slate-500 hover:text-rose-600 transition cursor-pointer"
+                className="p-2 rounded-none bg-slate-50 hover:bg-rose-50 border border-slate-200 text-slate-500 hover:text-rose-600 transition cursor-pointer"
                 title="Clear National Spec records"
               >
                 <Trash2 className="w-4 h-4" />
@@ -817,7 +821,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
       </div>
 
       {savedNotice && !selectedSpecRecord && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 rounded-none text-xs font-semibold flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Check className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{savedNotice}</span>
@@ -832,165 +836,121 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
         </div>
       )}
 
-      {/* Category Switcher (TH, PH&HC, GH) + Search Bar */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Primary Facility Category Tabs: All | TH | PH&HC | GH */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('all')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-2 ${
-                selectedCategory === 'all'
-                  ? 'bg-[#0b132b] text-white border-[#0b132b] shadow-xs'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
+      {/* Compact Filter Toolbar: Category Dropdown + Search */}
+      <div className="bg-white border border-slate-200 rounded-none p-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 flex-1">
+          {/* Category Filter Dropdown */}
+          <div className="relative min-w-[230px]">
+            <Filter className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <select
+              aria-label="Filter by category"
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="w-full pl-8 pr-8 py-2 bg-slate-50 border border-slate-300 rounded-none text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-emerald-600 focus:bg-white cursor-pointer"
             >
-              <span>All Categories</span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
-                  selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200'
-                }`}
-              >
-                {formatNumber(baseRecords.length)}
-              </span>
-            </button>
-
-            {FACILITY_CATEGORY_DEFS.map((catDef) => {
-              const isActive = selectedCategory === catDef.key;
-              const count = facilityCounts[catDef.key];
-              return (
-                <button
-                  key={catDef.key}
-                  type="button"
-                  title={catDef.fullTitle}
-                  onClick={() => setSelectedCategory(catDef.key)}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-2 ${
-                    isActive
-                      ? catDef.activeClass
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  <span>{catDef.label}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200'
-                    }`}
-                  >
-                    {formatNumber(count)}
-                  </span>
-                </button>
-              );
-            })}
-
-            {extraCategories.length > 0 && (
-              <select
-                value={extraCategories.includes(selectedCategory) ? selectedCategory : ''}
-                onChange={(e) => setSelectedCategory(e.target.value || 'all')}
-                className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-emerald-600"
-              >
-                <option value="">Other Categories ({extraCategories.length})</option>
-                {extraCategories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            )}
+              <option value="all">
+                All Categories ({formatNumber(baseRecords.length)})
+              </option>
+              {FACILITY_CATEGORY_DEFS.map((catDef) => (
+                <option key={catDef.key} value={catDef.key}>
+                  {catDef.label} — {catDef.fullTitle} ({formatNumber(facilityCounts[catDef.key])})
+                </option>
+              ))}
+              {extraCategories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Search Input */}
-          <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by S/N, Item Name, or Category (TH, PH&HC, GH)..."
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white"
-              />
-            </div>
-
-            {(searchQuery || selectedCategory !== 'all') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedCategory('all');
-                }}
-                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer shrink-0"
-              >
-                Reset
-              </button>
-            )}
+          <div className="relative flex-1 min-w-[240px] max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search S/N or item name..."
+              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-none text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white"
+            />
           </div>
+
+          {(searchQuery || selectedCategory !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('all');
+              }}
+              className="px-3 py-2 rounded-none bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Square Item List Table: S/N | Item Name | Category | Action */}
-      <div className="bg-white border border-slate-300 rounded-none shadow-sm overflow-hidden">
+      {/* Crisp Smart Square Columns Table */}
+      <div className="bg-white border border-slate-300 rounded-none shadow-2xs overflow-hidden">
         <div className="overflow-x-auto max-h-[680px]">
           <table className="w-full text-left border-collapse text-xs text-slate-800">
-            <thead className="bg-[#0b132b] text-slate-100 font-bold uppercase text-[11px] tracking-wider sticky top-0 z-10 select-none border-b border-slate-800">
+            <thead className="bg-[#0f172a] text-slate-100 font-bold uppercase text-[11px] tracking-wider sticky top-0 z-10 select-none border-b border-slate-700">
               <tr>
-                <th className="py-3 px-3 border-r border-slate-700 w-12 text-center">
+                <th className="py-3 px-3 border-r border-slate-700/80 w-12 text-center">
                   <input
                     type="checkbox"
                     checked={filteredRecords.length > 0 && filteredRecords.every((r) => selectedRecordIds.includes(r.id))}
                     onChange={handleSelectAll}
-                    className="rounded text-amber-500 focus:ring-amber-400 cursor-pointer w-3.5 h-3.5"
+                    className="rounded-none text-amber-500 focus:ring-amber-400 cursor-pointer w-3.5 h-3.5"
                     title="Select all visible items"
                   />
                 </th>
-                <th className="py-3 px-4 border-r border-slate-700 w-20 text-center font-mono">
+                <th className="py-3 px-3 border-r border-slate-700/80 w-16 text-center font-mono">
                   S/N
                 </th>
-                <th className="py-3 px-4 border-r border-slate-700 min-w-[280px]">
+                <th className="py-3 px-4 border-r border-slate-700/80 min-w-[320px]">
                   Item Name
                 </th>
-                <th className="py-3 px-4 border-r border-slate-700 min-w-[180px]">
+                <th className="py-3 px-4 border-r border-slate-700/80 w-44">
                   Category
                 </th>
-                <th className="py-3 px-4 w-56 text-center">
-                  Action
-                </th>
+                {onUpdateRecord && (
+                  <th className="py-3 px-3 w-24 text-center">
+                    Action
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-16 px-4 text-center text-slate-500">
-                    <ShieldCheck className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                  <td colSpan={onUpdateRecord ? 5 : 4} className="py-16 px-4 text-center text-slate-500">
+                    <ShieldCheck className="w-9 h-9 text-slate-300 mx-auto mb-2.5" />
                     <p className="text-sm font-bold text-slate-700">
                       {records.length === 0
                         ? 'No National Spec Data Uploaded Yet'
                         : selectedCategory !== 'all'
-                        ? `No Items Found Under Category "${selectedCategory}"`
-                        : 'No Items Match Your Search'}
-                    </p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      {records.length === 0
-                        ? 'Open Settings → Data Upload Center → National Spec Upload to import your National Spec item list (TH, PH&HC, GH).'
-                        : 'Try selecting another category tab (TH, PH&HC, GH) or clearing your search.'}
+                        ? `No Items Found in ${selectedCategory}`
+                        : 'No Matching Items'}
                     </p>
                   </td>
                 </tr>
               ) : (
                 filteredRecords.map((rec, idx) => {
                   const isChecked = selectedRecordIds.includes(rec.id);
+                  const cleanName = formatCleanItemName(rec.itemName);
                   return (
                     <tr
                       key={rec.id || idx}
                       onClick={() => openSpecModal(rec, false)}
                       onDoubleClick={() => openSpecModal(rec, false)}
-                      title="Double-click or click to view full specification and edit category/sections"
                       className={`cursor-pointer select-none transition-colors ${
                         isChecked
-                          ? 'bg-amber-50/70'
+                          ? 'bg-amber-50/80'
                           : selectedSpecRecord?.id === rec.id
                           ? 'bg-emerald-50'
-                          : 'hover:bg-slate-50'
+                          : 'odd:bg-white even:bg-slate-50/45 hover:bg-emerald-50/60'
                       }`}
                     >
                       <td
@@ -1006,48 +966,37 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                               e.target.checked ? [...prev, rec.id] : prev.filter((id) => id !== rec.id)
                             );
                           }}
-                          className="rounded text-amber-500 focus:ring-amber-400 cursor-pointer w-3.5 h-3.5"
+                          className="rounded-none text-amber-500 focus:ring-amber-400 cursor-pointer w-3.5 h-3.5"
                         />
                       </td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-700 tabular-nums">
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono font-semibold text-slate-600 tabular-nums">
                         {rec.sn || idx + 1}
                       </td>
-                    <td className="py-2.5 px-4 border-r border-slate-200 font-bold text-slate-900">
-                      {rec.itemName}
-                    </td>
-                    <td className="py-2.5 px-4 border-r border-slate-200">
-                      {renderCategoryBadges(rec.category)}
-                    </td>
-                    <td className="py-2.5 px-4 text-center">
-                      <div className="inline-flex items-center gap-1.5 flex-wrap justify-center">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openSpecModal(rec, false);
-                          }}
-                          className="px-3 py-1.5 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                      <td className="py-2.5 px-4 border-r border-slate-200 font-semibold text-slate-900">
+                        {cleanName}
+                      </td>
+                      <td className="py-2.5 px-4 border-r border-slate-200">
+                        {renderCategoryBadges(rec.category)}
+                      </td>
+                      {onUpdateRecord && (
+                        <td
+                          className="py-2 px-3 text-center"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>View Full Spec</span>
-                        </button>
-                        {onUpdateRecord && (
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               openSpecModal(rec, true);
                             }}
-                            className="px-2.5 py-1.5 rounded-none bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-                            title="Edit specification sections or category"
+                            className="px-3 py-1.5 rounded-none bg-white hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-300 hover:border-slate-900 text-[11px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
+                            <Edit3 className="w-3 h-3" />
                             <span>Edit</span>
                           </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                        </td>
+                      )}
+                    </tr>
                   );
                 })
               )}
@@ -1089,7 +1038,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                     )}
                   </div>
                   <h3 className="text-base font-bold text-white mt-1 leading-snug">
-                    {selectedSpecRecord.itemName}
+                    {formatCleanItemName(selectedSpecRecord.itemName)}
                   </h3>
                 </div>
               </div>
