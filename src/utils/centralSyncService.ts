@@ -16,7 +16,8 @@ import {
   AgreementProcurementRecord,
   ContractManagementRecord,
   InstallationWarrantyRecord,
-  NationalSpecRecord
+  NationalSpecRecord,
+  ProcurementTeamRecord
 } from '../types';
 import { supabase } from '../lib/supabase';
 import { cacheGet, cacheGetAllWithPrefix, cacheSetMany, cacheDeleteWithPrefix, cacheClearAll } from './syncCacheDb';
@@ -39,6 +40,7 @@ export interface CentralMasterDataCounts {
   contractManagement?: number;
   installationWarranty?: number;
   nationalSpec?: number;
+  procurementTeam?: number;
 }
 
 export interface CentralMasterData {
@@ -64,6 +66,7 @@ export interface CentralMasterData {
   contractManagementRecords?: ContractManagementRecord[];
   installationWarrantyRecords?: InstallationWarrantyRecord[];
   nationalSpecRecords?: NationalSpecRecord[];
+  procurementTeamRecords?: ProcurementTeamRecord[];
   categoryThresholds?: Record<string, CategoryThreshold>;
   dspReceivedMohRows?: any[];
   dspReceivedEpssRows?: any[];
@@ -138,6 +141,7 @@ const ARRAY_FIELDS = [
   'contractManagementRecords',
   'installationWarrantyRecords',
   'nationalSpecRecords',
+  'procurementTeamRecords',
   'dspReceivedMohRows',
   'dspReceivedEpssRows',
   'dsp22Columns',

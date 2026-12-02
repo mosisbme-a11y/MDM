@@ -3,21 +3,24 @@ import {
   Building2,
   ShoppingBag,
   Layers,
-  ShieldCheck
+  ShieldCheck,
+  Send
 } from 'lucide-react';
 import {
   MedicalDeviceItem,
   ProgramMdRecord,
   AgreementProcurementRecord,
   NationalSpecRecord,
+  ProcurementTeamRecord,
   EpssSubTab
 } from '../types';
 import { formatNumber } from '../utils/formatters';
 import { TotalDeliveryAgreementSection } from './TotalDeliveryAgreementSection';
 import { MdCdssManagementView } from './MdCdssManagementView';
 import { NationalSpecView } from './NationalSpecView';
+import { ProcurementTeamView } from './ProcurementTeamView';
 
-export type ProcurementSubTabKey = 'hp' | 'cdss' | 'agreement' | 'national-spec';
+export type ProcurementSubTabKey = 'hp' | 'cdss' | 'agreement' | 'national-spec' | 'procurement-team';
 
 interface ProcurementManagementViewProps {
   currentSubTab: ProcurementSubTabKey;
@@ -41,6 +44,12 @@ interface ProcurementManagementViewProps {
   nationalSpecRecords: NationalSpecRecord[];
   onUpdateNationalSpecRecord?: (record: NationalSpecRecord) => void;
   onClearNationalSpecData?: () => void;
+  procurementTeamRecords?: ProcurementTeamRecord[];
+  onAddProcurementTeamRecord?: (record: ProcurementTeamRecord) => void;
+  onUpdateProcurementTeamRecord?: (record: ProcurementTeamRecord) => void;
+  onDeleteProcurementTeamRecord?: (id: string) => void;
+  onClearProcurementTeamData?: () => void;
+  currentUserName?: string;
   isAdmin?: boolean;
   language?: string;
   onSelectItem?: (item: MedicalDeviceItem) => void;
@@ -69,6 +78,12 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   nationalSpecRecords,
   onUpdateNationalSpecRecord,
   onClearNationalSpecData,
+  procurementTeamRecords = [],
+  onAddProcurementTeamRecord,
+  onUpdateProcurementTeamRecord,
+  onDeleteProcurementTeamRecord,
+  onClearProcurementTeamData,
+  currentUserName,
   isAdmin = false,
   language = 'en',
   onSelectItem,
@@ -79,7 +94,8 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
     currentSubTab === 'hp' ||
     currentSubTab === 'cdss' ||
     currentSubTab === 'agreement' ||
-    currentSubTab === 'national-spec'
+    currentSubTab === 'national-spec' ||
+    currentSubTab === 'procurement-team'
       ? currentSubTab
       : 'hp';
 
@@ -135,6 +151,19 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
       activeCardClass: 'bg-emerald-50/90 border-emerald-500 text-emerald-950 ring-2 ring-emerald-400/30 shadow-sm',
       inactiveCardClass: 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50',
       iconClass: 'text-emerald-600'
+    },
+    {
+      id: 'procurement-team' as const,
+      label: 'Procurement Team',
+      fullTitle: 'Procurement Team Official Requisitions',
+      desc: 'Dispatched spec items, official letters & tracking',
+      icon: Send,
+      count: procurementTeamRecords.length,
+      countLabel: `${formatNumber(procurementTeamRecords.length)} dispatches`,
+      accentBg: 'bg-rose-600',
+      activeCardClass: 'bg-rose-50/90 border-rose-500 text-rose-950 ring-2 ring-rose-400/30 shadow-sm',
+      inactiveCardClass: 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50',
+      iconClass: 'text-rose-600'
     }
   ];
 
@@ -148,6 +177,8 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
       onSelectEpssSubTab?.('agreement-list-facility');
     } else if (tabId === 'national-spec') {
       onSelectEpssSubTab?.('national-spec' as any);
+    } else if (tabId === 'procurement-team') {
+      onSelectEpssSubTab?.('procurement-team' as any);
     }
   };
 
@@ -160,7 +191,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
             <h2 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
               <span>Procurement Management Workspace</span>
               <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                4 Active Sub-Modules
+                5 Active Sub-Modules
               </span>
             </h2>
             <p className="text-[11px] text-slate-500">
@@ -169,8 +200,8 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
           </div>
         </div>
 
-        {/* 4-Item Sub-Bar Buttons Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
+        {/* 5-Item Sub-Bar Buttons Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 pt-1">
           {subTabsConfig.map((tab) => {
             const Icon = tab.icon;
             const isCurrent = activeKey === tab.id;
@@ -296,6 +327,23 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
             records={nationalSpecRecords}
             onUpdateRecord={onUpdateNationalSpecRecord}
             onClearRecords={onClearNationalSpecData}
+            onSendToProcurementTeam={onAddProcurementTeamRecord}
+            onNavigateToProcurementTeam={() => handleSubTabClick('procurement-team')}
+            currentUserName={currentUserName}
+            isAdmin={isAdmin}
+          />
+        </div>
+      )}
+
+      {/* 5. Procurement Team */}
+      {activeKey === 'procurement-team' && (
+        <div className="animate-in fade-in duration-150">
+          <ProcurementTeamView
+            records={procurementTeamRecords}
+            onUpdateRecord={onUpdateProcurementTeamRecord}
+            onDeleteRecord={onDeleteProcurementTeamRecord}
+            onClearRecords={onClearProcurementTeamData}
+            onNavigateToNationalSpec={() => handleSubTabClick('national-spec')}
             isAdmin={isAdmin}
           />
         </div>

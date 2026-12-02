@@ -114,6 +114,7 @@ import {
   DistributionDataRecord,
   ProgramMdRecord,
   NationalSpecRecord,
+  ProcurementTeamRecord,
   SupplyPlanRecord,
   MasterDataLog,
   DspWorkflowRecord,
@@ -228,7 +229,7 @@ export function App() {
     setEpssSubTab(subTab);
   };
 
-  const [deliverySubTab, setDeliverySubTab] = useState<'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec'>('cdss');
+  const [deliverySubTab, setDeliverySubTab] = useState<'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team'>('cdss');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
   const [isCdssDropdownOpen, setIsCdssDropdownOpen] = useState(false);
   const [isUploadAllVisibleModalOpen, setIsUploadAllVisibleModalOpen] = useState(false);
@@ -412,6 +413,7 @@ export function App() {
       if (centralData.categoryThresholds !== undefined) setCategoryThresholds(centralData.categoryThresholds);
       if (centralData.programMdRecords !== undefined) setProgramMdRecords(centralData.programMdRecords);
       if (centralData.nationalSpecRecords !== undefined) setNationalSpecRecords(centralData.nationalSpecRecords);
+      if (centralData.procurementTeamRecords !== undefined) setProcurementTeamRecords(centralData.procurementTeamRecords);
       if (centralData.agreementProcurementRecords !== undefined) setAgreementProcurementRecords(centralData.agreementProcurementRecords);
       if (centralData.supplyPlanRecords !== undefined) setSupplyPlanRecords(centralData.supplyPlanRecords);
       if (centralData.contractManagementRecords !== undefined) setContractManagementRecords(centralData.contractManagementRecords);
@@ -551,6 +553,14 @@ export function App() {
           setNationalSpecRecords([]);
         } else if (remoteData.nationalSpecRecords.length > 0) {
           setNationalSpecRecords(remoteData.nationalSpecRecords);
+        }
+      }
+
+      if (remoteData.procurementTeamRecords !== undefined) {
+        if (remoteData.procurementTeamRecords.length === 0 && /clear/i.test(remoteData.updateKind || '')) {
+          setProcurementTeamRecords([]);
+        } else if (remoteData.procurementTeamRecords.length > 0) {
+          setProcurementTeamRecords(remoteData.procurementTeamRecords);
         }
       }
 
@@ -1063,6 +1073,76 @@ export function App() {
     triggerCloudSyncToast('All National Spec items have been removed.', {
       type: 'DELETE',
       title: 'Clear National Spec Records'
+    });
+  };
+
+  // Dedicated Procurement Team Official Dispatches Dataset (independent of Program MD)
+  const [procurementTeamRecords, setProcurementTeamRecords] = useState<ProcurementTeamRecord[]>([]);
+
+  const handleAddProcurementTeamRecord = (record: ProcurementTeamRecord) => {
+    const updated = [record, ...procurementTeamRecords];
+    setProcurementTeamRecords(updated);
+    pushCentralMasterData({
+      procurementTeamRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Send to Procurement Team: ${record.referenceNo} (${record.items.length} items)`
+    });
+    recordMasterDataLog({
+      type: 'Agreement',
+      fileName: `Procurement Team Dispatch: ${record.referenceNo}`,
+      rowCount: record.items.length,
+      uploadedAt: new Date().toISOString(),
+      status: 'Success'
+    });
+    triggerCloudSyncToast(
+      `✓ Dispatched ${record.items.length} item(s) to Procurement Team (${record.referenceNo}).`,
+      {
+        type: 'CREATE',
+        title: `Procurement Team Dispatch: ${record.referenceNo}`,
+        payload: record
+      }
+    );
+  };
+
+  const handleUpdateProcurementTeamRecord = (record: ProcurementTeamRecord) => {
+    const updated = procurementTeamRecords.map((r) => (r.id === record.id ? record : r));
+    setProcurementTeamRecords(updated);
+    pushCentralMasterData({
+      procurementTeamRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Update Procurement Team Dispatch: ${record.referenceNo}`
+    });
+    triggerCloudSyncToast(`Updated Procurement Team dispatch ${record.referenceNo}.`, {
+      type: 'UPDATE',
+      title: `Update Procurement Team: ${record.referenceNo}`,
+      payload: record
+    });
+  };
+
+  const handleDeleteProcurementTeamRecord = (id: string) => {
+    const updated = procurementTeamRecords.filter((r) => r.id !== id);
+    setProcurementTeamRecords(updated);
+    pushCentralMasterData({
+      procurementTeamRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Delete Procurement Team Dispatch: ${id}`
+    });
+    triggerCloudSyncToast('Removed Procurement Team dispatch record.', {
+      type: 'DELETE',
+      title: 'Delete Procurement Team Dispatch'
+    });
+  };
+
+  const handleClearProcurementTeamData = () => {
+    setProcurementTeamRecords([]);
+    pushCentralMasterData({
+      procurementTeamRecords: [],
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: 'Clear Procurement Team Dispatches'
+    });
+    triggerCloudSyncToast('All Procurement Team dispatches have been cleared.', {
+      type: 'DELETE',
+      title: 'Clear Procurement Team Dispatches'
     });
   };
 
@@ -3270,6 +3350,7 @@ export function App() {
           onHeaderNavThemeChange={setHeaderNavThemeId}
           onClearAllData={handleClearInventoryData}
           onClearProgramMdData={handleClearProgramMdData}
+          procurementTeamCount={procurementTeamRecords.length}
           isAdmin={isAdmin}
         />
       )}
@@ -3640,6 +3721,12 @@ export function App() {
               nationalSpecRecords={nationalSpecRecords}
               onUpdateNationalSpecRecord={handleUpdateNationalSpecRecord}
               onClearNationalSpecData={handleClearNationalSpecData}
+              procurementTeamRecords={procurementTeamRecords}
+              onAddProcurementTeamRecord={handleAddProcurementTeamRecord}
+              onUpdateProcurementTeamRecord={handleUpdateProcurementTeamRecord}
+              onDeleteProcurementTeamRecord={handleDeleteProcurementTeamRecord}
+              onClearProcurementTeamData={handleClearProcurementTeamData}
+              currentUserName={currentUser?.name || currentUser?.email || 'EPSS Equipment Planning Team'}
               isAdmin={isAdmin}
               language={language}
               onSelectItem={(item) => setSelectedDevice(item)}

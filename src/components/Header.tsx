@@ -37,7 +37,8 @@ import {
   PackageCheck,
   Package,
   Users,
-  Server
+  Server,
+  Send
 } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -84,8 +85,8 @@ interface HeaderProps {
   onSelectItem?: (item: MedicalDeviceItem) => void;
   epssSubTab?: EpssSubTab;
   onSelectEpssSubTab?: (subTab: EpssSubTab) => void;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec') => void;
+  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
+  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
   confirmedBatches?: ConfirmedUploadBatch[];
   headerNavThemeId: HeaderNavThemeId;
   onHeaderNavThemeChange: (themeId: HeaderNavThemeId) => void;
@@ -548,7 +549,8 @@ export const Header: React.FC<HeaderProps> = ({
                   { id: 'hp', label: 'Program MD', icon: Building2, activeClass: 'bg-amber-600/30 text-amber-300 border-amber-500/50' },
                   { id: 'cdss', label: 'CDSS', icon: ShoppingBag, activeClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/50' },
                   { id: 'agreement', label: 'Agreement', icon: Layers, activeClass: 'bg-blue-600/30 text-blue-300 border-blue-500/50' },
-                  { id: 'national-spec', label: 'National Spec', icon: ShieldCheck, activeClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50' }
+                  { id: 'national-spec', label: 'National Spec', icon: ShieldCheck, activeClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50' },
+                  { id: 'procurement-team', label: 'Procurement Team', icon: Send, activeClass: 'bg-rose-600/30 text-rose-300 border-rose-500/50' }
                 ].map(sub => {
                   const SubIcon = sub.icon;
                   const isCurrent = deliverySubTab === sub.id;
@@ -561,6 +563,7 @@ export const Header: React.FC<HeaderProps> = ({
                         else if (sub.id === 'cdss') onSelectEpssSubTab?.('cdss-procurement-status');
                         else if (sub.id === 'agreement') onSelectEpssSubTab?.('agreement-list-facility');
                         else if (sub.id === 'national-spec') onSelectEpssSubTab?.('national-spec' as any);
+                        else if (sub.id === 'procurement-team') onSelectEpssSubTab?.('procurement-team' as any);
                       }}
                       className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                         isCurrent

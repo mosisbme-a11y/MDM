@@ -101,14 +101,15 @@ export interface SidebarProps {
   onSelectItem?: (item: MedicalDeviceItem) => void;
   epssSubTab?: EpssSubTab;
   onSelectEpssSubTab?: (subTab: EpssSubTab) => void;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec') => void;
+  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
+  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
   confirmedBatches?: ConfirmedUploadBatch[];
   headerNavThemeId: HeaderNavThemeId;
   onHeaderNavThemeChange: (themeId: HeaderNavThemeId) => void;
   onClearAllData?: () => void;
   onClearProgramMdData?: () => void;
   receivingAlertCount?: number;
+  procurementTeamCount?: number;
   isAdmin?: boolean;
 }
 
@@ -118,6 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   totalDevices,
   totalValuationText,
   receivingAlertCount = 0,
+  procurementTeamCount = 0,
   isAdmin = false,
   onExportExcel,
   onExportCSV,
@@ -454,7 +456,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       } else {
                         setIsProcurementMgmtOpen(prev => !prev);
                       }
-                      if (!['hp', 'cdss', 'agreement', 'national-spec'].includes(deliverySubTab)) {
+                      if (!['hp', 'cdss', 'agreement', 'national-spec', 'procurement-team'].includes(deliverySubTab)) {
                         onSelectDeliverySubTab?.('hp');
                         onSelectEpssSubTab?.('hp-procurement-request-list');
                       }
@@ -1150,6 +1152,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
                         <span className="truncate">National Spec</span>
                       </div>
+                    </button>
+
+                    {/* 5. Procurement Team */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('procurement-management');
+                        onSelectDeliverySubTab?.('procurement-team');
+                        onSelectEpssSubTab?.('procurement-team');
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'procurement-management' && deliverySubTab === 'procurement-team'
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <Send className="w-3.5 h-3.5 shrink-0 text-rose-500" />
+                        <span className="truncate">Procurement Team</span>
+                      </div>
+                      {procurementTeamCount > 0 && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-500 font-bold">
+                          {procurementTeamCount}
+                        </span>
+                      )}
                     </button>
                   </div>
                 )}

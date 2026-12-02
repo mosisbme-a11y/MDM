@@ -243,6 +243,48 @@ export interface NationalSpecRecord {
   sourceFile?: string;
 }
 
+export interface ProcurementTeamAttachedLetter {
+  fileName: string;
+  fileUrl: string;
+  mimeType?: string;
+  fileSize?: string;
+  uploadedAt: string;
+}
+
+export interface ProcurementTeamItem {
+  id: string;
+  nationalSpecId?: string;
+  sn: string | number;
+  itemName: string;
+  category: string;
+  quantity: number;
+  unit?: string;
+  remarks?: string;
+  fullSpecification?: string;
+  specFields?: NationalSpecField[];
+}
+
+export type ProcurementTeamStatus =
+  | 'Sent to Procurement Team'
+  | 'Under Review'
+  | 'Procurement Initiated'
+  | 'Completed';
+
+export interface ProcurementTeamRecord {
+  id: string;
+  referenceNo: string;
+  subject: string;
+  dispatchDate: string;
+  recipientTeam: string;
+  sentBy: string;
+  coverNote?: string;
+  status: ProcurementTeamStatus;
+  items: ProcurementTeamItem[];
+  attachedLetter?: ProcurementTeamAttachedLetter;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export type EpssSubTab =
   | 'master'
   | 'material-master'
@@ -316,6 +358,7 @@ export type EpssSubTab =
   | 'dashboard'
   | 'procurement'
   | 'national-spec'
+  | 'procurement-team'
   | 'regional-aggregator'
   | 'mapping-breakdown';
 

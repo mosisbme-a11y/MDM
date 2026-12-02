@@ -13,15 +13,31 @@ import {
   FileText,
   Edit3,
   Save,
-  Plus
+  Plus,
+  Send,
+  MessageSquare,
+  Mail,
+  Upload,
+  Paperclip,
+  ArrowRight
 } from 'lucide-react';
-import { NationalSpecField, NationalSpecRecord } from '../types';
+import {
+  NationalSpecField,
+  NationalSpecRecord,
+  ProcurementTeamAttachedLetter,
+  ProcurementTeamItem,
+  ProcurementTeamRecord
+} from '../types';
 import { downloadCSV, formatNumber } from '../utils/formatters';
+import { buildOfficialDispatchSummaryText } from './ProcurementTeamView';
 
 interface NationalSpecViewProps {
   records: NationalSpecRecord[];
   onUpdateRecord?: (record: NationalSpecRecord) => void;
   onClearRecords?: () => void;
+  onSendToProcurementTeam?: (record: ProcurementTeamRecord) => void;
+  onNavigateToProcurementTeam?: () => void;
+  currentUserName?: string;
   isAdmin?: boolean;
 }
 
@@ -363,13 +379,28 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   records = [],
   onUpdateRecord,
   onClearRecords,
+  onSendToProcurementTeam,
+  onNavigateToProcurementTeam,
+  currentUserName = 'EPSS Equipment Planning Team',
   isAdmin = false
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
   const [selectedSpecRecord, setSelectedSpecRecord] = useState<NationalSpecRecord | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [copiedSpec, setCopiedSpec] = useState(false);
+
+  // Official Dispatch to Procurement Team (PMD) Modal State
+  const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
+  const [dispatchSentRecord, setDispatchSentRecord] = useState<ProcurementTeamRecord | null>(null);
+  const [dispatchRefNo, setDispatchRefNo] = useState('');
+  const [dispatchSubject, setDispatchSubject] = useState('');
+  const [dispatchDate, setDispatchDate] = useState('');
+  const [dispatchRecipient, setDispatchRecipient] = useState('Procurement Team (PMD)');
+  const [dispatchCoverNote, setDispatchCoverNote] = useState('');
+  const [dispatchAttachedLetter, setDispatchAttachedLetter] = useState<ProcurementTeamAttachedLetter | undefined>(undefined);
+  const [dispatchItems, setDispatchItems] = useState<ProcurementTeamItem[]>([]);
 
   // Editing state inside Full Specification modal
   const [isEditingModal, setIsEditingModal] = useState(false);
@@ -490,6 +521,115 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedSpecRecord, selectedIndex, filteredRecords, isEditingModal]);
 
+  const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.checked) {
+      const allIds = filteredRecords.map((r) => r.id);
+      setSelectedRecordIds(Array.from(new Set([...selectedRecordIds, ...allIds])));
+    } else {
+      const filteredIds = new Set(filteredRecords.map((r) => r.id));
+      setSelectedRecordIds(selectedRecordIds.filter((id) => !filteredIds.has(id)));
+    }
+  };
+
+  const openProcurementTeamDispatchModal = (targetRecords: NationalSpecRecord[]) => {
+    if (targetRecords.length === 0) {
+      showSavedFeedback('Select one or more items from the table checkboxes below, then click Send to PMD.');
+      return;
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const randSuffix = Math.floor(100 + Math.random() * 900);
+    setDispatchRefNo(`EPSS-PROC-${new Date().getFullYear()}-${randSuffix}`);
+    setDispatchSubject(
+      targetRecords.length === 1
+        ? `Official Procurement Request: ${targetRecords[0].itemName}`
+        : `Official Medical Equipment Procurement Request (${targetRecords.length} Items)`
+    );
+    setDispatchDate(todayStr);
+    setDispatchRecipient('Procurement Team (PMD)');
+    setDispatchCoverNote(
+      'Please find the officially selected National Specification medical equipment items listed below along with the attached official letter for procurement processing.'
+    );
+    setDispatchAttachedLetter(undefined);
+    setDispatchSentRecord(null);
+
+    const mappedItems: ProcurementTeamItem[] = targetRecords.map((rec, idx) => {
+      const sections = extractSpecSectionsForRecord(rec, records, recordIndexById);
+      return {
+        id: `pt-item-${Date.now()}-${idx}`,
+        nationalSpecId: rec.id,
+        sn: rec.sn || idx + 1,
+        itemName: rec.itemName,
+        category: rec.category || 'General',
+        quantity: 1,
+        unit: 'PCS',
+        remarks: '',
+        fullSpecification:
+          rec.fullSpecification ||
+          sections.map((s) => `${s.label}:\n${s.value}`).join('\n\n'),
+        specFields: sections
+      };
+    });
+    setDispatchItems(mappedItems);
+    setDispatchModalOpen(true);
+  };
+
+  const handleSendSelectedToPmd = () => {
+    if (selectedRecordIds.length === 0) {
+      showSavedFeedback('Select one or more items from the table checkboxes below, then click Send to PMD.');
+      return;
+    }
+    const itemsToSend = baseRecords.filter((r) => selectedRecordIds.includes(r.id));
+    openProcurementTeamDispatchModal(itemsToSend);
+  };
+
+  const handleDispatchLetterUpload = (file: File | null) => {
+    if (!file) return;
+    const sizeText =
+      file.size < 1024
+        ? `${file.size} B`
+        : file.size < 1024 * 1024
+        ? `${(file.size / 1024).toFixed(1)} KB`
+        : `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setDispatchAttachedLetter({
+        fileName: file.name,
+        fileUrl: String(reader.result || ''),
+        mimeType: file.type || 'application/octet-stream',
+        fileSize: sizeText,
+        uploadedAt: new Date().toISOString()
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const buildDraftDispatchRecord = (): ProcurementTeamRecord => ({
+    id: `proc-team-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    referenceNo: dispatchRefNo.trim() || `EPSS-PROC-${Date.now()}`,
+    subject: dispatchSubject.trim() || 'Official Medical Equipment Procurement Request',
+    dispatchDate: dispatchDate || new Date().toISOString().split('T')[0],
+    recipientTeam: dispatchRecipient.trim() || 'Procurement Team (PMD)',
+    sentBy: currentUserName,
+    coverNote: dispatchCoverNote.trim(),
+    status: 'Sent to Procurement Team',
+    items: dispatchItems,
+    attachedLetter: dispatchAttachedLetter,
+    createdAt: new Date().toISOString()
+  });
+
+  const handleConfirmSendToProcurementTeam = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (dispatchItems.length === 0) return;
+    const record = buildDraftDispatchRecord();
+    if (onSendToProcurementTeam) {
+      onSendToProcurementTeam(record);
+    }
+    setDispatchSentRecord(record);
+    setSelectedRecordIds([]);
+    showSavedFeedback(`Sent ${record.items.length} item(s) to Procurement Team (${record.referenceNo}).`);
+  };
+
   const showSavedFeedback = (msg: string) => {
     setSavedNotice(msg);
     setTimeout(() => setSavedNotice(null), 2600);
@@ -595,7 +735,39 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {baseRecords.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleSendSelectedToPmd}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap ${
+                  selectedRecordIds.length > 0
+                    ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                    : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300'
+                }`}
+                title="Select items using the checkboxes below, then click to send to Program MD (PMD)"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>
+                  {selectedRecordIds.length > 0
+                    ? `Send to PMD (${selectedRecordIds.length} Selected)`
+                    : 'Send to PMD'}
+                </span>
+              </button>
+              {selectedRecordIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedRecordIds([])}
+                  className="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                  title="Clear selected items"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
+
           {baseRecords.length > 0 && (
             <button
               type="button"
@@ -643,6 +815,22 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
           )}
         </div>
       </div>
+
+      {savedNotice && !selectedSpecRecord && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{savedNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSavedNotice(null)}
+            className="text-emerald-700 hover:text-emerald-900 cursor-pointer p-0.5"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Category Switcher (TH, PH&HC, GH) + Search Bar */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-sm space-y-3">
@@ -746,6 +934,15 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
           <table className="w-full text-left border-collapse text-xs text-slate-800">
             <thead className="bg-[#0b132b] text-slate-100 font-bold uppercase text-[11px] tracking-wider sticky top-0 z-10 select-none border-b border-slate-800">
               <tr>
+                <th className="py-3 px-3 border-r border-slate-700 w-12 text-center">
+                  <input
+                    type="checkbox"
+                    checked={filteredRecords.length > 0 && filteredRecords.every((r) => selectedRecordIds.includes(r.id))}
+                    onChange={handleSelectAll}
+                    className="rounded text-amber-500 focus:ring-amber-400 cursor-pointer w-3.5 h-3.5"
+                    title="Select all visible items"
+                  />
+                </th>
                 <th className="py-3 px-4 border-r border-slate-700 w-20 text-center font-mono">
                   S/N
                 </th>
@@ -763,7 +960,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
             <tbody className="divide-y divide-slate-200">
               {filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-16 px-4 text-center text-slate-500">
+                  <td colSpan={5} className="py-16 px-4 text-center text-slate-500">
                     <ShieldCheck className="w-10 h-10 text-slate-300 mx-auto mb-3" />
                     <p className="text-sm font-bold text-slate-700">
                       {records.length === 0
@@ -780,21 +977,41 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredRecords.map((rec, idx) => (
-                  <tr
-                    key={rec.id || idx}
-                    onClick={() => openSpecModal(rec, false)}
-                    onDoubleClick={() => openSpecModal(rec, false)}
-                    title="Double-click or click to view full specification and edit category/sections"
-                    className={`cursor-pointer select-none transition-colors ${
-                      selectedSpecRecord?.id === rec.id
-                        ? 'bg-emerald-50'
-                        : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    <td className="py-2.5 px-4 border-r border-slate-200 text-center font-mono font-bold text-slate-700 tabular-nums">
-                      {rec.sn || idx + 1}
-                    </td>
+                filteredRecords.map((rec, idx) => {
+                  const isChecked = selectedRecordIds.includes(rec.id);
+                  return (
+                    <tr
+                      key={rec.id || idx}
+                      onClick={() => openSpecModal(rec, false)}
+                      onDoubleClick={() => openSpecModal(rec, false)}
+                      title="Double-click or click to view full specification and edit category/sections"
+                      className={`cursor-pointer select-none transition-colors ${
+                        isChecked
+                          ? 'bg-amber-50/70'
+                          : selectedSpecRecord?.id === rec.id
+                          ? 'bg-emerald-50'
+                          : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <td
+                        className="py-2.5 px-3 border-r border-slate-200 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            e.stopPropagation();
+                            setSelectedRecordIds((prev) =>
+                              e.target.checked ? [...prev, rec.id] : prev.filter((id) => id !== rec.id)
+                            );
+                          }}
+                          className="rounded text-amber-500 focus:ring-amber-400 cursor-pointer w-3.5 h-3.5"
+                        />
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-700 tabular-nums">
+                        {rec.sn || idx + 1}
+                      </td>
                     <td className="py-2.5 px-4 border-r border-slate-200 font-bold text-slate-900">
                       {rec.itemName}
                     </td>
@@ -802,7 +1019,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                       {renderCategoryBadges(rec.category)}
                     </td>
                     <td className="py-2.5 px-4 text-center">
-                      <div className="inline-flex items-center gap-1.5">
+                      <div className="inline-flex items-center gap-1.5 flex-wrap justify-center">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -831,7 +1048,8 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -1217,6 +1435,15 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                   <>
                     <button
                       type="button"
+                      onClick={() => openProcurementTeamDispatchModal([selectedSpecRecord])}
+                      className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      title="Prepare official dispatch for Procurement Team"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Send to Procurement Team</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleCopyFullSpec}
                       className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                     >
@@ -1234,6 +1461,337 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Official Procurement Team Dispatch & Attached Letter Modal */}
+      {dispatchModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setDispatchModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="bg-[#0b132b] px-6 py-4 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="p-2 rounded-xl bg-amber-500 text-white shadow-xs shrink-0">
+                  <Send className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold truncate">
+                    {dispatchSentRecord
+                      ? `Officially Sent to Procurement Team — ${dispatchSentRecord.referenceNo}`
+                      : `Send Selected Items to Procurement Team (${dispatchItems.length})`}
+                  </h3>
+                  <p className="text-xs text-slate-300">
+                    Attach your official signed letter, verify item quantities, and dispatch to Procurement Team, WhatsApp, or Email.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDispatchModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {dispatchSentRecord ? (
+              (() => {
+                const summaryText = buildOfficialDispatchSummaryText(dispatchSentRecord);
+                return (
+                  <div className="p-6 space-y-5 overflow-y-auto">
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                          <Check className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-emerald-950">
+                            Dispatched to Procurement Team Feature!
+                          </p>
+                          <p className="text-xs text-emerald-700">
+                            {dispatchSentRecord.items.length} item(s) saved under {dispatchSentRecord.referenceNo}
+                            {dispatchSentRecord.attachedLetter
+                              ? ` with attached letter "${dispatchSentRecord.attachedLetter.fileName}".`
+                              : '.'}
+                          </p>
+                        </div>
+                      </div>
+                      {onNavigateToProcurementTeam && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDispatchModalOpen(false);
+                            onNavigateToProcurementTeam();
+                          }}
+                          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        >
+                          <span>Open Procurement Team</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-mono text-slate-800 whitespace-pre-line max-h-64 overflow-y-auto leading-relaxed">
+                      {summaryText}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <a
+                        href={`https://api.whatsapp.com/send?text=${encodeURIComponent(summaryText)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                        <span>Send via WhatsApp</span>
+                      </a>
+                      <a
+                        href={`mailto:procurement@epss.gov.et?subject=${encodeURIComponent(`${dispatchSentRecord.referenceNo} — ${dispatchSentRecord.subject}`)}&body=${encodeURIComponent(summaryText)}`}
+                        className="px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
+                      >
+                        <Mail className="w-4 h-4" />
+                        <span>Send via Email</span>
+                      </a>
+                    </div>
+
+                    <div className="flex justify-end pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setDispatchModalOpen(false)}
+                        className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <form onSubmit={handleConfirmSendToProcurementTeam} className="flex-1 flex flex-col overflow-hidden">
+                <div className="flex-1 overflow-y-auto p-6 space-y-5">
+                  {/* Letter Metadata Fields */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Official Letter Ref No.
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={dispatchRefNo}
+                        onChange={(e) => setDispatchRefNo(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:border-amber-500 focus:bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Dispatch Date
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={dispatchDate}
+                        onChange={(e) => setDispatchDate(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-amber-500 focus:bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Recipient Team
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={dispatchRecipient}
+                        onChange={(e) => setDispatchRecipient(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-amber-500 focus:bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Subject / Title
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={dispatchSubject}
+                        onChange={(e) => setDispatchSubject(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-amber-500 focus:bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Official Attached Letter Upload */}
+                  <div className="bg-indigo-50/60 border border-indigo-200 rounded-2xl p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                          <Paperclip className="w-4 h-4 text-indigo-600" />
+                          <span>Attach Official Letter (PDF, Word, or Scanned Image)</span>
+                        </p>
+                        <p className="text-[11px] text-indigo-700 mt-0.5">
+                          The attached letter will be stored together with these items inside the Procurement Team workspace.
+                        </p>
+                      </div>
+                      <label className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{dispatchAttachedLetter ? 'Change Letter' : 'Attach Letter File'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0] || null;
+                            handleDispatchLetterUpload(f);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+                    {dispatchAttachedLetter && (
+                      <div className="flex items-center justify-between bg-white border border-indigo-200 rounded-xl px-3 py-2 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
+                          <span className="font-bold text-slate-900 truncate">{dispatchAttachedLetter.fileName}</span>
+                          <span className="text-[11px] font-mono text-slate-500 shrink-0">
+                            ({dispatchAttachedLetter.fileSize})
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setDispatchAttachedLetter(undefined)}
+                          className="text-rose-600 hover:text-rose-700 text-[11px] font-bold cursor-pointer ml-2"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Cover Note */}
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Official Cover Note
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={dispatchCoverNote}
+                      onChange={(e) => setDispatchCoverNote(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:border-amber-500 focus:bg-white"
+                    />
+                  </div>
+
+                  {/* Selected Items Preview & Quantity Editor */}
+                  <div className="border border-slate-200 rounded-xl overflow-hidden">
+                    <div className="bg-slate-100 px-3.5 py-2 border-b border-slate-200 flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-800">
+                        Selected Equipment Items ({dispatchItems.length})
+                      </span>
+                    </div>
+                    <div className="max-h-56 overflow-y-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px] border-b border-slate-200 sticky top-0">
+                          <tr>
+                            <th className="py-2 px-3 w-12 text-center">S/N</th>
+                            <th className="py-2 px-3">Item Name</th>
+                            <th className="py-2 px-3 w-28">Category</th>
+                            <th className="py-2 px-3 w-24 text-center">Qty</th>
+                            <th className="py-2 px-3 w-44">Remarks</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {dispatchItems.map((it, idx) => (
+                            <tr key={it.id} className="hover:bg-slate-50">
+                              <td className="py-2 px-3 text-center font-mono font-bold text-slate-700">{it.sn}</td>
+                              <td className="py-2 px-3 font-semibold text-slate-900">{it.itemName}</td>
+                              <td className="py-2 px-3">{renderCategoryBadges(it.category)}</td>
+                              <td className="py-2 px-3">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={it.quantity}
+                                  onChange={(e) => {
+                                    const qty = Math.max(1, parseInt(e.target.value || '1', 10) || 1);
+                                    setDispatchItems((prev) =>
+                                      prev.map((row, rIdx) => (rIdx === idx ? { ...row, quantity: qty } : row))
+                                    );
+                                  }}
+                                  className="w-20 px-2 py-1 border border-slate-300 rounded text-center font-mono font-bold text-slate-900"
+                                />
+                              </td>
+                              <td className="py-2 px-3">
+                                <input
+                                  type="text"
+                                  value={it.remarks || ''}
+                                  placeholder="Optional note..."
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setDispatchItems((prev) =>
+                                      prev.map((row, rIdx) => (rIdx === idx ? { ...row, remarks: val } : row))
+                                    );
+                                  }}
+                                  className="w-full px-2 py-1 border border-slate-300 rounded text-xs text-slate-800"
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
+                        buildOfficialDispatchSummaryText(buildDraftDispatchRecord())
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>WhatsApp</span>
+                    </a>
+                    <a
+                      href={`mailto:procurement@epss.gov.et?subject=${encodeURIComponent(
+                        `${dispatchRefNo} — ${dispatchSubject}`
+                      )}&body=${encodeURIComponent(buildOfficialDispatchSummaryText(buildDraftDispatchRecord()))}`}
+                      className="px-3 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>Email</span>
+                    </a>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDispatchModalOpen(false)}
+                      className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Send to Procurement Team</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

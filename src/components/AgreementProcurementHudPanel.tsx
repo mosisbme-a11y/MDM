@@ -584,7 +584,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
             }
             onDoubleClick={() =>
               handleOpenSourceData({
-                title: 'Source Data: Total Line of Facility',
+                title: 'Source Data: Total Facilities',
                 subtitle:
                   yearFilter !== 'all'
                     ? `All uploaded facility lines for Agreement Year ${yearFilter}.`
@@ -603,7 +603,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-1">
                 <p className="text-[11px] font-bold text-slate-300 uppercase tracking-wide leading-tight">
-                  Total Line of Facility
+                  TOTAL FACILITIES
                 </p>
                 <ArrowUpRight className="w-3.5 h-3.5 text-indigo-400 group-hover:text-indigo-200 transition-colors shrink-0" />
               </div>
@@ -629,7 +629,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
             }
             onDoubleClick={() =>
               handleOpenSourceData({
-                title: 'Source Data: Delivered of Facility',
+                title: 'Source Data: Delivery Rate',
                 subtitle:
                   yearFilter !== 'all'
                     ? `Delivered facility procurement records for Agreement Year ${yearFilter}.`
@@ -648,7 +648,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-1">
                 <p className="text-[11px] font-bold text-slate-300 uppercase tracking-wide leading-tight">
-                  Delivered of Facility
+                  DELIVERY RATE
                 </p>
                 <ArrowUpRight className="w-3.5 h-3.5 text-sky-400 group-hover:text-sky-200 transition-colors shrink-0" />
               </div>
@@ -1219,7 +1219,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
             <div className="px-5 py-3 bg-[#091325] border-b border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className={`px-3 py-2 rounded-xl border ${sourceDataModal.focusMetric === 'lines' ? 'bg-indigo-500/15 border-indigo-400/50' : 'bg-[#0e1b33] border-slate-800'}`}>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Total Line of Facility
+                  TOTAL FACILITIES
                 </span>
                 <span className="text-sm font-black text-white font-mono tabular-nums mt-0.5 block">
                   {formatNumber(sourceDataTotals.count)} <span className="text-xs font-semibold text-indigo-300">({formatNumber(sourceDataTotals.facilitiesCount)} Facilities)</span>
@@ -1227,7 +1227,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
               </div>
               <div className={`px-3 py-2 rounded-xl border ${sourceDataModal.focusMetric === 'delivered' ? 'bg-sky-500/15 border-sky-400/50' : 'bg-[#0e1b33] border-slate-800'}`}>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Delivered of Facility
+                  DELIVERY RATE
                 </span>
                 <span className="text-sm font-black text-sky-300 font-mono tabular-nums mt-0.5 block">
                   {formatNumber(sourceDataTotals.deliveredCount)} <span className="text-xs font-semibold text-slate-400">/ {formatNumber(sourceDataTotals.pendingCount)} Pending</span>

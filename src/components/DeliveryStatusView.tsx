@@ -51,8 +51,8 @@ interface DeliveryStatusViewProps {
   availableSheetTitles?: string[];
   spreadsheetTitle?: string;
   isAdmin?: boolean;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec') => void;
+  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
+  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
 }
 
 export const DeliveryStatusView: React.FC<DeliveryStatusViewProps> = ({
