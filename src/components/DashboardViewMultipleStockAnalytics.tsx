@@ -231,6 +231,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
     let rdfVal = 0;
     let rdfUnits = 0;
     let rdfCount = 0;
+    let rdfQaBlockedLines = 0;
     let rdfUnrestricted = 0;
     let rdfBlocked = 0;
     let rdfInspection = 0;
@@ -241,6 +242,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
     let hpVal = 0;
     let hpUnits = 0;
     let hpCount = 0;
+    let hpQaBlockedLines = 0;
     let hpUnrestricted = 0;
     let hpBlocked = 0;
     let hpInspection = 0;
@@ -259,11 +261,13 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
       const blockUnits = item.blockedStock || 0;
       const inspUnits = item.stockInQualityInspection || 0;
       const units = unresUnits + blockUnits + inspUnits;
+      const hasQaOrBlocked = blockUnits > 0 || inspUnits > 0;
 
       if (cat === 'RDF') {
         rdfVal += val;
         rdfUnits += units;
         rdfCount++;
+        if (hasQaOrBlocked) rdfQaBlockedLines++;
         rdfUnrestricted += unresUnits;
         rdfBlocked += blockUnits;
         rdfInspection += inspUnits;
@@ -274,6 +278,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
         hpVal += val;
         hpUnits += units;
         hpCount++;
+        if (hasQaOrBlocked) hpQaBlockedLines++;
         hpUnrestricted += unresUnits;
         hpBlocked += blockUnits;
         hpInspection += inspUnits;
@@ -298,6 +303,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
         units: rdfUnits,
         unitsPercentage: rdfUnitsPct,
         count: rdfCount,
+        qaBlockedLines: rdfQaBlockedLines,
         unrestricted: rdfUnrestricted,
         blocked: rdfBlocked,
         inspection: rdfInspection,
@@ -311,6 +317,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
         units: hpUnits,
         unitsPercentage: hpUnitsPct,
         count: hpCount,
+        qaBlockedLines: hpQaBlockedLines,
         unrestricted: hpUnrestricted,
         blocked: hpBlocked,
         inspection: hpInspection,
@@ -331,8 +338,8 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
           percentage: rdfPct,
           units: rdfUnits,
           itemsCount: rdfCount,
-          color: '#059669', // Emerald
-          legendColor: 'bg-emerald-600'
+          color: '#009368',
+          legendColor: 'bg-[#009368]'
         },
         {
           key: 'HP' as const,
@@ -342,8 +349,8 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
           percentage: hpPct,
           units: hpUnits,
           itemsCount: hpCount,
-          color: '#4f46e5', // Indigo
-          legendColor: 'bg-indigo-600'
+          color: '#1d5fe8',
+          legendColor: 'bg-[#1d5fe8]'
         }
       ]
     };
@@ -371,8 +378,8 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
         valuation: valRdf,
         units: unitsRdf,
         percentage: isVal ? msRdfHpCircleData.rdf.percentage : msRdfHpCircleData.rdfUnitsPercentage,
-        color: '#059669',
-        hoverColor: '#10b981',
+        color: '#009368',
+        hoverColor: '#059669',
         isZero: value1 === 0
       },
       {
@@ -384,8 +391,8 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
         valuation: valHp,
         units: unitsHp,
         percentage: isVal ? msRdfHpCircleData.hp.percentage : msRdfHpCircleData.hpUnitsPercentage,
-        color: '#4f46e5',
-        hoverColor: '#6366f1',
+        color: '#1d5fe8',
+        hoverColor: '#2563eb',
         isZero: value2 === 0
       }
     ];
@@ -897,87 +904,81 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
 
       {/* ========================================================================= */}
       {/* FEATURED: TOTAL VALUE OF RDF AND HP FOR MULTIPLE STOCK (CIRCLE GRAPH)     */}
-      {/* Prominently visible on Dashboard view with interactive donut, metrics,   */}
-      {/* and comparative balance stream analysis                                  */}
+      {/* Clean centered valuation overview with hollow donut, inline legend,       */}
+      {/* and two crisp side-by-side RDF and HP summary cards                       */}
       {/* ========================================================================= */}
-      <div
-        id="multiple-stock-rdf-hp-circle-graph"
+      {!hiddenChartIds.includes('multiple-stock-rdf-hp-circle-graph') && (
+        <div
+          id="multiple-stock-rdf-hp-circle-graph"
           onDoubleClick={() => handleOpenSourceDataModal({
             title: 'Source Data: Total Value of RDF & HP',
             subtitle: 'Granular Multiple Stock inventory records classified across Revolving Drug Fund (RDF) and Health Program (HP).'
           })}
           title="Double-click to view underlying source data records"
-          className={`bg-gradient-to-br from-slate-50 via-white to-indigo-50/20 border-2 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5 w-full min-w-0 transition-all cursor-pointer ${
-            activeChartTab === 'rdf-hp' ? 'border-emerald-400 ring-4 ring-emerald-100 shadow-md' : 'border-indigo-200/90'
+          className={`relative bg-[#f8fafc] border rounded-2xl px-5 py-6 sm:px-8 sm:py-8 w-full min-w-0 transition-all cursor-pointer ${
+            activeChartTab === 'rdf-hp' ? 'border-[#009368] ring-2 ring-emerald-100' : 'border-slate-200/90'
           }`}
         >
-          {/* Card Header & Controls */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-600 to-indigo-600 text-white shadow-xs shrink-0">
-                <PieChartIcon className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 font-mono">
-                    ● Circle Graph
-                  </span>
-                  <h4 className="text-sm sm:text-base font-black uppercase tracking-wide text-slate-900">
-                    Total Value of RDF and HP for Multiple Stock
-                  </h4>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono">
-                    {formatCurrency(msRdfHpCircleData.totalValuation)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Metric Selector & Filter Status */}
-            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); toggleHideChart('multiple-stock-rdf-hp-circle-graph'); }}
-                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition cursor-pointer"
-                title="Hide component from view"
-              >
-                <EyeOff className="w-4 h-4" />
-              </button>
-              <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+          {/* Compact Top-Right Utility Controls */}
+          <div
+            className="flex items-center justify-end gap-2 mb-3 sm:mb-0 sm:absolute sm:top-4 sm:right-4 z-10"
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center bg-white p-0.5 rounded-lg border border-slate-200/90 shadow-2xs text-[11px]">
               <button
                 type="button"
                 onClick={() => setRdfCircleMetric('valuation')}
-                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer flex items-center gap-1 ${
                   rdfCircleMetric === 'valuation'
-                    ? 'bg-white text-slate-900 shadow-xs'
+                    ? 'bg-slate-900 text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
                 title="Show Total Monetary Valuation (ETB)"
               >
-                <Coins className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Valuation (ETB)</span>
+                <Coins className="w-3 h-3" />
+                <span>Valuation</span>
               </button>
               <button
                 type="button"
                 onClick={() => setRdfCircleMetric('units')}
-                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer flex items-center gap-1 ${
                   rdfCircleMetric === 'units'
-                    ? 'bg-white text-slate-900 shadow-xs'
+                    ? 'bg-slate-900 text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
                 title="Show Physical Quantity (Units)"
               >
-                <Boxes className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Physical Units</span>
+                <Boxes className="w-3 h-3" />
+                <span>Units</span>
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => toggleHideChart('multiple-stock-rdf-hp-circle-graph')}
+              className="p-1.5 rounded-lg bg-white border border-slate-200/90 hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs"
+              title="Hide component from view"
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+            </button>
           </div>
-        </div>
 
-        {/* Circle Graph Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          {/* Left Column: Donut Circle Graph */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center p-3 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
-            <div className="h-64 sm:h-72 w-full max-w-[320px] relative flex items-center justify-center">
+          {/* Centered Layout Stack */}
+          <div className="flex flex-col items-center text-center max-w-2xl mx-auto">
+            {/* Hero Total Header */}
+            <div className="space-y-1">
+              <div className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                {rdfCircleMetric === 'valuation' ? 'TOTAL VALUATION' : 'TOTAL PHYSICAL UNITS'}
+              </div>
+              <div className="text-2xl sm:text-4xl font-extrabold text-slate-900 font-mono tabular-nums tracking-tight">
+                {rdfCircleMetric === 'valuation'
+                  ? formatCurrency(msRdfHpCircleData.totalValuation)
+                  : `${formatNumber(msRdfHpCircleData.totalUnits)} Units`}
+              </div>
+            </div>
+
+            {/* Clean Hollow Donut Chart */}
+            <div className="w-56 h-52 sm:w-60 sm:h-56 my-2 flex items-center justify-center">
               <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
                 <PieChart>
                   <Pie
@@ -986,10 +987,12 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    innerRadius={72}
-                    outerRadius={104}
-                    paddingAngle={3}
-                    cornerRadius={6}
+                    startAngle={90}
+                    endAngle={450}
+                    innerRadius={56}
+                    outerRadius={90}
+                    paddingAngle={1.5}
+                    cornerRadius={0}
                     onMouseEnter={(_, index) => setHoveredSlice(index === 0 ? 'RDF' : 'HP')}
                     onMouseLeave={() => setHoveredSlice(null)}
                     onClick={(entry: any) => setSelectedStreamFilter(prev => prev === entry.key ? 'all' : entry.key)}
@@ -1011,7 +1014,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                           });
                         }}
                         style={{
-                          filter: hoveredSlice === entry.key ? 'drop-shadow(0 4px 6px rgba(0,0,0,0.25))' : undefined,
+                          opacity: selectedStreamFilter !== 'all' && selectedStreamFilter !== entry.key ? 0.4 : 1,
                           outline: 'none'
                         }}
                       />
@@ -1028,205 +1031,181 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                       backgroundColor: '#0f172a',
                       borderColor: '#334155',
                       color: '#fff',
-                      borderRadius: '0.75rem',
-                      fontSize: '11px',
-                      boxShadow: '0 10px 15px -3px rgba(0,0,0,0.3)'
+                      borderRadius: '0.5rem',
+                      fontSize: '12px',
+                      boxShadow: '0 10px 15px -3px rgba(0,0,0,0.2)'
                     }}
                   />
                 </PieChart>
               </ResponsiveContainer>
-
-              {/* Dynamic Center Hole Content */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
-                <span className={`text-[10px] font-black uppercase tracking-wider transition-colors duration-200 ${
-                  hoveredSlice === 'RDF' ? 'text-emerald-600' : hoveredSlice === 'HP' ? 'text-indigo-600' : 'text-slate-500'
-                }`}>
-                  {hoveredSlice === 'RDF' ? 'RDF Stock' : hoveredSlice === 'HP' ? 'HP Stock' : 'Total Valuation'}
-                </span>
-                <span className={`font-mono font-black tracking-tight leading-tight transition-all duration-200 ${
-                  hoveredSlice ? 'text-base sm:text-lg text-slate-900' : 'text-sm sm:text-base text-slate-900'
-                }`}>
-                  {hoveredSlice === 'RDF'
-                    ? (rdfCircleMetric === 'valuation' ? formatCurrency(msRdfHpCircleData.rdf.valuation) : `${formatNumber(msRdfHpCircleData.rdf.units)} Units`)
-                    : hoveredSlice === 'HP'
-                    ? (rdfCircleMetric === 'valuation' ? formatCurrency(msRdfHpCircleData.hp.valuation) : `${formatNumber(msRdfHpCircleData.hp.units)} Units`)
-                    : (rdfCircleMetric === 'valuation' ? formatCurrency(msRdfHpCircleData.totalValuation) : `${formatNumber(msRdfHpCircleData.totalUnits)} Units`)
-                  }
-                </span>
-                <span className={`text-[10px] font-bold font-mono transition-colors duration-200 ${
-                  hoveredSlice === 'RDF' ? 'text-emerald-700' : hoveredSlice === 'HP' ? 'text-indigo-700' : 'text-slate-500'
-                }`}>
-                  {hoveredSlice === 'RDF'
-                    ? `${msRdfHpCircleData.rdf.percentage}% of Multi-Stock`
-                    : hoveredSlice === 'HP'
-                    ? `${msRdfHpCircleData.hp.percentage}% of Multi-Stock`
-                    : '100% Multiple Stock'
-                  }
-                </span>
-              </div>
             </div>
 
-            {/* Clickable Micro Legend */}
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-slate-200 text-xs w-full">
+            {/* Centered Inline Legend */}
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs mb-6">
               <button
                 type="button"
-                onClick={() => setSelectedStreamFilter(prev => prev === 'RDF' ? 'all' : 'RDF')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition cursor-pointer text-xs font-semibold ${
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedStreamFilter(prev => prev === 'RDF' ? 'all' : 'RDF');
+                }}
+                className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded transition cursor-pointer ${
                   selectedStreamFilter === 'RDF'
-                    ? 'bg-emerald-100 border-emerald-400 text-emerald-900 ring-2 ring-emerald-300'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-emerald-50'
+                    ? 'font-semibold text-slate-950 underline decoration-[#009368] decoration-2 underline-offset-4'
+                    : 'text-slate-700 hover:text-slate-950'
                 }`}
                 title="Click to isolate RDF records (Special Stock: Blank)"
               >
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
-                <span>RDF (Blank):</span>
-                <span className="font-mono text-emerald-800 font-bold">{formatCurrency(msRdfHpCircleData.rdf.valuation)}</span>
-                <span className="text-[10px] text-slate-500 font-mono">({msRdfHpCircleData.rdf.percentage}%)</span>
+                <span className="w-2.5 h-2.5 rounded-full bg-[#009368] shrink-0" aria-hidden="true" />
+                <span className="font-semibold text-slate-900">RDF</span>
+                <span className="text-slate-400">·</span>
+                <span className="font-mono tabular-nums text-slate-700">
+                  {rdfCircleMetric === 'valuation'
+                    ? `${msRdfHpCircleData.rdf.percentage}% (${formatCurrency(msRdfHpCircleData.rdf.valuation)})`
+                    : `${msRdfHpCircleData.rdfUnitsPercentage}% (${formatNumber(msRdfHpCircleData.rdf.units)} Units)`}
+                </span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setSelectedStreamFilter(prev => prev === 'HP' ? 'all' : 'HP')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition cursor-pointer text-xs font-semibold ${
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedStreamFilter(prev => prev === 'HP' ? 'all' : 'HP');
+                }}
+                className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded transition cursor-pointer ${
                   selectedStreamFilter === 'HP'
-                    ? 'bg-indigo-100 border-indigo-400 text-indigo-900 ring-2 ring-indigo-300'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-indigo-50'
+                    ? 'font-semibold text-slate-950 underline decoration-[#1d5fe8] decoration-2 underline-offset-4'
+                    : 'text-slate-700 hover:text-slate-950'
                 }`}
                 title="Click to isolate HP records (Special Stock: Q)"
               >
-                <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 shrink-0"></span>
-                <span>HP (Q):</span>
-                <span className="font-mono text-indigo-800 font-bold">{formatCurrency(msRdfHpCircleData.hp.valuation)}</span>
-                <span className="text-[10px] text-slate-500 font-mono">({msRdfHpCircleData.hp.percentage}%)</span>
+                <span className="w-2.5 h-2.5 rounded-full bg-[#1d5fe8] shrink-0" aria-hidden="true" />
+                <span className="font-semibold text-slate-900">HP</span>
+                <span className="text-slate-400">·</span>
+                <span className="font-mono tabular-nums text-slate-700">
+                  {rdfCircleMetric === 'valuation'
+                    ? `${msRdfHpCircleData.hp.percentage}% (${formatCurrency(msRdfHpCircleData.hp.valuation)})`
+                    : `${msRdfHpCircleData.hpUnitsPercentage}% (${formatNumber(msRdfHpCircleData.hp.units)} Units)`}
+                </span>
               </button>
             </div>
-          </div>
 
-          {/* Right Column: Comparative Stream Detail Cards */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Clean Side-by-Side Detail Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full text-left">
               {/* RDF Card */}
-              <div className="bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/30 border-2 border-emerald-200 rounded-xl p-4 shadow-2xs space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                    <h5 className="text-xs font-black uppercase text-emerald-950 tracking-wider">
-                      Revolving Drug Fund (RDF)
-                    </h5>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    Blank Stock • {msRdfHpCircleData.rdf.percentage}%
+              <div
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenSourceDataModal({
+                    title: 'Source Data: RDF (Revolving Drug Fund)',
+                    streamFilter: 'RDF',
+                    subtitle: 'Multiple stock line items belonging to RDF (Special Stock: Blank).'
+                  });
+                }}
+                className={`bg-white rounded-lg border border-slate-200/90 border-t-[3px] border-t-[#009368] shadow-xs p-5 transition-all ${
+                  selectedStreamFilter === 'RDF' ? 'ring-2 ring-[#009368]/30 shadow-sm' : 'hover:shadow-sm'
+                }`}
+              >
+                <h5 className="text-sm font-bold text-slate-900 tracking-tight">RDF</h5>
+                <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+                  <span className="text-xs font-medium text-slate-500">
+                    {rdfCircleMetric === 'valuation' ? 'Value:' : 'Units:'}
+                  </span>
+                  <span className="text-sm sm:text-[15px] font-bold text-slate-900 font-mono tabular-nums">
+                    {rdfCircleMetric === 'valuation'
+                      ? formatCurrency(msRdfHpCircleData.rdf.valuation)
+                      : `${formatNumber(msRdfHpCircleData.rdf.units)} Units`}
                   </span>
                 </div>
 
-                <div>
-                  <div className="text-[11px] text-slate-500 font-medium">Recorded Total Value</div>
-                  <p className="text-lg sm:text-xl font-black text-emerald-800 font-mono">
-                    {formatCurrency(msRdfHpCircleData.rdf.valuation)}
-                  </p>
-                </div>
+                <div className="border-t border-slate-100 my-3.5" />
 
-                <div className="grid grid-cols-2 gap-2 text-[11px] bg-white/80 p-2 rounded-lg border border-emerald-100">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <span className="text-slate-500 block text-[10px]">Physical Units</span>
-                    <span className="font-mono font-bold text-slate-800">{formatNumber(msRdfHpCircleData.rdf.units)}</span>
+                    <span className="text-[11px] text-slate-500 block">SKUs:</span>
+                    <span className="text-xs font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
+                      {formatNumber(msRdfHpCircleData.rdf.count)} lines
+                    </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block text-[10px]">Distinct SKUs</span>
-                    <span className="font-mono font-bold text-slate-800">{formatNumber(msRdfHpCircleData.rdf.count)} lines</span>
+                    <span className="text-[11px] text-slate-500 block">QA / Blocked:</span>
+                    <span className="text-xs font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
+                      {formatNumber(msRdfHpCircleData.rdf.qaBlockedLines)} lines
+                    </span>
                   </div>
-                </div>
-
-                <div className="pt-1.5 border-t border-emerald-100 text-[10px] flex items-center justify-between text-slate-600">
-                  <span>Unrestricted: <strong className="text-emerald-700 font-mono">{formatNumber(msRdfHpCircleData.rdf.unrestricted)}</strong></span>
-                  <span>QA / Blocked: <strong className="text-amber-700 font-mono">{formatNumber(msRdfHpCircleData.rdf.inspection + msRdfHpCircleData.rdf.blocked)}</strong></span>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => setSelectedStreamFilter(prev => prev === 'RDF' ? 'all' : 'RDF')}
-                  className="w-full py-1 rounded-lg text-[11px] font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer flex items-center justify-center gap-1"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedStreamFilter(prev => prev === 'RDF' ? 'all' : 'RDF');
+                  }}
+                  className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#009368] transition-colors cursor-pointer"
                 >
-                  <span>{selectedStreamFilter === 'RDF' ? 'Showing RDF Only (Click to Clear)' : 'Filter Dashboard to RDF Stock'}</span>
+                  <span>{selectedStreamFilter === 'RDF' ? 'Showing RDF Only (Clear)' : 'Filter RDF Stock'}</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
 
               {/* HP Card */}
-              <div className="bg-gradient-to-br from-indigo-50/90 via-white to-purple-50/30 border-2 border-indigo-200 rounded-xl p-4 shadow-2xs space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-indigo-600"></span>
-                    <h5 className="text-xs font-black uppercase text-indigo-950 tracking-wider">
-                      Health Program (HP)
-                    </h5>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-black bg-indigo-100 text-indigo-800 border border-indigo-300">
-                    Q Stock • {msRdfHpCircleData.hp.percentage}%
+              <div
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenSourceDataModal({
+                    title: 'Source Data: HP (Health Program)',
+                    streamFilter: 'HP',
+                    subtitle: 'Multiple stock line items belonging to HP (Special Stock: Q).'
+                  });
+                }}
+                className={`bg-white rounded-lg border border-slate-200/90 border-t-[3px] border-t-[#1d5fe8] shadow-xs p-5 transition-all ${
+                  selectedStreamFilter === 'HP' ? 'ring-2 ring-[#1d5fe8]/30 shadow-sm' : 'hover:shadow-sm'
+                }`}
+              >
+                <h5 className="text-sm font-bold text-slate-900 tracking-tight">HP</h5>
+                <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+                  <span className="text-xs font-medium text-slate-500">
+                    {rdfCircleMetric === 'valuation' ? 'Value:' : 'Units:'}
+                  </span>
+                  <span className="text-sm sm:text-[15px] font-bold text-slate-900 font-mono tabular-nums">
+                    {rdfCircleMetric === 'valuation'
+                      ? formatCurrency(msRdfHpCircleData.hp.valuation)
+                      : `${formatNumber(msRdfHpCircleData.hp.units)} Units`}
                   </span>
                 </div>
 
-                <div>
-                  <div className="text-[11px] text-slate-500 font-medium">Recorded Total Value</div>
-                  <p className="text-lg sm:text-xl font-black text-indigo-800 font-mono">
-                    {formatCurrency(msRdfHpCircleData.hp.valuation)}
-                  </p>
-                </div>
+                <div className="border-t border-slate-100 my-3.5" />
 
-                <div className="grid grid-cols-2 gap-2 text-[11px] bg-white/80 p-2 rounded-lg border border-indigo-100">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <span className="text-slate-500 block text-[10px]">Physical Units</span>
-                    <span className="font-mono font-bold text-slate-800">{formatNumber(msRdfHpCircleData.hp.units)}</span>
+                    <span className="text-[11px] text-slate-500 block">SKUs:</span>
+                    <span className="text-xs font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
+                      {formatNumber(msRdfHpCircleData.hp.count)} lines
+                    </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block text-[10px]">Distinct SKUs</span>
-                    <span className="font-mono font-bold text-slate-800">{formatNumber(msRdfHpCircleData.hp.count)} lines</span>
+                    <span className="text-[11px] text-slate-500 block">QA / Blocked:</span>
+                    <span className="text-xs font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
+                      {formatNumber(msRdfHpCircleData.hp.qaBlockedLines)} lines
+                    </span>
                   </div>
-                </div>
-
-                <div className="pt-1.5 border-t border-indigo-100 text-[10px] flex items-center justify-between text-slate-600">
-                  <span>Unrestricted: <strong className="text-indigo-700 font-mono">{formatNumber(msRdfHpCircleData.hp.unrestricted)}</strong></span>
-                  <span>QA / Blocked: <strong className="text-amber-700 font-mono">{formatNumber(msRdfHpCircleData.hp.inspection + msRdfHpCircleData.hp.blocked)}</strong></span>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => setSelectedStreamFilter(prev => prev === 'HP' ? 'all' : 'HP')}
-                  className="w-full py-1 rounded-lg text-[11px] font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 transition cursor-pointer flex items-center justify-center gap-1"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedStreamFilter(prev => prev === 'HP' ? 'all' : 'HP');
+                  }}
+                  className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#1d5fe8] transition-colors cursor-pointer"
                 >
-                  <span>{selectedStreamFilter === 'HP' ? 'Showing HP Only (Click to Clear)' : 'Filter Dashboard to HP Stock'}</span>
+                  <span>{selectedStreamFilter === 'HP' ? 'Showing HP Only (Clear)' : 'Filter HP Stock'}</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
             </div>
-
-            {/* Horizontal Balance Progress Bar */}
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-emerald-800">RDF (Blank): {msRdfHpCircleData.rdf.percentage}%</span>
-                  <span className="text-slate-400 font-mono">({formatCurrency(msRdfHpCircleData.rdf.valuation)})</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-400 font-mono">({formatCurrency(msRdfHpCircleData.hp.valuation)})</span>
-                  <span className="font-bold text-indigo-800">HP (Q): {msRdfHpCircleData.hp.percentage}%</span>
-                </div>
-              </div>
-              <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden flex shadow-inner">
-                <div
-                  className="bg-emerald-600 h-full transition-all duration-500"
-                  style={{ width: `${msRdfHpCircleData.rdf.percentage}%` }}
-                  title={`RDF Blank Stock Share: ${msRdfHpCircleData.rdf.percentage}%`}
-                ></div>
-                <div
-                  className="bg-indigo-600 h-full transition-all duration-500"
-                  style={{ width: `${msRdfHpCircleData.hp.percentage}%` }}
-                  title={`HP Q Stock Share: ${msRdfHpCircleData.hp.percentage}%`}
-                ></div>
-              </div>
-            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Visual Analytics Chart Navigation Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
