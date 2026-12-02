@@ -35,7 +35,9 @@ import {
   Trash2,
   Edit3,
   Columns,
-  ChevronDown
+  ChevronDown,
+  Eye,
+  Paperclip
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import {
@@ -52,7 +54,7 @@ import {
   Pie,
   Cell
 } from 'recharts';
-import { MedicalDeviceAgreement, MedicalDeviceItem, AgreementStatus, UploadedAgreementBatch, ProgramMdRecord, AgreementProcurementRecord } from '../types';
+import { MedicalDeviceAgreement, MedicalDeviceItem, AgreementStatus, UploadedAgreementBatch, ProgramMdRecord, AgreementProcurementRecord, AgreementAttachment } from '../types';
 import { DEFAULT_MEDICAL_DEVICE_AGREEMENTS } from '../data/defaultAgreements';
 import { formatNumber, formatCurrency, downloadCSV } from '../utils/formatters';
 import { AgreementDetailModal } from './AgreementDetailModal';
@@ -60,6 +62,9 @@ import { AddAgreementModal } from './AddAgreementModal';
 import { AgreementStatusBadge } from './AgreementStatusBadge';
 import { AgreementProcurementStatusView } from './AgreementProcurementStatusView';
 import { AgreementFacilityListView } from './AgreementFacilityListView';
+import { AgreementPreviewModal } from './AgreementPreviewModal';
+import { extractRecordYear, formatAmountCell, isRecordDelivered } from './AgreementProcurementHudPanel';
+import { downloadAgreementFile } from '../utils/agreementFileHelper';
 import { pushCentralMasterData } from '../utils/centralSyncService';
 
 export interface TotalDeliveryAgreementSectionProps {
@@ -69,6 +74,7 @@ export interface TotalDeliveryAgreementSectionProps {
   language?: string;
   onUploadBatchesGlobal?: (batches: UploadedAgreementBatch[]) => void;
   currentSubTab?: string;
+  onSelectSubTab?: (subTab: string) => void;
   isAdmin?: boolean;
   onSelectItem?: (item: MedicalDeviceItem) => void;
   programMdRecords?: ProgramMdRecord[];
@@ -110,6 +116,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   onFilterStatus,
   language = 'en',
   currentSubTab,
+  onSelectSubTab,
   isAdmin = false,
   programMdRecords = [],
   onClearProgramMdData,
@@ -146,9 +153,15 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   const [customMaxRemains, setCustomMaxRemains] = useState<string>('');
   const [sortBy, setSortBy] = useState<string>('default');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
-  const [viewMode, setViewMode] = useState<'uploaded-10col' | 'cards' | 'table' | 'analytics' | 'letters' | 'procurement-status'>('uploaded-10col');
+  const [viewMode, setViewMode] = useState<'uploaded-10col' | 'cards' | 'table' | 'analytics' | 'letters' | 'procurement-status'>('table');
   const [selectedAgreementForModal, setSelectedAgreementForModal] = useState<MedicalDeviceAgreement | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [letterPreviewContext, setLetterPreviewContext] = useState<{
+    file: AgreementAttachment;
+    facilityName?: string;
+    agreementYear?: string;
+  } | null>(null);
+  const [letterSearchQuery, setLetterSearchQuery] = useState('');
 
   // 10-Column Agreement Requisition View State (SAP PO, Item Description, Unit, Quantity, Delivery Amount in ETB, Supplier, Device Owner, Current Status, Management Approach, Request Year)
   const [pmdSearch, setPmdSearch] = useState('');
@@ -368,20 +381,33 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   useEffect(() => {
     if (currentSubTab === 'agreement-delivery-rate') {
       setViewMode('analytics');
-    } else if (currentSubTab === 'agreement-cards' || currentSubTab === 'agreement-columns' || currentSubTab === 'agreement') {
+    } else if (currentSubTab === 'agreement-cards') {
       setViewMode('cards');
     } else if (currentSubTab === 'agreement-procurement-status') {
       setViewMode('procurement-status');
     } else if (currentSubTab === 'agreement-official-letter') {
       setViewMode('letters');
-    } else if (currentSubTab === 'agreement-list-facility' || currentSubTab === 'agreement-table') {
+    } else if (
+      currentSubTab === 'agreement-list-facility' ||
+      currentSubTab === 'agreement-table' ||
+      currentSubTab === 'agreement-columns' ||
+      currentSubTab === 'agreement'
+    ) {
       setViewMode('table');
     } else if (currentSubTab === 'hp' || currentSubTab === 'program-md' || currentSubTab === 'hp-procurement-request-list') {
       setViewMode('uploaded-10col');
     } else {
-      setViewMode('cards');
+      setViewMode('table');
     }
   }, [currentSubTab]);
+
+  const selectAgreementView = (
+    mode: 'cards' | 'table' | 'analytics' | 'letters' | 'procurement-status',
+    subTabId: string
+  ) => {
+    setViewMode(mode);
+    onSelectSubTab?.(subTabId);
+  };
 
   // Sync agreements to Supabase
   useEffect(() => {
@@ -961,6 +987,117 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
       .sort((a, b) => Number(a.year) - Number(b.year));
   }, [liveAgreements, effective10ColRecords]);
 
+  // Delivery Rate Analytics computed directly from Agreement Procurement Status records
+  const deliveryRateAnalytics = useMemo(() => {
+    const total = agreementProcurementRecords.length;
+    let delivered = 0;
+    let notDelivered = 0;
+    let totalContract = 0;
+    let totalAdvance = 0;
+    let totalAmount = 0;
+
+    const yearMap: Record<
+      string,
+      { year: string; total: number; delivered: number; notDelivered: number; contractValue: number; advancePayment: number }
+    > = {};
+    const facilityMap: Record<
+      string,
+      { facility: string; total: number; delivered: number; notDelivered: number; contractValue: number; advancePayment: number }
+    > = {};
+
+    agreementProcurementRecords.forEach((rec) => {
+      const isDeliv = isRecordDelivered(rec.fulfillmentStatus);
+      const yr = extractRecordYear(rec);
+      const fac = (rec.facilityName || 'Unspecified Facility').trim();
+      const cVal = Number(rec.totalContractValue) || 0;
+      const adv = Number(rec.advancePayment) || 0;
+      const amt = Number(rec.amount) || 0;
+
+      if (isDeliv) delivered += 1;
+      else notDelivered += 1;
+
+      totalContract += cVal;
+      totalAdvance += adv;
+      totalAmount += amt;
+
+      if (!yearMap[yr]) {
+        yearMap[yr] = { year: yr, total: 0, delivered: 0, notDelivered: 0, contractValue: 0, advancePayment: 0 };
+      }
+      yearMap[yr].total += 1;
+      if (isDeliv) yearMap[yr].delivered += 1;
+      else yearMap[yr].notDelivered += 1;
+      yearMap[yr].contractValue += cVal;
+      yearMap[yr].advancePayment += adv;
+
+      if (!facilityMap[fac]) {
+        facilityMap[fac] = { facility: fac, total: 0, delivered: 0, notDelivered: 0, contractValue: 0, advancePayment: 0 };
+      }
+      facilityMap[fac].total += 1;
+      if (isDeliv) facilityMap[fac].delivered += 1;
+      else facilityMap[fac].notDelivered += 1;
+      facilityMap[fac].contractValue += cVal;
+      facilityMap[fac].advancePayment += adv;
+    });
+
+    const byYear = Object.values(yearMap)
+      .map((y) => ({
+        ...y,
+        deliveryRate: y.total > 0 ? Math.round((y.delivered / y.total) * 100) : 0
+      }))
+      .sort((a, b) => Number(a.year) - Number(b.year));
+
+    const byFacility = Object.values(facilityMap)
+      .map((f) => ({
+        ...f,
+        deliveryRate: f.total > 0 ? Math.round((f.delivered / f.total) * 100) : 0
+      }))
+      .sort((a, b) => b.total - a.total || a.facility.localeCompare(b.facility));
+
+    return {
+      total,
+      delivered,
+      notDelivered,
+      overallRate: total > 0 ? Math.round((delivered / total) * 100) : 0,
+      totalContract,
+      totalAdvance,
+      totalAmount,
+      byYear,
+      byFacility
+    };
+  }, [agreementProcurementRecords]);
+
+  // Official Letters & Agreement Documents extracted from Agreement Procurement Status records
+  const agreementLetterEntries = useMemo(() => {
+    const q = letterSearchQuery.toLowerCase().trim();
+    const list: Array<{
+      id: string;
+      record: AgreementProcurementRecord;
+      file: AgreementAttachment;
+    }> = [];
+    agreementProcurementRecords.forEach((rec) => {
+      (rec.agreementFiles || []).forEach((file, idx) => {
+        if (q) {
+          const hay = [
+            rec.facilityName,
+            rec.agreementYear,
+            rec.executionDate,
+            rec.fulfillmentStatus,
+            file.fileName
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return;
+        }
+        list.push({
+          id: `${rec.id}-${file.id || idx}`,
+          record: rec,
+          file
+        });
+      });
+    });
+    return list;
+  }, [agreementProcurementRecords, letterSearchQuery]);
+
   // Reset to default agreements
   const handleResetDefaults = () => {
     if (window.confirm('Reset all agreements to the standard EPSS National Framework Accords? Custom agreements will be cleared.')) {
@@ -1048,32 +1185,26 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
       {/* Agreement Sub-Navigation Bar (visible in Agreement mode) */}
       {viewMode !== 'uploaded-10col' && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <span className="p-2 bg-blue-50 text-blue-700 rounded-xl border border-blue-200">
               <Layers className="w-5 h-5" />
             </span>
             <div>
               <h3 className="text-sm font-bold text-slate-900">Medical Device Agreement Management</h3>
-              <p className="text-[11px] text-slate-500">Framework accords, institutional allocations, official letters & fulfillment</p>
+              <p className="text-[11px] text-slate-500">
+                {viewMode === 'table' && 'Showing List of Agreement Facility separately'}
+                {viewMode === 'letters' && 'Showing Agreement Official Letters & Attached Documents separately'}
+                {viewMode === 'procurement-status' && 'Showing Agreement Procurement Status (9-Column) separately'}
+                {viewMode === 'analytics' && 'Showing Agreement Delivery Rate & Performance Analytics separately'}
+                {viewMode === 'cards' && 'Showing Framework Accords separately'}
+              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
             <button
               type="button"
-              onClick={() => setViewMode('cards')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'cards'
-                  ? 'bg-blue-600 text-white font-bold shadow-xs'
-                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Framework Agreements</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
+              onClick={() => selectAgreementView('table', 'agreement-list-facility')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'table'
                   ? 'bg-blue-600 text-white font-bold shadow-xs'
@@ -1081,50 +1212,64 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
               }`}
             >
               <Building2 className="w-3.5 h-3.5" />
-              <span>Facility List</span>
+              <span>List of agreement facility</span>
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('letters')}
+              onClick={() => selectAgreementView('letters', 'agreement-official-letter')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'letters'
-                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  ? 'bg-indigo-600 text-white font-bold shadow-xs'
                   : 'text-slate-700 hover:text-slate-900 hover:bg-white'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Official Letters</span>
+              <span>Agreement Official letter with Agreement</span>
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('procurement-status')}
+              onClick={() => selectAgreementView('procurement-status', 'agreement-procurement-status')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'procurement-status'
-                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  ? 'bg-amber-600 text-white font-bold shadow-xs'
                   : 'text-slate-700 hover:text-slate-900 hover:bg-white'
               }`}
             >
               <Clock className="w-3.5 h-3.5" />
-              <span>Procurement Status (9-Col)</span>
+              <span>Agreement Procurement Status</span>
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('analytics')}
+              onClick={() => selectAgreementView('analytics', 'agreement-delivery-rate')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'analytics'
-                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  ? 'bg-emerald-600 text-white font-bold shadow-xs'
                   : 'text-slate-700 hover:text-slate-900 hover:bg-white'
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
               <span>Delivery Rate</span>
             </button>
+            {liveAgreements.length > 0 && (
+              <button
+                type="button"
+                onClick={() => selectAgreementView('cards', 'agreement-cards')}
+                className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                  viewMode === 'cards'
+                    ? 'bg-slate-800 text-white font-bold shadow-xs'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Framework Accords</span>
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {/* Multi-Source Ingestion Management & Batch Filter Strip */}
-      {uploadedBatches.length > 0 && viewMode !== 'uploaded-10col' && (
+      {/* Multi-Source Ingestion Management & Batch Filter Strip (Cards only) */}
+      {uploadedBatches.length > 0 && viewMode === 'cards' && (
         <div className="bg-gradient-to-r from-indigo-50/90 via-slate-50 to-purple-50/80 p-4 rounded-2xl border border-indigo-200/80 shadow-xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
 
@@ -1216,8 +1361,8 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
 
 
 
-      {/* Schedule Health Performance Indicator Filter Bar - Framework Agreements */}
-      {viewMode !== 'uploaded-10col' && viewMode !== 'procurement-status' && viewMode !== 'table' && (
+      {/* Schedule Health Performance Indicator Filter Bar - Framework Agreements Only */}
+      {viewMode === 'cards' && (
         <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
 
           <button
@@ -1958,282 +2103,191 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
         </div>
       )}
 
-      {/* Analytics Visualizations (Shown in 'analytics' view or top overview) */}
+      {/* Delivery Rate Analytics (Standalone View) */}
       {viewMode === 'analytics' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in duration-200">
-          {/* Agreement Delivery Volume Comparison Chart */}
-          <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-2">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-cyan-600" />
-                  Delivery Units Fulfillment by Agreement
-                </h4>
-                <p className="text-xs text-slate-500">
-                  Compares contracted target volume against verified delivered units and current transit pipeline.
-                </p>
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Delivery Rate KPI Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                Overall Delivery Rate
               </div>
-              <span className="text-xs font-bold text-cyan-700 bg-cyan-50 px-2.5 py-1 rounded-lg border border-cyan-200">
-                Unit Volume
-              </span>
-            </div>
-
-            <div className="h-72 w-full mt-3">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={agreementBarChartData} margin={{ top: 10, right: 20, left: -10, bottom: 25 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748b' }} angle={-25} textAnchor="end" />
-                  <YAxis tick={{ fontSize: 10, fill: '#64748b' }} />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (!active || !payload || !payload.length) return null;
-                      const data = payload[0].payload;
-                      return (
-                        <div className="bg-slate-900 text-white p-3 rounded-xl shadow-xl text-xs space-y-1.5 max-w-xs">
-                          <p className="font-bold text-cyan-300">{data.title}</p>
-                          <p className="text-[11px] text-slate-300 font-mono">Ref: {data.name}</p>
-                          <div className="pt-1 space-y-0.5 border-t border-slate-700 text-[11px]">
-                            <p className="flex justify-between">
-                              <span className="text-slate-400">Contracted:</span>
-                              <span className="font-bold">{formatNumber(data.agreed)}</span>
-                            </p>
-                            <p className="flex justify-between text-emerald-400">
-                              <span>Delivered:</span>
-                              <span className="font-bold">{formatNumber(data.delivered)} ({data.rate}%)</span>
-                            </p>
-                            <p className="flex justify-between text-blue-300">
-                              <span>In Pipeline:</span>
-                              <span className="font-bold">{formatNumber(data.pipeline)}</span>
-                            </p>
-                            <p className="flex justify-between text-slate-400">
-                              <span>Pending:</span>
-                              <span className="font-bold">{formatNumber(data.pending)}</span>
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11, paddingBottom: 8 }} />
-                  <Bar dataKey="delivered" name="Delivered Units" fill="#10b981" radius={[4, 4, 0, 0]} stackId="a" />
-                  <Bar dataKey="pipeline" name="In Transit / Customs" fill="#0284c7" stackId="a" />
-                  <Bar dataKey="pending" name="Outstanding Balance" fill="#cbd5e1" radius={[4, 4, 0, 0]} stackId="a" />
-                  <Line type="monotone" dataKey="agreed" name="Contract Target" stroke="#6366f1" strokeWidth={2} dot={{ r: 3 }} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Funding Stream Breakdown Donut */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <PieChartIcon className="w-4 h-4 text-indigo-600" />
-                  Committed Value by Funding Stream
-                </h4>
+              <div className="text-3xl font-black text-emerald-700 font-mono mt-1">
+                {deliveryRateAnalytics.total > 0 ? `${deliveryRateAnalytics.overallRate}%` : `${metrics.fulfillmentRate}%`}
               </div>
-              <p className="text-xs text-slate-500">
-                Valuation distribution across RDF, Global Fund, and donor agreements.
-              </p>
+              <div className="text-[11px] text-emerald-800/80 mt-1">
+                {deliveryRateAnalytics.total > 0
+                  ? `${formatNumber(deliveryRateAnalytics.delivered)} of ${formatNumber(deliveryRateAnalytics.total)} agreements delivered`
+                  : `${formatNumber(metrics.totalDelivered)} of ${formatNumber(metrics.totalAgreed)} units`}
+              </div>
             </div>
 
-            <div className="h-56 w-full flex items-center justify-center my-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={fundingDonutData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={80}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {fundingDonutData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(val: any) => [formatCurrency(Number(val) || 0, true), 'Committed Value']}
-                    contentStyle={{ borderRadius: 12, fontSize: 11, backgroundColor: '#0f172a', color: '#fff', border: 'none' }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Delivered vs Not Delivered
+              </div>
+              <div className="flex items-baseline gap-2 mt-1 font-mono">
+                <span className="text-2xl font-black text-emerald-600">{formatNumber(deliveryRateAnalytics.delivered)}</span>
+                <span className="text-slate-400 text-sm">/</span>
+                <span className="text-xl font-bold text-rose-600">{formatNumber(deliveryRateAnalytics.notDelivered)}</span>
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1">
+                Delivered / Pending agreements
+              </div>
             </div>
 
-            <div className="space-y-1.5 border-t border-slate-100 pt-2 text-[11px]">
-              {fundingDonutData.map((f, i) => (
-                <div key={i} className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-slate-600">
-                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: f.color }} />
-                    <span className="truncate max-w-[150px]">{f.name}</span>
-                  </span>
-                  <span className="font-bold text-slate-800">{formatCurrency(f.value, true)}</span>
-                </div>
-              ))}
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Total Contract Value
+              </div>
+              <div className="text-xl font-black text-blue-700 font-mono mt-1 truncate" title={formatAmountCell(deliveryRateAnalytics.totalContract)}>
+                {formatCurrency(deliveryRateAnalytics.totalContract, true)}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1">
+                Across {formatNumber(deliveryRateAnalytics.byFacility.length)} facilities
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Advance Payment Disbursed
+              </div>
+              <div className="text-xl font-black text-cyan-700 font-mono mt-1 truncate" title={formatAmountCell(deliveryRateAnalytics.totalAdvance)}>
+                {formatCurrency(deliveryRateAnalytics.totalAdvance, true)}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1">
+                {deliveryRateAnalytics.totalContract > 0
+                  ? `${Math.round((deliveryRateAnalytics.totalAdvance / deliveryRateAnalytics.totalContract) * 100)}% of contract value`
+                  : 'From Agreement Procurement Status'}
+              </div>
             </div>
           </div>
 
-          {/* Annual Delivery Metrics Bar Chart */}
-          <div className="lg:col-span-1 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-            <div>
-              <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-2">
-                <BarChart3 className="w-4 h-4 text-emerald-600" />
-                Annual Delivery Performance
-              </h4>
-              <p className="text-xs text-slate-500 mb-4">
-                Total delivered value (ETB) and total delivery of line items per year.
-              </p>
-            </div>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={annualDeliveryMetrics} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#64748b' }} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 10, fill: '#64748b' }} />
-                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: '#64748b' }} />
-                  <Tooltip
-                    content={({ active, payload, label }) => {
-                      if (!active || !payload || !payload.length) return null;
-                      const data = payload[0].payload;
-                      return (
-                        <div className="bg-slate-900 text-white p-3 rounded-xl shadow-xl text-xs space-y-1.5 min-w-[200px]">
-                          <p className="font-bold text-emerald-400">Year {label} Delivery</p>
-                          <div className="space-y-1 border-t border-slate-700 pt-1">
-                            <p className="flex justify-between gap-3">
-                              <span className="text-slate-300">Delivered Value:</span>
-                              <span className="font-mono font-bold text-emerald-400">{formatCurrency(data.deliveredValue, true)}</span>
-                            </p>
-                            <p className="flex justify-between gap-3">
-                              <span className="text-slate-300">Total Delivery of Line Items:</span>
-                              <span className="font-mono font-bold text-sky-300">{formatNumber(data.lineItems)} Lines</span>
-                            </p>
-                            {data.items > 0 && (
-                              <p className="flex justify-between gap-3 text-slate-400">
-                                <span>Physical Quantity:</span>
-                                <span className="font-mono font-bold">{formatNumber(data.items)} Units</span>
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11, paddingBottom: 8 }} />
-                  <Bar yAxisId="left" dataKey="deliveredValue" name="Value (ETB)" fill="#10b981" radius={[4, 4, 0, 0]} onClick={(data: any) => { setSelectedYear(data.payload.year); setViewMode('table'); }} className="cursor-pointer" />
-                  <Line yAxisId="right" type="monotone" dataKey="lineItems" name="Total Delivery of Line Items per Year" stroke="#0284c7" strokeWidth={3} dot={{ r: 4 }} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Multi-Source Comparative Analysis Matrix (shown if multiple batches exist) */}
-          {uploadedBatches.length > 0 && (
-            <div className="lg:col-span-3 bg-white p-5 rounded-2xl border border-indigo-200 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
-                    <Layers className="w-4 h-4" />
-                  </div>
+          {deliveryRateAnalytics.total > 0 ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Yearly Delivery Rate Chart */}
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+                <div className="flex items-center justify-between mb-3">
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">
-                      Multi-Source Comparative Analysis Matrix
+                    <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      <BarChart3 className="w-4 h-4 text-emerald-600" />
+                      <span>Delivery Rate by Agreement Year</span>
                     </h4>
                     <p className="text-xs text-slate-500">
-                      Comparing procurement volume, delivery milestones, consignment remains, and financial execution across data sources.
+                      Delivered vs Not Delivered agreements and fulfillment percentage by year.
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
-                    {batchComparisonData.length} Data Sources Compared
-                  </span>
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={deliveryRateAnalytics.byYear} margin={{ top: 10, right: 16, left: -12, bottom: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                      <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#64748b' }} />
+                      <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#64748b' }} allowDecimals={false} />
+                      <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: '#059669' }} />
+                      <Tooltip
+                        content={({ active, payload, label }) => {
+                          if (!active || !payload || !payload.length) return null;
+                          const d = payload[0].payload;
+                          return (
+                            <div className="bg-slate-900 text-white p-3 rounded-xl shadow-xl text-xs space-y-1">
+                              <p className="font-bold text-emerald-400">Agreement Year {label}</p>
+                              <p className="flex justify-between gap-4">
+                                <span className="text-slate-300">Delivered:</span>
+                                <span className="font-mono font-bold text-emerald-400">{d.delivered}</span>
+                              </p>
+                              <p className="flex justify-between gap-4">
+                                <span className="text-slate-300">Not Delivered:</span>
+                                <span className="font-mono font-bold text-rose-400">{d.notDelivered}</span>
+                              </p>
+                              <p className="flex justify-between gap-4 border-t border-slate-700 pt-1">
+                                <span className="text-slate-300">Delivery Rate:</span>
+                                <span className="font-mono font-bold text-cyan-300">{d.deliveryRate}%</span>
+                              </p>
+                            </div>
+                          );
+                        }}
+                      />
+                      <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11, paddingBottom: 8 }} />
+                      <Bar yAxisId="left" dataKey="delivered" name="Delivered" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} />
+                      <Bar yAxisId="left" dataKey="notDelivered" name="Not Delivered" stackId="a" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                      <Line yAxisId="right" type="monotone" dataKey="deliveryRate" name="Delivery Rate %" stroke="#0284c7" strokeWidth={2.5} dot={{ r: 4 }} />
+                    </ComposedChart>
+                  </ResponsiveContainer>
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-700 font-bold border-y border-slate-200">
-                    <tr>
-                      <th className="py-2.5 px-3">Dataset / Batch</th>
-                      <th className="py-2.5 px-3">Source & Period</th>
-                      <th className="py-2.5 px-3 text-center">Accords</th>
-                      <th className="py-2.5 px-3 text-right">Target Units</th>
-                      <th className="py-2.5 px-3 text-right">Delivered Units</th>
-                      <th className="py-2.5 px-3 text-right">Consignment Remains</th>
-                      <th className="py-2.5 px-3 text-center">Fulfillment Rate</th>
-                      <th className="py-2.5 px-3 text-right">Total Value (ETB)</th>
-                      <th className="py-2.5 px-3 text-right">Disbursed (ETB)</th>
-                      <th className="py-2.5 px-3 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {batchComparisonData.map((row) => {
-                      const isCurrentFilter = selectedBatchFilter === row.id;
-                      return (
-                        <tr key={row.id} className={`transition ${isCurrentFilter ? 'bg-indigo-50/50' : 'hover:bg-slate-50'}`}>
-                          <td className="py-3 px-3">
-                            <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                              {row.id === 'baseline' ? (
-                                <Building2 className="w-3.5 h-3.5 text-slate-500" />
-                              ) : (
-                                <Layers className="w-3.5 h-3.5 text-indigo-600" />
-                              )}
-                              <span>{row.name}</span>
-                            </div>
+              {/* Facility Delivery Rate Table */}
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      <Building2 className="w-4 h-4 text-blue-600" />
+                      <span>Facility Delivery Rate Breakdown</span>
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Delivery fulfillment rate per agreement facility.
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                    {deliveryRateAnalytics.byFacility.length} Facilities
+                  </span>
+                </div>
+                <div className="overflow-y-auto max-h-72 border border-slate-200 rounded-xl">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-slate-100 text-slate-700 font-bold sticky top-0 border-b border-slate-200">
+                      <tr>
+                        <th className="py-2 px-3">Facility Name</th>
+                        <th className="py-2 px-3 text-center">Delivered / Total</th>
+                        <th className="py-2 px-3 text-right">Contract Value</th>
+                        <th className="py-2 px-3 text-right">Rate</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {deliveryRateAnalytics.byFacility.map((fac) => (
+                        <tr key={fac.facility} className="hover:bg-slate-50">
+                          <td className="py-2 px-3 font-semibold text-slate-900">{fac.facility}</td>
+                          <td className="py-2 px-3 text-center font-mono text-slate-700">
+                            <span className="font-bold text-emerald-700">{fac.delivered}</span> / {fac.total}
                           </td>
-                          <td className="py-3 px-3 text-slate-600">
-                            <div>{row.source}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">{row.period}</div>
+                          <td className="py-2 px-3 text-right font-mono text-slate-700">
+                            {formatCurrency(fac.contractValue, true)}
                           </td>
-                          <td className="py-3 px-3 text-center font-bold text-slate-800">
-                            {row.accordCount}
-                          </td>
-                          <td className="py-3 px-3 text-right font-semibold text-slate-900">
-                            {formatNumber(row.agreedUnits)}
-                          </td>
-                          <td className="py-3 px-3 text-right font-bold text-emerald-600">
-                            {formatNumber(row.deliveredUnits)}
-                          </td>
-                          <td className="py-3 px-3 text-right font-bold text-cyan-900">
-                            {formatNumber(row.remainsUnits)}
-                          </td>
-                          <td className="py-3 px-3 text-center">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <div className="w-16 h-2 bg-slate-100 rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-cyan-600 rounded-full"
-                                  style={{ width: `${Math.min(100, row.fulfillmentRate)}%` }}
-                                />
-                              </div>
-                              <span className="font-extrabold text-cyan-800 text-[11px]">{row.fulfillmentRate}%</span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-800">
-                            {formatCurrency(row.totalValueETB, true)}
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono text-slate-600">
-                            {formatCurrency(row.deliveredValueETB, true)}
-                          </td>
-                          <td className="py-3 px-3 text-center">
-                            <button
-                              onClick={() => setSelectedBatchFilter(row.id)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                                isCurrentFilter
-                                  ? 'bg-indigo-600 text-white shadow-2xs'
-                                  : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
+                          <td className="py-2 px-3 text-right">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                                fac.deliveryRate >= 75
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : fac.deliveryRate > 0
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-rose-100 text-rose-800'
                               }`}
                             >
-                              {isCurrentFilter ? 'Filtered' : 'Filter View'}
-                            </button>
+                              {fac.deliveryRate}%
+                            </span>
                           </td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
+            </div>
+          ) : (
+            <div className="py-14 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-3">
+              <BarChart3 className="w-10 h-10 text-emerald-500/60 mx-auto" />
+              <div className="text-sm font-bold text-slate-800">No Delivery Rate Data Recorded Yet</div>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Add or upload facility agreement records in <strong>Agreement Procurement Status</strong> to compute live Delivery Rate analytics by year and facility.
+              </p>
+              <button
+                type="button"
+                onClick={() => selectAgreementView('procurement-status', 'agreement-procurement-status')}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Open Agreement Procurement Status</span>
+              </button>
             </div>
           )}
         </div>
@@ -2381,110 +2435,178 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
         </div>
       )}
 
-      {/* Official Letters View */}
+      {/* Official Letters & Uploaded Agreement Documents View (Standalone View) */}
       {viewMode === 'letters' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in duration-200">
-          {filteredAgreements.map((agr, idx) => {
-            const letterRef = `MOH/BME/${new Date(agr.contractSignDate).getFullYear()}/${1000 + (idx * 17) % 900}`;
-            const letterDate = new Date(new Date(agr.contractSignDate).getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-            const letterIssuer = "Ministry of Health, Medical Technology Infrastructure Directorate";
-            const approvedBy = "Dr. Dereje Duguma (State Minister of Health)";
-            const fileName = `Official_Clearance_Accord_${agr.agreementNumber}.pdf`;
-
-            return (
-              <div
-                key={agr.id}
-                className="bg-white rounded-3xl border border-slate-200 hover:border-indigo-400 hover:shadow-md transition duration-200 overflow-hidden flex flex-col justify-between"
-              >
-                {/* Official Letter Head Structure */}
-                <div className="p-6 space-y-4">
-                  <div className="flex items-start justify-between border-b border-dashed border-slate-200 pb-4">
-                    <div className="flex items-center gap-2">
-                      <div className="p-2 bg-indigo-50 text-indigo-700 rounded-xl border border-indigo-100">
-                        <FileText className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-slate-400 uppercase tracking-widest font-black">Official Letter Dispatch</div>
-                        <div className="text-xs font-bold text-slate-800 font-mono">{letterRef}</div>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      ✓ Certified Copy
-                    </span>
-                  </div>
-
-                  {/* Letter Body Card */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs relative overflow-hidden space-y-3">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-2xl"></div>
-                    
-                    <div className="flex justify-between items-baseline text-[11px] font-medium text-slate-500">
-                      <span>Date: <strong className="text-slate-700 font-mono font-bold">{letterDate}</strong></span>
-                      <span>Addis Ababa, Ethiopia</span>
-                    </div>
-
-                    <div className="text-[11px] leading-relaxed text-slate-600">
-                      <p className="font-semibold text-slate-800 mb-1">TO: Federal Medicine & Medical Equipment Procurement Bureau (EPSS)</p>
-                      <p>
-                        Pursuant to the bilateral technical review committee authorization, the Ministry of Health hereby transmits the official clearance for the execution of <strong className="text-slate-800">{agr.title}</strong> with <strong className="text-slate-800">{agr.supplier} ({agr.supplierCountry})</strong>.
-                      </p>
-                      <p className="mt-1.5">
-                        This accord is fully certified under the <strong className="text-slate-800">{agr.fundingSource}</strong> with a total financial commitment of <strong className="text-slate-800 font-mono font-bold">{formatCurrency(agr.totalContractValueETB)}</strong> for the supply and physical delivery of <strong className="text-slate-800">{formatNumber(agr.totalAgreedUnits)} target units</strong> of vital clinical machinery.
-                      </p>
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-200 text-[11px] text-slate-500 flex justify-between items-center flex-wrap gap-1">
-                      <div>
-                        <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-bold">Issuer Directorate</span>
-                        <span className="font-semibold text-slate-700">{letterIssuer}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-bold">Signed Authority</span>
-                        <span className="font-bold text-indigo-700">{approvedBy}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Linked Agreement Information */}
-                  <div className="space-y-1">
-                    <span className="text-[10px] text-slate-400 uppercase font-black tracking-wider block">Linked Framework Agreement</span>
-                    <h4 className="text-xs font-bold text-slate-900 line-clamp-1">{agr.title}</h4>
-                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-500 mt-1">
-                      <span>Ref: <strong className="text-slate-700 font-semibold">{agr.agreementNumber}</strong></span>
-                      <span>•</span>
-                      <span>Value: <strong className="text-indigo-700 font-bold">{formatCurrency(agr.totalContractValueETB, true)}</strong></span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* File Attachment Footer */}
-                <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 text-xs flex-wrap">
-                  <div className="flex items-center gap-2 text-slate-600 font-medium">
-                    <FileText className="w-4 h-4 text-rose-500 shrink-0" />
-                    <span className="truncate max-w-[200px] text-[11px] font-mono font-semibold" title={fileName}>{fileName}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        alert(`Opening certified official letter:\nReference: ${letterRef}\nSubject: Framework Accord Clearance\nFile: ${fileName}`);
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>Open Letter</span>
-                    </button>
-                    <button
-                      onClick={() => setSelectedAgreementForModal(agr)}
-                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
-                    >
-                      <span>Accord Details</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
-                  </div>
-                </div>
+        <div className="space-y-4 animate-in fade-in duration-200">
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-indigo-600 text-white shadow-xs shrink-0">
+                <FileText className="w-5 h-5" />
               </div>
-            );
-          })}
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">Agreement Official Letter with Agreement</h4>
+                <p className="text-xs text-slate-500">
+                  Attached official clearance letters and signed agreement documents ({formatNumber(agreementLetterEntries.length + filteredAgreements.length)} document{agreementLetterEntries.length + filteredAgreements.length === 1 ? '' : 's'}).
+                </p>
+              </div>
+            </div>
+            <div className="relative w-full md:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={letterSearchQuery}
+                onChange={(e) => setLetterSearchQuery(e.target.value)}
+                placeholder="Search facility, file name, year..."
+                className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+          </div>
+
+          {agreementLetterEntries.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {agreementLetterEntries.map(({ id, record, file }) => (
+                <div
+                  key={id}
+                  className="bg-white rounded-2xl border border-slate-200 hover:border-indigo-400 hover:shadow-md transition p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                        <Paperclip className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 truncate" title={file.fileName}>
+                          {file.fileName}
+                        </div>
+                        <div className="text-[11px] font-semibold text-indigo-700 mt-0.5">
+                          {record.facilityName || 'Unspecified Facility'}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-slate-500 mt-1">
+                          <span>Year: {record.agreementYear || '—'}</span>
+                          <span>&bull;</span>
+                          <span>Contract: {formatAmountCell(record.totalContractValue) || '—'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    {record.fulfillmentStatus && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                        {record.fulfillmentStatus}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLetterPreviewContext({
+                          file,
+                          facilityName: record.facilityName,
+                          agreementYear: record.agreementYear
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View Letter</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadAgreementFile(file)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {filteredAgreements.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {filteredAgreements.map((agr, idx) => {
+                const letterRef = `MOH/BME/${new Date(agr.contractSignDate).getFullYear()}/${1000 + (idx * 17) % 900}`;
+                const letterDate = new Date(new Date(agr.contractSignDate).getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+                const letterIssuer = "Ministry of Health, Medical Technology Infrastructure Directorate";
+                const approvedBy = "Dr. Dereje Duguma (State Minister of Health)";
+                const fileName = `Official_Clearance_Accord_${agr.agreementNumber}.pdf`;
+
+                return (
+                  <div
+                    key={agr.id}
+                    className="bg-white rounded-3xl border border-slate-200 hover:border-indigo-400 hover:shadow-md transition duration-200 overflow-hidden flex flex-col justify-between"
+                  >
+                    <div className="p-6 space-y-4">
+                      <div className="flex items-start justify-between border-b border-dashed border-slate-200 pb-4">
+                        <div className="flex items-center gap-2">
+                          <div className="p-2 bg-indigo-50 text-indigo-700 rounded-xl border border-indigo-100">
+                            <FileText className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-slate-400 uppercase tracking-widest font-black">Official Letter Dispatch</div>
+                            <div className="text-xs font-bold text-slate-800 font-mono">{letterRef}</div>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          ✓ Certified Copy
+                        </span>
+                      </div>
+                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-3">
+                        <div className="flex justify-between items-baseline text-[11px] font-medium text-slate-500">
+                          <span>Date: <strong className="text-slate-700 font-mono font-bold">{letterDate}</strong></span>
+                          <span>Addis Ababa, Ethiopia</span>
+                        </div>
+                        <div className="text-[11px] leading-relaxed text-slate-600">
+                          <p className="font-semibold text-slate-800 mb-1">TO: Federal Medicine &amp; Medical Equipment Procurement Bureau (EPSS)</p>
+                          <p>
+                            Official clearance for <strong className="text-slate-800">{agr.title}</strong> ({agr.supplier}).
+                          </p>
+                        </div>
+                        <div className="pt-2 border-t border-slate-200 text-[11px] text-slate-500 flex justify-between items-center flex-wrap gap-1">
+                          <span className="font-semibold text-slate-700">{letterIssuer}</span>
+                          <span className="font-bold text-indigo-700">{approvedBy}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 text-xs flex-wrap">
+                      <span className="truncate max-w-[200px] text-[11px] font-mono font-semibold text-slate-600">{fileName}</span>
+                      <button
+                        onClick={() => setSelectedAgreementForModal(agr)}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                      >
+                        <span>Accord Details</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {agreementLetterEntries.length === 0 && filteredAgreements.length === 0 && (
+            <div className="py-14 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-3">
+              <FileText className="w-10 h-10 text-indigo-400 mx-auto" />
+              <div className="text-sm font-bold text-slate-800">
+                {letterSearchQuery
+                  ? 'No Official Letters Match Your Search'
+                  : 'No Official Letters or Agreement Files Attached Yet'}
+              </div>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Upload signed agreement letters and PDFs directly on any row inside <strong>Agreement Procurement Status</strong> to view and download them here.
+              </p>
+              <button
+                type="button"
+                onClick={() => selectAgreementView('procurement-status', 'agreement-procurement-status')}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Open Agreement Procurement Status</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -2492,7 +2614,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
       {viewMode === 'table' && (
         <AgreementFacilityListView
           records={agreementProcurementRecords}
-          onOpenProcurementStatus={() => setViewMode('procurement-status')}
+          onOpenProcurementStatus={() => selectAgreementView('procurement-status', 'agreement-procurement-status')}
         />
       )}
 
@@ -2509,8 +2631,8 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
         />
       )}
 
-      {/* Zero State if Filter Yields Nothing */}
-      {filteredAgreements.length === 0 && viewMode !== 'uploaded-10col' && viewMode !== 'procurement-status' && viewMode !== 'table' && (
+      {/* Zero State (Framework Accords Cards View Only) */}
+      {viewMode === 'cards' && filteredAgreements.length === 0 && (
         <div className="py-12 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-3">
           <FileText className="w-8 h-8 text-slate-400 mx-auto" />
           <div className="text-sm font-bold text-slate-700">No Medical Device Agreements match your filters</div>
@@ -2531,18 +2653,27 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
         </div>
       )}
 
-      {/* Bottom Information Callout */}
-      <div className="p-4 bg-gradient-to-r from-blue-50/60 via-indigo-50/60 to-cyan-50/60 rounded-2xl border border-blue-200 flex items-start gap-3 text-xs text-slate-700">
-        <Sparkles className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
-        <div className="space-y-0.5">
-          <span className="font-bold text-indigo-950 block">Contractual SLA & Liquidated Damages Standard</span>
-          <p className="leading-relaxed text-slate-600">
-            Agreements registered under the EPSS National Supply Framework enforce a standard <strong>0.1% daily liquidated damages clause</strong> for unfulfilled consignments past the committed delivery milestone, capped at 10% contract value. Warranty and spare parts availability agreements are backed by dedicated local biomedical service centers in Addis Ababa, Hawassa, and Jimma.
-          </p>
+      {/* Bottom Information Callout (Framework Accords Cards View Only) */}
+      {viewMode === 'cards' && (
+        <div className="p-4 bg-gradient-to-r from-blue-50/60 via-indigo-50/60 to-cyan-50/60 rounded-2xl border border-blue-200 flex items-start gap-3 text-xs text-slate-700">
+          <Sparkles className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <span className="font-bold text-indigo-950 block">Contractual SLA &amp; Liquidated Damages Standard</span>
+            <p className="leading-relaxed text-slate-600">
+              Agreements registered under the EPSS National Supply Framework enforce a standard <strong>0.1% daily liquidated damages clause</strong> for unfulfilled consignments past the committed delivery milestone, capped at 10% contract value. Warranty and spare parts availability agreements are backed by dedicated local biomedical service centers in Addis Ababa, Hawassa, and Jimma.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Modals */}
+      <AgreementPreviewModal
+        file={letterPreviewContext?.file || null}
+        facilityName={letterPreviewContext?.facilityName}
+        agreementYear={letterPreviewContext?.agreementYear}
+        onClose={() => setLetterPreviewContext(null)}
+      />
+
       <AgreementDetailModal
         agreement={selectedAgreementForModal}
         items={items}

@@ -3,24 +3,21 @@ import {
   Building2,
   ShoppingBag,
   Layers,
-  Zap,
   ShieldCheck
 } from 'lucide-react';
 import {
   MedicalDeviceItem,
   ProgramMdRecord,
   AgreementProcurementRecord,
-  ContractManagementRecord,
   NationalSpecRecord,
   EpssSubTab
 } from '../types';
 import { formatNumber } from '../utils/formatters';
 import { TotalDeliveryAgreementSection } from './TotalDeliveryAgreementSection';
 import { MdCdssManagementView } from './MdCdssManagementView';
-import { ContractManagementView } from './ContractManagementView';
 import { NationalSpecView } from './NationalSpecView';
 
-export type ProcurementSubTabKey = 'hp' | 'cdss' | 'agreement' | 'workflow' | 'national-spec';
+export type ProcurementSubTabKey = 'hp' | 'cdss' | 'agreement' | 'national-spec';
 
 interface ProcurementManagementViewProps {
   currentSubTab: ProcurementSubTabKey;
@@ -41,12 +38,6 @@ interface ProcurementManagementViewProps {
   onAddAgreementProcurementRecord?: (record: AgreementProcurementRecord) => void;
   onUpdateAgreementProcurementRecord?: (record: AgreementProcurementRecord) => void;
   onDeleteAgreementProcurementRecord?: (id: string) => void;
-  contractManagementRecords: ContractManagementRecord[];
-  onUploadContractManagementData?: (records: ContractManagementRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
-  onClearContractManagementData?: () => void;
-  onAddContractManagementRecord?: (record: ContractManagementRecord) => void;
-  onUpdateContractManagementRecord?: (record: ContractManagementRecord) => void;
-  onDeleteContractManagementRecord?: (id: string) => void;
   nationalSpecRecords: NationalSpecRecord[];
   onUpdateNationalSpecRecord?: (record: NationalSpecRecord) => void;
   onClearNationalSpecData?: () => void;
@@ -75,12 +66,6 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   onAddAgreementProcurementRecord,
   onUpdateAgreementProcurementRecord,
   onDeleteAgreementProcurementRecord,
-  contractManagementRecords,
-  onUploadContractManagementData,
-  onClearContractManagementData,
-  onAddContractManagementRecord,
-  onUpdateContractManagementRecord,
-  onDeleteContractManagementRecord,
   nationalSpecRecords,
   onUpdateNationalSpecRecord,
   onClearNationalSpecData,
@@ -94,7 +79,6 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
     currentSubTab === 'hp' ||
     currentSubTab === 'cdss' ||
     currentSubTab === 'agreement' ||
-    currentSubTab === 'workflow' ||
     currentSubTab === 'national-spec'
       ? currentSubTab
       : 'hp';
@@ -140,19 +124,6 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
       iconClass: 'text-blue-600'
     },
     {
-      id: 'workflow' as const,
-      label: 'Procurement Workflow',
-      fullTitle: 'Procurement & Contract Pipeline',
-      desc: '12-stage milestone tracking from production to WOS',
-      icon: Zap,
-      count: contractManagementRecords.length,
-      countLabel: `${formatNumber(contractManagementRecords.length)} contracts`,
-      accentBg: 'bg-yellow-500',
-      activeCardClass: 'bg-amber-50/90 border-amber-500 text-amber-950 ring-2 ring-amber-400/30 shadow-sm',
-      inactiveCardClass: 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50',
-      iconClass: 'text-yellow-500'
-    },
-    {
       id: 'national-spec' as const,
       label: 'National Spec',
       fullTitle: 'National Equipment Specifications',
@@ -174,9 +145,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
     } else if (tabId === 'cdss') {
       onSelectEpssSubTab?.('cdss-procurement-status');
     } else if (tabId === 'agreement') {
-      onSelectEpssSubTab?.('agreement-columns');
-    } else if (tabId === 'workflow') {
-      onSelectEpssSubTab?.('outbound-contract' as any);
+      onSelectEpssSubTab?.('agreement-list-facility');
     } else if (tabId === 'national-spec') {
       onSelectEpssSubTab?.('national-spec' as any);
     }
@@ -191,7 +160,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
             <h2 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
               <span>Procurement Management Workspace</span>
               <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                5 Active Sub-Modules
+                4 Active Sub-Modules
               </span>
             </h2>
             <p className="text-[11px] text-slate-500">
@@ -200,8 +169,8 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
           </div>
         </div>
 
-        {/* 5-Item Sub-Bar Buttons Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-1">
+        {/* 4-Item Sub-Bar Buttons Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
           {subTabsConfig.map((tab) => {
             const Icon = tab.icon;
             const isCurrent = activeKey === tab.id;
@@ -294,13 +263,14 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
             language={language}
             currentSubTab={
               epssSubTab === 'agreement-delivery-rate' ||
-              epssSubTab === 'agreement-columns' ||
               epssSubTab === 'agreement-procurement-status' ||
               epssSubTab === 'agreement-official-letter' ||
-              epssSubTab === 'agreement-list-facility'
+              epssSubTab === 'agreement-list-facility' ||
+              epssSubTab === 'agreement-columns'
                 ? epssSubTab
-                : 'agreement-columns'
+                : 'agreement-list-facility'
             }
+            onSelectSubTab={(tab) => onSelectEpssSubTab?.(tab as EpssSubTab)}
             isAdmin={isAdmin}
             programMdRecords={programMdRecords}
             onUploadProgramMdData={onUploadProgramMdData}
@@ -319,26 +289,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
         </div>
       )}
 
-      {/* 4. Procurement Workflow */}
-      {activeKey === 'workflow' && (
-        <div className="animate-in fade-in duration-150">
-          <ContractManagementView
-            currentSubTab={epssSubTab}
-            onSelectSubTab={(tab) => onSelectEpssSubTab?.(tab)}
-            items={epssFilteredItems}
-            onSelectItem={onSelectItem}
-            records={contractManagementRecords}
-            onUploadRecords={onUploadContractManagementData}
-            onClearRecords={onClearContractManagementData}
-            onAddRecord={onAddContractManagementRecord}
-            onUpdateRecord={onUpdateContractManagementRecord}
-            onDeleteRecord={onDeleteContractManagementRecord}
-            isAdmin={isAdmin}
-          />
-        </div>
-      )}
-
-      {/* 5. National Spec */}
+      {/* 4. National Spec */}
       {activeKey === 'national-spec' && (
         <div className="animate-in fade-in duration-150">
           <NationalSpecView

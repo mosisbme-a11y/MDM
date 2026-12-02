@@ -228,7 +228,7 @@ export function App() {
     setEpssSubTab(subTab);
   };
 
-  const [deliverySubTab, setDeliverySubTab] = useState<'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'workflow' | 'national-spec'>('cdss');
+  const [deliverySubTab, setDeliverySubTab] = useState<'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec'>('cdss');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
   const [isCdssDropdownOpen, setIsCdssDropdownOpen] = useState(false);
   const [isUploadAllVisibleModalOpen, setIsUploadAllVisibleModalOpen] = useState(false);
@@ -3637,12 +3637,6 @@ export function App() {
               onAddAgreementProcurementRecord={handleAddAgreementProcurementRecord}
               onUpdateAgreementProcurementRecord={handleUpdateAgreementProcurementRecord}
               onDeleteAgreementProcurementRecord={handleDeleteAgreementProcurementRecord}
-              contractManagementRecords={contractManagementRecords}
-              onUploadContractManagementData={handleUploadContractManagementData}
-              onClearContractManagementData={handleClearContractManagementData}
-              onAddContractManagementRecord={handleAddContractManagementRecord}
-              onUpdateContractManagementRecord={handleUpdateContractManagementRecord}
-              onDeleteContractManagementRecord={handleDeleteContractManagementRecord}
               nationalSpecRecords={nationalSpecRecords}
               onUpdateNationalSpecRecord={handleUpdateNationalSpecRecord}
               onClearNationalSpecData={handleClearNationalSpecData}
@@ -3976,6 +3970,7 @@ export function App() {
                 onNavigateTab={setActiveTab}
                 language={language}
                 currentSubTab={epssSubTab}
+                onSelectSubTab={(tab) => setEpssSubTab(tab as EpssSubTab)}
                 isAdmin={isAdmin}
                 programMdRecords={programMdRecords}
                 onUploadProgramMdData={handleUploadProgramMdData}

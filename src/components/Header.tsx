@@ -37,8 +37,7 @@ import {
   PackageCheck,
   Package,
   Users,
-  Server,
-  Zap
+  Server
 } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -85,8 +84,8 @@ interface HeaderProps {
   onSelectItem?: (item: MedicalDeviceItem) => void;
   epssSubTab?: EpssSubTab;
   onSelectEpssSubTab?: (subTab: EpssSubTab) => void;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'workflow' | 'national-spec';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'workflow' | 'national-spec') => void;
+  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec';
+  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec') => void;
   confirmedBatches?: ConfirmedUploadBatch[];
   headerNavThemeId: HeaderNavThemeId;
   onHeaderNavThemeChange: (themeId: HeaderNavThemeId) => void;
@@ -549,7 +548,6 @@ export const Header: React.FC<HeaderProps> = ({
                   { id: 'hp', label: 'Program MD', icon: Building2, activeClass: 'bg-amber-600/30 text-amber-300 border-amber-500/50' },
                   { id: 'cdss', label: 'CDSS', icon: ShoppingBag, activeClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/50' },
                   { id: 'agreement', label: 'Agreement', icon: Layers, activeClass: 'bg-blue-600/30 text-blue-300 border-blue-500/50' },
-                  { id: 'workflow', label: 'Procurement Workflow', icon: Zap, activeClass: 'bg-yellow-600/30 text-yellow-300 border-yellow-500/50' },
                   { id: 'national-spec', label: 'National Spec', icon: ShieldCheck, activeClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50' }
                 ].map(sub => {
                   const SubIcon = sub.icon;
@@ -561,8 +559,7 @@ export const Header: React.FC<HeaderProps> = ({
                         onSelectDeliverySubTab(sub.id as any);
                         if (sub.id === 'hp') onSelectEpssSubTab?.('hp-procurement-request-list' as any);
                         else if (sub.id === 'cdss') onSelectEpssSubTab?.('cdss-procurement-status');
-                        else if (sub.id === 'agreement') onSelectEpssSubTab?.('agreement-columns');
-                        else if (sub.id === 'workflow') onSelectEpssSubTab?.('outbound-contract' as any);
+                        else if (sub.id === 'agreement') onSelectEpssSubTab?.('agreement-list-facility');
                         else if (sub.id === 'national-spec') onSelectEpssSubTab?.('national-spec' as any);
                       }}
                       className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
@@ -632,6 +629,96 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Truck className="w-3.5 h-3.5 text-teal-600" />
               <span>CDSS Delivery Status</span>
+            </button>
+          </div>
+        )}
+
+        {/* Inline nested subtabs for Procurement Management -> CDSS & Agreement */}
+        {(activeTab === 'procurement-management' || activeTab === 'procurement') && deliverySubTab === 'cdss' && (
+          <div className="flex flex-wrap items-center justify-center gap-1.5 bg-white/95 p-2 rounded-xl border border-slate-200 shadow-xs mb-3 animate-in slide-in-from-top-1 duration-150 max-w-3xl mx-auto">
+            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2.5">CDSS Sub-Bars:</span>
+            <button
+              onClick={() => onSelectEpssSubTab?.('cdss-procurement-status')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                epssSubTab === 'cdss-procurement-status' || epssSubTab === 'cdss-management'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>CDSS Procurement Status</span>
+            </button>
+            <button
+              onClick={() => onSelectEpssSubTab?.('cdss-committed-demand')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                epssSubTab === 'cdss-committed-demand'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <Target className="w-3.5 h-3.5" />
+              <span>Committed Demand Management</span>
+            </button>
+            <button
+              onClick={() => onSelectEpssSubTab?.('cdss-delivery-status')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                epssSubTab === 'cdss-delivery-status'
+                  ? 'bg-teal-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <Truck className="w-3.5 h-3.5" />
+              <span>CDSS Delivery Status</span>
+            </button>
+          </div>
+        )}
+
+        {(activeTab === 'procurement-management' || activeTab === 'procurement') && deliverySubTab === 'agreement' && (
+          <div className="flex flex-wrap items-center justify-center gap-1.5 bg-white/95 p-2 rounded-xl border border-slate-200 shadow-xs mb-3 animate-in slide-in-from-top-1 duration-150 max-w-4xl mx-auto">
+            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2.5">Agreement Sub-Bars:</span>
+            <button
+              onClick={() => onSelectEpssSubTab?.('agreement-list-facility')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                epssSubTab === 'agreement-list-facility' || epssSubTab === 'agreement-columns'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>List of agreement facility</span>
+            </button>
+            <button
+              onClick={() => onSelectEpssSubTab?.('agreement-official-letter')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                epssSubTab === 'agreement-official-letter'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Agreement Official letter with Agreement</span>
+            </button>
+            <button
+              onClick={() => onSelectEpssSubTab?.('agreement-procurement-status')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                epssSubTab === 'agreement-procurement-status'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Agreement Procurement Status</span>
+            </button>
+            <button
+              onClick={() => onSelectEpssSubTab?.('agreement-delivery-rate')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                epssSubTab === 'agreement-delivery-rate'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <BarChart2 className="w-3.5 h-3.5" />
+              <span>Delivery Rate</span>
             </button>
           </div>
         )}

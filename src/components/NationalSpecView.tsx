@@ -151,7 +151,7 @@ const renderCategoryBadges = (rawCategory: string) => {
 
 // Detects section heading lines inside vertical National Spec spreadsheets
 const NAMED_SECTION_HEADING_RE =
-  /^(TECHNICAL\s+SPECIFICATIONS?|CLINICAL\s+PURPOSE(?:\s*\/\s*DESCRIPTION)?|GMDN\s*\/\s*UMDN(?:\s+NAME\/CODE)?|SYSTEM\s+CONFIGURATION(?:\s+ACCESSORIES)?|OPERATING\s+ENVIRONMENT|UTILITY\s+REQUIREMENTS?|STANDARDS\s+AND\s+SAFETY(?:\s+REQUIREMENTS?)?|INSTALLATION(?:\s*\/\s*TRAINING(?:\s*\/\s*COMMISSIONING)?)?|WARRANTY(?:\s+AND\s+AFTER\s+SALE\s+SERVICE)?|DOCUMENTATION|PACKAGING\s+AND\s+LABELING)\s*[:;]?\s*(.*)$/i;
+  /^(GENERIC\s+NAME|GMDN\s*\/\s*UMDN(?:\s+NAME\/CODE)?|CLINICAL\s+PURPOSE(?:\s*\/\s*DESCRIPTION)?|TECHNICAL\s+SPECIFICATIONS?|SYSTEM\s+CONFIGURATION(?:[,\s]+ACCESSORIES)?(?:[,\s]+SPARES)?|OPERATING\s+ENVIRONMENT|UTILITY\s+REQUIREMENTS?|STANDARDS\s+AND\s+SAFETY(?:\s+REQUIREMENTS?)?|INSTALLATION(?:\s*\/\s*TRAINING(?:\s*\/\s*COMMISSIONING)?)?|WARRANTY(?:\s+AND\s+AFTER\s+SALE\s+SERVICE)?|DOCUMENTATION|PACKAGING\s+AND\s+LABELING)\s*[:;]?\s*(.*)$/i;
 
 const NUMBERED_SECTION_HEADING_RE = /^(\d{1,2})\.\s*([^:;]+?)\s*(?:[:;]\s*(.*))?$/;
 
@@ -243,6 +243,122 @@ function extractSpecSectionsForRecord(
   }));
 }
 
+interface NumberedSpecSection {
+  sectionNumber: number | null;
+  title: string;
+  value: string;
+}
+
+const CANONICAL_SECTION_MATCHERS: Array<{ num: number; pattern: RegExp; defaultTitle: string }> = [
+  { num: 1, pattern: /\bgeneric\s*name\b/i, defaultTitle: 'Generic Name' },
+  { num: 2, pattern: /\b(gmdn|umdn)\b/i, defaultTitle: 'GMDN/UMDN Name/Code' },
+  { num: 3, pattern: /\bclinical\s*purpose\b/i, defaultTitle: 'Clinical Purpose/Description' },
+  { num: 4, pattern: /\btechnical\s*specifications?\b/i, defaultTitle: 'Technical Specification' },
+  { num: 5, pattern: /\bsystem\s*configuration\b/i, defaultTitle: 'System Configuration Accessories, Spares' },
+  { num: 6, pattern: /\boperating\s*environment\b/i, defaultTitle: 'Operating Environment' },
+  { num: 7, pattern: /\butility\s*requirements?\b/i, defaultTitle: 'Utility Requirements' },
+  { num: 8, pattern: /\bstandards?\s*(?:and|&)?\s*safety\b/i, defaultTitle: 'Standards and Safety Requirements' },
+  { num: 9, pattern: /\binstallation\b/i, defaultTitle: 'Installation/Training/Commissioning' },
+  { num: 10, pattern: /\bwarranty\b/i, defaultTitle: 'Warranty and After Sale Service' },
+  { num: 11, pattern: /\bdocumentation\b/i, defaultTitle: 'Documentation' },
+  { num: 12, pattern: /\bpackaging\s*(?:and|&)?\s*labeling\b/i, defaultTitle: 'Packaging and Labeling' }
+];
+
+function buildNumberedDisplaySections(
+  rec: NationalSpecRecord,
+  sections: NationalSpecField[]
+): NumberedSpecSection[] {
+  const cleanedGenericName = String(rec.itemName || '')
+    .replace(/^\s*1\.\s*generic\s*name\s*[:;-]?\s*/i, '')
+    .trim();
+
+  const mapped: NumberedSpecSection[] = sections.map((sec, idx) => {
+    const rawLabel = String(sec.label || '').trim();
+    const numMatch = rawLabel.match(/^(\d{1,2})\.\s*(.+)$/);
+    if (numMatch) {
+      return {
+        sectionNumber: parseInt(numMatch[1], 10),
+        title: numMatch[2].replace(/[:;]+$/, '').trim(),
+        value: sec.value || ''
+      };
+    }
+
+    const canonical = CANONICAL_SECTION_MATCHERS.find((m) => m.pattern.test(rawLabel));
+    if (canonical) {
+      return {
+        sectionNumber: canonical.num,
+        title: rawLabel.replace(/[:;]+$/, '').trim() || canonical.defaultTitle,
+        value: sec.value || ''
+      };
+    }
+
+    return {
+      sectionNumber: sections.length > 1 ? idx + 2 : null,
+      title: rawLabel.replace(/[:;]+$/, '').trim(),
+      value: sec.value || ''
+    };
+  });
+
+  const hasGenericSection = mapped.some(
+    (s) => s.sectionNumber === 1 || /\bgeneric\s*name\b/i.test(s.title)
+  );
+
+  if (!hasGenericSection && cleanedGenericName && mapped.length > 0) {
+    return [
+      {
+        sectionNumber: 1,
+        title: 'Generic Name',
+        value: cleanedGenericName
+      },
+      ...mapped
+    ];
+  }
+
+  return mapped;
+}
+
+type ParsedSpecLine =
+  | { type: 'subheading'; text: string }
+  | { type: 'keyValue'; key: string; value: string }
+  | { type: 'spec'; text: string };
+
+function classifySpecLine(rawLine: string): ParsedSpecLine {
+  const cleaned = rawLine.replace(/^[•●▪▫–—*]\s+/, '').replace(/^-\s+(?!\d)/, '').trim();
+  if (!cleaned) return { type: 'spec', text: '' };
+
+  if (/^[^:]{2,48}:\s*$/.test(cleaned)) {
+    return { type: 'subheading', text: cleaned.slice(0, -1).trim() };
+  }
+
+  const colonMatch = cleaned.match(/^([^:]{2,48}):\s+(.+)$/);
+  if (colonMatch) {
+    const keyPart = colonMatch[1].trim();
+    const valPart = colonMatch[2].trim();
+    const isUrlOrRatio = /^(https?|ftp)$/i.test(keyPart) || /^\d+$/.test(keyPart);
+    if (!isUrlOrRatio && valPart) {
+      return { type: 'keyValue', key: keyPart, value: valPart };
+    }
+  }
+
+  const words = cleaned.split(/\s+/);
+  const looksLikeSubheading =
+    cleaned.length <= 42 &&
+    words.length >= 1 &&
+    words.length <= 4 &&
+    !/\d/.test(cleaned) &&
+    !/[.,;()\/]/.test(cleaned) &&
+    !/\b(should|must|shall|include|includes|including|with|without|minimum|maximum|less|more|than|have|has|built|equipped|provided|capable|suitable|standard|yes|no|optional|free|auto|automatic)\b/i.test(
+      cleaned
+    ) &&
+    words.every((w) => /^[A-Z][a-zA-Z&-]*$/.test(w));
+
+  if (looksLikeSubheading) {
+    return { type: 'subheading', text: cleaned };
+  }
+
+  return { type: 'spec', text: cleaned };
+}
+
 export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   records = [],
   onUpdateRecord,
@@ -330,6 +446,11 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
     if (!selectedSpecRecord) return [];
     return extractSpecSectionsForRecord(selectedSpecRecord, records, recordIndexById);
   }, [selectedSpecRecord, records, recordIndexById]);
+
+  const displaySpecSections = useMemo(() => {
+    if (!selectedSpecRecord) return [];
+    return buildNumberedDisplaySections(selectedSpecRecord, activeSpecSections);
+  }, [selectedSpecRecord, activeSpecSections]);
 
   const openSpecModal = (rec: NationalSpecRecord, startInEditMode = false) => {
     const sections = extractSpecSectionsForRecord(rec, records, recordIndexById);
@@ -441,9 +562,10 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
       `Category: ${selectedSpecRecord.category || 'Uncategorized'}`,
       ''
     ];
-    if (activeSpecSections.length > 0) {
-      activeSpecSections.forEach((f) => {
-        lines.push(`${f.label}:\n${f.value || '—'}\n`);
+    if (displaySpecSections.length > 0) {
+      displaySpecSections.forEach((f) => {
+        const heading = f.sectionNumber ? `${f.sectionNumber}. ${f.title}` : f.title;
+        lines.push(`${heading}:\n${f.value || '—'}\n`);
       });
     } else if (selectedSpecRecord.fullSpecification) {
       lines.push(selectedSpecRecord.fullSpecification);
@@ -733,17 +855,17 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                   <FileText className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-emerald-300 font-semibold">
-                    <span>S/N #{selectedSpecRecord.sn}</span>
-                    <span>&bull;</span>
-                    <span className="px-2 py-0.5 rounded bg-white/10 text-white border border-white/20">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-300 tabular-nums">
+                    <span className="font-semibold">S/N #{selectedSpecRecord.sn}</span>
+                    <span className="text-slate-500" aria-hidden="true">&middot;</span>
+                    <span className="text-white font-semibold">
                       Category: {selectedSpecRecord.category || 'Uncategorized'}
                     </span>
-                    {activeSpecSections.length > 0 && (
+                    {displaySpecSections.length > 0 && (
                       <>
-                        <span>&bull;</span>
+                        <span className="text-slate-500" aria-hidden="true">&middot;</span>
                         <span className="text-slate-300">
-                          {activeSpecSections.length} specification section{activeSpecSections.length === 1 ? '' : 's'}
+                          {displaySpecSections.length} specification section{displaySpecSections.length === 1 ? '' : 's'}
                         </span>
                       </>
                     )}
@@ -835,7 +957,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
             )}
 
             {/* Modal Specification Body (View Mode vs Edit Sections Mode) */}
-            <div className="p-6 overflow-y-auto space-y-4 flex-1 text-xs">
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 text-xs bg-slate-50/70">
               {isEditingModal ? (
                 <form id="national-spec-edit-form" onSubmit={handleSaveModalEdits} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
@@ -932,18 +1054,84 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                     ))}
                   </div>
                 </form>
-              ) : activeSpecSections.length > 0 ? (
-                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
-                  {activeSpecSections.map((field, fIdx) => (
-                    <div key={fIdx} className="bg-white p-4 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                        {field.label}
+              ) : displaySpecSections.length > 0 ? (
+                <div className="space-y-4">
+                  {displaySpecSections.map((field, fIdx) => {
+                    const lines = (field.value || '')
+                      .split(/\r?\n/)
+                      .map((l) => l.trim())
+                      .filter(Boolean);
+
+                    return (
+                      <div
+                        key={fIdx}
+                        className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs"
+                      >
+                        {/* Section Title Header (Counted only by Section 1–12) */}
+                        <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center gap-2.5">
+                          {field.sectionNumber !== null && (
+                            <span className="w-6 h-6 rounded-md bg-emerald-600 text-white font-mono tabular-nums text-xs font-bold flex items-center justify-center shrink-0">
+                              {field.sectionNumber}
+                            </span>
+                          )}
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                            {field.title}
+                          </h4>
+                        </div>
+
+                        {/* Individual Line Rows (Clean, unnumbered text rows) */}
+                        {lines.length > 0 ? (
+                          <div className="divide-y divide-slate-100">
+                            {lines.map((rawLine, lIdx) => {
+                              const parsed = classifySpecLine(rawLine);
+
+                              if (parsed.type === 'subheading') {
+                                return (
+                                  <div
+                                    key={lIdx}
+                                    className="px-4 py-2 bg-emerald-50/55 text-[12.5px] font-bold text-emerald-950 tracking-tight"
+                                  >
+                                    {parsed.text}
+                                  </div>
+                                );
+                              }
+
+                              if (parsed.type === 'keyValue') {
+                                return (
+                                  <div
+                                    key={lIdx}
+                                    className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 odd:bg-white even:bg-slate-50/50 hover:bg-emerald-50/25 transition-colors"
+                                  >
+                                    <div className="text-[13px] font-semibold text-slate-700 sm:w-56 shrink-0">
+                                      {parsed.key}
+                                    </div>
+                                    <div className="text-[13px] font-medium text-slate-900 leading-relaxed flex-1">
+                                      {parsed.value}
+                                    </div>
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <div
+                                  key={lIdx}
+                                  className="px-4 py-2.5 odd:bg-white even:bg-slate-50/50 hover:bg-emerald-50/25 transition-colors"
+                                >
+                                  <div className="text-[13px] text-slate-800 leading-relaxed">
+                                    {parsed.text}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="px-4 py-3 text-xs text-slate-400 italic">
+                            No specification details listed in this section.
+                          </div>
+                        )}
                       </div>
-                      <div className="text-xs text-slate-800 whitespace-pre-line leading-relaxed">
-                        {field.value ? field.value : <span className="text-slate-400 italic">—</span>}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-slate-500 space-y-2">

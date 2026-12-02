@@ -312,52 +312,119 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-400">Total CDSS Procurement Value</div>
-            <div className="text-xl font-black text-amber-400 mt-0.5 font-mono">{formatCurrency(totalProcurementValETB)}</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">{procurementRecords.length} Active Contracts</div>
+      {/* Dedicated Mode-Specific KPI Strip */}
+      {activeMode === 'procurement' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400">Total CDSS Procurement Value</div>
+              <div className="text-xl font-black text-amber-400 mt-0.5 font-mono">{formatCurrency(totalProcurementValETB)}</div>
+              <div className="text-[10px] text-slate-500 mt-0.5">{procurementRecords.length} Active Contracts</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-amber-950/60 border border-amber-800/40 text-amber-400">
+              <CircleDollarSign className="w-5 h-5" />
+            </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-amber-950/60 border border-amber-800/40 text-amber-400">
-            <CircleDollarSign className="w-5 h-5" />
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400">Active Tenders &amp; POs</div>
+              <div className="text-xl font-black text-white mt-0.5 font-mono">{procurementRecords.length}</div>
+              <div className="text-[10px] text-slate-500 mt-0.5">CDSS Procurement Status View</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-amber-300">
+              <ShoppingBag className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400">Completed Contracts</div>
+              <div className="text-xl font-black text-emerald-400 mt-0.5 font-mono">
+                {procurementRecords.filter(r => r.procurementStage === 'Completed').length}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">100% cleared &amp; delivered</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
           </div>
         </div>
+      )}
 
-        <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-400">Committed National Demand</div>
-            <div className="text-xl font-black text-indigo-400 mt-0.5 font-mono">{totalDemandUnits} Units</div>
-            <div className="text-[10px] text-indigo-400/80 mt-0.5">Allocated: {totalAllocatedUnits} Units</div>
+      {activeMode === 'demand' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400">Committed National Demand</div>
+              <div className="text-xl font-black text-indigo-400 mt-0.5 font-mono">{totalDemandUnits} Units</div>
+              <div className="text-[10px] text-indigo-400/80 mt-0.5">Allocated: {totalAllocatedUnits} Units</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-indigo-950/60 border border-indigo-800/40 text-indigo-400">
+              <Target className="w-5 h-5" />
+            </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-indigo-950/60 border border-indigo-800/40 text-indigo-400">
-            <Target className="w-5 h-5" />
-          </div>
-        </div>
 
-        <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-400">Demand Fulfillment Rate</div>
-            <div className="text-xl font-black text-emerald-400 mt-0.5 font-mono">{avgDemandFulfillment}%</div>
-            <div className="text-[10px] text-emerald-400/80 mt-0.5">Target: 85% SLA</div>
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400">Demand Fulfillment Rate</div>
+              <div className="text-xl font-black text-emerald-400 mt-0.5 font-mono">{avgDemandFulfillment}%</div>
+              <div className="text-[10px] text-emerald-400/80 mt-0.5">Target: 85% SLA</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
+              <TrendingUp className="w-5 h-5" />
+            </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-        </div>
 
-        <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-400">CDSS Dispatched & Arrived</div>
-            <div className="text-xl font-black text-teal-400 mt-0.5 font-mono">{totalDelivered} Units</div>
-            <div className="text-[10px] text-teal-400/80 mt-0.5">In-Transit: {totalDispatched - totalDelivered} Units</div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-teal-950/60 border border-teal-800/40 text-teal-400">
-            <Truck className="w-5 h-5" />
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400">Committed Demand Records</div>
+              <div className="text-xl font-black text-white mt-0.5 font-mono">{demandRecords.length}</div>
+              <div className="text-[10px] text-slate-500 mt-0.5">Committed Demand Management View</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-indigo-300">
+              <Building2 className="w-5 h-5" />
+            </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {activeMode === 'delivery' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400">CDSS Dispatched &amp; Arrived</div>
+              <div className="text-xl font-black text-teal-400 mt-0.5 font-mono">{totalDelivered} Units</div>
+              <div className="text-[10px] text-teal-400/80 mt-0.5">In-Transit: {totalDispatched - totalDelivered} Units</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-teal-950/60 border border-teal-800/40 text-teal-400">
+              <Truck className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400">Total Dispatched Units</div>
+              <div className="text-xl font-black text-white mt-0.5 font-mono">{totalDispatched} Units</div>
+              <div className="text-[10px] text-slate-500 mt-0.5">{deliveryRecords.length} Waybill Records</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-teal-300">
+              <Boxes className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl shadow-xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400">Delivery Receipt Rate</div>
+              <div className="text-xl font-black text-emerald-400 mt-0.5 font-mono">
+                {totalDispatched > 0 ? Math.round((totalDelivered / totalDispatched) * 100) : 0}%
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">CDSS Delivery Status View</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Visual Chart for CDSS Procurement Pipeline */}
       {activeMode === 'procurement' && (
