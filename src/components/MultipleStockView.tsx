@@ -509,9 +509,6 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                   Yellow Highlighted in Table
                 </span>
               </div>
-              <p className="text-xs text-amber-800/90 mt-0.5">
-                Multiple stock entries share identical material codes. Resolve duplicates by keeping latest uploads or merging quantity totals.
-              </p>
             </div>
           </div>
 
@@ -907,11 +904,6 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                         <h4 className="text-sm font-bold text-slate-800">
                           {items.length === 0 ? 'No Multiple Stock Records Recorded Yet' : 'No Matching Stock Records Found'}
                         </h4>
-                        <p className="text-xs text-slate-500 mt-1 text-center">
-                          {items.length === 0
-                            ? 'Upload your Multiple Stock spreadsheet via Settings → Data Upload Center to display recorded data.'
-                            : 'No records match your active search filter. Reset filters to view all recorded rows.'}
-                        </p>
                         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
 
                           {items.length > 0 && (
@@ -1193,7 +1185,6 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-black tracking-wide uppercase">Add Single Stock Record</h3>
-                  <p className="text-xs text-indigo-200">Enter stock details for the 14 attributes</p>
                 </div>
               </div>
               <button

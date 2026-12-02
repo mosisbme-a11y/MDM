@@ -26,9 +26,6 @@ export const DashboardAuditTab: React.FC<DashboardAuditTabProps> = ({ auditLogs 
             <h3 className="font-bold text-base text-slate-900">
               Local Inventory Audit Log
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Real-time recording of the last manual changes applied to the medical device inventory
-            </p>
           </div>
         </div>
         <div className="text-[11px] bg-slate-100 text-slate-600 font-semibold px-2.5 py-1 rounded-full border border-slate-200">
@@ -43,9 +40,6 @@ export const DashboardAuditTab: React.FC<DashboardAuditTabProps> = ({ auditLogs 
           </div>
           <div>
             <p className="text-sm font-bold text-slate-800">No modifications recorded yet</p>
-            <p className="text-xs text-slate-500 mt-1">
-              When you perform manual inventory operations (e.g., adding stock, editing item statuses, bulk modifications), they will appear here with timestamps and clinical operator accounts.
-            </p>
           </div>
         </div>
       ) : (

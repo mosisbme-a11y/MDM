@@ -503,9 +503,6 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
               <h1 className="text-lg font-black text-white mt-1 tracking-tight">
                 Breakdown Received from MOH (RHB Incoming Dossiers)
               </h1>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Displays ONLY RHB Sub-step 3.1 Regional Quota Dossiers received from MOH PMD Directorate (strictly separated from EPSS Head Office &amp; Branch dossiers).
-              </p>
             </div>
           </div>
 
@@ -553,9 +550,6 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                   {selectedRegion === 'all' ? 'National View (All Regions)' : `Isolated Scope: ${selectedRegion.toUpperCase()}`}
                 </span>
               </div>
-              <p className="text-slate-300 text-[11px] mt-0.5 leading-relaxed">
-                When MOH transmits a national equipment breakdown dossier for all 11 RHBs, selecting your region here ensures your regional dashboard isolates and displays <strong>ONLY your region's quota and allocations</strong>. All other regions' breakdown data remain securely hidden for strict privacy.
-              </p>
             </div>
           </div>
 
@@ -623,9 +617,6 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
           <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
             No Breakdown Dossiers Received from MOH Yet
           </h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            This inbox shows only exact Regional Quota Matrices transmitted by Ministry of Health (MOH) in Sub-step 2.2 (DSP Request to RHB).
-          </p>
           {onSelectSubTab && (
             <button
               type="button"

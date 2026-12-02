@@ -350,11 +350,6 @@ export const DashboardFilteredSummaryCard: React.FC<DashboardFilteredSummaryCard
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isFilterActive
-                ? `Current filter criteria isolate ${formatNumber(displayFilteredItemsCount)} of ${formatNumber(displayTotalItemsCount)} items (${itemsPercentage}% of catalog)`
-                : `No filter constraints applied. Displaying total national inventory across all hubs, groups, and timelines.`}
-            </p>
           </div>
         </div>
 

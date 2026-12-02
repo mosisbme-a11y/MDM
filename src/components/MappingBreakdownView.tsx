@@ -844,9 +844,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                     </span>
                   )}
                 </h2>
-                <p className="text-cyan-100/80 text-xs sm:text-sm font-medium max-w-2xl mt-0.5">
-                  Analyze health facility distribution, map hubs, and generate/upload standard EPSS breakdown matrix templates.
-                </p>
               </div>
             </div>
           </div>

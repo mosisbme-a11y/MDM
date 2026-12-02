@@ -213,9 +213,6 @@ export const DistributionRateAndSohView: React.FC<DistributionRateAndSohViewProp
                 Delivery Rate & Remaining SOH
               </span>
             </div>
-            <p className="text-xs text-slate-500">
-              Real-time monitoring of equipment delivery completion rates, warehouse remaining stock (SOH), and branch dispatch fulfillment
-            </p>
           </div>
         </div>
 
@@ -359,7 +356,6 @@ export const DistributionRateAndSohView: React.FC<DistributionRateAndSohViewProp
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                 Plant Dispatch vs Remaining SOH Distribution
               </h3>
-              <p className="text-[11px] text-slate-500">Comparison of dispatched volume against remaining warehouse stock</p>
             </div>
             <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 font-bold">
               EPSS Plants
@@ -386,10 +382,9 @@ export const DistributionRateAndSohView: React.FC<DistributionRateAndSohViewProp
         {/* Fulfillment Rate Breakdown */}
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
           <div>
-            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-1">
+            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">
               Fulfillment Speed Tiers
             </h3>
-            <p className="text-[11px] text-slate-500 mb-3">Distribution rate performance distribution</p>
 
             <div className="h-40 w-full flex items-center justify-center">
               <ResponsiveContainer width="100%" height="100%">

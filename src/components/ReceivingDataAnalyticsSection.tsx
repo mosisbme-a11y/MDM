@@ -828,9 +828,6 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                   Goods Receipt by Time Period, Program Type (RDF vs HP) & Plant
                 </h3>
               </div>
-              <p className="text-xs text-teal-200/80 mt-1">
-                Visual inbound delivery intelligence: Dual-axis Bar Graphs and Distribution Pie Charts across Revolving Drug Fund (RDF) and Health Programs (HP) per EPSS Plant.
-              </p>
             </div>
           </div>
 
@@ -1134,11 +1131,6 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                     RDF vs Health Program
                   </span>
                 </div>
-                <p className="text-xs text-slate-600 mt-0.5 font-medium">
-                  {barChartGrouping === 'plant'
-                    ? 'Inbound goods receipt comparison across regional EPSA warehouse plants.'
-                    : 'Time-series receiving intake trends categorized by funding mechanism.'}
-                </p>
               </div>
             </div>
 
@@ -1339,9 +1331,6 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                 </span>
               )}
             </div>
-            <span className="text-slate-400 italic">
-              Showing {currentBarData.length} data points
-            </span>
           </div>
         </div>
 

@@ -434,9 +434,6 @@ export const HpMdManagementView: React.FC<HpMdManagementViewProps> = ({
                         <FileSpreadsheet className="w-6 h-6" />
                       </div>
                       <h4 className="text-sm font-bold text-slate-900">No Program MD Records</h4>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        No records recorded yet. Upload an Excel or CSV spreadsheet matching the 10 columns: SAP PO, Item Description, Unit, Quantity, Delivery Amount in ETB, Supplier, Device Owner, Current Status, Management Approach, and Request Year.
-                      </p>
                       <div className="flex items-center justify-center gap-2 pt-2">
                         <button
                           onClick={() => {

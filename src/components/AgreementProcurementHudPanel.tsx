@@ -785,9 +785,6 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
               <p className="text-xs font-bold text-slate-200">
                 Upload Excel / CSV to populate Annual Procurement Performance
               </p>
-              <p className="text-[11px] text-slate-400 max-w-md">
-                Chart automatically calculates Total Contract Value, Total Advanced Payment &amp; Total Line of Facility by Agreement Year. Upload data via Settings &rarr; Data Upload Center.
-              </p>
             </div>
           ) : (
             <div className="flex-1 w-full min-h-0">

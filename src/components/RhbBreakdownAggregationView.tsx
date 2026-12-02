@@ -627,9 +627,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             <h3 className="text-base font-black text-slate-900">
               No Individual RHB Submissions Found for MOH Yet
             </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              This table aggregates <strong>only</strong> breakdowns individually submitted by Regional Health Bureaus (RHBs) to the Ministry of Health in Stage 3.2, or RHB submission Excel files uploaded via Settings → Data Upload Center.
-            </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {onNavigateToSubmitToMoh && (

@@ -595,11 +595,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <h2 className="text-2xl font-black tracking-tight text-white">
               {language === 'am' ? 'የስርዓት ቅንብሮች እና ምርጫዎች' : 'System Settings & Operational Preferences'}
             </h2>
-            <p className="text-slate-200 text-xs mt-1 max-w-2xl leading-relaxed">
-              {language === 'am'
-                ? 'የማሳያ ቋንቋ፣ የክልል ቅርንጫፍ ማዕከላት፣ የክምችት ዝቅተኛ ማስጠንቀቂያ ወሰኖች፣ የድምፅ ግብረ-መልስ፣ የመረጃ መጠባበቂያ እና የምርመራ መሳሪያዎችን ያስተዳድሩ።'
-                : 'Configure language, regional hubs, stock threshold triggers, audio feedback chimes, automated data backups, and live diagnostic health tests.'}
-            </p>
           </div>
         </div>
 
@@ -668,9 +663,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የማሳያ ቋንቋ ምርጫ' : 'Display Language'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'የመተግበሪያውን ዋና ቋንቋ ይምረጡ' : 'Select primary interface language'}
-                </p>
               </div>
             </div>
 
@@ -729,9 +721,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'ነባሪ የክልል ቅርንጫፍ ማዕከል' : 'Default Assigned Regional Hub'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'በስራ ማስጀመሪያ ላይ ቅድሚያ የሚሰጠው ማዕከል' : 'Initial hub filter when accessing inventory'}
-                </p>
               </div>
             </div>
 
@@ -751,11 +740,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <option key={hub} value={hub}>{hub}</option>
                 ))}
               </select>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                {language === 'am'
-                  ? 'ይህ አማራጭ በክምችት እና በስርጭት ገጾች ላይ የትኛውን ማዕከል በቅድሚያ ማየት እንደሚፈልጉ ይወስናል።'
-                  : 'Pre-selects this distribution hub across the inventory, warehouse, and maintenance breakdown modules.'}
-              </p>
             </div>
           </div>
 
@@ -769,9 +753,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የንብረት ግምት የገንዘብ አይነት' : 'Asset Valuation Currency'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'በዳሽቦርድ እና ሪፖርቶች ላይ የሚታይ' : 'Currency display for stock valuations and procurement'}
-                </p>
               </div>
             </div>
 
@@ -824,9 +805,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የቀን አቀራረብ ቅርጸት' : 'Date Display Format'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'የስርጭት እና የመጨረሻ ቀናት አቀራረብ' : 'Formatting for expiry dates and delivery schedules'}
-                </p>
               </div>
             </div>
 
@@ -874,11 +852,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       ACTIVE & ENFORCED
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {language === 'am'
-                      ? 'ሁሉንም የአካባቢ ማከማቻ (localStorage) እና IndexedDB ሸለቆዎችን በመዝጋት መረጃዎችን በቀጥታ ወደ Supabase ክላውድ ብቻ ያስቀምጣል።'
-                      : 'Explicitly disables all local browser storage and IndexedDB caches, ensuring that all data mutations exclusively persist to Supabase in real-time.'}
-                  </p>
                 </div>
               </div>
 
@@ -956,9 +929,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500">
-                    {language === 'am' ? 'የመተግበሪያውን ጽሁፍ መጠን ያስተካክሉ' : 'Adjust the global text size for the interface'}
-                  </p>
                 </div>
               </div>
 
@@ -1165,11 +1135,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     ADMIN STUDIO
                   </span>
                 </div>
-                <p className="text-xs text-slate-600 mt-1 max-w-xl leading-relaxed">
-                  {language === 'am'
-                    ? 'የመጀመሪያ እና የሁለተኛ ደረጃ ቀለሞችን በከለር መራጭ ያዘጋጁ እና በቋሚነት ለመላው መተግበሪያ ያስቀምጡ።'
-                    : 'Define custom corporate primary & secondary color schemes using color pickers and save them to localStorage for the entire app.'}
-                </p>
               </div>
             </div>
 
@@ -1192,9 +1157,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የራስጌ እና የዳሰሳ ገጽታ' : 'Header & Navigation Theme'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'የዳሽቦርድ ዋና ቀለም እና የንድፍ ስልት ይምረጡ' : 'Select color scheme and contrast profile'}
-                </p>
               </div>
             </div>
 
@@ -1238,9 +1200,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <h3 className="text-sm font-bold text-slate-900">
                     {language === 'am' ? 'የሰንጠረዥ መስመር ጥግግት' : 'Table Row Density'}
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    {language === 'am' ? 'የእቃ ዝርዝሮች ከፍታ እና ክፍተት' : 'Adjust spacing for large inventory lists'}
-                  </p>
                 </div>
               </div>
 
@@ -1279,9 +1238,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <h3 className="text-sm font-bold text-slate-900">
                     {language === 'am' ? 'ከፍተኛ ንፅፅር ሁነታ' : 'High Contrast Borders'}
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    {language === 'am' ? 'የዳርቻ መስመሮችን እና ፅሁፎችን ያጎላል' : 'Enhance visibility in bright warehouse environments'}
-                  </p>
                 </div>
               </div>
 
@@ -1340,9 +1296,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'አስቸኳይ ዝቅተኛ ክምችት ወሰን (Critical ≤ N)' : 'Critical Stock Threshold (≤ N)'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'ቀይ ማስጠንቀቂያ የሚቀሰቅስበት የንጥል ብዛት' : 'Trigger urgent red procurement alert'}
-                </p>
               </div>
             </div>
 
@@ -1383,9 +1336,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የድጋሚ ትዕዛዝ ደረጃ (Reorder Level)' : 'Reorder Warning Level'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'ቢጫ ማስጠንቀቂያ የሚቀሰቅስበት ክልል' : 'Trigger amber replenishment warning'}
-                </p>
               </div>
             </div>
 
@@ -1426,9 +1376,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የመጨረሻ ቀን ማስጠንቀቂያ መስኮት' : 'Near-Expiry Notice Window'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'መድሃኒቶች እና ሬጀንቶች ከማለቃቸው በፊት' : 'Lead-time before medical consumables or reagents expire'}
-                </p>
               </div>
             </div>
 
@@ -1462,9 +1409,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የባዮሜዲካል ጥገና ምርመራ ክፍተት' : 'Biomedical Service Interval'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'የመከላከያ ጥገና (PPM) መርሐግብር' : 'Recommended preventative maintenance interval'}
-                </p>
               </div>
             </div>
 
@@ -1507,9 +1451,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የድምፅ ግብረ-መልስ (Audio Chime)' : 'Operational Audio Chimes'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'በባርኮድ ስካን እና ማረጋገጫ ወቅት ድምፅ ይሰማ' : 'Audible feedback during barcode scans and uploads'}
-                </p>
               </div>
             </div>
 
@@ -1580,9 +1521,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'ራስ-ሰር የማመሳሰል ድግግሞሽ' : 'Auto-Sync Polling Frequency'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'ከGoogle Sheets ጋር በየስንት ደቂቃው ይመሳሰል' : 'Automated spreadsheet background pull'}
-                </p>
               </div>
             </div>
 
@@ -1643,9 +1581,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       13 Tables Configured
                     </span>
                   </h3>
-                  <p className="text-xs text-slate-200/85">
-                    Upload all visible data in one click or export complete SQL DDL & seeds for Supabase
-                  </p>
                 </div>
               </div>
 
@@ -1693,17 +1628,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <h3 className="text-sm font-bold text-slate-900">
                     {language === 'am' ? 'የስርዓት ውቅር መጠባበቂያ ፋይል አውርድ' : 'Export System Configuration Backup'}
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    {language === 'am' ? 'ሁሉንም ቅንብሮች እና የመሸጎጫ መረጃዎች በJSON አስቀምጥ' : 'Download complete settings profile as a JSON backup file'}
-                  </p>
                 </div>
               </div>
-
-              <p className="text-xs text-slate-600 leading-relaxed pt-1">
-                {language === 'am'
-                  ? 'ይህ እርምጃ የተመረጡትን የማዕከል ምርጫዎች፣ የክምችት ወሰኖች፣ የገጽታ ቅንብሮች እና የመረጃ መሸጎጫዎች የያዘ የJSON ፋይል ያወርዳል።'
-                  : 'Exports current preferences, threshold limits, assigned hub configurations, and cache metadata for disaster recovery.'}
-              </p>
 
               <button
                 onClick={handleExportBackup}
@@ -1724,17 +1650,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <h3 className="text-sm font-bold text-slate-900">
                     {language === 'am' ? 'ቅንብሮችን ከመጠባበቂያ ፋይል መልስ' : 'Restore Configuration from JSON'}
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    {language === 'am' ? 'ቀደም ሲል የተዘጋጀ የJSON መጠባበቂያ ፋይል ጫን' : 'Import settings profile from an existing backup'}
-                  </p>
                 </div>
               </div>
-
-              <p className="text-xs text-slate-600 leading-relaxed pt-1">
-                {language === 'am'
-                  ? 'ቀደም ሲል ያወረዱትን የስርዓት ውቅር ፋይል በመምረጥ ሁሉንም ምርጫዎችዎን ወዲያውኑ መልሰው ማግኘት ይችላሉ።'
-                  : 'Upload an EPSS backup JSON file to immediately restore your team preferences and threshold alerts.'}
-              </p>
 
               <input
                 ref={fileInputRef}
@@ -1764,9 +1681,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የአካባቢ ማህደረ ትውስታ እና መሸጎጫ አስተዳደር' : 'LocalStorage & Cache Maintenance'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'ጊዜያዊ መረጃዎችን ማጽዳት ወይም ወደ ነባሪ መመለስ' : 'Purge transient cache items or perform factory reset'}
-                </p>
               </div>
             </div>
 
@@ -1775,11 +1689,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <span className="text-xs font-bold text-slate-900 block">
                   {language === 'am' ? 'ጊዜያዊ መሸጎጫ አጽዳ' : 'Purge Temporary Local Cache'}
                 </span>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  {language === 'am'
-                    ? 'የመግቢያ መረጃዎችን ሳያጠፋ ጊዜያዊ የመረጃ ቅጂዎችን እና የሰንጠረዥ ማጣሪያዎችን ያጸዳል።'
-                    : 'Removes cached spreadsheet rows and filter states while preserving your active credentials and key settings.'}
-                </p>
                 <button
                   onClick={handleClearCache}
                   className="px-3.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer border border-slate-300 mt-1"
@@ -1792,11 +1701,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <span className="text-xs font-bold text-rose-900 block">
                   {language === 'am' ? 'ሁሉንም ቅንብሮች ወደ ፋብሪካ ነባሪ መልስ' : 'Factory Reset All Settings'}
                 </span>
-                <p className="text-[11px] text-rose-700 leading-relaxed">
-                  {language === 'am'
-                    ? 'ሁሉንም ብጁ ምርጫዎች፣ ወሰኖች እና ገጽታዎች ወደ መጀመሪያው የመጫኛ ሁኔታ ይመልሳል።'
-                    : 'Reverts language, threshold limits, assigned hub, and themes to initial factory defaults.'}
-                </p>
                 <button
                   onClick={() => setIsResetConfirmOpen(true)}
                   className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer shadow-sm mt-1"
@@ -1821,9 +1725,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">
                   {language === 'am' ? 'የቀጥታ የስርዓት ጤና እና ምርመራ' : 'Live System Health & Diagnostic Suite'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {language === 'am' ? 'የኔትወርክ ፍጥነት፣ የማህደረ ትውስታ እና የአሳሽ ዝግጁነት ፍተሻ' : 'Measure network latency, local storage quota, and browser environment health'}
-                </p>
               </div>
             </div>
 
@@ -1852,14 +1753,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {!diagnosticReport && !isRunningDiag ? (
             <div className="text-center py-12 px-4 border border-dashed border-slate-300 bg-slate-50/60 rounded-xl">
               <Activity className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-              <h4 className="text-sm font-bold text-slate-900 mb-1">
+              <h4 className="text-sm font-bold text-slate-900 mb-3">
                 {language === 'am' ? 'ምንም የምርመራ ሪፖርት አልተሰራም' : 'No Diagnostic Run Yet'}
               </h4>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mb-4 leading-relaxed">
-                {language === 'am'
-                  ? 'የኔትወርክ ፍጥነትዎን፣ የአካባቢ ማከማቻዎን እና የድረ-ገጽ ችሎታዎችን ለመፈተሽ "ምርመራ ጀምር" የሚለውን ቁልፍ ይጫኑ።'
-                  : 'Click "Run Diagnostics Now" to verify network round-trip latency, LocalStorage quota, and Web Audio synthesizer hardware.'}
-              </p>
               <button
                 onClick={handleRunDiagnostics}
                 className="px-4 py-2.5 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl transition cursor-pointer shadow-sm"
@@ -1930,11 +1826,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <h3 className="text-base font-bold text-slate-900">
                 {language === 'am' ? 'የመረጃ መዝገቦች' : 'Master Data Upload Logs'}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {language === 'am'
-                  ? 'የፋይል ጭነት ታሪክ እና ዝርዝር መረጃ'
-                  : 'Complete audit history of Health Facility Master and Inventory bulk uploads.'}
-              </p>
             </div>
           </div>
 
@@ -2019,11 +1910,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <h3 className="text-base font-bold text-slate-900">
                 {language === 'am' ? 'የMOH ኤክስፖርት ታሪክ' : 'MOH Submission & Export History'}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {language === 'am'
-                  ? 'ወደ ጤና ጥበቃ ሚኒስቴር በተሳካ ሁኔታ የተላኩ የመረጃ ስብስቦች'
-                  : 'Audit trail of all Distribution Suggestion Plans successfully transmitted to the Ministry of Health portal.'}
-              </p>
             </div>
           </div>
 
@@ -2135,11 +2021,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h3 className="text-base font-bold text-slate-900">
                   {language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User Access & Credential Management'}
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {language === 'am'
-                    ? 'ለሌሎች ተጠቃሚዎች የግል ኢሜይል መለያዎችን መፍጠር እና በአስተዳዳሪ ብቻ የሚሰጥ የይለፍ ቃል ማስተዳደር።'
-                    : 'Except Inventory Administrator, all users log in via the system link using individual email usernames with passwords created and given by admin only.'}
-                </p>
               </div>
             </div>
 
@@ -2445,11 +2326,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <h3 className="text-base font-bold text-slate-900">
                     {language === 'am' ? 'የመረጃ ጭነት ማዕከል (Data Upload Center)' : 'Centralized Data Upload Center'}
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    {language === 'am'
-                      ? 'ሁሉም የስርዓቱ መረጃ ጭነት አዝራሮች በግልፅ ስም እና ቅርጸት በአንድ ቦታ'
-                      : 'All system dataset upload tools grouped clearly by module and schema. Upload datasets here to populate views across the system.'}
-                  </p>
                 </div>
               </div>
               <input
@@ -2770,7 +2646,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             </div>
                             <h5 className="text-xs font-bold text-slate-900 leading-snug pt-1">{card.title}</h5>
                             <div className="text-[10px] font-semibold text-cyan-700">Target: {card.targetView}</div>
-                            <p className="text-[11px] text-slate-600 leading-relaxed">{card.desc}</p>
                           </div>
                           <div className="pt-3 mt-3 border-t border-slate-200 flex justify-end">
                             <button

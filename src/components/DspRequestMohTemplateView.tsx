@@ -1989,9 +1989,6 @@ Authorized Directorate Desk`;
                         onChange={(e) => setDspName(e.target.value)}
                         className="w-full px-3.5 py-2.5 bg-white border border-amber-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 placeholder-amber-900/40 shadow-xs"
                       />
-                      <p className="text-[11px] text-amber-800/80 italic leading-tight">
-                        This identifier will be used by both EPSS and MOH to track the institutional allocation throughout the workflow without extra dates or routing arrows.
-                      </p>
                     </div>
 
                     {/* Payload Details Cards */}
@@ -2319,9 +2316,6 @@ Authorized Directorate Desk`;
                         <span className="text-slate-400">Destination</span>
                         <span className="text-amber-300">MOH PMD Directorate</span>
                       </div>
-                      <div className="text-[11px] text-slate-300 leading-tight">
-                        Transmits official quota dossier to Ministry of Health and records incoming entry in Sub-step 2.1 (DSP Received from EPSS).
-                      </div>
 
                       <div className="flex items-center gap-2 pt-1">
                         <button
@@ -2359,9 +2353,6 @@ Authorized Directorate Desk`;
                       onChange={(e) => setDspName(e.target.value)}
                       className="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 placeholder-amber-900/30"
                     />
-                    <p className="text-[10px] text-amber-700/70 italic leading-tight">
-                      This identifier will be used by both EPSS and MOH to track the institutional allocation throughout the workflow.
-                    </p>
                   </div>
 
                   {/* Payload Details */}

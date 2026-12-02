@@ -682,11 +682,6 @@ export const ContractManagementView: React.FC<ContractManagementViewProps> = ({
                       <div className="text-sm font-bold text-slate-800">
                         {records.length === 0 ? 'No Contract Management Records Yet' : 'No Contracts Match Your Filters'}
                       </div>
-                      <p className="text-xs text-slate-500">
-                        {records.length === 0
-                          ? 'Upload an Excel/CSV file, download the 14-column official template, or add a contract row manually.'
-                          : 'Clear or adjust your search and status filters to view matching contract records.'}
-                      </p>
                       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                         {records.length === 0 ? (
                           <>

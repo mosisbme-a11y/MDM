@@ -47,7 +47,6 @@ export const DataQualityWidget: React.FC<DataQualityWidgetProps> = ({
         </div>
         <div>
           <h3 className="text-sm font-extrabold text-slate-900">Data Quality Insights</h3>
-          <p className="text-[11px] text-slate-500">Automated check for Material Master & Multiple Stock records.</p>
         </div>
       </div>
       <div className="space-y-2">

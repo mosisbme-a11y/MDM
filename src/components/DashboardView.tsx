@@ -2098,11 +2098,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               />
             </div>
 
-            {/* Filter Stats Badge & Double-Click Feature Tip */}
+            {/* Filter Stats Badge */}
             <div className="ml-auto flex items-center gap-2.5 flex-wrap">
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-lg shadow-2xs">
-                <span>💡 Double-click any chart or card to view source data</span>
-              </span>
               <span className="text-xs font-semibold text-slate-600">
                 Active Matching: <strong className="text-indigo-600 font-bold">{filteredItems.length.toLocaleString()}</strong> devices &bull;{' '}
                 <strong className="text-indigo-600 font-bold">{filteredMultipleStockItems.length.toLocaleString()}</strong> stock records &bull;{' '}

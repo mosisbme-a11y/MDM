@@ -76,7 +76,6 @@ export const DashboardAlertsTab: React.FC<DashboardAlertsTabProps> = ({
               </div>
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">Low Stock Alert & Procurement</h3>
-                <p className="text-xs text-slate-500">Urgent restocking requests for hubs below buffer thresholds</p>
               </div>
             </div>
 
@@ -181,7 +180,6 @@ export const DashboardAlertsTab: React.FC<DashboardAlertsTabProps> = ({
               </div>
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">Shelf-Life & Expiry Watch</h3>
-                <p className="text-xs text-slate-500">Proactive QA monitoring and recall prevention protocols</p>
               </div>
             </div>
 

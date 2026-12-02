@@ -164,9 +164,6 @@ export const GoogleWorkspaceView: React.FC<GoogleWorkspaceViewProps> = () => {
                   Drive & Sheets Integrations Disabled
                 </span>
               </div>
-              <p className="text-sm text-slate-300 max-w-2xl">
-                Define pre-written subject lines and email body templates with dynamic variable tags (`{`date`}`, `{`count`}`, `{`qty`}`, `{`valuation`}`). Saved settings automatically apply when sending DSP inventory files through Gmail.
-              </p>
             </div>
           </div>
 
@@ -455,10 +452,6 @@ export const GoogleWorkspaceView: React.FC<GoogleWorkspaceViewProps> = () => {
               <HelpCircle className="w-4 h-4 text-indigo-600" />
               <h3 className="text-sm font-bold text-slate-900">Variable Placeholder Guide</h3>
             </div>
-
-            <p className="text-xs text-slate-500">
-              When creating a request in `DSPRequestModal`, these placeholders automatically expand into real stock values:
-            </p>
 
             <div className="space-y-2 text-xs">
               {[

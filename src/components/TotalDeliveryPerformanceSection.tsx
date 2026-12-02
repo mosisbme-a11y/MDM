@@ -731,9 +731,6 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Multi-dataset analytics with customizable time ranging across Branch, Package, Revolving Drug Fund (RDF), and Health Programs.
-            </p>
           </div>
         </div>
 
@@ -857,9 +854,6 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
                 className="font-mono text-slate-800 outline-hidden bg-transparent"
               />
             </div>
-            <span className="text-[11px] text-slate-500 italic">
-              Delivery metrics and circular progress will compute specifically for shipments within this custom date span.
-            </span>
           </div>
         )}
       </div>
@@ -1086,9 +1080,6 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
                 <TrendingUp className="w-4 h-4 text-emerald-600" />
                 <span>Delivery Performance & Volume Velocity Over Time</span>
               </h4>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Monthly distribution throughput (bars) compared with live Total Delivery Index rate % (line).
-              </p>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
               <span className="flex items-center gap-1.5">
@@ -1218,13 +1209,6 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
                 <h4 className="text-xl font-bold text-white">
                   Total Delivery Performance Index
                 </h4>
-                <p className="text-xs text-slate-300 max-w-md">
-                  {deliveryMetrics.overallPerformanceRate >= 85
-                    ? 'Excellent delivery velocity! High volume of devices have completed physical transit and reached end facilities.'
-                    : deliveryMetrics.overallPerformanceRate >= 65
-                    ? 'Standard logistics throughput. Ongoing clearances and pipeline transports require active monitoring.'
-                    : 'Dispatch bottleneck detected. Accelerate customs clearances and warehouse dispatch releases.'}
-                </p>
                 <div className="text-[11px] text-cyan-300 font-mono pt-1">
                   Active Analysis Window: {activeDateRange.label}
                 </div>
@@ -1270,9 +1254,6 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
                   </h4>
                   <span className="text-[11px] text-slate-500 font-medium">Proportional Volume</span>
                 </div>
-                <p className="text-[11px] text-slate-500 mb-4">
-                  Visual delivery ratio across all pipeline milestones for the active filter set.
-                </p>
               </div>
 
               <div className="h-60 w-full flex items-center justify-center">
@@ -1325,9 +1306,6 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
                   </h4>
                   <span className="text-[11px] text-slate-500 font-medium">Regional Hubs</span>
                 </div>
-                <p className="text-[11px] text-slate-500 mb-4">
-                  Quick circular delivery progress comparison across key EPSS branches.
-                </p>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">

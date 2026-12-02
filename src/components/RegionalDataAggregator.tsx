@@ -355,7 +355,6 @@ export const RegionalDataAggregator: React.FC<Props> = ({
                    <div className="flex items-center justify-between">
                       <div>
                          <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">Regional Equipment Distribution</h3>
-                         <p className="text-[10px] text-slate-500 font-medium italic">Units allocated per Regional Health Bureau (RHB)</p>
                       </div>
                       <div className="flex items-center gap-1">
                          <div className="w-2 h-2 rounded-full bg-indigo-500" />
@@ -412,7 +411,6 @@ export const RegionalDataAggregator: React.FC<Props> = ({
                    <div className="flex items-center justify-between">
                       <div>
                          <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">Breakdown Frequency</h3>
-                         <p className="text-[10px] text-slate-500 font-medium italic">Number of official dossiers / requests per RHB</p>
                       </div>
                       <div className="flex items-center gap-1">
                          <div className="w-2 h-2 rounded-full bg-amber-500" />
@@ -583,29 +581,6 @@ export const RegionalDataAggregator: React.FC<Props> = ({
                 </tbody>
              </table>
           </div>
-        </div>
-
-        {/* Informational Footer Section */}
-        <div className="bg-indigo-50/50 border border-indigo-100 rounded-2xl p-5 flex flex-col md:flex-row items-center gap-4">
-           <div className="p-3 bg-white rounded-2xl shadow-sm border border-indigo-100">
-              <ShieldCheck className="w-6 h-6 text-indigo-600" />
-           </div>
-           <div className="flex-1 text-center md:text-left">
-              <h4 className="text-xs font-black text-indigo-900 uppercase tracking-widest mb-1">Operational Protocol Verification</h4>
-              <p className="text-[11px] text-indigo-700/80 font-medium">
-                This report consolidates central stockpile data with verified regional breakdown submissions (Stage 3). 
-                Variance calculations assist in identifying over-allocated items vs. available central warehouse reserves.
-              </p>
-           </div>
-           <div className="flex items-center gap-3 shrink-0">
-               <div className="flex flex-col items-end">
-                   <span className="text-[10px] font-bold text-slate-400 uppercase">Report Confidence</span>
-                   <span className="text-xs font-black text-indigo-600 font-mono">100% Verified</span>
-               </div>
-               <div className="w-12 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                   <div className="h-full bg-indigo-600 w-full" />
-               </div>
-           </div>
         </div>
       </div>
     </div>

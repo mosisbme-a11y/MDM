@@ -851,9 +851,6 @@ Attachment: ${folder.letterFileName}`;
                       <FileText className="w-6 h-6 text-slate-300" />
                     </div>
                     <p className="text-xs text-slate-600 font-bold">No DSP Dossiers received from EPSS yet.</p>
-                    <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-                      Send a DSP Request from Sub-step 1.1 (DSP Request to MOH) to inspect its exact 10-column line items here.
-                    </p>
                     <button
                       type="button"
                       onClick={() => onSelectSubTab?.('dsp-ho-1-1')}
@@ -1173,9 +1170,6 @@ Attachment: ${folder.letterFileName}`;
             <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-3">
               <FileText className="w-8 h-8 text-slate-300 mx-auto" />
               <p className="text-sm font-black text-slate-700">No DSP Requests Received from EPSS Yet</p>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Transmit a 10-column DSP request from Sub-step 1.1 (DSP Request to MOH) to populate MOH&apos;s incoming dossier archive here.
-              </p>
               <button
                 type="button"
                 onClick={() => onSelectSubTab?.('dsp-ho-1-1')}
@@ -1266,9 +1260,6 @@ Attachment: ${folder.letterFileName}`;
               <div className="p-10 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50/50 space-y-3">
                 <FileSpreadsheet className="w-10 h-10 text-slate-300 mx-auto" />
                 <p className="text-sm font-black text-slate-700">No MOH Breakdown Dossiers Received Yet (Sub-step 1.2)</p>
-                <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                  When MOH submits the aggregated Health Facility Breakdown Matrix from Sub-step 2.5 (<strong>Send to EPSS</strong>), the exact submitted Health Facility Breakdown table will appear here automatically.
-                </p>
                 <button
                   type="button"
                   onClick={() => onSelectSubTab?.('dsp-moh-2-5')}

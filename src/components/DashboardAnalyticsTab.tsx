@@ -114,27 +114,14 @@ const CustomStatusTooltip = ({ active, payload, label }: any) => {
           <span className="font-mono font-bold">{formatNumber(lineItems)} catalog lines</span>
         </div>
 
-        {/* Clear Identification Note */}
-        <div className="pt-1.5 border-t border-slate-800 text-[10px] text-slate-400 space-y-1">
-          {isOneToOne ? (
-            <div className="text-amber-300/90 flex items-center gap-1">
-              <span>ℹ️ 1:1 Serialized Asset: Each individual machine has its own row (1 Unit = 1 Line Item).</span>
-            </div>
-          ) : isBulk ? (
-            <div className="text-cyan-300/90 flex items-center gap-1">
-              <span>ℹ️ Multi-unit batch: Average {(units / lineItems).toFixed(1)} units grouped per line item.</span>
-            </div>
-          ) : null}
-          {valuation ? (
-            <div className="flex items-center justify-between text-slate-300 pt-1 border-t border-slate-800/60">
+        {valuation ? (
+          <div className="pt-1.5 border-t border-slate-800 text-[10px] text-slate-400">
+            <div className="flex items-center justify-between text-slate-300">
               <span>Valuation:</span>
               <span className="font-mono font-bold text-amber-300">ETB {formatNumber(Number(valuation))}</span>
             </div>
-          ) : null}
-          <div className="text-slate-500 italic pt-0.5">
-            💡 Double-click to inspect underlying source records
           </div>
-        </div>
+        ) : null}
       </div>
     );
   }

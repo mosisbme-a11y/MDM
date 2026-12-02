@@ -422,9 +422,6 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                   1-to-1 Hub Mapped Matrix
                 </span>
               </div>
-              <p className="text-xs text-rose-200/90 mt-0.5">
-                Fill Authorized person, Role &amp; Organization and send exact hub-mapped facility allocations directly to EPSS Branches (4.1).
-              </p>
             </div>
           </div>
 

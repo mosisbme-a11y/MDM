@@ -573,9 +573,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                   <span>Auto-Save Online & Active</span>
                 </span>
               </div>
-              <p className="text-xs text-indigo-200/90 mt-1">
-                Visual stock intelligence across all 14 attributes: Blank = Revolving Drug Fund (RDF), Q = Health Program (HP) under Special Stock Type.
-              </p>
             </div>
           </div>
 
@@ -589,27 +586,22 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
           <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 backdrop-blur-xs">
             <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Total Valuation</div>
             <div className="text-xl font-mono font-black text-white mt-1">ETB 0.00</div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Aggregated multiple stock value</p>
           </div>
           <div className="bg-white/5 border border-emerald-400/20 rounded-xl p-3.5 backdrop-blur-xs">
             <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">RDF Stock Valuation</div>
             <div className="text-xl font-mono font-black text-emerald-300 mt-1">ETB 0.00</div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Special Stock: Blank</p>
           </div>
           <div className="bg-white/5 border border-indigo-400/20 rounded-xl p-3.5 backdrop-blur-xs">
             <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">HP Stock Valuation</div>
             <div className="text-xl font-mono font-black text-indigo-300 mt-1">ETB 0.00</div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Special Stock: Q</p>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 backdrop-blur-xs">
             <div className="text-[11px] font-bold uppercase tracking-wider text-teal-400">Unrestricted Stock</div>
             <div className="text-xl font-mono font-black text-teal-400 mt-1">0 Units</div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Ready for distribution</p>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 backdrop-blur-xs">
             <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">QA & Blocked</div>
             <div className="text-xl font-mono font-black text-amber-400 mt-1">0 Units</div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Under test or quarantine</p>
           </div>
         </div>
 
@@ -633,9 +625,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                 <PieChartIcon className="w-4 h-4 text-emerald-400" />
                 <h4 className="text-sm font-black text-white">RDF vs HP Total Value Circle Graph</h4>
               </div>
-              <p className="text-xs text-indigo-200 mt-1 max-w-md">
-                Excel Rule: Special Stock Type <strong>Blank</strong> = Revolving Drug Fund (RDF), and <strong>Q</strong> = Health Program (HP).
-              </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -656,10 +645,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
               <span className="text-[10px] text-indigo-400/80 font-mono">0.0% of Total</span>
             </div>
           </div>
-        </div>
-
-        <div className="bg-white/5 border border-indigo-400/20 rounded-xl p-4 text-center text-xs text-indigo-200">
-          ✓ <strong>Auto-Save Active:</strong> Upload your multiple stock spreadsheet (.xlsx, .csv) via Settings → Data Upload Center. All 14 columns and plant records will be automatically saved in real-time across both Dashboard and Multiple Stock views without any automatic clearing.
         </div>
       </div>
     );
@@ -944,9 +929,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                     {formatCurrency(msRdfHpCircleData.totalValuation)}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Comparative monetary valuation and inventory distribution between Revolving Drug Fund (RDF) and Health Program (HP) stocks.
-                </p>
               </div>
             </div>
 
@@ -1135,9 +1117,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                     Blank Stock • {msRdfHpCircleData.rdf.percentage}%
                   </span>
                 </div>
-                <div className="text-[10px] text-emerald-700 font-medium">
-                  Special Stock: <strong>Blank</strong> in Excel
-                </div>
 
                 <div>
                   <div className="text-[11px] text-slate-500 font-medium">Recorded Total Value</div>
@@ -1184,9 +1163,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-black bg-indigo-100 text-indigo-800 border border-indigo-300">
                     Q Stock • {msRdfHpCircleData.hp.percentage}%
                   </span>
-                </div>
-                <div className="text-[10px] text-indigo-700 font-medium">
-                  Special Stock: <strong>Q</strong> in Excel
                 </div>
 
                 <div>
@@ -1246,10 +1222,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                   style={{ width: `${msRdfHpCircleData.hp.percentage}%` }}
                   title={`HP Q Stock Share: ${msRdfHpCircleData.hp.percentage}%`}
                 ></div>
-              </div>
-              <div className="flex items-center justify-between text-[10px] text-slate-500">
-                <span>Revolving Commercial Operations (Blank)</span>
-                <span>Health Programs & Projects (Q)</span>
               </div>
             </div>
           </div>

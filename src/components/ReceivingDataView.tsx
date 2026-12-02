@@ -1058,9 +1058,6 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
                       <p className="text-sm font-bold text-slate-800">
                         No receiving records uploaded or found matching criteria
                       </p>
-                      <p className="text-xs text-slate-500">
-                        Upload your Receiving Data spreadsheet via Settings → Data Upload Center to populate inbound consignments.
-                      </p>
                     </div>
                   </td>
                 </tr>
