@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -140,8 +140,9 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
   const [activeChartTab, setActiveChartTab] = useState<'all' | 'rdf-hp' | 'group' | 'status' | 'plants' | 'plant-metrics'>('all');
   const [rdfCircleMetric, setRdfCircleMetric] = useState<'valuation' | 'units'>('valuation');
   const [hoveredSlice, setHoveredSlice] = useState<'RDF' | 'HP' | null>(null);
-  const [selectedPlantForModal, setSelectedPlantForModal] = useState<PlantBreakdownMetrics | null>(null);
+  const [selectedPlantKey, setSelectedPlantKey] = useState<string | null>(null);
   const [hiddenChartIds, setHiddenChartIds] = useState<string[]>([]);
+  const barDoubleClickTimestampRef = useRef<number>(0);
 
   const toggleHideChart = (id: string) => {
     setHiddenChartIds(prev =>
@@ -149,8 +150,13 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
     );
   };
 
-  const handleOpenPlantSourceData = (plantData: PlantBreakdownMetrics) => {
-    setSelectedPlantForModal(plantData);
+  const handleOpenPlantSourceData = (target: string | PlantBreakdownMetrics | { payload?: PlantBreakdownMetrics }) => {
+    if (typeof target === 'string') {
+      setSelectedPlantKey(target);
+      return;
+    }
+    const payload = (target as { payload?: PlantBreakdownMetrics })?.payload || (target as PlantBreakdownMetrics);
+    setSelectedPlantKey(payload?.name || 'ALL');
   };
 
   const [sourceDataModal, setSourceDataModal] = useState<{
@@ -1515,11 +1521,11 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
           <div 
             id="ms-plant-chart-card"
             onDoubleClick={() => {
+              if (Date.now() - barDoubleClickTimestampRef.current < 250) return;
               if (msPlantBarChartData.length > 0) {
-                handleOpenPlantSourceData(msPlantBarChartData[0]);
+                handleOpenPlantSourceData('ALL');
               }
             }}
-            title="Double-click to view source records across all plant hubs"
             className="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white border-2 border-indigo-400/40 rounded-2xl p-5 sm:p-6 flex flex-col justify-between w-full min-w-0 overflow-hidden shadow-xl xl:col-span-2 cursor-pointer hover:border-indigo-300 transition-all"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 border-b border-indigo-800/80 pb-3">
@@ -1528,10 +1534,9 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   if (msPlantBarChartData.length > 0) {
-                    handleOpenPlantSourceData(msPlantBarChartData[0]);
+                    handleOpenPlantSourceData('ALL');
                   }
                 }}
-                title="Double-click to view source records across all plant hubs"
               >
                 <div className="p-2 rounded-xl bg-indigo-600/40 border border-indigo-400/30 text-indigo-300 group-hover/title:scale-105 transition-transform">
                   <Sparkles className="w-5 h-5 text-indigo-300" />
@@ -1540,9 +1545,6 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                   <h4 className="text-sm sm:text-base font-black uppercase tracking-wide text-white group-hover/title:text-indigo-200 transition-colors">
                     Stock Analysis per Plant
                   </h4>
-                  <p className="text-[11px] text-indigo-300/80 font-normal">
-                    💡 Double-click anywhere on this card or any hub bar to view underlying source data
-                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -1565,8 +1567,9 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
               className="h-[520px] w-full min-w-0 relative bg-slate-950/40 p-4 rounded-xl border border-indigo-500/20"
               onDoubleClick={(e) => {
                 e.stopPropagation();
+                if (Date.now() - barDoubleClickTimestampRef.current < 250) return;
                 if (msPlantBarChartData.length > 0) {
-                  handleOpenPlantSourceData(msPlantBarChartData[0]);
+                  handleOpenPlantSourceData('ALL');
                 }
               }}
             >
@@ -1574,9 +1577,17 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                 <BarChart 
                   data={msPlantBarChartData} 
                   margin={{ top: 20, right: 30, left: 10, bottom: 65 }}
-                  onDoubleClick={() => {
+                  onDoubleClick={(state: any) => {
+                    if (Date.now() - barDoubleClickTimestampRef.current < 250) return;
+                    const activeLabel = state?.activeLabel;
+                    if (activeLabel && msPlantBarChartData.some(p => p.name === activeLabel)) {
+                      barDoubleClickTimestampRef.current = Date.now();
+                      handleOpenPlantSourceData(String(activeLabel));
+                      return;
+                    }
                     if (msPlantBarChartData.length > 0) {
-                      handleOpenPlantSourceData(msPlantBarChartData[0]);
+                      barDoubleClickTimestampRef.current = Date.now();
+                      handleOpenPlantSourceData('ALL');
                     }
                   }}
                 >
@@ -1611,17 +1622,48 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                     contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#fff', borderRadius: '0.75rem', fontSize: '11px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.5)' }}
                   />
                   <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px', color: '#e2e8f0' }} />
-                  <Bar yAxisId="left" dataKey="unrestrictedValuation" name="Unrestricted (ETB)" stackId="valuation" fill="#10b981" radius={[0, 0, 0, 0]} onDoubleClick={(data) => handleOpenPlantSourceData(data as unknown as PlantBreakdownMetrics)} className="cursor-pointer hover:opacity-80 transition-opacity" />
-                  <Bar yAxisId="left" dataKey="inTransitValuation" name="In Transit (ETB)" stackId="valuation" fill="#d97706" radius={[0, 0, 0, 0]} onDoubleClick={(data) => handleOpenPlantSourceData(data as unknown as PlantBreakdownMetrics)} className="cursor-pointer hover:opacity-80 transition-opacity" />
-                  <Bar yAxisId="left" dataKey="qcValuation" name="In QC (ETB)" stackId="valuation" fill="#ef4444" radius={[4, 4, 0, 0]} onDoubleClick={(data) => handleOpenPlantSourceData(data as unknown as PlantBreakdownMetrics)} className="cursor-pointer hover:opacity-80 transition-opacity" />
+                  <Bar
+                    yAxisId="left"
+                    dataKey="unrestrictedValuation"
+                    name="Unrestricted (ETB)"
+                    stackId="valuation"
+                    fill="#10b981"
+                    radius={[0, 0, 0, 0]}
+                    onDoubleClick={(data: any) => {
+                      barDoubleClickTimestampRef.current = Date.now();
+                      handleOpenPlantSourceData(data);
+                    }}
+                    className="cursor-pointer hover:opacity-80 transition-opacity"
+                  />
+                  <Bar
+                    yAxisId="left"
+                    dataKey="inTransitValuation"
+                    name="In Transit (ETB)"
+                    stackId="valuation"
+                    fill="#d97706"
+                    radius={[0, 0, 0, 0]}
+                    onDoubleClick={(data: any) => {
+                      barDoubleClickTimestampRef.current = Date.now();
+                      handleOpenPlantSourceData(data);
+                    }}
+                    className="cursor-pointer hover:opacity-80 transition-opacity"
+                  />
+                  <Bar
+                    yAxisId="left"
+                    dataKey="qcValuation"
+                    name="In QC (ETB)"
+                    stackId="valuation"
+                    fill="#ef4444"
+                    radius={[4, 4, 0, 0]}
+                    onDoubleClick={(data: any) => {
+                      barDoubleClickTimestampRef.current = Date.now();
+                      handleOpenPlantSourceData(data);
+                    }}
+                    className="cursor-pointer hover:opacity-80 transition-opacity"
+                  />
                   <Line yAxisId="right" type="monotone" dataKey="uniqueMaterials" name="Unique Materials" stroke="#38bdf8" strokeWidth={2} dot={{ r: 4, fill: '#38bdf8' }} />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-indigo-200/90 pt-3 border-t border-indigo-800/80 gap-2 font-medium">
-              <span>📊 <strong>Left Axis:</strong> Stock Valuation in ETB (Unrestricted, In Transit, In QC Stacked)</span>
-              <span>📈 <strong>Right Axis:</strong> Unique Materials (SKU Count Line Overlay)</span>
             </div>
           </div>
         )}
@@ -1631,11 +1673,11 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
       
       {/* Plant Source Data Modal */}
       <PlantSourceDataModal 
-        isOpen={!!selectedPlantForModal}
-        onClose={() => setSelectedPlantForModal(null)}
-        plantData={selectedPlantForModal}
+        isOpen={selectedPlantKey !== null}
+        onClose={() => setSelectedPlantKey(null)}
+        selectedPlantName={selectedPlantKey || 'ALL'}
         allPlants={msPlantBarChartData}
-        onSelectPlant={handleOpenPlantSourceData}
+        onSelectPlantName={(plantName) => setSelectedPlantKey(plantName)}
       />
 
       {/* Multiple Stock Source Data Inspection Modal */}

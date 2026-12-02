@@ -1842,9 +1842,6 @@ interface DeliveryFocusItem {
                 <h2 className="text-base font-black text-slate-900 uppercase tracking-tight">
                   MD Deliver to HF & POD Ledger
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  18 standard SAP distribution columns tracking health facility shipments, proof of delivery (POD), and net value across EPSS hubs.
-                </p>
               </div>
             </div>
 
@@ -1883,7 +1880,6 @@ interface DeliveryFocusItem {
               <div>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Net Value</p>
                 <h3 className="text-2xl font-black text-slate-900 mt-1">{formatCurrency(stats.totalNetValue)}</h3>
-                <p className="text-xs text-slate-500 mt-1">Valued across regional deliveries</p>
               </div>
               <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center">
                 <DollarSign className="w-6 h-6" />
@@ -1935,13 +1931,7 @@ interface DeliveryFocusItem {
                     <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">
                       Smart Bar Graph: MD Deliver to HF Intelligence
                     </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
-                      Click Any Bar to Drill Down
-                    </span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Visualizes Total Net Value, Amount (Units), Line of Items, RDF, and HP. Click any bar to instantly filter the delivery table below.
-                  </p>
                 </div>
               </div>
 

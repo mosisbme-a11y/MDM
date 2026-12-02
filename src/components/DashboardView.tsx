@@ -1680,9 +1680,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span>{(items.length + multipleStockItems.length).toLocaleString()} Live Records</span>
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Centralized dashboard header collecting all multi-plant filters, fund streams, device statuses, and time horizons
-              </p>
             </div>
           </div>
 
@@ -1768,12 +1765,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                     </span>
-                    <span>Active for All Dashboard Views</span>
+                    <span>Active</span>
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  Actively synchronized across Multiple Stock, Master Inventory, and Receiving Data Intelligence
-                </p>
               </div>
             </div>
 
@@ -2466,9 +2460,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <BarChart3 className="w-6 h-6" />
                 </div>
                 <p className="text-xs font-black text-slate-800 uppercase tracking-wide">No MD Agreement Data Uploaded Yet</p>
-                <p className="text-[11px] text-slate-500 max-w-md mt-1 font-medium leading-relaxed">
-                  Upload your real <strong>MD Agreement Excel file</strong> or <strong>Program MD 10-column dataset</strong> via Settings → Data Upload Center to automatically visualize total annual delivery values (ETB) and line of items.
-                </p>
               </div>
             ) : (
               <div className="flex-1 w-full min-h-0">

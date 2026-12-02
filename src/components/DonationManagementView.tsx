@@ -105,9 +105,6 @@ export const DonationManagementView: React.FC<DonationManagementViewProps> = ({
               <h2 className="text-2xl font-black tracking-tight text-slate-900">
                 Donated Medical Devices & Consumables Operations
               </h2>
-              <p className="text-slate-500 text-xs mt-1 max-w-2xl leading-relaxed">
-                Comprehensive tracking of incoming donations, partner donor organizations, receiving institutions, and valuation analytics.
-              </p>
             </div>
           </div>
 

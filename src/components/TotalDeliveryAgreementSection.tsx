@@ -2247,9 +2247,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
             <div className="py-14 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-3">
               <BarChart3 className="w-10 h-10 text-emerald-500/60 mx-auto" />
               <div className="text-sm font-bold text-slate-800">No Delivery Rate Data Recorded Yet</div>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Add or upload facility agreement records in <strong>Agreement Procurement Status</strong> to compute live Delivery Rate analytics by year and facility.
-              </p>
               <button
                 type="button"
                 onClick={() => selectAgreementView('procurement-status', 'agreement-procurement-status')}
@@ -2414,10 +2411,9 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                 <FileText className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">Agreement Official Letter with Agreement</h4>
-                <p className="text-xs text-slate-500">
-                  Attached official clearance letters and signed agreement documents ({formatNumber(agreementLetterEntries.length + filteredAgreements.length)} document{agreementLetterEntries.length + filteredAgreements.length === 1 ? '' : 's'}).
-                </p>
+                <h4 className="text-sm font-bold text-slate-900">
+                  Agreement Official Letter with Agreement ({formatNumber(agreementLetterEntries.length + filteredAgreements.length)})
+                </h4>
               </div>
             </div>
             <div className="relative w-full md:w-72">
@@ -2564,9 +2560,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                   ? 'No Official Letters Match Your Search'
                   : 'No Official Letters or Agreement Files Attached Yet'}
               </div>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Upload signed agreement letters and PDFs directly on any row inside <strong>Agreement Procurement Status</strong> to view and download them here.
-              </p>
               <button
                 type="button"
                 onClick={() => selectAgreementView('procurement-status', 'agreement-procurement-status')}
@@ -2606,9 +2599,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
         <div className="py-12 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-3">
           <FileText className="w-8 h-8 text-slate-400 mx-auto" />
           <div className="text-sm font-bold text-slate-700">No Medical Device Agreements match your filters</div>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Try adjusting your search keywords, status, package, or funding stream selection.
-          </p>
           <button
             onClick={() => {
               setSearchQuery('');

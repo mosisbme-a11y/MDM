@@ -556,7 +556,6 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">Procurement Status</h3>
-                <p className="text-[11px] text-slate-500">Units & Line of Items by critical reorder thresholds (Double-click to view source records)</p>
               </div>
             </div>
             <button
@@ -616,7 +615,6 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">Installation Status</h3>
-                <p className="text-[11px] text-slate-600 font-medium">Units & Line of Items by commissioning stage (Double-click to view source records)</p>
               </div>
             </div>
             <button
@@ -681,7 +679,6 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">DSP Delivery Status</h3>
-                <p className="text-[11px] text-slate-600 font-medium">Units & Line of Items distribution across delivery pipeline (Double-click to view source records)</p>
               </div>
             </div>
             <button

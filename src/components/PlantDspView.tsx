@@ -161,9 +161,6 @@ export const PlantDspView: React.FC<PlantDspViewProps> = ({
                 19 EPSS Hub Plants
               </span>
             </div>
-            <p className="text-xs text-slate-400">
-              Branch-level receiving of DSP batches, goods receipt registry (GRN), and facility dispatch fulfillment
-            </p>
           </div>
         </div>
 

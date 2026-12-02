@@ -256,9 +256,6 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
                 ABC • VED • Aging • Turnover
               </span>
             </div>
-            <p className="text-xs text-slate-400">
-              Multi-dimensional valuation matrix, life-support criticality rating, and capital efficiency audit
-            </p>
           </div>
         </div>
 
@@ -337,7 +334,6 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-extrabold text-white">Historical Stock Accumulation Trend (Per Quarter)</h3>
-              <p className="text-[11px] text-slate-400">Cumulative monetary valuation (ETB) and physical units accumulation across quarters</p>
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs font-mono bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-slate-300">

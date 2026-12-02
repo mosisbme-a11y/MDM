@@ -520,9 +520,6 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
                 {records.length} {records.length === 1 ? 'Record' : 'Records'} • 52 Columns
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              End-to-end tracking across PO, Inbound, Warranty Periods, Turnkey & Site Readiness, Installation Timeline, Costs, L/C, and Payable Settlement.
-            </p>
           </div>
         </div>
 

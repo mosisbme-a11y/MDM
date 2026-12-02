@@ -246,7 +246,6 @@ export const ManagementExecutiveDashboard: React.FC<ManagementExecutiveDashboard
               <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                 1. Procurement Execution Status (By Percent)
               </h3>
-              <p className="text-[10px] text-slate-500">Filters PO, Agreement, Budget source, year, and quantity bounds dynamically</p>
             </div>
           </div>
           

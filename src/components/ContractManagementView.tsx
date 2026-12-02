@@ -463,9 +463,6 @@ export const ContractManagementView: React.FC<ContractManagementViewProps> = ({
                 {records.length} {records.length === 1 ? 'Item' : 'Items'}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              14-column contract, LC, payment, customs clearance, and WOS delivery tracking across 12 pipeline stages.
-            </p>
           </div>
         </div>
 

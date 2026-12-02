@@ -796,9 +796,6 @@ export const HFListView: React.FC<HFListViewProps> = ({
                   {regionChartData.length} Regions Available
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
-                Expand any region below to view and filter the exact health facilities associated with that region from the master list
-              </p>
             </div>
           </div>
 

@@ -438,9 +438,6 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
                 {records.length} {records.length === 1 ? 'Item' : 'Items'}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              21-column structured tracking across Demand Status, Tender Status, Contract Status, Action Plan, and Remarks.
-            </p>
           </div>
         </div>
 

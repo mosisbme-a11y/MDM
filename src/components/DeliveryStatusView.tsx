@@ -507,9 +507,6 @@ export const DeliveryStatusView: React.FC<DeliveryStatusViewProps> = ({
                   Installation Status Breakdown by Warehouse
                 </h3>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Stacked distribution across EPSS Warehouses with Dispatch Pending bottleneck tracking
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
@@ -666,9 +663,6 @@ export const DeliveryStatusView: React.FC<DeliveryStatusViewProps> = ({
                   <Truck className="w-5 h-5 text-cyan-600" />
                   Delivery Status Overview
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Proportional share across supply chain stages
-                </p>
               </div>
             </div>
 
@@ -775,9 +769,6 @@ export const DeliveryStatusView: React.FC<DeliveryStatusViewProps> = ({
                 {sheetTabBreakdown.length} Worksheet Tab Sources Synced
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Distribution and installation breakdown categorized by internal Google Spreadsheet worksheets
-            </p>
           </div>
 
           {/* Worksheet Interdata Quick Filter Pill Bar */}

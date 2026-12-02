@@ -134,9 +134,6 @@ export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, is
             <Warehouse className="w-5.5 h-5.5 text-cyan-600" />
             <span>EPSS Logistics Hub Network Directory</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Real-time stock monitoring, asset valuation, and active maintenance logs across the 19 regional warehouses
-          </p>
         </div>
       </div>
 
