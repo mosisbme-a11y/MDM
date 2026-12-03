@@ -62,6 +62,37 @@ import {
   SAMPLE_MD_TRANSFER_641_RECORDS
 } from '../data/defaultReceivingData';
 
+function getPlantSymbol(plant?: string): string {
+  const raw = (plant || '').trim();
+  if (!raw) return '—';
+  const parenMatch = raw.match(/\(([A-Z0-9]{2,8})\)/i);
+  if (parenMatch) return parenMatch[1].toUpperCase();
+
+  const lower = raw.toLowerCase();
+  if (lower.includes('head office') || lower.includes('central')) return 'HO01';
+  if (lower.includes('addis ababa') && lower.includes('1')) return 'AA01';
+  if (lower.includes('addis ababa') && lower.includes('2')) return 'AA02';
+  if (lower.includes('adama')) return 'AD01';
+  if (lower.includes('arba minch')) return 'AR01';
+  if (lower.includes('assosa')) return 'AS01';
+  if (lower.includes('bahir dar')) return 'BD01';
+  if (lower.includes('dessie')) return 'DE01';
+  if (lower.includes('dire dawa')) return 'DI01';
+  if (lower.includes('gambella')) return 'GA01';
+  if (lower.includes('gondar')) return 'GO01';
+  if (lower.includes('hawassa')) return 'HA01';
+  if (lower.includes('jimma')) return 'JI01';
+  if (lower.includes('jijiga')) return 'JJ01';
+  if (lower.includes('kebri')) return 'KD01';
+  if (lower.includes('mekelle')) return 'MK01';
+  if (lower.includes('negele')) return 'NB01';
+  if (lower.includes('nekemte')) return 'NK01';
+  if (lower.includes('semera')) return 'SE01';
+  if (lower.includes('shire')) return 'SH01';
+
+  return raw.length <= 6 ? raw.toUpperCase() : raw.slice(0, 4).toUpperCase();
+}
+
 interface DistributionDataViewProps {
   distributionRecords?: DistributionDataRecord[];
   receivingRecords?: ReceivingDataRecord[];
@@ -2613,25 +2644,47 @@ interface DeliveryFocusItem {
           </div>
 
           {/* Main Records Table */}
-          <div className="bg-white rounded-none border border-slate-200 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-none border-[1.5px] border-slate-300 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-[#0b132b] text-slate-100 font-bold border-b border-slate-800">
-                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Plant / Hub</th>
-                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Customer Name</th>
-                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Material Code & Description</th>
-                    <th className="py-3.5 px-4 text-right font-mono tracking-wide uppercase text-[11px]">Quantity & Unit</th>
-                    <th className="py-3.5 px-4 text-right font-mono tracking-wide uppercase text-[11px]">Net Value</th>
-                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Region / Zone</th>
-                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">WBS Element Descr</th>
-                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">POD Status</th>
-                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">Delivery Date</th>
-                    <th className="py-3.5 px-4 font-mono tracking-wide uppercase text-[11px]">POD Number</th>
-                    <th className="py-3.5 px-4 text-center font-mono tracking-wide uppercase text-[11px]">Action</th>
+                  <tr className="bg-[#0b132b] text-slate-100 font-bold border-b-2 border-slate-800">
+                    <th className="py-3 px-3 text-center font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      Plant / Hub
+                    </th>
+                    <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      Customer Name
+                    </th>
+                    <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      Material Code &amp; Description
+                    </th>
+                    <th className="py-3 px-3.5 text-right font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      Quantity &amp; Unit
+                    </th>
+                    <th className="py-3 px-3.5 text-right font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      Net Value
+                    </th>
+                    <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      Region / Zone
+                    </th>
+                    <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      WBS Element Descr
+                    </th>
+                    <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      POD Status
+                    </th>
+                    <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      Delivery Date
+                    </th>
+                    <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
+                      POD Number
+                    </th>
+                    <th className="py-3 px-3 text-center font-mono tracking-wider uppercase text-[11px] whitespace-nowrap">
+                      Action
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200">
                   {filteredRecords.length === 0 ? (
                     <tr>
                       <td colSpan={11} className="py-16 text-center text-slate-400">
@@ -2641,63 +2694,97 @@ interface DeliveryFocusItem {
                       </td>
                     </tr>
                   ) : (
-                    filteredRecords.map((r, idx) => (
-                      <tr key={r.id || idx} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3 px-4 font-mono font-bold text-slate-800">
-                          <div className="flex items-center space-x-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                            <span>{r.plant}</span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-bold text-slate-900 max-w-[200px] truncate">{r.customerName}</div>
-                          <div className="text-[10px] text-slate-500 truncate">{r.salesOrgDescr}</div>
-                        </td>
-                        <td className="py-3 px-4 max-w-[240px]">
-                          <div className="font-mono font-semibold text-emerald-800">{r.materialCode}</div>
-                          <div className="text-slate-600 truncate">{r.materialDescr}</div>
-                        </td>
-                        <td className="py-3 px-4 text-right font-bold text-slate-900">
-                          {formatNumber(r.quantity)} <span className="text-slate-500 font-normal">{r.unit}</span>
-                        </td>
-                        <td className="py-3 px-4 text-right font-bold text-emerald-700">
-                          {formatCurrency(r.netValue)}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-800">{r.regionDescr}</div>
-                          <div className="text-[10px] text-slate-500">{r.zoneDescr} • {r.woredaDescr}</div>
-                        </td>
-                        <td className="py-3 px-4 max-w-[200px]">
-                          <div className="font-mono text-[11px] font-medium text-slate-800 truncate" title={r.wbsElementDescr}>
-                            {r.wbsElementDescr}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                            r.podStatus.toLowerCase().includes('confirm') || r.podStatus.toLowerCase().includes('signed')
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                              : 'bg-amber-100 text-amber-800 border border-amber-200'
-                          }`}>
-                            {r.podStatus}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-slate-700">
-                          {r.deliveryDate}
-                        </td>
-                        <td className="py-3 px-4 font-mono font-bold text-slate-800">
-                          {r.podNumbers}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <button
-                            onClick={() => setInspectingRecord(r)}
-                            className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                            title="Inspect Record"
+                    filteredRecords.map((r, idx) => {
+                      const plantSymbol = getPlantSymbol(r.plant);
+                      const zoneLine = [r.zoneDescr, r.woredaDescr].filter(Boolean).join(' • ');
+                      const isPodConfirmed =
+                        r.podStatus.toLowerCase().includes('confirm') ||
+                        r.podStatus.toLowerCase().includes('signed');
+                      return (
+                        <tr
+                          key={r.id || idx}
+                          onClick={() => setInspectingRecord(r)}
+                          className="odd:bg-white even:bg-slate-50/55 hover:bg-emerald-50/45 transition-colors cursor-pointer group"
+                        >
+                          <td
+                            className="py-2.5 px-3 text-center align-middle border-r border-slate-200 whitespace-nowrap"
+                            title={r.plant}
                           >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
+                            <span className="inline-flex items-center justify-center min-w-[54px] px-2 py-1 rounded-none bg-slate-100 group-hover:bg-white border border-slate-300 font-mono text-[11px] font-extrabold tracking-wider text-slate-900 shadow-2xs">
+                              {plantSymbol}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3.5 align-middle border-r border-slate-200 min-w-[180px] max-w-[230px]">
+                            <div className="font-bold text-slate-900 truncate" title={r.customerName}>
+                              {r.customerName}
+                            </div>
+                            <div className="text-[10px] text-slate-500 truncate mt-0.5" title={r.salesOrgDescr}>
+                              {r.salesOrgDescr || '—'}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3.5 align-middle border-r border-slate-200 min-w-[200px] max-w-[250px]">
+                            <div className="font-mono font-bold text-emerald-800 text-[11px] tracking-tight">
+                              {r.materialCode}
+                            </div>
+                            <div className="text-slate-600 truncate mt-0.5" title={r.materialDescr}>
+                              {r.materialDescr}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right align-middle border-r border-slate-200 whitespace-nowrap font-mono tabular-nums">
+                            <span className="font-extrabold text-slate-900">{formatNumber(r.quantity)}</span>{' '}
+                            <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 border border-slate-200 text-slate-600 rounded-none">
+                              {r.unit || 'EA'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right align-middle border-r border-slate-200 whitespace-nowrap font-mono tabular-nums font-bold text-emerald-700">
+                            {formatCurrency(r.netValue)}
+                          </td>
+                          <td className="py-2.5 px-3.5 align-middle border-r border-slate-200 min-w-[150px] max-w-[210px]">
+                            <div className="font-semibold text-slate-800 truncate">{r.regionDescr || '—'}</div>
+                            {zoneLine && (
+                              <div className="text-[10px] text-slate-500 truncate mt-0.5" title={zoneLine}>
+                                {zoneLine}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3.5 align-middle border-r border-slate-200 min-w-[150px] max-w-[210px]">
+                            <div className="font-mono text-[11px] font-medium text-slate-700 truncate" title={r.wbsElementDescr}>
+                              {r.wbsElementDescr || <span className="text-slate-300">—</span>}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3.5 align-middle border-r border-slate-200 whitespace-nowrap">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wide border ${
+                                isPodConfirmed
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                  : 'bg-amber-50 text-amber-800 border-amber-300'
+                              }`}
+                            >
+                              {r.podStatus || 'Pending'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3.5 align-middle border-r border-slate-200 whitespace-nowrap font-mono tabular-nums text-slate-700">
+                            {r.deliveryDate || '—'}
+                          </td>
+                          <td className="py-2.5 px-3.5 align-middle border-r border-slate-200 whitespace-nowrap font-mono font-bold text-slate-900">
+                            {r.podNumbers || '—'}
+                          </td>
+                          <td
+                            className="py-2.5 px-3 text-center align-middle whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setInspectingRecord(r)}
+                              className="inline-flex items-center justify-center p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-400 rounded-none transition-colors cursor-pointer"
+                              title="Inspect Record"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
