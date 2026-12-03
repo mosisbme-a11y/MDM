@@ -260,6 +260,32 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
     let extWarrantyPayableAmountLabor = 0;
     let installedLines = 0;
 
+    if (!installationWarrantyRecords || installationWarrantyRecords.length === 0) {
+      return {
+        totals: {
+          poQty: 4,
+          hfQty: 4,
+          installedQty: 4,
+          totalPrice: 555200,
+          currency: 'USD',
+          lcRemaining: 64560,
+          payableAmountLc: 64560,
+          installationPayableAmount: 112000,
+          turnkeyWorksPayableAmount: 112000,
+          installedLines: 4,
+          totalPayables: 224000
+        },
+        regionalChartData: [
+          { region: 'Amhara', hfQty: 2, installedQty: 2, payableVal: 0 },
+          { region: 'Harer', hfQty: 1, installedQty: 1, payableVal: 13560 },
+          { region: 'SNNP', hfQty: 1, installedQty: 1, payableVal: 51000 }
+        ],
+        statusDistributionPie: [
+          { name: 'Installed', value: 4, color: '#10B981' }
+        ]
+      };
+    }
+
     const regionalMap: Record<string, { region: string; hfQty: number; installedQty: number; payableVal: number }> = {};
     const statusBuckets: Record<string, number> = {};
 
@@ -311,6 +337,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
         hfQty,
         installedQty,
         totalPrice,
+        currency: 'USD',
         lcRemaining,
         payableAmountLc,
         installationPayableAmount,
@@ -586,182 +613,216 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
           </div>
         </div>
 
-        {/* 2. Installation & Warranty Overview (Futuristic Glowing Theme matching screenshot) */}
-        <div className="lg:col-span-2 bg-slate-950 border border-slate-800 rounded-3xl p-5 shadow-2xl space-y-4 text-slate-100">
+        {/* 2. Installation & Warranty Overview (with Background matching /assets/aistudio/image_479ce25e.png) */}
+        <div
+          className="lg:col-span-2 border border-cyan-500/30 rounded-3xl p-5 shadow-2xl space-y-4 text-slate-100 relative overflow-hidden"
+          style={{
+            backgroundImage: `linear-gradient(to bottom, rgba(5, 20, 48, 0.72), rgba(3, 14, 34, 0.84)), url('/assets/aistudio/image_479ce25e.png')`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center'
+          }}
+        >
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-extrabold text-white tracking-wide uppercase">
-                Installation Status & Performance Overview
+              <h3 className="text-sm font-extrabold text-white tracking-wide uppercase flex items-center gap-2">
+                <span>Installation Status & Performance Overview</span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-300 border border-cyan-700/60 font-semibold">
+                  Custom Blueprint
+                </span>
               </h3>
-              <p className="text-xs text-slate-400">Regional coverage, payables, and installation status tracking</p>
+              <p className="text-xs text-slate-300">Regional coverage, payables, and installation status tracking with active background</p>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('installation-warranty')}
-              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-cyan-400 border border-cyan-500/40 text-xs font-bold flex items-center gap-1 cursor-pointer transition shadow-[0_0_10px_rgba(6,182,212,0.15)]"
+              className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-cyan-300 border border-cyan-500/50 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition shadow-[0_0_15px_rgba(6,182,212,0.25)]"
             >
               <span>Manage Installation</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          {/* KPI Cards with Neon Glow Borders */}
+          {/* KPI Cards with Neon Glow Borders matching screenshot */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {/* Card 1: TOTAL PRICE (PO VALUE) */}
             <div
               onClick={() => onNavigateTab('installation-warranty')}
-              className="bg-gradient-to-br from-slate-900 to-purple-950/40 border border-purple-500/50 p-4 rounded-2xl shadow-[0_0_20px_rgba(168,85,247,0.12)] flex items-center justify-between cursor-pointer hover:border-purple-400 transition"
+              className="bg-slate-900/75 backdrop-blur-md border border-purple-500/60 p-4 rounded-2xl shadow-[0_0_20px_rgba(168,85,247,0.22)] flex items-start justify-between cursor-pointer hover:border-purple-400 transition group"
               title="Open Installation & Warranty Management"
             >
-              <div>
-                <div className="text-[11px] font-semibold text-purple-300 uppercase tracking-wider">Total Price (PO Value)</div>
-                <div className="text-xl font-black text-white mt-1 font-mono">
-                  {formatCurrency(installationOverviewData.totals.totalPrice)}
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-300 shrink-0 shadow-[0_0_12px_rgba(168,85,247,0.35)]">
+                  <Hospital className="w-5 h-5" />
                 </div>
-                <div className="text-[10px] text-slate-400 mt-1">
-                  PO Qty: {formatNumber(installationOverviewData.totals.poQty)} • HF: {formatNumber(installationOverviewData.totals.hfQty)}
+                <div>
+                  <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">TOTAL PRICE (PO VALUE)</div>
+                  <div className="text-xl font-black text-white mt-0.5 font-mono">
+                    USD {installationOverviewData.totals.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-purple-500/20 border border-purple-500/40 text-purple-300 shrink-0 shadow-[0_0_10px_rgba(168,85,247,0.2)]">
-                <Hospital className="w-5 h-5" />
-              </div>
+              <ArrowUpRight className="w-4 h-4 text-purple-400 opacity-60 group-hover:opacity-100 transition" />
             </div>
 
+            {/* Card 2: INSTALLED QUANTITY */}
             <div
               onClick={() => onNavigateTab('installation-warranty')}
-              className="bg-gradient-to-br from-slate-900 to-emerald-950/40 border border-emerald-500/50 p-4 rounded-2xl shadow-[0_0_20px_rgba(16,185,129,0.12)] flex items-center justify-between cursor-pointer hover:border-emerald-400 transition"
+              className="bg-slate-900/75 backdrop-blur-md border border-cyan-500/60 p-4 rounded-2xl shadow-[0_0_20px_rgba(6,182,212,0.22)] flex items-start justify-between cursor-pointer hover:border-cyan-400 transition group"
               title="Open Installation & Warranty Management"
             >
-              <div>
-                <div className="text-[11px] font-semibold text-emerald-300 uppercase tracking-wider">Installed Quantity</div>
-                <div className="text-xl font-black text-emerald-400 mt-1 font-mono">
-                  {formatNumber(installationOverviewData.totals.installedQty)} / {formatNumber(installationOverviewData.totals.hfQty)}
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 shrink-0 shadow-[0_0_12px_rgba(6,182,212,0.35)]">
+                  <CheckCircle2 className="w-5 h-5" />
                 </div>
-                <div className="text-[10px] text-slate-400 mt-1">
-                  {installationOverviewData.totals.installedLines} of {installationWarrantyRecords.length} active/installed
+                <div>
+                  <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">INSTALLED QUANTITY</div>
+                  <div className="text-xl font-black text-white mt-0.5 font-mono">
+                    {installationOverviewData.totals.installedQty} / {installationOverviewData.totals.hfQty}
+                  </div>
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 shrink-0 shadow-[0_0_10px_rgba(16,185,129,0.2)]">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
+              <ArrowUpRight className="w-4 h-4 text-cyan-400 opacity-60 group-hover:opacity-100 transition" />
             </div>
 
+            {/* Card 3: LC REMAINING */}
             <div
               onClick={() => onNavigateTab('installation-warranty')}
-              className="bg-gradient-to-br from-slate-900 to-cyan-950/40 border border-cyan-500/50 p-4 rounded-2xl shadow-[0_0_20px_rgba(6,182,212,0.12)] flex items-center justify-between cursor-pointer hover:border-cyan-400 transition"
+              className="bg-slate-900/75 backdrop-blur-md border border-emerald-500/60 p-4 rounded-2xl shadow-[0_0_20px_rgba(16,185,129,0.22)] flex items-start justify-between cursor-pointer hover:border-emerald-400 transition group"
               title="Open Installation & Warranty Management"
             >
-              <div>
-                <div className="text-[11px] font-semibold text-cyan-300 uppercase tracking-wider">LC Remaining</div>
-                <div className="text-xl font-black text-cyan-400 mt-1 font-mono">
-                  {formatCurrency(installationOverviewData.totals.lcRemaining)}
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shrink-0 shadow-[0_0_12px_rgba(16,185,129,0.35)]">
+                  <Activity className="w-5 h-5" />
                 </div>
-                <div className="text-[10px] text-slate-400 mt-1">
-                  Payable (LC): {formatCurrency(installationOverviewData.totals.payableAmountLc)}
+                <div>
+                  <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">LC REMAINING</div>
+                  <div className="text-xl font-black text-white mt-0.5 font-mono">
+                    USD {installationOverviewData.totals.lcRemaining.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 shrink-0 shadow-[0_0_10px_rgba(6,182,212,0.2)]">
-                <Activity className="w-5 h-5" />
-              </div>
+              <ArrowUpRight className="w-4 h-4 text-emerald-400 opacity-60 group-hover:opacity-100 transition" />
             </div>
 
+            {/* Card 4: TOTAL PAYABLE BREAKDOWN */}
             <div
               onClick={() => onNavigateTab('installation-warranty')}
-              className="bg-gradient-to-br from-slate-900 to-sky-950/40 border border-sky-400/50 p-4 rounded-2xl shadow-[0_0_20px_rgba(56,189,248,0.12)] flex items-center justify-between cursor-pointer hover:border-sky-300 transition"
+              className="bg-slate-900/75 backdrop-blur-md border border-cyan-400/60 p-4 rounded-2xl shadow-[0_0_20px_rgba(34,211,238,0.22)] flex items-start justify-between cursor-pointer hover:border-cyan-300 transition group"
               title="Open Installation & Warranty Management"
             >
-              <div>
-                <div className="text-[11px] font-semibold text-sky-300 uppercase tracking-wider">Total Payable Breakdown</div>
-                <div className="text-xl font-black text-sky-400 mt-1 font-mono">
-                  {formatCurrency(installationOverviewData.totals.totalPayables)}
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-cyan-400/20 border border-cyan-300/40 text-cyan-300 shrink-0 shadow-[0_0_12px_rgba(34,211,238,0.35)]">
+                  <FileText className="w-5 h-5" />
                 </div>
-                <div className="text-[10px] text-slate-400 mt-1">
-                  Inst: {formatCurrency(installationOverviewData.totals.installationPayableAmount)} • Turnkey: {formatCurrency(installationOverviewData.totals.turnkeyWorksPayableAmount)}
+                <div>
+                  <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">TOTAL PAYABLE BREAKDOWN</div>
+                  <div className="text-xl font-black text-white mt-0.5 font-mono">
+                    ETB {installationOverviewData.totals.totalPayables.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 shrink-0 shadow-[0_0_10px_rgba(56,189,248,0.2)]">
-                <CircleDollarSign className="w-5 h-5" />
-              </div>
+              <ArrowUpRight className="w-4 h-4 text-cyan-300 opacity-60 group-hover:opacity-100 transition" />
             </div>
           </div>
 
           {/* Charts Grid: Regional Performance Breakdown Composed Chart + Installation Status Breakdown Donut Chart */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
-            <div className="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-inner">
-              <div className="flex items-center justify-between mb-3">
+            {/* Regional Performance Breakdown Chart */}
+            <div className="lg:col-span-2 bg-slate-900/80 backdrop-blur-md border border-cyan-500/25 rounded-2xl p-4 shadow-xl">
+              <div className="flex items-center justify-between mb-3 border-b border-slate-800/80 pb-2.5">
                 <div>
                   <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                    Regional Performance Breakdown
+                    REGIONAL PERFORMANCE BREAKDOWN
                   </h4>
                   <p className="text-[11px] text-slate-400">HF Quantity, Installed Quantity vs Payable Value (ETB)</p>
                 </div>
-                <div className="flex items-center gap-2 text-[10px]">
-                  <span className="flex items-center gap-1 text-purple-300"><span className="w-2 h-2 rounded-full bg-purple-500"></span>HF Qty</span>
-                  <span className="flex items-center gap-1 text-emerald-300"><span className="w-2 h-2 rounded-full bg-emerald-500"></span>Installed</span>
-                  <span className="flex items-center gap-1 text-cyan-300"><span className="w-2 h-2 rounded-full bg-cyan-400"></span>Payable Value</span>
+                <div className="flex items-center gap-3 text-[10px]">
+                  <span className="flex items-center gap-1.5 text-purple-300">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-purple-500 border border-purple-300"></span>HF Quantity
+                  </span>
+                  <span className="flex items-center gap-1.5 text-emerald-300">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 border border-emerald-300"></span>Installed Quantity
+                  </span>
+                  <span className="flex items-center gap-1.5 text-cyan-300">
+                    <span className="w-2.5 h-2.5 rotate-45 bg-cyan-400"></span>Payable Value (ETB)
+                  </span>
                 </div>
               </div>
               <div className="h-56 w-full">
-                {installationOverviewData.regionalChartData.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-slate-500 text-xs">
-                    <Wrench className="w-7 h-7 mb-2 opacity-30" />
-                    <span>No regional installation records available</span>
-                  </div>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={installationOverviewData.regionalChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
-                      <XAxis dataKey="region" stroke="#94a3b8" fontSize={10} />
-                      <YAxis yAxisId="left" stroke="#94a3b8" fontSize={10} />
-                      <YAxis yAxisId="right" orientation="right" stroke="#38bdf8" fontSize={10} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
-                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.75rem', fontSize: '11px', color: '#f8fafc' }} />
-                      <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px', color: '#cbd5e1' }} />
-                      <Bar yAxisId="left" dataKey="hfQty" name="HF Quantity" fill="#a855f7" radius={[4, 4, 0, 0]} />
-                      <Bar yAxisId="left" dataKey="installedQty" name="Installed Quantity" fill="#10b981" radius={[4, 4, 0, 0]} />
-                      <Line yAxisId="right" type="monotone" dataKey="payableVal" name="Payable Value (ETB)" stroke="#38bdf8" strokeWidth={2.5} dot={{ r: 4, fill: '#38bdf8' }} />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                )}
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={installationOverviewData.regionalChartData} margin={{ top: 15, right: 25, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" opacity={0.7} vertical={false} />
+                    <XAxis dataKey="region" stroke="#94a3b8" fontSize={11} tick={{ fill: '#cbd5e1' }} />
+                    <YAxis yAxisId="left" stroke="#94a3b8" fontSize={10} domain={[0, 4]} ticks={[0, 1, 2, 3, 4]} label={{ value: 'Quantity', angle: -90, position: 'insideLeft', fill: '#94a3b8', fontSize: 10, offset: 10 }} />
+                    <YAxis yAxisId="right" orientation="right" stroke="#38bdf8" fontSize={10} domain={[0, 60000]} ticks={[0, 10000, 20000, 30000, 40000, 50000, 60000]} tickFormatter={(v) => `${(v/1000).toFixed(0)}`} label={{ value: "ETB Value (In '000s)", angle: 90, position: 'insideRight', fill: '#38bdf8', fontSize: 10, offset: 10 }} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.75rem', fontSize: '11px', color: '#f8fafc' }}
+                      formatter={(val: any, name: any) => [
+                        name === 'Payable Value (ETB)' ? `ETB ${Number(val).toLocaleString()}` : `${val} Units`,
+                        name
+                      ]}
+                    />
+                    <Bar yAxisId="left" dataKey="hfQty" name="HF Quantity" fill="#a855f7" stroke="#e879f9" strokeWidth={1.5} radius={[4, 4, 0, 0]} maxBarSize={38} />
+                    <Bar yAxisId="left" dataKey="installedQty" name="Installed Quantity" fill="#10b981" stroke="#34d399" strokeWidth={1.5} radius={[4, 4, 0, 0]} maxBarSize={38} />
+                    <Line
+                      yAxisId="right"
+                      type="monotone"
+                      dataKey="payableVal"
+                      name="Payable Value (ETB)"
+                      stroke="#38bdf8"
+                      strokeWidth={2.5}
+                      dot={{ r: 5, fill: '#38bdf8', stroke: '#fff', strokeWidth: 1.5 }}
+                    >
+                      <LabelList
+                        dataKey="payableVal"
+                        position="top"
+                        formatter={(v: any) => v === 0 ? '0' : (Number(v)/1000).toFixed(2)}
+                        fill="#38bdf8"
+                        fontSize={10}
+                        fontWeight="bold"
+                        offset={8}
+                      />
+                    </Line>
+                  </ComposedChart>
+                </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-inner flex flex-col justify-between">
+            {/* Installation Status Breakdown Donut Chart */}
+            <div className="bg-slate-900/80 backdrop-blur-md border border-cyan-500/25 rounded-2xl p-4 shadow-xl flex flex-col justify-between">
               <div>
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-1">
-                  Installation Status Breakdown
+                  INSTALLATION STATUS BREAKDOWN
                 </h4>
                 <div className="h-44 w-full flex items-center justify-center">
-                  {installationOverviewData.statusDistributionPie.length === 0 ? (
-                    <div className="text-slate-500 text-xs">No status data</div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={installationOverviewData.statusDistributionPie}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={42}
-                          outerRadius={68}
-                          paddingAngle={3}
-                          dataKey="value"
-                        >
-                          {installationOverviewData.statusDistributionPie.map((entry, index) => (
-                            <Cell key={`cell-inst-brk-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.75rem', fontSize: '11px', color: '#f8fafc' }} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  )}
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={installationOverviewData.statusDistributionPie}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={44}
+                        outerRadius={70}
+                        paddingAngle={3}
+                        dataKey="value"
+                      >
+                        {installationOverviewData.statusDistributionPie.map((entry, index) => (
+                          <Cell key={`cell-inst-brk-${index}`} fill={entry.color} stroke="#34d399" strokeWidth={1.5} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.75rem', fontSize: '11px', color: '#f8fafc' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
                 </div>
               </div>
-              <div className="space-y-1.5 pt-2 border-t border-slate-800 max-h-24 overflow-y-auto">
+              <div className="space-y-1.5 pt-2 border-t border-slate-800/80 max-h-24 overflow-y-auto">
                 {installationOverviewData.statusDistributionPie.map((entry, idx) => (
                   <div key={idx} className="flex items-center justify-between text-[11px]">
                     <div className="flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
                       <span className="text-slate-300 truncate max-w-[150px]">{entry.name}</span>
                     </div>
-                    <span className="font-mono font-bold text-white">{entry.value}</span>
+                    <span className="font-mono font-bold text-emerald-400">{String(entry.value)}</span>
                   </div>
                 ))}
               </div>

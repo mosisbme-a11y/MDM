@@ -3693,6 +3693,10 @@ export function App() {
           <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
             <InventoryAnalysisView
               items={epssFilteredItems}
+              multipleStockItems={multipleStockItems}
+              receivingRecords={receivingDataRecords}
+              distributionRecords={distributionDataRecords}
+              installationWarrantyRecords={installationWarrantyRecords}
               onSelectItem={(item) => setSelectedDevice(item)}
             />
           </motion.div>
@@ -3801,6 +3805,10 @@ export function App() {
             ) : epssSubTab === 'inventory-analysis' ? (
               <InventoryAnalysisView
                 items={epssFilteredItems}
+                multipleStockItems={multipleStockItems}
+                receivingRecords={receivingDataRecords}
+                distributionRecords={distributionDataRecords}
+                installationWarrantyRecords={installationWarrantyRecords}
                 onSelectItem={(item) => setSelectedDevice(item)}
               />
             ) : epssSubTab === 'dsp-mgmt' ||
@@ -3888,6 +3896,10 @@ export function App() {
             ) : epssSubTab === 'outbound-analysis' ? (
               <InventoryAnalysisView
                 items={epssFilteredItems}
+                multipleStockItems={multipleStockItems}
+                receivingRecords={receivingDataRecords}
+                distributionRecords={distributionDataRecords}
+                installationWarrantyRecords={installationWarrantyRecords}
                 onSelectItem={(item) => setSelectedDevice(item)}
               />
             ) : epssSubTab === 'workspace' ? (
