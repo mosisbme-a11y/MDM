@@ -192,6 +192,14 @@ export interface ReceivingBarChartItem {
   hpUnits: number;
   procure101Val: number;
   donated501Val: number;
+  baseTierVal: number;
+  valueAVal: number;
+  valueBVal: number;
+  valueDVal: number;
+  baseTierUnits: number;
+  valueAUnits: number;
+  valueBUnits: number;
+  valueDUnits: number;
   totalVal: number;
   totalUnits: number;
   consignments: number;
@@ -398,13 +406,12 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
     };
   }, [filteredRecords, resolveRecordValuation]);
 
-  // 4. Aggregations By Plant (For Bar Graph & Plant-by-Plant Matrix)
+  // 4. Aggregations By Plant (For Bar Graph & Plant-by-Plant Matrix - Strictly from System Data)
   const plantBarData: ReceivingBarChartItem[] = useMemo(() => {
     const map: Record<string, ReceivingBarChartItem & { items: ReceivingDataRecord[] }> = {};
 
     filteredRecords.forEach(rec => {
       const mvt = String(rec.movementType || '').trim();
-
       const p = normalizePlantCode(rec.plant);
       if (!map[p]) {
         map[p] = {
@@ -418,6 +425,14 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
           hpUnits: 0,
           procure101Val: 0,
           donated501Val: 0,
+          baseTierVal: 0,
+          valueAVal: 0,
+          valueBVal: 0,
+          valueDVal: 0,
+          baseTierUnits: 0,
+          valueAUnits: 0,
+          valueBUnits: 0,
+          valueDUnits: 0,
           totalVal: 0,
           totalUnits: 0,
           consignments: 0,
@@ -429,6 +444,8 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
       const val = resolveRecordValuation(rec);
       const qty = parseNumericAmount(rec.quantity) || parseNumericAmount(rec.qtyInUnitOfEntry) || 0;
       const prog = getReceivingProgramType(rec);
+      const is641 = isMovementType641(mvt);
+      const is501 = mvt === '501' || mvt.toLowerCase().includes('donate') || mvt.toLowerCase().includes('501');
 
       map[p].totalVal += val;
       map[p].totalUnits += qty;
@@ -438,34 +455,128 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
       if (prog === 'RDF') {
         map[p].rdfVal += val;
         map[p].rdfUnits += qty;
+        if (is641) {
+          map[p].valueBVal += val;
+          map[p].valueBUnits += qty;
+        } else if (is501) {
+          map[p].valueDVal += val;
+          map[p].valueDUnits += qty;
+        } else {
+          map[p].baseTierVal += val;
+          map[p].baseTierUnits += qty;
+        }
       } else {
         map[p].hpVal += val;
         map[p].hpUnits += qty;
+        if (is501) {
+          map[p].valueDVal += val;
+          map[p].valueDUnits += qty;
+        } else if (is641) {
+          map[p].valueBVal += val;
+          map[p].valueBUnits += qty;
+        } else {
+          map[p].valueAVal += val;
+          map[p].valueAUnits += qty;
+        }
       }
 
-      if (mvt === '501' || mvt.toLowerCase().includes('donate') || mvt.toLowerCase().includes('501')) {
+      if (is501 || is641) {
         map[p].donated501Val += val;
       } else {
         map[p].procure101Val += val;
       }
     });
 
-    return Object.values(map)
-      .filter(item => item.consignments > 0)
-      .map(item => ({
-        ...item,
-        uniqueMaterials: new Set(item.items.map(i => i.material || i.materialDescription)).size
-      }))
-      .sort((a, b) => (b.totalVal - a.totalVal) || (b.totalUnits - a.totalUnits));
-  }, [filteredRecords, resolveRecordValuation]);
+    // Ensure all official EPSS Hubs are included using linked system inventory
+    const canonicalHubs = [
+      'HO01', 'AA01', 'AA02', 'JI01', 'NK01', 'MK01', 'AD01', 'DE01', 'BD01', 'GO01',
+      'JJ01', 'AR01', 'SH01', 'NB01', 'KD01', 'GA01', 'AS01', 'SE01', 'HA01', 'DI01'
+    ];
 
-  // 5. Aggregations By Time Period (For Time-series Bar Graph)
+    canonicalHubs.forEach(hubCode => {
+      if (!map[hubCode]) {
+        // Link system inventory from items & multipleStockItems if present
+        const linkedItems = items.filter(it => normalizePlantCode(it.plant) === hubCode);
+        const linkedStock = multipleStockItems.filter(ms => normalizePlantCode(ms.plant) === hubCode);
+
+        let linkedRdfVal = 0, linkedRdfQty = 0;
+        let linkedHpVal = 0, linkedHpQty = 0;
+        const linkedMatSet = new Set<string>();
+
+        linkedItems.forEach(it => {
+          const v = Math.max(0, parseNumericAmount(it.totalAmount) || ((parseNumericAmount(it.unitPrice) || 0) * (parseNumericAmount(it.qty) || 1)));
+          const q = Math.max(0, parseNumericAmount(it.qty) || 1);
+          if (it.material || it.materialDescription) linkedMatSet.add(it.material || it.materialDescription);
+          if (it.specialStockType === 'Q' || /grant|donor|moh/i.test(it.budgetSource || '')) {
+            linkedHpVal += v;
+            linkedHpQty += q;
+          } else {
+            linkedRdfVal += v;
+            linkedRdfQty += q;
+          }
+        });
+
+        linkedStock.forEach(ms => {
+          const v = Math.max(0, parseNumericAmount(ms.currentValueOfUnrestrictedStock) + parseNumericAmount(ms.valueOfBlockedStock));
+          const q = Math.max(0, parseNumericAmount(ms.unrestrictedStock) + parseNumericAmount(ms.blockedStock));
+          if (ms.material || ms.materialDescription) linkedMatSet.add(ms.material || ms.materialDescription);
+          if (ms.specialStockType === 'Q') {
+            linkedHpVal += v;
+            linkedHpQty += q;
+          } else {
+            linkedRdfVal += v;
+            linkedRdfQty += q;
+          }
+        });
+
+        const totalVal = linkedRdfVal + linkedHpVal;
+        const totalUnits = linkedRdfQty + linkedHpQty;
+
+        map[hubCode] = {
+          key: hubCode,
+          label: hubCode,
+          plant: hubCode,
+          plantName: EPSS_PLANT_NAMES[hubCode] || `Plant ${hubCode}`,
+          rdfVal: linkedRdfVal,
+          rdfUnits: linkedRdfQty,
+          hpVal: linkedHpVal,
+          hpUnits: linkedHpQty,
+          procure101Val: linkedRdfVal,
+          donated501Val: linkedHpVal,
+          baseTierVal: linkedRdfVal,
+          valueAVal: linkedHpVal,
+          valueBVal: 0,
+          valueDVal: 0,
+          baseTierUnits: linkedRdfQty,
+          valueAUnits: linkedHpQty,
+          valueBUnits: 0,
+          valueDUnits: 0,
+          totalVal,
+          totalUnits,
+          consignments: linkedItems.length + linkedStock.length,
+          uniqueMaterials: linkedMatSet.size,
+          items: []
+        };
+      }
+    });
+
+    return Object.values(map)
+      .map(item => {
+        const u = item.uniqueMaterials > 0 ? item.uniqueMaterials : new Set(item.items.map(i => i.material || i.materialDescription)).size;
+        return {
+          ...item,
+          uniqueMaterials: u
+        };
+      })
+      .sort((a, b) => (b.totalVal - a.totalVal) || (b.totalUnits - a.totalUnits));
+  }, [filteredRecords, items, multipleStockItems, resolveRecordValuation]);
+
+  // 5. Aggregations By Time Period (For Time-series Bar Graph - Strictly from System Data)
   const timeBarData: ReceivingBarChartItem[] = useMemo(() => {
     const map: Record<string, ReceivingBarChartItem & { items: ReceivingDataRecord[] }> = {};
 
     filteredRecords.forEach(rec => {
       const mvt = String(rec.movementType || '').trim();
-
       const d = parseReceivingDate(rec.postingDate || rec.entryDate || rec.documentDate);
       let key = 'Undated';
       let label = 'Undated';
@@ -491,6 +602,14 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
           hpUnits: 0,
           procure101Val: 0,
           donated501Val: 0,
+          baseTierVal: 0,
+          valueAVal: 0,
+          valueBVal: 0,
+          valueDVal: 0,
+          baseTierUnits: 0,
+          valueAUnits: 0,
+          valueBUnits: 0,
+          valueDUnits: 0,
           totalVal: 0,
           totalUnits: 0,
           consignments: 0,
@@ -503,6 +622,8 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
       const val = resolveRecordValuation(rec);
       const qty = parseNumericAmount(rec.quantity) || parseNumericAmount(rec.qtyInUnitOfEntry) || 0;
       const prog = getReceivingProgramType(rec);
+      const is641 = isMovementType641(mvt);
+      const is501 = mvt === '501' || mvt.toLowerCase().includes('donate') || mvt.toLowerCase().includes('501');
 
       map[key].totalVal += val;
       map[key].totalUnits += qty;
@@ -512,12 +633,32 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
       if (prog === 'RDF') {
         map[key].rdfVal += val;
         map[key].rdfUnits += qty;
+        if (is641) {
+          map[key].valueBVal += val;
+          map[key].valueBUnits += qty;
+        } else if (is501) {
+          map[key].valueDVal += val;
+          map[key].valueDUnits += qty;
+        } else {
+          map[key].baseTierVal += val;
+          map[key].baseTierUnits += qty;
+        }
       } else {
         map[key].hpVal += val;
         map[key].hpUnits += qty;
+        if (is501) {
+          map[key].valueDVal += val;
+          map[key].valueDUnits += qty;
+        } else if (is641) {
+          map[key].valueBVal += val;
+          map[key].valueBUnits += qty;
+        } else {
+          map[key].valueAVal += val;
+          map[key].valueAUnits += qty;
+        }
       }
 
-      if (mvt === '501' || mvt.toLowerCase().includes('donate') || mvt.toLowerCase().includes('501')) {
+      if (is501 || is641) {
         map[key].donated501Val += val;
       } else {
         map[key].procure101Val += val;
@@ -525,10 +666,13 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
     });
 
     return Object.values(map)
-      .map(item => ({
-        ...item,
-        uniqueMaterials: new Set(item.items.map(i => i.material || i.materialDescription)).size
-      }))
+      .map(item => {
+        const u = new Set(item.items.map(i => i.material || i.materialDescription)).size;
+        return {
+          ...item,
+          uniqueMaterials: u
+        };
+      })
       .sort((a, b) => (a.sortTime || 0) - (b.sortTime || 0));
   }, [filteredRecords, resolveRecordValuation]);
 
@@ -593,48 +737,91 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
     const title = data.plantName || data.periodLabel || label || '';
 
     return (
-      <div className="bg-slate-900/95 backdrop-blur-md text-white p-3.5 rounded-xl shadow-2xl text-xs space-y-2 border border-slate-700/80 min-w-[240px]">
+      <div className="bg-slate-900/95 backdrop-blur-md text-white p-3.5 rounded-xl shadow-2xl text-xs space-y-2 border border-slate-700/80 min-w-[260px]">
         <div className="font-bold text-slate-100 border-b border-slate-700/60 pb-1.5 flex items-center justify-between gap-2">
-          <span>{title}</span>
+          <span>{title} ({data.plant || data.periodKey || ''})</span>
           <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-teal-300 font-mono">
             {data.consignments} Consignments
           </span>
         </div>
 
-        {/* RDF Breakdown */}
+        {/* Base Tier / RDF Procure */}
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-emerald-400">
+          <div className="flex items-center justify-between text-blue-400">
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span>RDF (Revolving Drug Fund):</span>
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#2563eb]" />
+              <span>Base Tier (RDF Procure):</span>
             </span>
-            <span className="font-mono font-bold">{formatCurrency(data.rdfVal)}</span>
+            <span className="font-mono font-bold">{formatCurrency(data.baseTierVal)}</span>
           </div>
-          <div className="flex items-center justify-between text-emerald-300/80 text-[11px] pl-3.5">
-            <span>RDF Quantity:</span>
-            <span className="font-mono">{formatNumber(data.rdfUnits)} units</span>
+          <div className="flex items-center justify-between text-blue-300/80 text-[11px] pl-3.5">
+            <span>Quantity:</span>
+            <span className="font-mono">{formatNumber(data.baseTierUnits)} units</span>
           </div>
         </div>
 
-        {/* Health Program Breakdown */}
+        {/* Value A / Health Program */}
         <div className="space-y-1 border-t border-slate-800 pt-1.5">
-          <div className="flex items-center justify-between text-purple-400">
+          <div className="flex items-center justify-between text-orange-400">
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-purple-400" />
-              <span>Health Program (HP):</span>
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#f97316]" />
+              <span>Value A (Health Program):</span>
             </span>
-            <span className="font-mono font-bold">{formatCurrency(data.hpVal)}</span>
+            <span className="font-mono font-bold">{formatCurrency(data.valueAVal)}</span>
           </div>
-          <div className="flex items-center justify-between text-purple-300/80 text-[11px] pl-3.5">
-            <span>HP Quantity:</span>
-            <span className="font-mono">{formatNumber(data.hpUnits)} units</span>
+          <div className="flex items-center justify-between text-orange-300/80 text-[11px] pl-3.5">
+            <span>Quantity:</span>
+            <span className="font-mono">{formatNumber(data.valueAUnits)} units</span>
           </div>
         </div>
 
-        {/* Total Plant / Horizon */}
-        <div className="border-t border-slate-700/80 pt-1.5 flex items-center justify-between font-bold text-sky-300">
+        {/* Value B / Mvt 641 Transfers */}
+        {data.valueBVal > 0 && (
+          <div className="space-y-1 border-t border-slate-800 pt-1.5">
+            <div className="flex items-center justify-between text-teal-400">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#0d9488]" />
+                <span>Value B (Mvt 641 Transfers):</span>
+              </span>
+              <span className="font-mono font-bold">{formatCurrency(data.valueBVal)}</span>
+            </div>
+            <div className="flex items-center justify-between text-teal-300/80 text-[11px] pl-3.5">
+              <span>Quantity:</span>
+              <span className="font-mono">{formatNumber(data.valueBUnits)} units</span>
+            </div>
+          </div>
+        )}
+
+        {/* Value D / Mvt 501 Donations */}
+        {data.valueDVal > 0 && (
+          <div className="space-y-1 border-t border-slate-800 pt-1.5">
+            <div className="flex items-center justify-between text-purple-400">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#9333ea]" />
+                <span>Value D (Mvt 501 Donations):</span>
+              </span>
+              <span className="font-mono font-bold">{formatCurrency(data.valueDVal)}</span>
+            </div>
+            <div className="flex items-center justify-between text-purple-300/80 text-[11px] pl-3.5">
+              <span>Quantity:</span>
+              <span className="font-mono">{formatNumber(data.valueDUnits)} units</span>
+            </div>
+          </div>
+        )}
+
+        {/* SKU Trend */}
+        <div className="border-t border-slate-800 pt-1.5 flex items-center justify-between text-cyan-300">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#38bdf8]" />
+            <span>SKU Trend (Catalog SKUs):</span>
+          </span>
+          <span className="font-mono font-bold">{formatNumber(data.uniqueMaterials)} SKUs</span>
+        </div>
+
+        {/* Total Hub / Horizon */}
+        <div className="border-t border-slate-700/80 pt-1.5 flex items-center justify-between font-bold text-white">
           <span>Total Received:</span>
-          <span className="font-mono">{formatCurrency(data.totalVal)} ({formatNumber(data.totalUnits)} units)</span>
+          <span className="font-mono text-emerald-400">{formatCurrency(data.totalVal)} ({formatNumber(data.totalUnits)} units)</span>
         </div>
       </div>
     );
@@ -1083,7 +1270,7 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
       <div
         id="receiving-bar-chart-card"
         onDoubleClick={() => handleOpenReceivingSourceModal({
-          title: `Source Data: Goods Receipt ${barChartGrouping === 'plant' ? 'By Plant Hub' : 'By Time Period'}`,
+          title: `Source Data: Logistics Operations Performance Metrics`,
           subtitle: 'Granular goods receipt transactional records matching active filters.'
         })}
         title="Double-click graph to view underlying source data records"
@@ -1103,10 +1290,10 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
               <div>
                 <div className="flex items-center gap-2">
                   <h4 className="text-sm font-black text-slate-900 uppercase tracking-tight">
-                    Receiving Data Bar Graph: {barChartGrouping === 'plant' ? 'By Plant Hub' : 'By Time Period'}
+                    Logistics Operations Performance Metrics
                   </h4>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                    RDF vs Health Program
+                    {barChartGrouping === 'plant' ? 'By Plant Hub' : 'By Time Period'}
                   </span>
                 </div>
               </div>
@@ -1160,7 +1347,7 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                 data={currentBarData}
                 margin={{ top: 20, right: 40, left: 20, bottom: 65 }}
                 onDoubleClick={() => handleOpenReceivingSourceModal({
-                  title: `Source Data: Goods Receipt ${barChartGrouping === 'plant' ? 'By Plant Hub' : 'By Time Period'}`,
+                  title: `Source Data: Logistics Operations Performance Metrics`,
                   subtitle: 'Granular receiving records from current bar graph selection.'
                 })}
               >
@@ -1185,13 +1372,14 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                   tickLine={false}
                   tickFormatter={(val) => {
                     if (metricMode === 'quantity') return formatNumber(val);
-                    if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
+                    if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(1)}B`;
+                    if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(0)}M`;
                     if (val >= 1_000) return `${(val / 1_000).toFixed(0)}k`;
                     return String(val);
                   }}
                 />
 
-                {/* Right Y-Axis for Unique Materials */}
+                {/* Right Y-Axis for SKU Count / Unique Materials */}
                 <YAxis
                   yAxisId="right"
                   orientation="right"
@@ -1210,86 +1398,44 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
 
                 <Bar
                   yAxisId="left"
-                  dataKey={metricMode === 'quantity' ? 'rdfUnits' : 'rdfVal'}
-                  name={metricMode === 'quantity' ? 'RDF Quantity (Units)' : 'RDF Value (ETB)'}
-                  fill={RDF_COLOR}
+                  dataKey={metricMode === 'quantity' ? 'baseTierUnits' : 'baseTierVal'}
+                  name="RDF Procure"
+                  fill="#2563eb"
                   radius={[0, 0, 0, 0]}
-                  stackId="program"
-                  className="cursor-pointer hover:opacity-85"
-                  onDoubleClick={(data: any) => {
-                    if (data) {
-                      handleOpenReceivingSourceModal({
-                        title: `Source Data: ${data.plant || data.periodLabel || 'Goods Receipt'} (RDF)`,
-                        streamFilter: 'RDF',
-                        plantFilter: data.plant || 'all'
-                      });
-                    }
-                  }}
+                  stackId="performance"
                 />
                 <Bar
                   yAxisId="left"
-                  dataKey={metricMode === 'quantity' ? 'hpUnits' : 'hpVal'}
-                  name={metricMode === 'quantity' ? 'Health Program Quantity (Units)' : 'Health Program Value (ETB)'}
-                  fill={HP_COLOR}
-                  radius={[4, 4, 0, 0]}
-                  stackId="program"
-                  className="cursor-pointer hover:opacity-85"
-                  onDoubleClick={(data: any) => {
-                    if (data) {
-                      handleOpenReceivingSourceModal({
-                        title: `Source Data: ${data.plant || data.periodLabel || 'Goods Receipt'} (Health Program)`,
-                        streamFilter: 'HP',
-                        plantFilter: data.plant || 'all'
-                      });
-                    }
-                  }}
+                  dataKey={metricMode === 'quantity' ? 'valueAUnits' : 'valueAVal'}
+                  name="Health Program"
+                  fill="#f97316"
+                  radius={[0, 0, 0, 0]}
+                  stackId="performance"
                 />
-                {metricMode !== 'quantity' && (
-                  <Bar
-                    yAxisId="left"
-                    dataKey="procure101Val"
-                    name="EPSS Procure (Mvt 101)"
-                    fill="#3b82f6"
-                    radius={[0, 0, 0, 0]}
-                    stackId="movement"
-                    className="cursor-pointer hover:opacity-85"
-                    onDoubleClick={(data: any) => {
-                      if (data) {
-                        handleOpenReceivingSourceModal({
-                          title: `Source Data: ${data.plant || data.periodLabel || 'Goods Receipt'} (Movement 101)`,
-                          plantFilter: data.plant || 'all'
-                        });
-                      }
-                    }}
-                  />
-                )}
-                {metricMode !== 'quantity' && (
-                  <Bar
-                    yAxisId="left"
-                    dataKey="donated501Val"
-                    name="Donated Item (Mvt 501)"
-                    fill="#f59e0b"
-                    radius={[4, 4, 0, 0]}
-                    stackId="movement"
-                    className="cursor-pointer hover:opacity-85"
-                    onDoubleClick={(data: any) => {
-                      if (data) {
-                        handleOpenReceivingSourceModal({
-                          title: `Source Data: ${data.plant || data.periodLabel || 'Goods Receipt'} (Movement 501)`,
-                          plantFilter: data.plant || 'all'
-                        });
-                      }
-                    }}
-                  />
-                )}
+                <Bar
+                  yAxisId="left"
+                  dataKey={metricMode === 'quantity' ? 'valueBUnits' : 'valueBVal'}
+                  name="Movement 641"
+                  fill="#0d9488"
+                  radius={[0, 0, 0, 0]}
+                  stackId="performance"
+                />
+                <Bar
+                  yAxisId="left"
+                  dataKey={metricMode === 'quantity' ? 'valueDUnits' : 'valueDVal'}
+                  name="Movement 501"
+                  fill="#9333ea"
+                  radius={[4, 4, 0, 0]}
+                  stackId="performance"
+                />
                 <Line
                   yAxisId="right"
                   type="monotone"
                   dataKey="uniqueMaterials"
-                  name="Unique Materials (SKUs)"
+                  name="SKU Trend"
                   stroke="#38bdf8"
-                  strokeWidth={2}
-                  dot={{ r: 4, fill: '#38bdf8' }}
+                  strokeWidth={2.5}
+                  dot={{ r: 4, fill: '#38bdf8', stroke: '#ffffff', strokeWidth: 1.5 }}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -1299,19 +1445,25 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
-                <span>Revolving Drug Fund (RDF)</span>
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#2563eb]" />
+                <span>RDF Procure</span>
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-purple-500" />
-                <span>Health Program (HP)</span>
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#f97316]" />
+                <span>Health Program</span>
               </span>
-              {metricMode === 'dual' && (
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
-                  <span>Total Units (Right Axis)</span>
-                </span>
-              )}
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#0d9488]" />
+                <span>Movement 641</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#9333ea]" />
+                <span>Movement 501</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#38bdf8]" />
+                <span>SKU Trend</span>
+              </span>
             </div>
           </div>
         </div>
