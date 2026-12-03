@@ -112,6 +112,7 @@ interface MultipleStockAnalyticsProps {
   showHighValuationTable?: boolean;
   onNavigateToMultipleStock?: () => void;
   hideNavigateToMultipleStock?: boolean;
+  hideQuickFilters?: boolean;
   plantFilter?: string | string[];
   onPlantFilterChange?: (plant: string | string[]) => void;
   groupFilter?: string;
@@ -129,6 +130,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
   showHighValuationTable = false,
   onNavigateToMultipleStock,
   hideNavigateToMultipleStock = false,
+  hideQuickFilters = false,
   plantFilter,
   onPlantFilterChange,
   groupFilter,
@@ -751,6 +753,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
         </div>
 
         {/* Quick Filter & Action Controls */}
+        {!hideQuickFilters && (
         <div className="flex flex-wrap items-center gap-2">
           {uniquePlants.length > 0 && (
             <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs">
@@ -832,6 +835,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
             </button>
           )}
         </div>
+        )}
       </div>
 
       {/* ========================================================================= */}

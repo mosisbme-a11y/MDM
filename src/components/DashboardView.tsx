@@ -1917,7 +1917,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         selectedPlantList.length === 0 ? 'bg-indigo-50 text-indigo-900 font-bold' : 'hover:bg-slate-50 text-slate-700'
                       }`}
                     >
-                      <span>All Plants & Hubs ({availableDashboardPlants.length})</span>
+                      <span>All Plants ({availableDashboardPlants.length})</span>
                       {selectedPlantList.length === 0 && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shadow-2xs">
                           Active
@@ -1926,6 +1926,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                     {availableDashboardPlants.map((p) => {
                       const isSelected = selectedPlantList.includes(p.code);
+                      const cleanName = (p.name || '').trim();
+                      const cleanCode = (p.code || '').trim();
+                      const label = !cleanName
+                        ? cleanCode
+                        : !cleanCode ||
+                          cleanName.toLowerCase() === cleanCode.toLowerCase() ||
+                          cleanName.toLowerCase().includes(`(${cleanCode.toLowerCase()})`) ||
+                          cleanName.toLowerCase() === `hub ${cleanCode.toLowerCase()}`
+                        ? cleanName
+                        : `${cleanName} (${cleanCode})`;
                       return (
                         <div
                           key={p.code}
@@ -1949,7 +1959,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               onChange={() => {}}
                               className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 pointer-events-none"
                             />
-                            <span className="truncate">{p.name ? `${p.name} (${p.code})` : p.code}</span>
+                            <span className="truncate">{label}</span>
                           </div>
                           {isSelected && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shadow-2xs shrink-0 flex items-center gap-1">
@@ -2747,6 +2757,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           hideWhenEmpty={false}
           hideUpload={!isAdmin}
           showHighValuationTable={false}
+          hideQuickFilters={true}
           plantFilter={dashboardPlantFilter}
           onPlantFilterChange={setDashboardPlantFilter}
           groupFilter={dashboardGroupFilter}
@@ -2765,6 +2776,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           hideWhenEmpty={false}
           hideUpload={!isAdmin}
           showHighValuationTable={false}
+          hideQuickFilters={true}
           plantFilter={dashboardPlantFilter}
           onPlantFilterChange={setDashboardPlantFilter}
           groupFilter={dashboardGroupFilter}
