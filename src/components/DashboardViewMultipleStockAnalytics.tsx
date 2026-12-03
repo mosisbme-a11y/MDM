@@ -11,7 +11,11 @@ import {
   CartesianGrid,
   PieChart,
   Pie,
-  Legend
+  Legend,
+  ComposedChart,
+  AreaChart,
+  Area,
+  LabelList
 } from 'recharts';
 import {
   BarChart3,
@@ -40,6 +44,23 @@ import { MultipleStockRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
 import { PlantSourceDataModal, PlantBreakdownMetrics } from './PlantSourceDataModal';
 import { DashboardSourceDataModal } from './DashboardSourceDataModal';
+
+function formatCompactETB(val: number): string {
+  const abs = Math.abs(val);
+  if (abs >= 1e9) return `${(val / 1e9).toFixed(2)}B ETB`;
+  if (abs >= 1e7) return `${(val / 1e6).toFixed(1)}M ETB`;
+  if (abs >= 1e6) return `${(val / 1e6).toFixed(2)}M ETB`;
+  if (abs >= 1e3) return `${(val / 1e3).toFixed(1)}K ETB`;
+  return `${val.toFixed(0)} ETB`;
+}
+
+function getUniqueItemKey(item: MultipleStockRecord): string {
+  const mat = (item.material || '').trim().toUpperCase();
+  if (mat) return mat;
+  const desc = (item.materialDescription || '').trim().toUpperCase();
+  if (desc) return desc;
+  return item.id;
+}
 
 /**
  * Classifies a MultipleStockRecord into RDF (Revolving Drug Fund) or HP (Health Program)
@@ -138,7 +159,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
     onStreamFilterChange?.(nextVal);
   };
   const [activeChartTab, setActiveChartTab] = useState<'all' | 'rdf-hp' | 'group' | 'status' | 'plants' | 'plant-metrics'>('all');
-  const [rdfCircleMetric, setRdfCircleMetric] = useState<'valuation' | 'units'>('valuation');
+  const [rdfCircleMetric, setRdfCircleMetric] = useState<'valuation' | 'items'>('valuation');
   const [hoveredSlice, setHoveredSlice] = useState<'RDF' | 'HP' | null>(null);
   const [selectedPlantKey, setSelectedPlantKey] = useState<string | null>(null);
   const [hiddenChartIds, setHiddenChartIds] = useState<string[]>([]);
@@ -226,62 +247,58 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
     return Array.from(set).sort();
   }, [multipleStockItems]);
 
-  // Total Value of RDF and HP Circle Graph Data
+  // Total Value & Unique Line-of-Items Breakdown (RDF vs HP & Operational Status)
   const msRdfHpCircleData = useMemo(() => {
     let rdfVal = 0;
-    let rdfUnits = 0;
-    let rdfCount = 0;
-    let rdfQaBlockedLines = 0;
-    let rdfUnrestricted = 0;
-    let rdfBlocked = 0;
-    let rdfInspection = 0;
+    const rdfUniqueSet = new Set<string>();
+    const rdfQaBlockedSet = new Set<string>();
     let rdfUnrestrictedVal = 0;
     let rdfBlockedVal = 0;
     let rdfInspectionVal = 0;
 
     let hpVal = 0;
-    let hpUnits = 0;
-    let hpCount = 0;
-    let hpQaBlockedLines = 0;
-    let hpUnrestricted = 0;
-    let hpBlocked = 0;
-    let hpInspection = 0;
+    const hpUniqueSet = new Set<string>();
+    const hpQaBlockedSet = new Set<string>();
     let hpUnrestrictedVal = 0;
     let hpBlockedVal = 0;
     let hpInspectionVal = 0;
 
+    const allUniqueSet = new Set<string>();
+    const allUnrestrictedSet = new Set<string>();
+    const allQaSet = new Set<string>();
+    const allBlockedSet = new Set<string>();
+    const allQaBlockedSet = new Set<string>();
+
     filteredItems.forEach(item => {
       const cat = getRdfHpCategory(item);
+      const itemKey = getUniqueItemKey(item);
       const valUnres = item.currentValueOfUnrestrictedStock || 0;
       const valBlock = item.valueOfBlockedStock || 0;
       const valInsp = item.valueOfStockInQualityInspection || 0;
       const val = valUnres + valBlock + valInsp;
 
-      const unresUnits = item.unrestrictedStock || 0;
-      const blockUnits = item.blockedStock || 0;
-      const inspUnits = item.stockInQualityInspection || 0;
-      const units = unresUnits + blockUnits + inspUnits;
-      const hasQaOrBlocked = blockUnits > 0 || inspUnits > 0;
+      const hasUnrestricted = (item.unrestrictedStock || 0) > 0;
+      const hasBlocked = (item.blockedStock || 0) > 0;
+      const hasQa = (item.stockInQualityInspection || 0) > 0;
+      const hasQaOrBlocked = hasBlocked || hasQa;
+
+      allUniqueSet.add(itemKey);
+      if (hasUnrestricted) allUnrestrictedSet.add(itemKey);
+      if (hasQa) allQaSet.add(itemKey);
+      if (hasBlocked) allBlockedSet.add(itemKey);
+      if (hasQaOrBlocked) allQaBlockedSet.add(itemKey);
 
       if (cat === 'RDF') {
         rdfVal += val;
-        rdfUnits += units;
-        rdfCount++;
-        if (hasQaOrBlocked) rdfQaBlockedLines++;
-        rdfUnrestricted += unresUnits;
-        rdfBlocked += blockUnits;
-        rdfInspection += inspUnits;
+        rdfUniqueSet.add(itemKey);
+        if (hasQaOrBlocked) rdfQaBlockedSet.add(itemKey);
         rdfUnrestrictedVal += valUnres;
         rdfBlockedVal += valBlock;
         rdfInspectionVal += valInsp;
       } else {
         hpVal += val;
-        hpUnits += units;
-        hpCount++;
-        if (hasQaOrBlocked) hpQaBlockedLines++;
-        hpUnrestricted += unresUnits;
-        hpBlocked += blockUnits;
-        hpInspection += inspUnits;
+        hpUniqueSet.add(itemKey);
+        if (hasQaOrBlocked) hpQaBlockedSet.add(itemKey);
         hpUnrestrictedVal += valUnres;
         hpBlockedVal += valBlock;
         hpInspectionVal += valInsp;
@@ -292,21 +309,19 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
     const rdfPct = totalVal > 0 ? Number(((rdfVal / totalVal) * 100).toFixed(1)) : 0;
     const hpPct = totalVal > 0 ? Number(((hpVal / totalVal) * 100).toFixed(1)) : 0;
 
-    const totalUnits = rdfUnits + hpUnits;
-    const rdfUnitsPct = totalUnits > 0 ? Number(((rdfUnits / totalUnits) * 100).toFixed(1)) : 0;
-    const hpUnitsPct = totalUnits > 0 ? Number(((hpUnits / totalUnits) * 100).toFixed(1)) : 0;
+    const rdfCount = rdfUniqueSet.size;
+    const hpCount = hpUniqueSet.size;
+    const streamItemsSum = rdfCount + hpCount;
+    const rdfItemsPct = streamItemsSum > 0 ? Number(((rdfCount / streamItemsSum) * 100).toFixed(1)) : 0;
+    const hpItemsPct = streamItemsSum > 0 ? Number(((hpCount / streamItemsSum) * 100).toFixed(1)) : 0;
 
     return {
       rdf: {
         valuation: rdfVal,
         percentage: rdfPct,
-        units: rdfUnits,
-        unitsPercentage: rdfUnitsPct,
         count: rdfCount,
-        qaBlockedLines: rdfQaBlockedLines,
-        unrestricted: rdfUnrestricted,
-        blocked: rdfBlocked,
-        inspection: rdfInspection,
+        itemsPercentage: rdfItemsPct,
+        qaBlockedLines: rdfQaBlockedSet.size,
         unrestrictedVal: rdfUnrestrictedVal,
         blockedVal: rdfBlockedVal,
         inspectionVal: rdfInspectionVal
@@ -314,21 +329,21 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
       hp: {
         valuation: hpVal,
         percentage: hpPct,
-        units: hpUnits,
-        unitsPercentage: hpUnitsPct,
         count: hpCount,
-        qaBlockedLines: hpQaBlockedLines,
-        unrestricted: hpUnrestricted,
-        blocked: hpBlocked,
-        inspection: hpInspection,
+        itemsPercentage: hpItemsPct,
+        qaBlockedLines: hpQaBlockedSet.size,
         unrestrictedVal: hpUnrestrictedVal,
         blockedVal: hpBlockedVal,
         inspectionVal: hpInspectionVal
       },
       totalValuation: totalVal,
-      totalUnits: totalUnits,
-      rdfUnitsPercentage: rdfUnitsPct,
-      hpUnitsPercentage: hpUnitsPct,
+      totalUniqueItems: allUniqueSet.size,
+      unrestrictedUniqueItems: allUnrestrictedSet.size,
+      qaUniqueItems: allQaSet.size,
+      blockedUniqueItems: allBlockedSet.size,
+      qaBlockedUniqueItems: allQaBlockedSet.size,
+      rdfItemsPercentage: rdfItemsPct,
+      hpItemsPercentage: hpItemsPct,
       chartData: [
         {
           key: 'RDF' as const,
@@ -336,10 +351,9 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
           shortName: 'RDF Stock',
           value: rdfVal,
           percentage: rdfPct,
-          units: rdfUnits,
           itemsCount: rdfCount,
-          color: '#009368',
-          legendColor: 'bg-[#009368]'
+          color: '#c88908',
+          legendColor: 'bg-[#c88908]'
         },
         {
           key: 'HP' as const,
@@ -347,110 +361,137 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
           shortName: 'HP Stock',
           value: hpVal,
           percentage: hpPct,
-          units: hpUnits,
           itemsCount: hpCount,
-          color: '#1d5fe8',
-          legendColor: 'bg-[#1d5fe8]'
+          color: '#153184',
+          legendColor: 'bg-[#153184]'
         }
       ]
     };
   }, [filteredItems]);
 
-  // Pie chart dataset for RDF vs HP Circle Graph
+  // Pie chart dataset for Inventory Value Distribution Donut (RDF top-right gold, HP navy wrap)
   const rdfHpPieData = useMemo(() => {
     const isVal = rdfCircleMetric === 'valuation';
     const valRdf = msRdfHpCircleData.rdf.valuation;
     const valHp = msRdfHpCircleData.hp.valuation;
-    const unitsRdf = msRdfHpCircleData.rdf.units;
-    const unitsHp = msRdfHpCircleData.hp.units;
+    const countRdf = msRdfHpCircleData.rdf.count;
+    const countHp = msRdfHpCircleData.hp.count;
 
-    const value1 = isVal ? valRdf : unitsRdf;
-    const value2 = isVal ? valHp : unitsHp;
+    const value1 = isVal ? valRdf : countRdf;
+    const value2 = isVal ? valHp : countHp;
     const isBothZero = value1 === 0 && value2 === 0;
 
     return [
       {
         key: 'RDF' as const,
         name: 'RDF (Revolving Drug Fund)',
-        shortName: 'RDF Stock',
+        shortName: 'RDF',
         value: isBothZero ? 1 : value1,
         realValue: value1,
         valuation: valRdf,
-        units: unitsRdf,
-        percentage: isVal ? msRdfHpCircleData.rdf.percentage : msRdfHpCircleData.rdfUnitsPercentage,
-        color: '#009368',
-        hoverColor: '#059669',
+        itemsCount: countRdf,
+        percentage: isVal ? msRdfHpCircleData.rdf.percentage : msRdfHpCircleData.rdfItemsPercentage,
+        color: '#c88908',
+        hoverColor: '#eab308',
         isZero: value1 === 0
       },
       {
         key: 'HP' as const,
         name: 'HP (Health Program)',
-        shortName: 'HP Stock',
+        shortName: 'HP',
         value: isBothZero ? 1 : value2,
         realValue: value2,
         valuation: valHp,
-        units: unitsHp,
-        percentage: isVal ? msRdfHpCircleData.hp.percentage : msRdfHpCircleData.hpUnitsPercentage,
-        color: '#1d5fe8',
-        hoverColor: '#2563eb',
+        itemsCount: countHp,
+        percentage: isVal ? msRdfHpCircleData.hp.percentage : msRdfHpCircleData.hpItemsPercentage,
+        color: '#153184',
+        hoverColor: '#1d4ed8',
         isZero: value2 === 0
       }
     ];
   }, [rdfCircleMetric, msRdfHpCircleData]);
 
-  // Aggregate metrics
+  // Aggregate metrics (by Valuation and Unique Line of Items)
   const msTotalValue = useMemo(() => {
     return filteredItems.reduce((sum, item) => {
       return sum + (item.currentValueOfUnrestrictedStock || 0) + (item.valueOfBlockedStock || 0) + (item.valueOfStockInQualityInspection || 0);
     }, 0);
   }, [filteredItems]);
 
-  const msTotalQuantity = useMemo(() => {
-    return filteredItems.reduce((sum, item) => {
-      return sum + (item.unrestrictedStock || 0) + (item.blockedStock || 0) + (item.stockInQualityInspection || 0);
-    }, 0);
-  }, [filteredItems]);
+  const msTotalUniqueItems = msRdfHpCircleData.totalUniqueItems;
+  const msUnrestrictedLines = msRdfHpCircleData.unrestrictedUniqueItems;
+  const msQualityInspectionLines = msRdfHpCircleData.qaUniqueItems;
+  const msBlockedLines = msRdfHpCircleData.blockedUniqueItems;
+  const msQaBlockedLines = msRdfHpCircleData.qaBlockedUniqueItems;
 
-  const msUnrestrictedQty = useMemo(() => {
-    return filteredItems.reduce((sum, item) => sum + (item.unrestrictedStock || 0), 0);
-  }, [filteredItems]);
+  // Comprehensive Material Group Analytics (Allocation, Unique Line Items, Stock Health)
+  const msGroupAnalytics = useMemo(() => {
+    const groups: Record<string, {
+      valuation: number;
+      unrestrictedVal: number;
+      uniqueItems: Set<string>;
+      unrestrictedItems: Set<string>;
+      qaItems: Set<string>;
+      blockedItems: Set<string>;
+      qaBlockedItems: Set<string>;
+    }> = {};
 
-  const msQualityInspectionQty = useMemo(() => {
-    return filteredItems.reduce((sum, item) => sum + (item.stockInQualityInspection || 0), 0);
-  }, [filteredItems]);
-
-  const msBlockedQty = useMemo(() => {
-    return filteredItems.reduce((sum, item) => sum + (item.blockedStock || 0), 0);
-  }, [filteredItems]);
-
-  // Stock status chart data
-  const msStockStatusData = useMemo(() => {
-    return [
-      { name: 'Unrestricted', value: msUnrestrictedQty, color: '#059669', label: 'Ready for Dispatch' },
-      { name: 'Quality Inspection', value: msQualityInspectionQty, color: '#eab308', label: 'Under QA Testing' },
-      { name: 'Blocked Stock', value: msBlockedQty, color: '#ef4444', label: 'Restricted / Hold' },
-    ];
-  }, [msUnrestrictedQty, msQualityInspectionQty, msBlockedQty]);
-
-  // Value by Material Group (Donut / Pie)
-  const msValueCircleChartData = useMemo(() => {
-    const groupVal: Record<string, number> = {};
     filteredItems.forEach(item => {
       const g = item.materialGroupName || item.specialStockType || 'General Devices';
-      const val = (item.currentValueOfUnrestrictedStock || 0) + (item.valueOfBlockedStock || 0) + (item.valueOfStockInQualityInspection || 0);
-      groupVal[g] = (groupVal[g] || 0) + val;
+      const itemKey = getUniqueItemKey(item);
+      if (!groups[g]) {
+        groups[g] = {
+          valuation: 0,
+          unrestrictedVal: 0,
+          uniqueItems: new Set<string>(),
+          unrestrictedItems: new Set<string>(),
+          qaItems: new Set<string>(),
+          blockedItems: new Set<string>(),
+          qaBlockedItems: new Set<string>()
+        };
+      }
+      const unresVal = item.currentValueOfUnrestrictedStock || 0;
+      const blockVal = item.valueOfBlockedStock || 0;
+      const qaVal = item.valueOfStockInQualityInspection || 0;
+      const hasUnres = (item.unrestrictedStock || 0) > 0;
+      const hasQa = (item.stockInQualityInspection || 0) > 0;
+      const hasBlocked = (item.blockedStock || 0) > 0;
+
+      groups[g].valuation += unresVal + blockVal + qaVal;
+      groups[g].unrestrictedVal += unresVal;
+      groups[g].uniqueItems.add(itemKey);
+      if (hasUnres) groups[g].unrestrictedItems.add(itemKey);
+      if (hasQa) groups[g].qaItems.add(itemKey);
+      if (hasBlocked) groups[g].blockedItems.add(itemKey);
+      if (hasQa || hasBlocked) groups[g].qaBlockedItems.add(itemKey);
     });
+
     const total = msTotalValue || 1;
-    const colors = ['#0891b2', '#059669', '#3b82f6', '#6366f1', '#8b5cf6', '#ec4899', '#f97316', '#eab308', '#14b8a6', '#64748b'];
-    return Object.entries(groupVal)
-      .map(([name, val], idx) => ({
-        name,
-        value: val,
-        percentage: Number(((val / total) * 100).toFixed(1)),
-        color: colors[idx % colors.length]
-      }))
-      .sort((a, b) => b.value - a.value);
+    const colors = ['#153184', '#1d4ed8', '#c88908', '#d97706', '#eab308', '#0f766e', '#6d28d9'];
+    return Object.entries(groups)
+      .map(([name, d], idx) => {
+        const skuCount = d.uniqueItems.size;
+        const unrestrictedLines = d.unrestrictedItems.size;
+        return {
+          name,
+          shortName: name === 'Diagnostic Device' ? 'Diagnostic Device' : name.replace(/\s+Device$/i, ''),
+          value: d.valuation,
+          valuation: d.valuation,
+          compactValuation: formatCompactETB(d.valuation),
+          percentage: Number(((d.valuation / total) * 100).toFixed(2)),
+          skuCount,
+          unrestrictedLines,
+          qaLines: d.qaItems.size,
+          blockedLines: d.blockedItems.size,
+          qaBlockedLines: d.qaBlockedItems.size,
+          unrestrictedRate: skuCount > 0 ? Number(((unrestrictedLines / skuCount) * 100).toFixed(1)) : 0,
+          color: colors[idx % colors.length]
+        };
+      })
+      .sort((a, b) => b.valuation - a.valuation);
   }, [filteredItems, msTotalValue]);
+
+  const msValueCircleChartData = msGroupAnalytics;
 
   // Line Items by Special Stock Type / RDF vs HP
   const msRdfBarChartData = useMemo(() => {
@@ -551,6 +592,32 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
     downloadCSV(`Multiple_Stock_Analytics_${new Date().toISOString().split('T')[0]}.csv`, data);
   };
 
+  // Aggregate sparkline points from real group valuations for the Total Value card
+  const totalValueSparklinePoints = useMemo(() => {
+    const vals = msGroupAnalytics.map(g => g.valuation);
+    if (vals.length === 0) return '2,18 62,18';
+    const maxV = Math.max(...vals, 1);
+    const ordered = [...vals].reverse();
+    return ordered
+      .map((v, i) => {
+        const x = ordered.length === 1 ? 32 : 2 + (i / (ordered.length - 1)) * 60;
+        const y = 19 - (v / maxV) * 15;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+  }, [msGroupAnalytics]);
+
+  const unrestrictedValueSharePct = useMemo(() => {
+    const total = msRdfHpCircleData.totalValuation;
+    if (total <= 0) return '0.00';
+    const unresVal = msRdfHpCircleData.rdf.unrestrictedVal + msRdfHpCircleData.hp.unrestrictedVal;
+    return ((unresVal / total) * 100).toFixed(2);
+  }, [msRdfHpCircleData]);
+
+  const totalQaBlockedLines = msQaBlockedLines;
+  const readyStockPct = msTotalUniqueItems > 0 ? ((msUnrestrictedLines / msTotalUniqueItems) * 100).toFixed(1) : '0.0';
+  const valuePerSku = msTotalUniqueItems > 0 ? msRdfHpCircleData.totalValuation / msTotalUniqueItems : 0;
+
   // =========================================================================
   // EMPTY STATE (When no multiple stock items have been loaded)
   // Ensures the section is ALWAYS visible both of collapse and expand!
@@ -603,12 +670,12 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
             <div className="text-xl font-mono font-black text-indigo-300 mt-1">ETB 0.00</div>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 backdrop-blur-xs">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-teal-400">Unrestricted Stock</div>
-            <div className="text-xl font-mono font-black text-teal-400 mt-1">0 Units</div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-teal-400">Unrestricted Items</div>
+            <div className="text-xl font-mono font-black text-teal-400 mt-1">0 Items</div>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 backdrop-blur-xs">
             <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">QA & Blocked</div>
-            <div className="text-xl font-mono font-black text-amber-400 mt-1">0 Units</div>
+            <div className="text-xl font-mono font-black text-amber-400 mt-1">0 Items</div>
           </div>
         </div>
 
@@ -663,51 +730,38 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
   // when sidebar is COLLAPSED and when sidebar is EXPANDED!
   // =========================================================================
   return (
-    <div className="w-full min-w-0 max-w-full bg-white rounded-2xl border-2 border-indigo-200 shadow-md p-5 sm:p-6 space-y-6 mt-6 transition-all duration-300">
-      {/* Primary Header & Action Bar */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div className="flex items-center gap-3.5">
-          <div className="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-700 shadow-2xs shrink-0">
-            <BarChart3 className="w-7 h-7 text-indigo-600" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="hidden px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white font-mono shadow-xs">
-                Multiple Stock Active
-              </span>
-              <h3 className="text-base sm:text-lg font-black uppercase tracking-wide text-slate-900">
-                Multiple Stock Analytics Dashboard
-              </h3>
-              <span className="hidden px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono">
-                {multipleStockItems.length.toLocaleString()} Recorded Rows
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                14 Attributes Tracked
-              </span>
-              <span className="hidden px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 font-mono shadow-2xs">
-                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                <span>Auto-Saved Online & Offline ({uniquePlants.length} Plants)</span>
-              </span>
-            </div>
-            <p className="hidden text-xs text-slate-500 mt-1">
-              Multi-plant inventory distribution across Ethiopia EPSS hubs. Blank = RDF, Q = HP under Special Stock Type.
-            </p>
-          </div>
+    <div className="w-full min-w-0 max-w-full bg-[#f8fafc] rounded-2xl border border-slate-200/90 p-4 sm:p-5 space-y-4 mt-6 transition-all duration-300">
+      {/* Compact Header & Filter Controls */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h3 className="text-sm sm:text-base font-extrabold uppercase tracking-wider text-slate-900">
+            Multiple Stock Analytics
+          </h3>
+          {hiddenChartIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setHiddenChartIds([])}
+              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+              title="Restore all hidden chart components"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Restore Hidden ({hiddenChartIds.length})</span>
+            </button>
+          )}
         </div>
 
         {/* Quick Filter & Action Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Plant Filter */}
           {uniquePlants.length > 0 && (
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+            <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs">
               <Filter className="w-3.5 h-3.5 text-slate-500" />
-              <span className="font-bold text-slate-600">Plant:</span>
+              <span className="font-semibold text-slate-600">Plant:</span>
               <select
                 value={selectedPlantFilter}
                 onChange={(e) => setSelectedPlantFilter(e.target.value)}
-                className="bg-transparent font-bold text-indigo-700 focus:outline-none cursor-pointer text-xs"
+                className="bg-transparent font-bold text-slate-900 focus:outline-none cursor-pointer text-xs"
               >
-                <option value="all">All Plants ({uniquePlants.length})</option>
+                <option value="all">All ({uniquePlants.length})</option>
                 {uniquePlants.map((p) => (
                   <option key={p} value={p}>{p}</option>
                 ))}
@@ -715,17 +769,16 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
             </div>
           )}
 
-          {/* Material Group Filter */}
           {uniqueGroups.length > 0 && (
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+            <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs">
               <Layers className="w-3.5 h-3.5 text-slate-500" />
-              <span className="font-bold text-slate-600">Group:</span>
+              <span className="font-semibold text-slate-600">Group:</span>
               <select
                 value={selectedGroupFilter}
                 onChange={(e) => setSelectedGroupFilter(e.target.value)}
-                className="bg-transparent font-bold text-indigo-700 focus:outline-none cursor-pointer text-xs max-w-[140px] truncate"
+                className="bg-transparent font-bold text-slate-900 focus:outline-none cursor-pointer text-xs max-w-[140px] truncate"
               >
-                <option value="all">All Groups ({uniqueGroups.length})</option>
+                <option value="all">All ({uniqueGroups.length})</option>
                 {uniqueGroups.map((g) => (
                   <option key={g} value={g}>{g}</option>
                 ))}
@@ -733,612 +786,503 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
             </div>
           )}
 
-          {/* Fund Stream Filter (RDF vs HP) */}
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
-            <span className="font-bold text-slate-600">Fund:</span>
+          <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs">
+            <span className="font-semibold text-slate-600">Fund:</span>
             <select
               value={selectedStreamFilter}
               onChange={(e) => setSelectedStreamFilter(e.target.value as 'all' | 'RDF' | 'HP')}
-              className="bg-transparent font-bold text-indigo-700 focus:outline-none cursor-pointer text-xs"
+              className="bg-transparent font-bold text-slate-900 focus:outline-none cursor-pointer text-xs"
             >
-              <option value="all">All Funds (RDF & HP)</option>
-              <option value="RDF">RDF — Blank Stock ({msRdfHpCircleData.rdf.count})</option>
-              <option value="HP">HP — Q Stock ({msRdfHpCircleData.hp.count})</option>
+              <option value="all">All Funds</option>
+              <option value="RDF">RDF ({msRdfHpCircleData.rdf.count})</option>
+              <option value="HP">HP ({msRdfHpCircleData.hp.count})</option>
             </select>
           </div>
 
-          {/* Reset filter */}
           {(selectedPlantFilter !== 'all' || selectedGroupFilter !== 'all' || selectedStreamFilter !== 'all') && (
             <button
               type="button"
               onClick={() => { setSelectedPlantFilter('all'); setSelectedGroupFilter('all'); setSelectedStreamFilter('all'); }}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold transition cursor-pointer"
             >
               Reset
             </button>
           )}
 
-          {/* Export CSV */}
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+            className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
             title="Export filtered Multiple Stock analytics dataset"
           >
-            <Download className="w-3.5 h-3.5 text-indigo-600" />
+            <Download className="w-3.5 h-3.5 text-slate-700" />
             <span>Export CSV</span>
           </button>
 
-          {/* Navigate to Multiple Stock Tab */}
           {onNavigateToMultipleStock && !hideNavigateToMultipleStock && (
             <button
               type="button"
               id="btn-navigate-to-multiple-stock-assets"
               onClick={onNavigateToMultipleStock}
-              className="btn-assets-table-multiple-stock px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              className="btn-assets-table-multiple-stock px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
               title="Open Multiple Stock View to view full asset tables and records"
             >
-              <Boxes className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Assets Table in Multiple Stock →</span>
+              <Boxes className="w-3.5 h-3.5" />
+              <span>Assets Table →</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Top Level Metric KPI Cards (Highlights Total Valuation, RDF Total Value, and HP Total Value) */}
-      <div className="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 w-full min-w-0">
-        {/* Total Valuation */}
-        <div className="bg-gradient-to-br from-indigo-50 via-white to-slate-50 border border-indigo-200 rounded-xl p-3.5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-indigo-900 tracking-wider">Total Valuation</span>
-            <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
-          </div>
-          <p className="text-xl sm:text-2xl font-black text-indigo-950 font-mono mt-1">{formatCurrency(msTotalValue)}</p>
-          <div className="flex items-center justify-between text-[10px] text-slate-500 mt-2 pt-1.5 border-t border-indigo-100">
-            <span>Filtered Total</span>
-            <span className="font-bold text-indigo-700 font-mono">{filteredItems.length} lines</span>
-          </div>
-        </div>
-
-        {/* RDF Total Valuation */}
-        <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50/30 border border-emerald-300 rounded-xl p-3.5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-emerald-900 tracking-wider">RDF Total Value</span>
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800">
-              {msRdfHpCircleData.rdf.percentage}%
-            </span>
-          </div>
-          <p className="text-xl sm:text-2xl font-black text-emerald-800 font-mono mt-1">{formatCurrency(msRdfHpCircleData.rdf.valuation)}</p>
-          <div className="flex items-center justify-between text-[10px] text-emerald-700 mt-2 pt-1.5 border-t border-emerald-200/60 font-medium">
-            <span>RDF (Blank Special Stock)</span>
-            <span className="font-mono font-bold">{formatNumber(msRdfHpCircleData.rdf.units)} Units</span>
-          </div>
-        </div>
-
-        {/* HP Total Valuation */}
-        <div className="bg-gradient-to-br from-indigo-50 via-white to-purple-50/30 border border-indigo-300 rounded-xl p-3.5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-indigo-900 tracking-wider">HP Total Value</span>
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-100 text-indigo-800">
-              {msRdfHpCircleData.hp.percentage}%
-            </span>
-          </div>
-          <p className="text-xl sm:text-2xl font-black text-indigo-800 font-mono mt-1">{formatCurrency(msRdfHpCircleData.hp.valuation)}</p>
-          <div className="flex items-center justify-between text-[10px] text-indigo-700 mt-2 pt-1.5 border-t border-indigo-200/60 font-medium">
-            <span>HP (Q Special Stock)</span>
-            <span className="font-mono font-bold">{formatNumber(msRdfHpCircleData.hp.units)} Units</span>
-          </div>
-        </div>
-
-        {/* Unrestricted Stock */}
-        <div className="bg-gradient-to-br from-teal-50 via-white to-slate-50 border border-teal-200 rounded-xl p-3.5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-teal-900 tracking-wider">Unrestricted Stock</span>
-            <CheckCircle2 className="w-4 h-4 text-teal-600" />
-          </div>
-          <p className="text-xl sm:text-2xl font-black text-teal-700 font-mono mt-1">{formatNumber(msUnrestrictedQty)}</p>
-          <div className="flex items-center justify-between text-[10px] text-slate-500 mt-2 pt-1.5 border-t border-teal-100">
-            <span>Ready for Delivery</span>
-            <span className="font-bold text-teal-700 font-mono">
-              {msTotalQuantity > 0 ? `${((msUnrestrictedQty / msTotalQuantity) * 100).toFixed(1)}%` : '0%'}
-            </span>
-          </div>
-        </div>
-
-        {/* QA & Blocked Stock */}
-        <div className="bg-gradient-to-br from-amber-50 via-white to-rose-50/20 border border-amber-200 rounded-xl p-3.5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-amber-900 tracking-wider">QA & Blocked Stock</span>
-            <AlertTriangle className="w-4 h-4 text-amber-600" />
-          </div>
-          <p className="text-xl sm:text-2xl font-black text-amber-700 font-mono mt-1">{formatNumber(msQualityInspectionQty + msBlockedQty)}</p>
-          <div className="flex items-center justify-between text-[10px] text-slate-500 mt-2 pt-1.5 border-t border-amber-100 font-mono">
-            <span>QA: {formatNumber(msQualityInspectionQty)}</span>
-            <span>Blocked: {formatNumber(msBlockedQty)}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* High-Valuation Multiple Stock Assets Table (Rendered only when showHighValuationTable is true, e.g. inside Multiple Stock view) */}
-      {showHighValuationTable && topValuedItems.length > 0 && (
-        <div className="bg-slate-50/90 rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3 shadow-2xs">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-indigo-600" />
-              <h4 className="text-xs font-black uppercase text-slate-900 tracking-wider">
-                High-Valuation Multiple Stock Assets
-              </h4>
-            </div>
-            <span className="text-[11px] font-bold text-slate-500 font-mono">Ranked by total recorded valuation</span>
-          </div>
-
-          <div className="overflow-x-auto max-h-72 overflow-y-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 bg-slate-100">
-                <tr className="border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold">
-                  <th className="pb-2 pt-1 px-2">Material</th>
-                  <th className="pb-2 pt-1 px-2">Description</th>
-                  <th className="pb-2 pt-1 px-2">Plant</th>
-                  <th className="pb-2 pt-1 px-2 text-right">Unrestricted</th>
-                  <th className="pb-2 pt-1 px-2 text-right">Total Value (ETB)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                {topValuedItems.map((item, idx) => {
-                  const val = (item.currentValueOfUnrestrictedStock || 0) + (item.valueOfBlockedStock || 0) + (item.valueOfStockInQualityInspection || 0);
-                  return (
-                    <tr key={idx} className="hover:bg-indigo-50/50 transition">
-                      <td className="py-2 px-2 text-indigo-700 font-bold">{item.material}</td>
-                      <td className="py-2 px-2 font-sans font-medium text-slate-900 max-w-[240px] truncate">{item.materialDescription}</td>
-                      <td className="py-2 px-2 text-slate-700">{item.plant}</td>
-                      <td className="py-2 px-2 text-right text-emerald-700 font-bold">{formatNumber(item.unrestrictedStock)}</td>
-                      <td className="py-2 px-2 text-right font-black text-slate-900">{formatCurrency(val)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
       {/* ========================================================================= */}
-      {/* FEATURED: TOTAL VALUE OF RDF AND HP FOR MULTIPLE STOCK (CIRCLE GRAPH)     */}
-      {/* Clean centered valuation overview with hollow donut, inline legend,       */}
-      {/* and two crisp side-by-side RDF and HP summary cards                       */}
+      {/* ROW 1: 5-COLUMN EXECUTIVE KPI STRIP                                       */}
       {/* ========================================================================= */}
-      {!hiddenChartIds.includes('multiple-stock-rdf-hp-circle-graph') && (
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 w-full min-w-0">
+        {/* 1. Total Inventory Value */}
         <div
-          id="multiple-stock-rdf-hp-circle-graph"
           onDoubleClick={() => handleOpenSourceDataModal({
-            title: 'Source Data: Total Value of RDF & HP',
-            subtitle: 'Granular Multiple Stock inventory records classified across Revolving Drug Fund (RDF) and Health Program (HP).'
+            title: 'Source Data: Total Inventory Value',
+            subtitle: 'All filtered Multiple Stock records contributing to total inventory valuation.'
           })}
-          title="Double-click to view underlying source data records"
-          className={`relative bg-[#f8fafc] border rounded-2xl px-5 py-6 sm:px-8 sm:py-8 w-full min-w-0 transition-all cursor-pointer ${
-            activeChartTab === 'rdf-hp' ? 'border-[#009368] ring-2 ring-emerald-100' : 'border-slate-200/90'
+          title={`Exact Total: ${formatCurrency(msRdfHpCircleData.totalValuation)} — Double-click for source records`}
+          className="bg-white border-[1.5px] border-slate-700/85 rounded-xl px-3.5 py-3 flex flex-col items-center justify-between text-center shadow-2xs cursor-pointer hover:border-slate-950 transition"
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-800">
+            Total Inventory Value
+          </span>
+          <div className="text-xl sm:text-2xl font-extrabold text-[#0b7a4b] font-mono tabular-nums tracking-tight my-1">
+            {formatCompactETB(msRdfHpCircleData.totalValuation)}
+          </div>
+          <div className="flex items-center justify-center gap-2 w-full">
+            <span className="text-[11px] font-bold text-[#0b7a4b] font-mono tabular-nums">
+              ↗ {unrestrictedValueSharePct}%
+            </span>
+            <svg viewBox="0 0 64 22" className="w-14 h-5 shrink-0" aria-hidden="true">
+              <defs>
+                <linearGradient id="kpiSparkGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
+                  <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <polygon
+                points={`2,20 ${totalValueSparklinePoints} 62,20`}
+                fill="url(#kpiSparkGrad)"
+              />
+              <polyline
+                fill="none"
+                stroke="#0b7a4b"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={totalValueSparklinePoints}
+              />
+            </svg>
+          </div>
+        </div>
+
+        {/* 2. Total HP Value */}
+        <div
+          onClick={() => setSelectedStreamFilter(prev => prev === 'HP' ? 'all' : 'HP')}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            handleOpenSourceDataModal({
+              title: 'Source Data: HP (Health Program)',
+              streamFilter: 'HP',
+              subtitle: 'Multiple stock records classified under Health Program (Special Stock: Q).'
+            });
+          }}
+          title={`Exact HP Value: ${formatCurrency(msRdfHpCircleData.hp.valuation)} — Click to filter HP, double-click for records`}
+          className={`bg-white border-[1.5px] rounded-xl px-3.5 py-3 flex flex-col items-center justify-center text-center shadow-2xs cursor-pointer transition ${
+            selectedStreamFilter === 'HP' ? 'border-[#153184] ring-2 ring-[#153184]/25' : 'border-slate-700/85 hover:border-[#153184]'
           }`}
         >
-          {/* Compact Top-Right Utility Controls */}
-          <div
-            className="flex items-center justify-end gap-2 mb-3 sm:mb-0 sm:absolute sm:top-4 sm:right-4 z-10"
-            onClick={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center bg-white p-0.5 rounded-lg border border-slate-200/90 shadow-2xs text-[11px]">
-              <button
-                type="button"
-                onClick={() => setRdfCircleMetric('valuation')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer flex items-center gap-1 ${
-                  rdfCircleMetric === 'valuation'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-                title="Show Total Monetary Valuation (ETB)"
-              >
-                <Coins className="w-3 h-3" />
-                <span>Valuation</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setRdfCircleMetric('units')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer flex items-center gap-1 ${
-                  rdfCircleMetric === 'units'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-                title="Show Physical Quantity (Units)"
-              >
-                <Boxes className="w-3 h-3" />
-                <span>Units</span>
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => toggleHideChart('multiple-stock-rdf-hp-circle-graph')}
-              className="p-1.5 rounded-lg bg-white border border-slate-200/90 hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs"
-              title="Hide component from view"
-            >
-              <EyeOff className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Centered Layout Stack */}
-          <div className="flex flex-col items-center text-center max-w-2xl mx-auto">
-            {/* Hero Total Header */}
-            <div className="space-y-1">
-              <div className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                {rdfCircleMetric === 'valuation' ? 'TOTAL VALUATION' : 'TOTAL PHYSICAL UNITS'}
-              </div>
-              <div className="text-2xl sm:text-4xl font-extrabold text-slate-900 font-mono tabular-nums tracking-tight">
-                {rdfCircleMetric === 'valuation'
-                  ? formatCurrency(msRdfHpCircleData.totalValuation)
-                  : `${formatNumber(msRdfHpCircleData.totalUnits)} Units`}
-              </div>
-            </div>
-
-            {/* Clean Hollow Donut Chart */}
-            <div className="w-56 h-52 sm:w-60 sm:h-56 my-2 flex items-center justify-center">
-              <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
-                <PieChart>
-                  <Pie
-                    data={rdfHpPieData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    startAngle={90}
-                    endAngle={450}
-                    innerRadius={56}
-                    outerRadius={90}
-                    paddingAngle={1.5}
-                    cornerRadius={0}
-                    onMouseEnter={(_, index) => setHoveredSlice(index === 0 ? 'RDF' : 'HP')}
-                    onMouseLeave={() => setHoveredSlice(null)}
-                    onClick={(entry: any) => setSelectedStreamFilter(prev => prev === entry.key ? 'all' : entry.key)}
-                    cursor="pointer"
-                  >
-                    {rdfHpPieData.map((entry, index) => (
-                      <Cell
-                        key={`rdf-hp-circle-cell-${index}`}
-                        fill={entry.color}
-                        stroke="#ffffff"
-                        strokeWidth={hoveredSlice === entry.key ? 3 : 2}
-                        className="transition-all duration-200 cursor-pointer"
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenSourceDataModal({
-                            title: `Source Data: ${entry.name}`,
-                            streamFilter: entry.key as 'RDF' | 'HP',
-                            subtitle: `Multiple stock line items belonging to ${entry.name}.`
-                          });
-                        }}
-                        style={{
-                          opacity: selectedStreamFilter !== 'all' && selectedStreamFilter !== entry.key ? 0.4 : 1,
-                          outline: 'none'
-                        }}
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(val: any, name: any, item: any) => [
-                      rdfCircleMetric === 'valuation'
-                        ? `${formatCurrency(Number(item.payload.valuation))} (${item.payload.percentage}%)`
-                        : `${formatNumber(Number(item.payload.units))} Units (${item.payload.percentage}%)`,
-                      name
-                    ]}
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderColor: '#334155',
-                      color: '#fff',
-                      borderRadius: '0.5rem',
-                      fontSize: '12px',
-                      boxShadow: '0 10px 15px -3px rgba(0,0,0,0.2)'
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-
-            {/* Centered Inline Legend */}
-            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs mb-6">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedStreamFilter(prev => prev === 'RDF' ? 'all' : 'RDF');
-                }}
-                className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded transition cursor-pointer ${
-                  selectedStreamFilter === 'RDF'
-                    ? 'font-semibold text-slate-950 underline decoration-[#009368] decoration-2 underline-offset-4'
-                    : 'text-slate-700 hover:text-slate-950'
-                }`}
-                title="Click to isolate RDF records (Special Stock: Blank)"
-              >
-                <span className="w-2.5 h-2.5 rounded-full bg-[#009368] shrink-0" aria-hidden="true" />
-                <span className="font-semibold text-slate-900">RDF</span>
-                <span className="text-slate-400">·</span>
-                <span className="font-mono tabular-nums text-slate-700">
-                  {rdfCircleMetric === 'valuation'
-                    ? `${msRdfHpCircleData.rdf.percentage}% (${formatCurrency(msRdfHpCircleData.rdf.valuation)})`
-                    : `${msRdfHpCircleData.rdfUnitsPercentage}% (${formatNumber(msRdfHpCircleData.rdf.units)} Units)`}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedStreamFilter(prev => prev === 'HP' ? 'all' : 'HP');
-                }}
-                className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded transition cursor-pointer ${
-                  selectedStreamFilter === 'HP'
-                    ? 'font-semibold text-slate-950 underline decoration-[#1d5fe8] decoration-2 underline-offset-4'
-                    : 'text-slate-700 hover:text-slate-950'
-                }`}
-                title="Click to isolate HP records (Special Stock: Q)"
-              >
-                <span className="w-2.5 h-2.5 rounded-full bg-[#1d5fe8] shrink-0" aria-hidden="true" />
-                <span className="font-semibold text-slate-900">HP</span>
-                <span className="text-slate-400">·</span>
-                <span className="font-mono tabular-nums text-slate-700">
-                  {rdfCircleMetric === 'valuation'
-                    ? `${msRdfHpCircleData.hp.percentage}% (${formatCurrency(msRdfHpCircleData.hp.valuation)})`
-                    : `${msRdfHpCircleData.hpUnitsPercentage}% (${formatNumber(msRdfHpCircleData.hp.units)} Units)`}
-                </span>
-              </button>
-            </div>
-
-            {/* Clean Side-by-Side Detail Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full text-left">
-              {/* RDF Card */}
-              <div
-                onDoubleClick={(e) => {
-                  e.stopPropagation();
-                  handleOpenSourceDataModal({
-                    title: 'Source Data: RDF (Revolving Drug Fund)',
-                    streamFilter: 'RDF',
-                    subtitle: 'Multiple stock line items belonging to RDF (Special Stock: Blank).'
-                  });
-                }}
-                className={`bg-white rounded-lg border border-slate-200/90 border-t-[3px] border-t-[#009368] shadow-xs p-5 transition-all ${
-                  selectedStreamFilter === 'RDF' ? 'ring-2 ring-[#009368]/30 shadow-sm' : 'hover:shadow-sm'
-                }`}
-              >
-                <h5 className="text-sm font-bold text-slate-900 tracking-tight">RDF</h5>
-                <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
-                  <span className="text-xs font-medium text-slate-500">
-                    {rdfCircleMetric === 'valuation' ? 'Value:' : 'Units:'}
-                  </span>
-                  <span className="text-sm sm:text-[15px] font-bold text-slate-900 font-mono tabular-nums">
-                    {rdfCircleMetric === 'valuation'
-                      ? formatCurrency(msRdfHpCircleData.rdf.valuation)
-                      : `${formatNumber(msRdfHpCircleData.rdf.units)} Units`}
-                  </span>
-                </div>
-
-                <div className="border-t border-slate-100 my-3.5" />
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <span className="text-[11px] text-slate-500 block">SKUs:</span>
-                    <span className="text-xs font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
-                      {formatNumber(msRdfHpCircleData.rdf.count)} lines
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[11px] text-slate-500 block">QA / Blocked:</span>
-                    <span className="text-xs font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
-                      {formatNumber(msRdfHpCircleData.rdf.qaBlockedLines)} lines
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedStreamFilter(prev => prev === 'RDF' ? 'all' : 'RDF');
-                  }}
-                  className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#009368] transition-colors cursor-pointer"
-                >
-                  <span>{selectedStreamFilter === 'RDF' ? 'Showing RDF Only (Clear)' : 'Filter RDF Stock'}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
-
-              {/* HP Card */}
-              <div
-                onDoubleClick={(e) => {
-                  e.stopPropagation();
-                  handleOpenSourceDataModal({
-                    title: 'Source Data: HP (Health Program)',
-                    streamFilter: 'HP',
-                    subtitle: 'Multiple stock line items belonging to HP (Special Stock: Q).'
-                  });
-                }}
-                className={`bg-white rounded-lg border border-slate-200/90 border-t-[3px] border-t-[#1d5fe8] shadow-xs p-5 transition-all ${
-                  selectedStreamFilter === 'HP' ? 'ring-2 ring-[#1d5fe8]/30 shadow-sm' : 'hover:shadow-sm'
-                }`}
-              >
-                <h5 className="text-sm font-bold text-slate-900 tracking-tight">HP</h5>
-                <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
-                  <span className="text-xs font-medium text-slate-500">
-                    {rdfCircleMetric === 'valuation' ? 'Value:' : 'Units:'}
-                  </span>
-                  <span className="text-sm sm:text-[15px] font-bold text-slate-900 font-mono tabular-nums">
-                    {rdfCircleMetric === 'valuation'
-                      ? formatCurrency(msRdfHpCircleData.hp.valuation)
-                      : `${formatNumber(msRdfHpCircleData.hp.units)} Units`}
-                  </span>
-                </div>
-
-                <div className="border-t border-slate-100 my-3.5" />
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <span className="text-[11px] text-slate-500 block">SKUs:</span>
-                    <span className="text-xs font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
-                      {formatNumber(msRdfHpCircleData.hp.count)} lines
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[11px] text-slate-500 block">QA / Blocked:</span>
-                    <span className="text-xs font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
-                      {formatNumber(msRdfHpCircleData.hp.qaBlockedLines)} lines
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedStreamFilter(prev => prev === 'HP' ? 'all' : 'HP');
-                  }}
-                  className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#1d5fe8] transition-colors cursor-pointer"
-                >
-                  <span>{selectedStreamFilter === 'HP' ? 'Showing HP Only (Clear)' : 'Filter HP Stock'}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-800">
+            Total HP Value
+          </span>
+          <div className="text-xl sm:text-2xl font-extrabold text-[#153184] font-mono tabular-nums tracking-tight mt-1.5">
+            {formatCompactETB(msRdfHpCircleData.hp.valuation)}
           </div>
         </div>
-      )}
 
-      {/* Visual Analytics Chart Navigation Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div className="flex items-center gap-2">
-          <BarChart3 className="w-4 h-4 text-indigo-600" />
-          <h4 className="text-xs font-black uppercase text-slate-900 tracking-wider">
-            Visual Analytics Portfolio
-          </h4>
-          {hiddenChartIds.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setHiddenChartIds([])}
-              className="px-2.5 py-1 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              title="Restore all hidden chart components"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Restore Hidden Components ({hiddenChartIds.length})</span>
-            </button>
-          )}
+        {/* 3. Total RDF Value */}
+        <div
+          onClick={() => setSelectedStreamFilter(prev => prev === 'RDF' ? 'all' : 'RDF')}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            handleOpenSourceDataModal({
+              title: 'Source Data: RDF (Revolving Drug Fund)',
+              streamFilter: 'RDF',
+              subtitle: 'Multiple stock records classified under RDF (Special Stock: Blank).'
+            });
+          }}
+          title={`Exact RDF Value: ${formatCurrency(msRdfHpCircleData.rdf.valuation)} — Click to filter RDF, double-click for records`}
+          className={`bg-white border-[1.5px] rounded-xl px-3.5 py-3 flex flex-col items-center justify-center text-center shadow-2xs cursor-pointer transition ${
+            selectedStreamFilter === 'RDF' ? 'border-[#c88908] ring-2 ring-[#c88908]/25' : 'border-slate-700/85 hover:border-[#c88908]'
+          }`}
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-800">
+            Total RDF Value
+          </span>
+          <div className="text-xl sm:text-2xl font-extrabold text-[#b47b09] font-mono tabular-nums tracking-tight mt-1.5">
+            {formatCompactETB(msRdfHpCircleData.rdf.valuation)}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
-          <button
-            type="button"
-            onClick={() => setActiveChartTab('all')}
-            className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-              activeChartTab === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            All Charts
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveChartTab('rdf-hp');
-              document.getElementById('multiple-stock-rdf-hp-circle-graph')?.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer text-xs flex items-center gap-1.5 ${
-              activeChartTab === 'rdf-hp' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-emerald-700'
-            }`}
-          >
-            <PieChartIcon className="w-3 h-3" />
-            <span>RDF & HP Circle Graph</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveChartTab('group')}
-            className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-              activeChartTab === 'group' ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-600 hover:text-cyan-700'
-            }`}
-          >
-            Material Groups
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveChartTab('status')}
-            className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-              activeChartTab === 'status' ? 'bg-emerald-700 text-white shadow-xs' : 'text-slate-600 hover:text-emerald-700'
-            }`}
-          >
-            Stock Status
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveChartTab('plants')}
-            className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-              activeChartTab === 'plants' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-indigo-700'
-            }`}
-          >
-            Plant Holdings
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveChartTab('plant-metrics')}
-            className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-              activeChartTab === 'plant-metrics' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-amber-700'
-            }`}
-          >
-            Value, RDF & Qty
-          </button>
+
+        {/* 4. Total Active SKUs (Unique Line of Items) */}
+        <div
+          onDoubleClick={() => handleOpenSourceDataModal({
+            title: 'Source Data: Active Unique Line Items',
+            subtitle: 'All unique line items across HP and RDF streams.'
+          })}
+          title="Unique line items — Double-click to inspect source records"
+          className="bg-white border-[1.5px] border-slate-700/85 rounded-xl px-3.5 py-3 flex flex-col items-center justify-between text-center shadow-2xs cursor-pointer hover:border-slate-950 transition"
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-800">
+            Total Active SKUs
+          </span>
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-950 font-mono tabular-nums tracking-tight my-1">
+            {formatNumber(msTotalUniqueItems)}
+          </div>
+          <div className="text-[11px] font-mono tabular-nums font-semibold flex items-center justify-center gap-1.5">
+            <span className="text-[#153184]">+{formatNumber(msRdfHpCircleData.hp.count)} HP</span>
+            <span className="text-slate-300">|</span>
+            <span className="text-[#b47b09]">{formatNumber(msRdfHpCircleData.rdf.count)} RDF</span>
+          </div>
+        </div>
+
+        {/* 5. QA / Blocked Unique Line Items */}
+        <div
+          onDoubleClick={() => handleOpenSourceDataModal({
+            title: 'Source Data: QA & Blocked Unique Line Items',
+            subtitle: 'Unique line items carrying Quality Inspection or Blocked stock.'
+          })}
+          title={`QA Items: ${formatNumber(msQualityInspectionLines)} | Blocked Items: ${formatNumber(msBlockedLines)} — Double-click for source records`}
+          className="col-span-2 sm:col-span-1 bg-white border-[1.5px] border-slate-700/85 rounded-xl px-3.5 py-3 flex flex-col items-center justify-between text-center shadow-2xs cursor-pointer hover:border-[#dc4c3e] transition"
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-800">
+            QA / Blocked Lines
+          </span>
+          <div className="text-xl sm:text-2xl font-extrabold text-[#dc4c3e] font-mono tabular-nums tracking-tight my-1 inline-flex items-center gap-1.5">
+            <AlertTriangle className="w-5 h-5 fill-[#dc4c3e] text-white shrink-0" />
+            <span>{formatNumber(totalQaBlockedLines)}</span>
+          </div>
+          <span className="text-[11px] font-semibold text-slate-700 font-mono tabular-nums">
+            {formatNumber(msBlockedLines)} Blocked · {formatNumber(msQualityInspectionLines)} QA
+          </span>
         </div>
       </div>
 
-      {/* Visual Analytics Charts Grid (xl:grid-cols-2 ensures stability on collapse and expand) */}
-      <div id="multiple-stock-charts-container" className="grid grid-cols-1 xl:grid-cols-2 gap-6 w-full min-w-0">
-        {/* Chart 1: Valuation by Material Group */}
-        {(activeChartTab === 'all' || activeChartTab === 'group') && (
+      {/* ========================================================================= */}
+      {/* ROW 2: INVENTORY VALUE DISTRIBUTION & MATERIAL GROUP ALLOCATION           */}
+      {/* ========================================================================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 w-full min-w-0">
+        {/* Left Panel: Inventory Value Distribution */}
+        {!hiddenChartIds.includes('multiple-stock-rdf-hp-circle-graph') && (
           <div
-            id="ms-pie-chart-card"
+            id="multiple-stock-rdf-hp-circle-graph"
             onDoubleClick={() => handleOpenSourceDataModal({
-              title: 'Source Data: Total Stock Valuation by Material Group',
-              subtitle: 'Catalog items and inventory valuation aggregated across all EPSS material groups.'
+              title: 'Source Data: Inventory Value Distribution (HP & RDF)',
+              subtitle: 'Multiple Stock records separated into Health Program (HP) and Revolving Drug Fund (RDF).'
             })}
             title="Double-click to view underlying source data records"
-            className="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col justify-between w-full min-w-0 overflow-hidden shadow-2xs cursor-pointer hover:border-cyan-300 transition-all group"
+            className="lg:col-span-5 bg-white border-[1.5px] border-slate-700/85 rounded-xl p-4 sm:p-5 flex flex-col justify-between min-w-0 shadow-2xs cursor-pointer hover:border-slate-950 transition"
           >
-            <div className="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
-              <div className="flex items-center gap-2">
-                <PieChartIcon className="w-4 h-4 text-cyan-600 group-hover:scale-110 transition-transform" />
-                <h4 className="text-xs font-black uppercase text-slate-900 tracking-wider">
-                  Total Stock Valuation by Material Group
-                </h4>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-slate-500 font-mono">{msValueCircleChartData.length} Groups</span>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h4 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                Inventory Value Distribution
+              </h4>
+              <div
+                className="flex items-center gap-1.5 shrink-0"
+                onClick={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center bg-slate-100 p-0.5 rounded-md border border-slate-200 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setRdfCircleMetric('valuation')}
+                    className={`px-2 py-0.5 rounded font-semibold transition cursor-pointer ${
+                      rdfCircleMetric === 'valuation' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Value
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRdfCircleMetric('items')}
+                    className={`px-2 py-0.5 rounded font-semibold transition cursor-pointer ${
+                      rdfCircleMetric === 'items' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Items
+                  </button>
+                </div>
                 <button
                   type="button"
-                  onClick={(e) => { e.stopPropagation(); toggleHideChart('ms-pie-chart-card'); }}
-                  className="p-1 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                  onClick={() => toggleHideChart('multiple-stock-rdf-hp-circle-graph')}
+                  className="p-1 rounded-md hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
                   title="Hide component from view"
                 >
                   <EyeOff className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
-            
-            <div className="h-64 sm:h-72 w-full min-w-0 relative">
+
+            {/* Donut Chart + Side Legend */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 my-1">
+              <div className="w-48 h-48 sm:w-52 sm:h-52 relative flex items-center justify-center shrink-0">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
+                  <PieChart>
+                    <Pie
+                      data={rdfHpPieData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      startAngle={90}
+                      endAngle={-270}
+                      innerRadius={54}
+                      outerRadius={84}
+                      paddingAngle={1.5}
+                      cornerRadius={0}
+                      onMouseEnter={(_, index) => setHoveredSlice(index === 0 ? 'RDF' : 'HP')}
+                      onMouseLeave={() => setHoveredSlice(null)}
+                      onClick={(entry: any) => setSelectedStreamFilter(prev => prev === entry.key ? 'all' : entry.key)}
+                      cursor="pointer"
+                    >
+                      {rdfHpPieData.map((entry, index) => (
+                        <Cell
+                          key={`rdf-hp-circle-cell-${index}`}
+                          fill={entry.color}
+                          stroke="#ffffff"
+                          strokeWidth={hoveredSlice === entry.key ? 3 : 2}
+                          className="transition-all duration-200 cursor-pointer"
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenSourceDataModal({
+                              title: `Source Data: ${entry.name}`,
+                              streamFilter: entry.key as 'RDF' | 'HP',
+                              subtitle: `Multiple stock line items belonging to ${entry.name}.`
+                            });
+                          }}
+                          style={{
+                            opacity: selectedStreamFilter !== 'all' && selectedStreamFilter !== entry.key ? 0.35 : 1,
+                            filter: hoveredSlice === entry.key ? 'drop-shadow(0 4px 10px rgba(21,49,132,0.28))' : 'drop-shadow(0 2px 6px rgba(15,23,42,0.12))',
+                            outline: 'none'
+                          }}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val: any, name: any, item: any) => [
+                        rdfCircleMetric === 'valuation'
+                          ? `${formatCurrency(Number(item.payload.valuation))} (${item.payload.percentage}%)`
+                          : `${formatNumber(Number(item.payload.itemsCount))} Unique Items (${item.payload.percentage}%)`,
+                        name
+                      ]}
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        borderColor: '#334155',
+                        color: '#fff',
+                        borderRadius: '0.5rem',
+                        fontSize: '12px'
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+
+                {/* Center Value Display */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    {hoveredSlice === 'HP'
+                      ? (rdfCircleMetric === 'valuation' ? 'HP SHARE' : 'HP ITEMS')
+                      : hoveredSlice === 'RDF'
+                      ? (rdfCircleMetric === 'valuation' ? 'RDF SHARE' : 'RDF ITEMS')
+                      : rdfCircleMetric === 'valuation'
+                      ? 'TOTAL VALUE'
+                      : 'UNIQUE ITEMS'}
+                  </span>
+                  <span className="text-sm sm:text-base font-extrabold text-slate-950 font-mono tabular-nums mt-0.5">
+                    {hoveredSlice === 'HP'
+                      ? (rdfCircleMetric === 'valuation' ? formatCompactETB(msRdfHpCircleData.hp.valuation) : `${formatNumber(msRdfHpCircleData.hp.count)}`)
+                      : hoveredSlice === 'RDF'
+                      ? (rdfCircleMetric === 'valuation' ? formatCompactETB(msRdfHpCircleData.rdf.valuation) : `${formatNumber(msRdfHpCircleData.rdf.count)}`)
+                      : (rdfCircleMetric === 'valuation' ? formatCompactETB(msRdfHpCircleData.totalValuation) : `${formatNumber(msTotalUniqueItems)}`)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Clean Vertical Legend */}
+              <div className="flex sm:flex-col items-start gap-2 sm:gap-1 text-xs">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedStreamFilter(prev => prev === 'HP' ? 'all' : 'HP');
+                  }}
+                  className={`inline-flex items-center gap-2 py-1 px-1.5 rounded transition cursor-pointer ${
+                    selectedStreamFilter === 'HP' ? 'font-bold text-[#153184] bg-blue-50' : 'text-slate-800 hover:text-[#153184]'
+                  }`}
+                >
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#153184] shrink-0" aria-hidden="true" />
+                  <span className="font-semibold font-mono tabular-nums">
+                    HP ({rdfCircleMetric === 'valuation' ? msRdfHpCircleData.hp.percentage : msRdfHpCircleData.hpItemsPercentage}%)
+                  </span>
+                </button>
+                <div className="hidden sm:block w-px h-5 bg-slate-200 ml-2.5" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedStreamFilter(prev => prev === 'RDF' ? 'all' : 'RDF');
+                  }}
+                  className={`inline-flex items-center gap-2 py-1 px-1.5 rounded transition cursor-pointer ${
+                    selectedStreamFilter === 'RDF' ? 'font-bold text-[#b47b09] bg-amber-50' : 'text-slate-800 hover:text-[#b47b09]'
+                  }`}
+                >
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#c88908] shrink-0" aria-hidden="true" />
+                  <span className="font-semibold font-mono tabular-nums">
+                    RDF ({rdfCircleMetric === 'valuation' ? msRdfHpCircleData.rdf.percentage : msRdfHpCircleData.rdfItemsPercentage}%)
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Bottom 2 Gold-Trimmed Summary Tiles */}
+            <div className="grid grid-cols-2 gap-3 mt-3">
+              <div className="bg-amber-50/20 border border-amber-300/90 rounded-lg px-3 py-2.5 shadow-2xs">
+                <span className="text-[11px] font-medium text-slate-600 block">Value per Unique Item</span>
+                <span className="text-xs sm:text-sm font-bold text-slate-950 font-mono tabular-nums mt-0.5 block">
+                  {formatCompactETB(valuePerSku)}/Item
+                </span>
+              </div>
+              <div className="bg-amber-50/20 border border-amber-300/90 rounded-lg px-3 py-2.5 shadow-2xs">
+                <span className="text-[11px] font-medium text-slate-600 block">Ready Item Rate</span>
+                <span className="text-xs sm:text-sm font-bold text-slate-950 font-mono tabular-nums mt-0.5 block">
+                  {readyStockPct}% Ready
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Right Panel: Material Group Allocation */}
+        {!hiddenChartIds.includes('ms-pie-chart-card') && (
+          <div
+            id="ms-pie-chart-card"
+            onDoubleClick={() => handleOpenSourceDataModal({
+              title: 'Source Data: Material Group Allocation',
+              subtitle: 'Catalog items and inventory valuation aggregated across all EPSS material groups.'
+            })}
+            title="Double-click to inspect Material Group records"
+            className={`${
+              hiddenChartIds.includes('multiple-stock-rdf-hp-circle-graph') ? 'lg:col-span-12' : 'lg:col-span-7'
+            } bg-white border-[1.5px] border-slate-700/85 rounded-xl p-4 sm:p-5 flex flex-col justify-between min-w-0 shadow-2xs cursor-pointer hover:border-slate-950 transition`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h4 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                Material Group Allocation
+              </h4>
+              <div
+                className="flex items-center gap-2 shrink-0"
+                onClick={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                <span className="text-[11px] font-semibold text-slate-500 font-mono">
+                  {msGroupAnalytics.length} Groups
+                </span>
+                <button
+                  type="button"
+                  onClick={() => toggleHideChart('ms-pie-chart-card')}
+                  className="p-1 rounded-md hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                  title="Hide component from view"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="h-64 sm:h-72 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
-                <PieChart>
-                  <Pie
-                    data={msValueCircleChartData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={85}
-                    innerRadius={35}
-                    paddingAngle={2}
+                <BarChart data={msGroupAnalytics} margin={{ top: 38, right: 12, left: 12, bottom: 8 }}>
+                  <defs>
+                    <linearGradient id="msAllocNavyGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#1d4ed8" />
+                      <stop offset="100%" stopColor="#0f2361" />
+                    </linearGradient>
+                    <linearGradient id="msAllocGoldGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#eab308" />
+                      <stop offset="100%" stopColor="#b47b09" />
+                    </linearGradient>
+                  </defs>
+                  <XAxis
+                    dataKey="shortName"
+                    axisLine={false}
+                    tickLine={false}
+                    interval={0}
+                    tick={{ fontSize: 11, fill: '#1e293b', fontWeight: 600 }}
+                  />
+                  <YAxis hide domain={[0, (dataMax: number) => (dataMax > 0 ? dataMax * 1.25 : 1)]} />
+                  <Tooltip
+                    formatter={(val: any, _name: any, item: any) => [
+                      `${formatCurrency(Number(val))} (${item?.payload?.percentage ?? 0}%)`,
+                      item?.payload?.name || 'Valuation'
+                    ]}
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      borderColor: '#334155',
+                      color: '#fff',
+                      borderRadius: '0.5rem',
+                      fontSize: '12px'
+                    }}
+                  />
+                  <Bar
+                    dataKey="valuation"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={68}
+                    background={{ fill: '#f1f5f9', radius: 6 }}
                   >
-                    {msValueCircleChartData.map((entry, index) => (
+                    <LabelList
+                      dataKey="valuation"
+                      position="top"
+                      content={(props: any) => {
+                        const { x, y, width, index } = props;
+                        const row = msGroupAnalytics[index];
+                        if (!row || x === undefined || y === undefined) return null;
+                        const cx = Number(x) + Number(width || 0) / 2;
+                        const topY = Number(y);
+                        return (
+                          <g>
+                            <text
+                              x={cx}
+                              y={topY - 18}
+                              textAnchor="middle"
+                              fill="#0f172a"
+                              fontSize={11}
+                              fontWeight={700}
+                              fontFamily="monospace"
+                            >
+                              {row.compactValuation}
+                            </text>
+                            <text
+                              x={cx}
+                              y={topY - 5}
+                              textAnchor="middle"
+                              fill="#475569"
+                              fontSize={10}
+                              fontWeight={600}
+                              fontFamily="monospace"
+                            >
+                              {row.percentage}%
+                            </text>
+                          </g>
+                        );
+                      }}
+                    />
+                    {msGroupAnalytics.map((entry, idx) => (
                       <Cell
-                        key={`ms-pie-${index}`}
-                        fill={entry.color}
-                        className="cursor-pointer hover:opacity-80"
+                        key={`alloc-bar-${idx}`}
+                        fill={idx < 2 ? 'url(#msAllocNavyGrad)' : 'url(#msAllocGoldGrad)'}
+                        className="cursor-pointer hover:opacity-90 transition-opacity"
                         onDoubleClick={(e) => {
                           e.stopPropagation();
                           handleOpenSourceDataModal({
@@ -1349,62 +1293,50 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                         }}
                       />
                     ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(val: any) => [formatCurrency(Number(val)), 'Valuation (ETB)']}
-                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#fff', borderRadius: '0.75rem', fontSize: '11px' }}
-                  />
-                </PieChart>
+                  </Bar>
+                </BarChart>
               </ResponsiveContainer>
-            </div>
-
-            {/* Micro Legend */}
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-slate-200 text-[10px]">
-              {msValueCircleChartData.map((entry, idx) => (
-                <div
-                  key={idx}
-                  onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    handleOpenSourceDataModal({
-                      title: `Source Data: Material Group — ${entry.name}`,
-                      statusFilter: entry.name
-                    });
-                  }}
-                  className="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer hover:border-cyan-400 transition"
-                >
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: entry.color }}></span>
-                  <span className="font-semibold text-slate-700 truncate max-w-[110px]">{entry.name}</span>
-                  <span className="font-mono text-slate-500">({entry.percentage}%)</span>
-                </div>
-              ))}
             </div>
           </div>
         )}
+      </div>
 
-        {/* Chart 2: Stock Status Distribution */}
-        {(activeChartTab === 'all' || activeChartTab === 'status') && (
+      {/* ========================================================================= */}
+      {/* ROW 3: MATERIAL GROUP UNIQUE ITEMS + STOCK HEALTH & AVAILABILITY          */}
+      {/* ========================================================================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 w-full min-w-0">
+        {/* Bottom-Left: Material Group Unique Line of Items */}
+        {!hiddenChartIds.includes('ms-volume-skus-card') && (
           <div
-            id="ms-bar-chart-card"
+            id="ms-volume-skus-card"
             onDoubleClick={() => handleOpenSourceDataModal({
-              title: 'Source Data: Stock Status Distribution',
-              subtitle: 'Catalog line items classified by operational inventory status.'
+              title: 'Source Data: Material Group Unique Line Items',
+              subtitle: 'Unique line of items and unrestricted item counts across material groups.'
             })}
             title="Double-click to view underlying source data records"
-            className="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col justify-between w-full min-w-0 overflow-hidden shadow-2xs cursor-pointer hover:border-emerald-300 transition-all group"
+            className="lg:col-span-6 bg-white border-[1.5px] border-slate-700/85 rounded-xl p-4 sm:p-5 flex flex-col justify-between min-w-0 shadow-2xs cursor-pointer hover:border-slate-950 transition"
           >
-            <div className="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
-              <div className="flex items-center gap-2">
-                <Boxes className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition-transform" />
-                <h4 className="text-xs font-black uppercase text-slate-900 tracking-wider">
-                  Stock Status Quantity (Physical Units)
-                </h4>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono font-bold text-emerald-700">{formatNumber(msTotalQuantity)} Total</span>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h4 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                Material Group Unique Items
+              </h4>
+              <div
+                className="flex items-center gap-3 text-[11px] font-semibold text-slate-600 shrink-0"
+                onClick={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#4c1d95]" aria-hidden="true" />
+                  <span>Unique Items</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-3 h-0.5 bg-[#6d28d9]" aria-hidden="true" />
+                  <span>Unrestricted</span>
+                </span>
                 <button
                   type="button"
-                  onClick={(e) => { e.stopPropagation(); toggleHideChart('ms-bar-chart-card'); }}
-                  className="p-1 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                  onClick={() => toggleHideChart('ms-volume-skus-card')}
+                  className="p-1 rounded-md hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
                   title="Hide component from view"
                 >
                   <EyeOff className="w-3.5 h-3.5" />
@@ -1412,63 +1344,237 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
               </div>
             </div>
 
-            <div className="h-64 sm:h-72 w-full min-w-0 relative">
+            <div className="h-52 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
-                <BarChart data={msStockStatusData} margin={{ top: 15, right: 15, left: -15, bottom: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#475569', fontWeight: 600 }} />
-                  <YAxis tick={{ fontSize: 10, fill: '#64748b' }} />
-                  <Tooltip
-                    formatter={(val: any) => [formatNumber(Number(val)) + ' Units', 'Quantity']}
-                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#fff', borderRadius: '0.75rem', fontSize: '11px' }}
+                <ComposedChart data={msGroupAnalytics} margin={{ top: 14, right: 12, left: 0, bottom: 6 }}>
+                  <defs>
+                    <linearGradient id="msVioletAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#6d28d9" stopOpacity="0.32" />
+                      <stop offset="100%" stopColor="#6d28d9" stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                  <XAxis
+                    dataKey="shortName"
+                    axisLine={{ stroke: '#94a3b8' }}
+                    tickLine={false}
+                    interval={0}
+                    tick={{ fontSize: 11, fill: '#1e293b', fontWeight: 600 }}
                   />
-                  <Bar dataKey="value" radius={[6, 6, 0, 0]}>
-                    {msStockStatusData.map((entry, index) => (
-                      <Cell
-                        key={`status-bar-${index}`}
-                        fill={entry.color}
-                        className="cursor-pointer hover:opacity-85"
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenSourceDataModal({
-                            title: `Source Data: Stock Status — ${entry.name}`,
-                            subtitle: `Items currently categorized under ${entry.name}.`
-                          });
-                        }}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
+                  <YAxis yAxisId="left" hide />
+                  <YAxis yAxisId="right" orientation="right" hide />
+                  <Tooltip
+                    formatter={(val: any, name: any) => [
+                      `${formatNumber(Number(val))} unique items`,
+                      name
+                    ]}
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      borderColor: '#334155',
+                      color: '#fff',
+                      borderRadius: '0.5rem',
+                      fontSize: '12px'
+                    }}
+                  />
+                  <Bar
+                    yAxisId="left"
+                    dataKey="skuCount"
+                    name="Unique Line Items"
+                    fill="#4c1d95"
+                    radius={[3, 3, 0, 0]}
+                    maxBarSize={42}
+                  />
+                  <Area
+                    yAxisId="right"
+                    type="monotone"
+                    dataKey="unrestrictedLines"
+                    name="Unrestricted Items"
+                    stroke="#5b21b6"
+                    strokeWidth={2.5}
+                    fill="url(#msVioletAreaGrad)"
+                    dot={{ r: 3.5, fill: '#5b21b6', stroke: '#ffffff', strokeWidth: 1.5 }}
+                  />
+                </ComposedChart>
               </ResponsiveContainer>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-[10px] text-center font-bold">
-              <div
-                onDoubleClick={() => handleOpenSourceDataModal({ title: 'Source Data: Unrestricted Stock' })}
-                className="text-emerald-700 bg-emerald-50 py-1 rounded cursor-pointer hover:bg-emerald-100 transition"
-              >
-                Unrestricted: {formatNumber(msUnrestrictedQty)}
-              </div>
-              <div
-                onDoubleClick={() => handleOpenSourceDataModal({ title: 'Source Data: Quality Inspection Stock' })}
-                className="text-amber-700 bg-amber-50 py-1 rounded cursor-pointer hover:bg-amber-100 transition"
-              >
-                QA Test: {formatNumber(msQualityInspectionQty)}
-              </div>
-              <div
-                onDoubleClick={() => handleOpenSourceDataModal({ title: 'Source Data: Blocked Stock' })}
-                className="text-rose-700 bg-rose-50 py-1 rounded cursor-pointer hover:bg-rose-100 transition"
-              >
-                Blocked: {formatNumber(msBlockedQty)}
-              </div>
             </div>
           </div>
         )}
 
+        {/* Bottom-Right: Stock Health & Status (Counted by Unique Line of Items) */}
+        {!hiddenChartIds.includes('ms-bar-chart-card') && (
+          <div
+            id="ms-bar-chart-card"
+            onDoubleClick={() => handleOpenSourceDataModal({
+              title: 'Source Data: Stock Health & Availability',
+              subtitle: 'Unrestricted item availability rate and operational status across material groups.'
+            })}
+            title="Double-click to inspect stock status records"
+            className={`${
+              hiddenChartIds.includes('ms-volume-skus-card') ? 'lg:col-span-12' : 'lg:col-span-6'
+            } bg-white border-[1.5px] border-slate-700/85 rounded-xl p-4 sm:p-5 flex flex-col justify-between min-w-0 shadow-2xs cursor-pointer hover:border-slate-950 transition`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h4 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                Stock Health &amp; Availability
+              </h4>
+              <div
+                className="flex items-center gap-3 text-[11px] font-semibold text-slate-700 shrink-0"
+                onClick={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-0.5 bg-[#0f766e]" aria-hidden="true" />
+                  <span>Unrestricted %</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#15803d]" aria-hidden="true" />
+                  <span>Ready Items</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => toggleHideChart('ms-bar-chart-card')}
+                  className="p-1 rounded-md hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                  title="Hide component from view"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
 
-        
-        {/* Chart 5: Stock Analysis per Plant (Stacked Valuation Bars + Unique Materials Line Overlay) */}
-        {(activeChartTab === 'all' || activeChartTab === 'plant-metrics') && (
+            <div className="h-44 w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
+                <AreaChart data={msGroupAnalytics} margin={{ top: 10, right: 14, left: -12, bottom: 4 }}>
+                  <defs>
+                    <linearGradient id="msTealHealthGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#0d9488" stopOpacity="0.4" />
+                      <stop offset="100%" stopColor="#0d9488" stopOpacity="0.04" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="2 2" vertical={false} stroke="#cbd5e1" />
+                  <XAxis
+                    dataKey="shortName"
+                    axisLine={{ stroke: '#94a3b8' }}
+                    tickLine={false}
+                    interval={0}
+                    tick={{ fontSize: 11, fill: '#1e293b', fontWeight: 600 }}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    ticks={[0, 25, 50, 75, 100]}
+                    tickFormatter={(v) => `${v}%`}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 10, fill: '#475569', fontWeight: 600 }}
+                  />
+                  <Tooltip
+                    formatter={(val: any, _name: any, item: any) => [
+                      `${val}% Ready (${formatNumber(item?.payload?.unrestrictedLines || 0)} / ${formatNumber(item?.payload?.skuCount || 0)} unique items)`,
+                      item?.payload?.name || 'Availability'
+                    ]}
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      borderColor: '#334155',
+                      color: '#fff',
+                      borderRadius: '0.5rem',
+                      fontSize: '12px'
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="unrestrictedRate"
+                    name="Unrestricted %"
+                    stroke="#0f766e"
+                    strokeWidth={2.5}
+                    fill="url(#msTealHealthGrad)"
+                    dot={{ r: 4, fill: '#15803d', stroke: '#ffffff', strokeWidth: 1.5 }}
+                    activeDot={{ r: 5.5, fill: '#0f766e', stroke: '#ffffff', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Live Stock Status Summary Strip (Counted by Unique Line of Items) */}
+            <div className="grid grid-cols-3 gap-2 pt-2.5 mt-1 border-t border-slate-200 text-[11px] font-mono tabular-nums font-bold text-center">
+              <div
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenSourceDataModal({ title: 'Source Data: Unrestricted Stock Items' });
+                }}
+                className="text-emerald-800 bg-emerald-50 border border-emerald-200/80 py-1 rounded-md cursor-pointer hover:bg-emerald-100 transition"
+              >
+                Unrestricted: {formatNumber(msUnrestrictedLines)} items
+              </div>
+              <div
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenSourceDataModal({ title: 'Source Data: Quality Inspection Stock Items' });
+                }}
+                className="text-amber-800 bg-amber-50 border border-amber-200/80 py-1 rounded-md cursor-pointer hover:bg-amber-100 transition"
+              >
+                QA Test: {formatNumber(msQualityInspectionLines)} items
+              </div>
+              <div
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenSourceDataModal({ title: 'Source Data: Blocked Stock Items' });
+                }}
+                className="text-rose-800 bg-rose-50 border border-rose-200/80 py-1 rounded-md cursor-pointer hover:bg-rose-100 transition"
+              >
+                Blocked: {formatNumber(msBlockedLines)} items
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* High-Valuation Multiple Stock Assets Table (Rendered only when showHighValuationTable is true) */}
+      {showHighValuationTable && topValuedItems.length > 0 && (
+        <div className="bg-white rounded-xl border-[1.5px] border-slate-700/85 p-4 sm:p-5 space-y-3 shadow-2xs">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#153184]" />
+              <h4 className="text-xs font-bold uppercase text-slate-900 tracking-wider">
+                High-Valuation Multiple Stock Assets
+              </h4>
+            </div>
+            <span className="text-[11px] font-semibold text-slate-500 font-mono">Ranked by total valuation</span>
+          </div>
+
+          <div className="overflow-x-auto max-h-72 overflow-y-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="sticky top-0 bg-slate-100">
+                <tr className="border-b border-slate-200 text-slate-700 uppercase text-[10px] font-bold">
+                  <th className="pb-2 pt-1 px-2">Material</th>
+                  <th className="pb-2 pt-1 px-2">Description</th>
+                  <th className="pb-2 pt-1 px-2">Plant</th>
+                  <th className="pb-2 pt-1 px-2 text-right">Unrestricted</th>
+                  <th className="pb-2 pt-1 px-2 text-right">Total Value (ETB)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-mono tabular-nums text-[11px]">
+                {topValuedItems.map((item, idx) => {
+                  const val = (item.currentValueOfUnrestrictedStock || 0) + (item.valueOfBlockedStock || 0) + (item.valueOfStockInQualityInspection || 0);
+                  return (
+                    <tr key={idx} className="hover:bg-slate-50 transition">
+                      <td className="py-2 px-2 text-[#153184] font-bold">{item.material}</td>
+                      <td className="py-2 px-2 font-sans font-medium text-slate-900 max-w-[240px] truncate">{item.materialDescription}</td>
+                      <td className="py-2 px-2 text-slate-700">{item.plant}</td>
+                      <td className="py-2 px-2 text-right text-emerald-700 font-bold">{formatNumber(item.unrestrictedStock)}</td>
+                      <td className="py-2 px-2 text-right font-bold text-slate-900">{formatCurrency(val)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ROW 4: STOCK ANALYSIS PER PLANT (PRESERVED FULL-WIDTH MULTI-PLANT VIEW)   */}
+      {/* ========================================================================= */}
+      <div id="multiple-stock-charts-container" className="grid grid-cols-1 gap-4 w-full min-w-0">
+        {!hiddenChartIds.includes('ms-plant-chart-card') && (
           <div 
             id="ms-plant-chart-card"
             onDoubleClick={() => {
@@ -1477,7 +1583,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                 handleOpenPlantSourceData('ALL');
               }
             }}
-            className="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white border-2 border-indigo-400/40 rounded-2xl p-5 sm:p-6 flex flex-col justify-between w-full min-w-0 overflow-hidden shadow-xl xl:col-span-2 cursor-pointer hover:border-indigo-300 transition-all"
+            className="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white border-2 border-indigo-400/40 rounded-2xl p-5 sm:p-6 flex flex-col justify-between w-full min-w-0 overflow-hidden shadow-xl cursor-pointer hover:border-indigo-300 transition-all"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 border-b border-indigo-800/80 pb-3">
               <div 
