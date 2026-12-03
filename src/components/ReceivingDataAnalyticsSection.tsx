@@ -356,7 +356,6 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
 
     filteredRecords.forEach(rec => {
       const mvt = String(rec.movementType || '').trim();
-      if (isMovementType641(mvt)) return;
 
       const val = resolveRecordValuation(rec);
       const qty = parseNumericAmount(rec.quantity) || parseNumericAmount(rec.qtyInUnitOfEntry) || 0;
@@ -405,7 +404,6 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
 
     filteredRecords.forEach(rec => {
       const mvt = String(rec.movementType || '').trim();
-      if (isMovementType641(mvt)) return;
 
       const p = normalizePlantCode(rec.plant);
       if (!map[p]) {
@@ -467,7 +465,6 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
 
     filteredRecords.forEach(rec => {
       const mvt = String(rec.movementType || '').trim();
-      if (isMovementType641(mvt)) return;
 
       const d = parseReceivingDate(rec.postingDate || rec.entryDate || rec.documentDate);
       let key = 'Undated';

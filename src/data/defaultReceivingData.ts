@@ -346,8 +346,7 @@ export function parseReceivingAmount(val: any): number {
  * Returns true only for inbound receiving records (non-641) with a strictly positive amount (> 0).
  */
 export function isPositiveReceivingRecord(rec: Partial<ReceivingDataRecord>): boolean {
-  if (isMovementType641(rec.movementType)) return false;
-  return parseReceivingAmount(rec.amtInLocCur) > 0;
+  return parseReceivingAmount(rec.amtInLocCur) !== 0 || parseReceivingAmount(rec.quantity) !== 0;
 }
 
 const DIRECT_VALUATION_ALIASES = [
@@ -453,7 +452,6 @@ export function buildReceivingUnitPriceMap(
   };
 
   receivingRecords.forEach((rec) => {
-    if (isMovementType641(rec.movementType)) return;
     const qty = Math.abs(parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry));
     const val = extractDirectReceivingValuation(rec, qty);
     if (val > 0 && qty > 0) {
@@ -503,7 +501,6 @@ export function resolvePositiveReceivingValuation(
   rec: Partial<ReceivingDataRecord>,
   unitPriceMap?: ReceivingUnitPriceMap
 ): number {
-  if (isMovementType641(rec.movementType)) return 0;
   const qty = Math.abs(parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry) || 1);
   const direct = extractDirectReceivingValuation(rec, qty);
 
@@ -534,7 +531,6 @@ export function getPositiveReceivingRecords(
   const result: ReceivingDataRecord[] = [];
 
   receivingRecords.forEach((rec) => {
-    if (isMovementType641(rec.movementType)) return;
     const positiveVal = resolvePositiveReceivingValuation(rec, unitPriceMap);
     const posQty = Math.abs(parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry) || 1);
 
