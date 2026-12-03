@@ -24,7 +24,8 @@ import {
 import { MedicalDeviceItem, MultipleStockRecord, ReceivingDataRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
 import { getRdfHpCategory } from './DashboardViewMultipleStockAnalytics';
-import { getReceivingProgramType } from './ReceivingDataAnalyticsSection';
+import { getReceivingProgramType, normalizePlantCode } from './ReceivingDataAnalyticsSection';
+import { getPositiveReceivingRecords, parseReceivingAmount } from '../data/defaultReceivingData';
 
 export type DashboardSourceDataMode = 'medical-device' | 'multiple-stock' | 'receiving-data';
 
@@ -151,7 +152,7 @@ export const DashboardSourceDataModal: React.FC<DashboardSourceDataModalProps> =
     let list: any[] = [];
     if (mode === 'medical-device') list = [...items];
     else if (mode === 'multiple-stock') list = [...multipleStockRecords];
-    else list = [...receivingRecords];
+    else list = getPositiveReceivingRecords(receivingRecords, items, multipleStockRecords);
 
     // Filter by stream (RDF vs HP)
     if (streamFilter !== 'all') {
@@ -160,7 +161,13 @@ export const DashboardSourceDataModal: React.FC<DashboardSourceDataModalProps> =
 
     // Filter by plant
     if (selectedPlant !== 'all') {
-      list = list.filter(row => row.plant === selectedPlant || (row.plantName && row.plantName === selectedPlant));
+      const normalizedTarget = normalizePlantCode(selectedPlant);
+      list = list.filter(
+        row =>
+          row.plant === selectedPlant ||
+          (row.plantName && row.plantName === selectedPlant) ||
+          normalizePlantCode(row.plant) === normalizedTarget
+      );
     }
 
     // Filter by status/group
@@ -214,8 +221,8 @@ export const DashboardSourceDataModal: React.FC<DashboardSourceDataModalProps> =
           valA = (Number(a.currentValueOfUnrestrictedStock) || 0) + (Number(a.valueOfBlockedStock) || 0) + (Number(a.valueOfStockInQualityInspection) || 0);
           valB = (Number(b.currentValueOfUnrestrictedStock) || 0) + (Number(b.valueOfBlockedStock) || 0) + (Number(b.valueOfStockInQualityInspection) || 0);
         } else {
-          valA = Number(a.amtInLocCur) || 0;
-          valB = Number(b.amtInLocCur) || 0;
+          valA = parseReceivingAmount(a.amtInLocCur);
+          valB = parseReceivingAmount(b.amtInLocCur);
         }
       } else if (sortField === 'quantity') {
         if (mode === 'medical-device') {
@@ -266,8 +273,8 @@ export const DashboardSourceDataModal: React.FC<DashboardSourceDataModalProps> =
         val = (Number(row.currentValueOfUnrestrictedStock) || 0) + (Number(row.valueOfBlockedStock) || 0) + (Number(row.valueOfStockInQualityInspection) || 0);
         units = (Number(row.unrestrictedStock) || 0) + (Number(row.blockedStock) || 0) + (Number(row.stockInQualityInspection) || 0);
       } else {
-        val = Number(row.amtInLocCur) || 0;
-        units = Number(row.quantity) || 0;
+        val = parseReceivingAmount(row.amtInLocCur);
+        units = parseReceivingAmount(row.quantity) || parseReceivingAmount(row.qtyInUnitOfEntry);
       }
 
       totalValuation += val;

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { MedicalDeviceItem, ReceivingDataRecord } from '../types';
 import { formatNumber, formatCurrency, downloadCSV } from '../utils/formatters';
-import { calculateStockHoldingDays } from '../data/defaultReceivingData';
+import { calculateStockHoldingDays, getPositiveReceivingRecords, parseReceivingAmount } from '../data/defaultReceivingData';
 
 interface WarehouseReceivedModalProps {
   isOpen: boolean;
@@ -100,12 +100,13 @@ export const WarehouseReceivedModal: React.FC<WarehouseReceivedModalProps> = ({
 
   if (!isOpen) return null;
 
-  const isReceivingDataActive = receivingRecords && receivingRecords.length > 0;
+  const positiveReceivingRecords = getPositiveReceivingRecords(receivingRecords, items);
+  const isReceivingDataActive = positiveReceivingRecords.length > 0;
 
   const handleExportCSV = () => {
     const timestamp = new Date().toISOString().split('T')[0];
     if (isReceivingDataActive) {
-      const exportRows = receivingRecords.map(r => ({
+      const exportRows = positiveReceivingRecords.map(r => ({
         'Entry Date': r.entryDate,
         'Purchase order': r.purchaseOrder,
         'Material': r.material,
@@ -113,7 +114,7 @@ export const WarehouseReceivedModal: React.FC<WarehouseReceivedModalProps> = ({
         'Quantity': r.quantity,
         'Base Unit of Measure': r.baseUnitOfMeasure,
         'Storage Location': r.storageLocation,
-        'Amt.in Loc.Cur.': r.amtInLocCur,
+        'Amt.in Loc.Cur.': parseReceivingAmount(r.amtInLocCur),
         'Movement Type': r.movementType,
         'User Name': r.userName,
         'Valuation Type': r.valuationType,
@@ -366,8 +367,8 @@ export const WarehouseReceivedModal: React.FC<WarehouseReceivedModalProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-sans">
-                {receivingRecords.length > 0 ? (
-                  receivingRecords.slice(0, 150).map((rec) => (
+                {positiveReceivingRecords.length > 0 ? (
+                  positiveReceivingRecords.slice(0, 150).map((rec) => (
                     <tr
                       key={rec.id}
                       onClick={() => setSelectedRecordDetail(rec)}
@@ -394,7 +395,7 @@ export const WarehouseReceivedModal: React.FC<WarehouseReceivedModalProps> = ({
                         <span className="text-[10px] text-slate-400">{rec.baseUnitOfMeasure}</span>
                       </td>
                       <td className="px-3.5 py-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
-                        {formatCurrency(rec.amtInLocCur, true)}
+                        {formatCurrency(parseReceivingAmount(rec.amtInLocCur), true)}
                       </td>
                       <td className="px-3.5 py-2 max-w-[200px]">
                         <div className="font-semibold text-cyan-700 font-mono text-[10px]">

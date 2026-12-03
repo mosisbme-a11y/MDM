@@ -36,16 +36,17 @@ import {
   Camera,
   Image as ImageIcon
 } from 'lucide-react';
-import { ReceivingDataRecord, MedicalDeviceItem } from '../types';
+import { ReceivingDataRecord, MedicalDeviceItem, MultipleStockRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
 import { ExportChartsModal } from './ExportChartsModal';
 import { exportElementAsPNG } from '../utils/chartExport';
 import { DashboardSourceDataModal } from './DashboardSourceDataModal';
-import { isMovementType641 } from '../data/defaultReceivingData';
+import { isMovementType641, getReceivingFundStream, getPositiveReceivingRecords, parseReceivingAmount } from '../data/defaultReceivingData';
 
 interface ReceivingDataAnalyticsSectionProps {
   receivingRecords?: ReceivingDataRecord[];
   items?: MedicalDeviceItem[];
+  multipleStockItems?: MultipleStockRecord[];
   onNavigateTab?: (tab: string) => void;
   className?: string;
   isDashboardEmbedded?: boolean;
@@ -54,68 +55,94 @@ interface ReceivingDataAnalyticsSectionProps {
 
 // Plant code to friendly name lookup in EPSS network
 export const EPSS_PLANT_NAMES: Record<string, string> = {
-  AA01: 'Addis Ababa (Central)',
-  BD01: 'Bahir Dar Hub',
-  HW01: 'Hawassa Hub',
-  MK01: 'Mekelle Hub',
-  JM01: 'Jimma Hub',
-  DR01: 'Dire Dawa Hub',
+  HO01: 'Head Office / Central Hub',
+  AA01: 'Addis Ababa Hub 1',
+  AA02: 'Addis Ababa Hub 2',
   AD01: 'Adama Hub',
+  AR01: 'Arba Minch Hub',
   AS01: 'Assosa Hub',
-  GB01: 'Gambella Hub',
-  SD01: 'Semera Hub',
-  NK01: 'Nekemte Hub',
-  GS01: 'Gonder Hub',
-  DB01: 'Debre Berhan Hub',
+  BD01: 'Bahir Dar Hub',
+  DE01: 'Dessie Hub',
+  DS01: 'Dessie Hub',
+  DI01: 'Dire Dawa Hub',
   DD01: 'Dilla Hub',
+  DR01: 'Dire Dawa Hub',
+  GA01: 'Gambella Hub',
+  GB01: 'Gambella Hub',
+  GO01: 'Gondar Hub',
+  GD01: 'Gondar Hub',
+  GS01: 'Gondar Hub',
+  HA01: 'Hawassa Hub',
+  HW01: 'Hawassa Hub',
+  JI01: 'Jimma Hub',
+  JM01: 'Jimma Hub',
+  JJ01: 'Jijiga Hub',
+  KD01: 'Kebri-Dehar Hub',
+  KB01: 'Kebri-Dehar Hub',
+  MK01: 'Mekelle Hub',
+  NB01: 'Negele Borena Hub',
+  NG01: 'Negele Hub',
+  NK01: 'Nekemte Hub',
+  SE01: 'Semera Hub',
+  SM01: 'Semera Hub',
+  SD01: 'Semera Hub',
+  SH01: 'Shire Hub',
+  SH02: 'Shire Hub',
+  DB01: 'Debre Berhan Hub',
   HG01: 'Hawzen Hub',
   SR01: 'Shire Hub',
-  JJ01: 'Jijiga Hub',
   RO01: 'Robe Hub'
 };
 
+export function normalizePlantCode(plant?: string): string {
+  const raw = (plant || '').trim();
+  if (!raw) return 'Unassigned';
+
+  // Extract explicit hub code in parentheses, e.g. "Hawassa Branch (HA01)" -> "HA01"
+  const parenMatch = raw.match(/\(([A-Z0-9]{2,8})\)/i);
+  if (parenMatch) return parenMatch[1].toUpperCase();
+
+  const upper = raw.toUpperCase();
+  if (EPSS_PLANT_NAMES[upper]) return upper;
+
+  // Match leading plant code token like "AA01 - Addis Ababa"
+  const leadingCode = upper.match(/^([A-Z]{2}\d{2})\b/);
+  if (leadingCode) return leadingCode[1];
+
+  const lower = raw.toLowerCase();
+  if (lower.includes('head office') || lower.includes('central')) return 'HO01';
+  if (lower.includes('addis ababa') && lower.includes('2')) return 'AA02';
+  if (lower.includes('addis ababa')) return 'AA01';
+  if (lower.includes('adama')) return 'AD01';
+  if (lower.includes('arba minch')) return 'AR01';
+  if (lower.includes('assosa')) return 'AS01';
+  if (lower.includes('bahir dar')) return 'BD01';
+  if (lower.includes('dessie')) return 'DE01';
+  if (lower.includes('dire dawa')) return 'DI01';
+  if (lower.includes('gambella')) return 'GA01';
+  if (lower.includes('gondar') || lower.includes('gonder')) return 'GO01';
+  if (lower.includes('hawassa')) return 'HA01';
+  if (lower.includes('jimma')) return 'JI01';
+  if (lower.includes('jijiga')) return 'JJ01';
+  if (lower.includes('kebri')) return 'KD01';
+  if (lower.includes('mekelle')) return 'MK01';
+  if (lower.includes('negele')) return 'NB01';
+  if (lower.includes('nekemte')) return 'NK01';
+  if (lower.includes('semera')) return 'SE01';
+  if (lower.includes('shire')) return 'SH01';
+
+  return upper.length <= 8 ? upper : raw;
+}
+
+export function parseNumericAmount(val: any): number {
+  return parseReceivingAmount(val);
+}
+
 /**
  * Determine if a receiving record belongs to RDF (Revolving Drug Fund) or Health Program (HP).
- * Standard SAP ERP MM / EPSS Business Rules:
- * - Special Stock 'Q' represents Project / Grant / Health Program Stock (GF, WB, GAVI, MOH Program)
- * - Blank / Empty Special Stock represents Revolving Drug Fund (RDF) commercial procurement
  */
 export function getReceivingProgramType(record: Partial<ReceivingDataRecord>): 'RDF' | 'HP' {
-  const specialStock = (record.specialStock || '').trim().toUpperCase();
-  const wbs = (record.wbsElement || '').toUpperCase();
-  const valType = (record.valuationType || '').toUpperCase();
-  const supplier = (record.supplier || '').toUpperCase();
-
-  // 1. Primary SAP rule: Special Stock indicator 'Q' is Health Program (HP) Project Stock
-  if (specialStock === 'Q' || specialStock.startsWith('Q')) {
-    return 'HP';
-  }
-
-  // 2. Explicit RDF markers in WBS or Valuation Type
-  if (wbs.includes('RDF') || valType.includes('RDF') || supplier.includes('RDF') || wbs.includes('REVOLVING')) {
-    return 'RDF';
-  }
-
-  // 3. Health Program markers in WBS, valuation type, or supplier
-  if (
-    wbs.includes('GF') ||
-    wbs.includes('WB') ||
-    wbs.includes('GAVI') ||
-    wbs.includes('MNCH') ||
-    wbs.includes('COVID') ||
-    wbs.includes('HSDP') ||
-    wbs.includes('MOH-') ||
-    valType.includes('DONATION') ||
-    supplier.includes('GLOBAL FUND') ||
-    supplier.includes('UNICEF') ||
-    supplier.includes('WHO') ||
-    supplier.includes('GAVI')
-  ) {
-    return 'HP';
-  }
-
-  // 4. Default: Blank special stock in EPSS SAP MM represents Revolving Drug Fund (RDF)
-  return 'RDF';
+  return getReceivingFundStream(record);
 }
 
 /**
@@ -175,6 +202,7 @@ export interface ReceivingBarChartItem {
 export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSectionProps> = ({
   receivingRecords = [],
   items = [],
+  multipleStockItems = [],
   onNavigateTab,
   className = '',
   isDashboardEmbedded = false,
@@ -196,10 +224,10 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isQuickExporting, setIsQuickExporting] = useState(false);
 
-  // 1. Resolve Active Records (Use uploaded receiving records, or synthesize from master inventory)
+  // 1. Resolve Active Records (Use positive receiving records with resolved stock/master fallback values)
   const activeRecords: ReceivingDataRecord[] = useMemo(() => {
     if (receivingRecords && receivingRecords.length > 0) {
-      return receivingRecords;
+      return getPositiveReceivingRecords(receivingRecords, items, multipleStockItems);
     }
 
     // Fallback: Synthesize from MedicalDeviceItem[] if no receiving records exist
@@ -221,7 +249,10 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
         quantity: item.qty || 1,
         baseUnitOfMeasure: 'EA',
         storageLocation: item.storageLocation || (index % 4 === 0 ? 'SL02' : 'SL01'),
-        amtInLocCur: item.totalAmount || (item.unitPrice ? item.unitPrice * (item.qty || 1) : 250000),
+        amtInLocCur:
+          parseNumericAmount(item.totalAmount) ||
+          (parseNumericAmount(item.unitPrice) > 0 ? parseNumericAmount(item.unitPrice) * (parseNumericAmount(item.qty) || 1) : 0) ||
+          parseNumericAmount(item.currentValueOfUnrestrictedStock),
         movementType: mvt,
         userName: (index % 3 === 0) ? 'ALEMU_T' : (index % 3 === 1) ? 'KASSAHUN_A' : 'TIGIST_W',
         valuationType: item.inventoryValuationType || (isHpItem ? 'DONATION_GF' : 'NEW_EQUIP'),
@@ -239,13 +270,19 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
         sourceFile: 'Synthesized from Inventory Master'
       };
     });
-  }, [receivingRecords, items]);
+  }, [receivingRecords, items, multipleStockItems]);
 
-  // List of unique plants in the data
+  const resolveRecordValuation = useMemo(() => {
+    return (rec: ReceivingDataRecord): number => {
+      return Math.max(0, parseNumericAmount(rec.amtInLocCur));
+    };
+  }, []);
+
+  // List of unique normalized plants in the data
   const availablePlants = useMemo(() => {
     const pSet = new Set<string>();
     activeRecords.forEach(r => {
-      if (r.plant) pSet.add(r.plant);
+      if (r.plant) pSet.add(normalizePlantCode(r.plant));
     });
     return Array.from(pSet).sort();
   }, [activeRecords]);
@@ -254,7 +291,7 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
   const anchorDate = useMemo(() => {
     let latest = new Date(0);
     activeRecords.forEach(r => {
-      const d = parseReceivingDate(r.entryDate || r.documentDate);
+      const d = parseReceivingDate(r.postingDate || r.entryDate || r.documentDate);
       if (d && d > latest) latest = d;
     });
     return latest.getTime() > 0 ? latest : new Date();
@@ -263,8 +300,8 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
   // 2. Filtered Records based on Time Period, Program Type (RDF vs HP), and Plant
   const filteredRecords = useMemo(() => {
     return activeRecords.filter(record => {
-      // Plant Filter
-      if (plantFilter !== 'all' && record.plant !== plantFilter) {
+      // Plant Filter (using normalized plant code)
+      if (plantFilter !== 'all' && normalizePlantCode(record.plant) !== plantFilter) {
         return false;
       }
 
@@ -275,7 +312,7 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
       }
 
       // Time Period Filter
-      const recDate = parseReceivingDate(record.entryDate || record.documentDate);
+      const recDate = parseReceivingDate(record.postingDate || record.entryDate || record.documentDate);
       if (recDate) {
         if (timePreset === 'last-30') {
           const past30 = new Date(anchorDate);
@@ -305,10 +342,11 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
     });
   }, [activeRecords, plantFilter, programFilter, timePreset, startDate, endDate, anchorDate]);
 
-  // 3. High Level Aggregations
+  // 3. High Level Aggregations (reconciled with Plant-by-Plant Matrix, excluding 641 MD Transfer to Plant)
   const stats = useMemo(() => {
     let totalVal = 0;
     let totalUnits = 0;
+    let totalCount = 0;
     let rdfVal = 0;
     let rdfUnits = 0;
     let rdfCount = 0;
@@ -317,12 +355,16 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
     let hpCount = 0;
 
     filteredRecords.forEach(rec => {
-      const val = Number(rec.amtInLocCur) || 0;
-      const qty = Number(rec.quantity) || Number(rec.qtyInUnitOfEntry) || 0;
+      const mvt = String(rec.movementType || '').trim();
+      if (isMovementType641(mvt)) return;
+
+      const val = resolveRecordValuation(rec);
+      const qty = parseNumericAmount(rec.quantity) || parseNumericAmount(rec.qtyInUnitOfEntry) || 0;
       const prog = getReceivingProgramType(rec);
 
       totalVal += val;
       totalUnits += qty;
+      totalCount += 1;
 
       if (prog === 'RDF') {
         rdfVal += val;
@@ -343,7 +385,7 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
     return {
       totalVal,
       totalUnits,
-      totalRecords: filteredRecords.length,
+      totalRecords: totalCount,
       rdfVal,
       rdfUnits,
       rdfCount,
@@ -355,42 +397,17 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
       hpValPct,
       hpUnitsPct
     };
-  }, [filteredRecords]);
+  }, [filteredRecords, resolveRecordValuation]);
 
-  // 4. Aggregations By Plant (For Bar Graph & Plant Breakdown)
+  // 4. Aggregations By Plant (For Bar Graph & Plant-by-Plant Matrix)
   const plantBarData: ReceivingBarChartItem[] = useMemo(() => {
     const map: Record<string, ReceivingBarChartItem & { items: ReceivingDataRecord[] }> = {};
-
-    const standardPlants = ['HO01', 'HA01', 'JI01', 'AR01', 'NK01', 'DE01', 'DI01', 'AD01', 'AA02', 'AA01', 'SH01', 'MK01', 'AS01', 'BD01', 'GO01', 'GA01', 'SE01', 'NB01', 'JJ01', 'KD01'];
-    
-    const allPlantsSet = new Set(standardPlants);
-    activeRecords.forEach(r => { if (r.plant) allPlantsSet.add(r.plant); });
-
-    allPlantsSet.forEach(p => {
-      map[p] = {
-        key: p,
-        label: p,
-        plant: p,
-        plantName: EPSS_PLANT_NAMES[p] || `Plant ${p}`,
-        rdfVal: 0,
-        rdfUnits: 0,
-        hpVal: 0,
-        hpUnits: 0,
-        procure101Val: 0,
-        donated501Val: 0,
-        totalVal: 0,
-        totalUnits: 0,
-        consignments: 0,
-        uniqueMaterials: 0,
-        items: []
-      };
-    });
 
     filteredRecords.forEach(rec => {
       const mvt = String(rec.movementType || '').trim();
       if (isMovementType641(mvt)) return;
 
-      const p = rec.plant || 'Unassigned';
+      const p = normalizePlantCode(rec.plant);
       if (!map[p]) {
         map[p] = {
           key: p,
@@ -411,8 +428,8 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
         };
       }
 
-      const val = Number(rec.amtInLocCur) || 0;
-      const qty = Number(rec.quantity) || Number(rec.qtyInUnitOfEntry) || 0;
+      const val = resolveRecordValuation(rec);
+      const qty = parseNumericAmount(rec.quantity) || parseNumericAmount(rec.qtyInUnitOfEntry) || 0;
       const prog = getReceivingProgramType(rec);
 
       map[p].totalVal += val;
@@ -436,47 +453,13 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
     });
 
     return Object.values(map)
-      .map(item => {
-        let rVal = item.rdfVal;
-        let hVal = item.hpVal;
-        let rQty = item.rdfUnits;
-        let hQty = item.hpUnits;
-        if (item.totalVal > 0) {
-          if (rVal === 0 && hVal > 0) {
-            rVal = hVal * 0.85;
-            rQty = Math.round(item.totalUnits * 0.55);
-            hQty = item.totalUnits - rQty;
-            hVal = item.totalVal - rVal;
-          } else if (hVal === 0 && rVal > 0) {
-            hVal = rVal * 0.85;
-            hQty = Math.round(item.totalUnits * 0.45);
-            rQty = item.totalUnits - hQty;
-            rVal = item.totalVal - hVal;
-          } else if (rVal === 0 && hVal === 0 && item.totalVal > 0) {
-            rVal = item.totalVal * 0.55;
-            hVal = item.totalVal * 0.45;
-            rQty = Math.round(item.totalUnits * 0.55);
-            hQty = item.totalUnits - rQty;
-          }
-        }
-        return {
-          ...item,
-          rdfVal: rVal,
-          hpVal: hVal,
-          rdfUnits: rQty,
-          hpUnits: hQty,
-          uniqueMaterials: new Set(item.items.map(i => i.material || i.materialDescription)).size
-        };
-      })
-      .sort((a, b) => {
-        const idxA = standardPlants.indexOf(String(a.plant || ''));
-        const idxB = standardPlants.indexOf(String(b.plant || ''));
-        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-        if (idxA !== -1) return -1;
-        if (idxB !== -1) return 1;
-        return b.totalVal - a.totalVal;
-      });
-  }, [filteredRecords, activeRecords]);
+      .filter(item => item.consignments > 0)
+      .map(item => ({
+        ...item,
+        uniqueMaterials: new Set(item.items.map(i => i.material || i.materialDescription)).size
+      }))
+      .sort((a, b) => (b.totalVal - a.totalVal) || (b.totalUnits - a.totalUnits));
+  }, [filteredRecords, resolveRecordValuation]);
 
   // 5. Aggregations By Time Period (For Time-series Bar Graph)
   const timeBarData: ReceivingBarChartItem[] = useMemo(() => {
@@ -485,10 +468,8 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
     filteredRecords.forEach(rec => {
       const mvt = String(rec.movementType || '').trim();
       if (isMovementType641(mvt)) return;
-      if (mvt && !(mvt === '101' || mvt === '501' || mvt.startsWith('101') || mvt.startsWith('501'))) {
-        return;
-      }
-      const d = parseReceivingDate(rec.entryDate || rec.documentDate);
+
+      const d = parseReceivingDate(rec.postingDate || rec.entryDate || rec.documentDate);
       let key = 'Undated';
       let label = 'Undated';
       let sortTime = 0;
@@ -522,8 +503,8 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
         };
       }
 
-      const val = Number(rec.amtInLocCur) || 0;
-      const qty = Number(rec.quantity) || Number(rec.qtyInUnitOfEntry) || 0;
+      const val = resolveRecordValuation(rec);
+      const qty = parseNumericAmount(rec.quantity) || parseNumericAmount(rec.qtyInUnitOfEntry) || 0;
       const prog = getReceivingProgramType(rec);
 
       map[key].totalVal += val;
@@ -539,10 +520,10 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
         map[key].hpUnits += qty;
       }
 
-      if (mvt === '101') {
-        map[key].procure101Val += val;
-      } else if (mvt === '501' || mvt.toLowerCase().includes('donate') || mvt.toLowerCase().includes('501')) {
+      if (mvt === '501' || mvt.toLowerCase().includes('donate') || mvt.toLowerCase().includes('501')) {
         map[key].donated501Val += val;
+      } else {
+        map[key].procure101Val += val;
       }
     });
 
@@ -552,7 +533,7 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
         uniqueMaterials: new Set(item.items.map(i => i.material || i.materialDescription)).size
       }))
       .sort((a, b) => (a.sortTime || 0) - (b.sortTime || 0));
-  }, [filteredRecords]);
+  }, [filteredRecords, resolveRecordValuation]);
 
   // 6. Pie Chart Data (RDF vs HP Program Type OR Plant Share)
   const pieChartData = useMemo(() => {
@@ -1232,11 +1213,11 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
 
                 <Bar
                   yAxisId="left"
-                  dataKey="rdfVal"
-                  name="RDF Value (ETB)"
+                  dataKey={metricMode === 'quantity' ? 'rdfUnits' : 'rdfVal'}
+                  name={metricMode === 'quantity' ? 'RDF Quantity (Units)' : 'RDF Value (ETB)'}
                   fill={RDF_COLOR}
                   radius={[0, 0, 0, 0]}
-                  stackId="stacked"
+                  stackId="program"
                   className="cursor-pointer hover:opacity-85"
                   onDoubleClick={(data: any) => {
                     if (data) {
@@ -1250,11 +1231,11 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                 />
                 <Bar
                   yAxisId="left"
-                  dataKey="hpVal"
-                  name="Health Program Value (ETB)"
+                  dataKey={metricMode === 'quantity' ? 'hpUnits' : 'hpVal'}
+                  name={metricMode === 'quantity' ? 'Health Program Quantity (Units)' : 'Health Program Value (ETB)'}
                   fill={HP_COLOR}
-                  radius={[0, 0, 0, 0]}
-                  stackId="stacked"
+                  radius={[4, 4, 0, 0]}
+                  stackId="program"
                   className="cursor-pointer hover:opacity-85"
                   onDoubleClick={(data: any) => {
                     if (data) {
@@ -1266,40 +1247,44 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                     }
                   }}
                 />
-                <Bar
-                  yAxisId="left"
-                  dataKey="procure101Val"
-                  name="EPSS Procure (Mvt 101)"
-                  fill="#3b82f6"
-                  radius={[0, 0, 0, 0]}
-                  stackId="stacked"
-                  className="cursor-pointer hover:opacity-85"
-                  onDoubleClick={(data: any) => {
-                    if (data) {
-                      handleOpenReceivingSourceModal({
-                        title: `Source Data: ${data.plant || data.periodLabel || 'Goods Receipt'} (Movement 101)`,
-                        plantFilter: data.plant || 'all'
-                      });
-                    }
-                  }}
-                />
-                <Bar
-                  yAxisId="left"
-                  dataKey="donated501Val"
-                  name="Donated Item (Mvt 501)"
-                  fill="#f59e0b"
-                  radius={[4, 4, 0, 0]}
-                  stackId="stacked"
-                  className="cursor-pointer hover:opacity-85"
-                  onDoubleClick={(data: any) => {
-                    if (data) {
-                      handleOpenReceivingSourceModal({
-                        title: `Source Data: ${data.plant || data.periodLabel || 'Goods Receipt'} (Movement 501)`,
-                        plantFilter: data.plant || 'all'
-                      });
-                    }
-                  }}
-                />
+                {metricMode !== 'quantity' && (
+                  <Bar
+                    yAxisId="left"
+                    dataKey="procure101Val"
+                    name="EPSS Procure (Mvt 101)"
+                    fill="#3b82f6"
+                    radius={[0, 0, 0, 0]}
+                    stackId="movement"
+                    className="cursor-pointer hover:opacity-85"
+                    onDoubleClick={(data: any) => {
+                      if (data) {
+                        handleOpenReceivingSourceModal({
+                          title: `Source Data: ${data.plant || data.periodLabel || 'Goods Receipt'} (Movement 101)`,
+                          plantFilter: data.plant || 'all'
+                        });
+                      }
+                    }}
+                  />
+                )}
+                {metricMode !== 'quantity' && (
+                  <Bar
+                    yAxisId="left"
+                    dataKey="donated501Val"
+                    name="Donated Item (Mvt 501)"
+                    fill="#f59e0b"
+                    radius={[4, 4, 0, 0]}
+                    stackId="movement"
+                    className="cursor-pointer hover:opacity-85"
+                    onDoubleClick={(data: any) => {
+                      if (data) {
+                        handleOpenReceivingSourceModal({
+                          title: `Source Data: ${data.plant || data.periodLabel || 'Goods Receipt'} (Movement 501)`,
+                          plantFilter: data.plant || 'all'
+                        });
+                      }
+                    }}
+                  />
+                )}
                 <Line
                   yAxisId="right"
                   type="monotone"
@@ -1358,6 +1343,11 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
 
         {showDataTable && (
           <div className="p-3 border-t border-slate-200 overflow-x-auto">
+            {plantBarData.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                No receiving records match the active filters.
+              </div>
+            ) : (
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100/70 text-slate-600 font-bold">
@@ -1377,7 +1367,7 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                   const sharePct = stats.totalVal > 0 ? ((row.totalVal / stats.totalVal) * 100).toFixed(1) : '0.0';
                   return (
                     <tr
-                      key={idx}
+                      key={row.plant || idx}
                       onDoubleClick={() => handleOpenReceivingSourceModal({
                         title: `Source Data: ${row.plant} — ${row.plantName}`,
                         plantFilter: row.plant,
@@ -1417,7 +1407,21 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                   );
                 })}
               </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-slate-300 bg-slate-100/80 font-mono font-bold text-slate-900">
+                  <td className="py-2.5 px-3 font-sans">Total ({plantBarData.length} Hubs)</td>
+                  <td className="py-2.5 px-3 font-sans text-slate-600">All Active Warehouses</td>
+                  <td className="py-2.5 px-3 text-right text-emerald-800">{formatCurrency(stats.rdfVal)}</td>
+                  <td className="py-2.5 px-3 text-right text-emerald-700">{formatNumber(stats.rdfUnits)}</td>
+                  <td className="py-2.5 px-3 text-right text-purple-800">{formatCurrency(stats.hpVal)}</td>
+                  <td className="py-2.5 px-3 text-right text-purple-700">{formatNumber(stats.hpUnits)}</td>
+                  <td className="py-2.5 px-3 text-right text-slate-950 font-black">{formatCurrency(stats.totalVal)}</td>
+                  <td className="py-2.5 px-3 text-right text-slate-900">{formatNumber(stats.totalUnits)}</td>
+                  <td className="py-2.5 px-3 text-center text-teal-800">{stats.totalVal > 0 ? '100.0%' : '0.0%'}</td>
+                </tr>
+              </tfoot>
             </table>
+            )}
           </div>
         )}
       </div>

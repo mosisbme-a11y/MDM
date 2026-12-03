@@ -37,7 +37,7 @@ import {
   Info,
   ArrowRight
 } from 'lucide-react';
-import { MedicalDeviceItem, ReceivingDataRecord } from '../types';
+import { MedicalDeviceItem, ReceivingDataRecord, MultipleStockRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
 import { StockHoldingAlertModal } from './StockHoldingAlertModal';
 import {
@@ -45,12 +45,14 @@ import {
   calculateStockHoldingDays,
   downloadReceivingDataTemplateCSV,
   downloadReceivingDataTemplateExcel,
-  isMovementType641
+  isMovementType641,
+  getPositiveReceivingRecords
 } from '../data/defaultReceivingData';
-import { ReceivingDataAnalyticsSection } from './ReceivingDataAnalyticsSection';
+import { ReceivingDataAnalyticsSection, parseNumericAmount } from './ReceivingDataAnalyticsSection';
 
 interface ReceivingDataViewProps {
   items?: MedicalDeviceItem[];
+  multipleStockItems?: MultipleStockRecord[];
   receivingRecords?: ReceivingDataRecord[];
   onUploadReceivingData?: (records: ReceivingDataRecord[], mode: 'replace' | 'append') => void;
   onClearReceivingData?: () => void;
@@ -62,6 +64,7 @@ interface ReceivingDataViewProps {
 
 export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
   items = [],
+  multipleStockItems = [],
   receivingRecords = [],
   onUploadReceivingData,
   onClearReceivingData,
@@ -90,11 +93,10 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
   const [copiedMemoSuccess, setCopiedMemoSuccess] = useState(false);
   const [desktopNotifyStatus, setDesktopNotifyStatus] = useState<string | null>(null);
 
-  // Active records: Exclude Movement Type 641 (MD Transfer to Plant) - hidden from Receiving Data & routed to Distribution Data
+  // Active records: Exclude Movement Type 641 and resolve zero-amount rows to positive values from data
   const activeRecords: ReceivingDataRecord[] = useMemo(() => {
-    const list = receivingRecords || [];
-    return list.filter(r => !isMovementType641(r.movementType));
-  }, [receivingRecords]);
+    return getPositiveReceivingRecords(receivingRecords, items, multipleStockItems);
+  }, [receivingRecords, items, multipleStockItems]);
 
   // Track hidden 641 MD Transfer to Plant records routed to Distribution Data
   const mdTransfer641Records = useMemo(() => {
@@ -179,10 +181,14 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
         return sortAsc ? dateA.localeCompare(dateB) : dateB.localeCompare(dateA);
       }
       if (sortField === 'quantity') {
-        return sortAsc ? (a.quantity || 0) - (b.quantity || 0) : (b.quantity || 0) - (a.quantity || 0);
+        const qa = parseNumericAmount(a.quantity) || parseNumericAmount(a.qtyInUnitOfEntry);
+        const qb = parseNumericAmount(b.quantity) || parseNumericAmount(b.qtyInUnitOfEntry);
+        return sortAsc ? qa - qb : qb - qa;
       }
       if (sortField === 'amt') {
-        return sortAsc ? (a.amtInLocCur || 0) - (b.amtInLocCur || 0) : (b.amtInLocCur || 0) - (a.amtInLocCur || 0);
+        const aa = parseNumericAmount(a.amtInLocCur);
+        const ab = parseNumericAmount(b.amtInLocCur);
+        return sortAsc ? aa - ab : ab - aa;
       }
       if (sortField === 'material') {
         const va = String(a.material || '');
@@ -220,8 +226,8 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
 
   // Unfiltered baselines for proportional bar scaling when filters are applied
   const baselineStats = useMemo(() => {
-    const allUnits = activeRecords.reduce((sum, r) => sum + (r.quantity || 0), 0);
-    const allValuation = activeRecords.reduce((sum, r) => sum + (r.amtInLocCur || 0), 0);
+    const allUnits = activeRecords.reduce((sum, r) => sum + (parseNumericAmount(r.quantity) || parseNumericAmount(r.qtyInUnitOfEntry)), 0);
+    const allValuation = activeRecords.reduce((sum, r) => sum + parseNumericAmount(r.amtInLocCur), 0);
     const allPosCount = new Set(activeRecords.map(r => r.purchaseOrder)).size;
     const allPlantsCount = new Set(activeRecords.map(r => r.plant).filter(Boolean)).size;
     return {
@@ -234,11 +240,11 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
 
   // Aggregated KPI metrics
   const totalReceivedUnits = useMemo(() => {
-    return filteredRecords.reduce((sum, r) => sum + (r.quantity || 0), 0);
+    return filteredRecords.reduce((sum, r) => sum + (parseNumericAmount(r.quantity) || parseNumericAmount(r.qtyInUnitOfEntry)), 0);
   }, [filteredRecords]);
 
   const totalReceivedValuation = useMemo(() => {
-    return filteredRecords.reduce((sum, r) => sum + (r.amtInLocCur || 0), 0);
+    return filteredRecords.reduce((sum, r) => sum + parseNumericAmount(r.amtInLocCur), 0);
   }, [filteredRecords]);
 
   const distinctPosCount = useMemo(() => {
@@ -324,10 +330,10 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
 
   const alertCount = alertRecords.length;
   const alertTotalValuation = useMemo(() => {
-    return alertRecords.reduce((sum, r) => sum + (r.amtInLocCur || 0), 0);
+    return alertRecords.reduce((sum, r) => sum + parseNumericAmount(r.amtInLocCur), 0);
   }, [alertRecords]);
   const alertTotalUnits = useMemo(() => {
-    return alertRecords.reduce((sum, r) => sum + (r.quantity || 0), 0);
+    return alertRecords.reduce((sum, r) => sum + (parseNumericAmount(r.quantity) || parseNumericAmount(r.qtyInUnitOfEntry)), 0);
   }, [alertRecords]);
 
   // Audio chime synthesizer via Web Audio API
@@ -772,6 +778,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
       <ReceivingDataAnalyticsSection
         receivingRecords={activeRecords}
         items={items}
+        multipleStockItems={multipleStockItems}
         collapsible={true}
       />
 
@@ -1105,7 +1112,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
                         </span>
                       </td>
                       <td className="py-2.5 px-3.5 text-right whitespace-nowrap font-bold text-emerald-600 border-x border-slate-200">
-                        {formatCurrency(rec.amtInLocCur)}
+                        {formatCurrency(parseNumericAmount(rec.amtInLocCur))}
                       </td>
                       <td className="py-2.5 px-3.5 text-center whitespace-nowrap border-x border-slate-200">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
@@ -1387,7 +1394,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
                       <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                         <span className="text-[10px] text-slate-400 font-bold uppercase block">Valuation (Loc. Cur.)</span>
                         <span className="text-sm font-bold font-mono text-emerald-600 mt-0.5 block">
-                          {formatCurrency(inspectingRecord.amtInLocCur)}
+                          {formatCurrency(parseNumericAmount(inspectingRecord.amtInLocCur))}
                         </span>
                       </div>
 

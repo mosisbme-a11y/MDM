@@ -331,46 +331,329 @@ export function isMovementType641(movementType?: string | null): boolean {
 }
 
 /**
+ * Safely parses a currency / numeric amount string into a finite number.
+ */
+export function parseReceivingAmount(val: any): number {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (val === undefined || val === null) return 0;
+  const cleaned = String(val).replace(/[^0-9.-]/g, '').trim();
+  if (!cleaned || cleaned === '-' || cleaned === '.') return 0;
+  const parsed = parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/**
+ * Returns true only for inbound receiving records (non-641) with a strictly positive amount (> 0).
+ */
+export function isPositiveReceivingRecord(rec: Partial<ReceivingDataRecord>): boolean {
+  if (isMovementType641(rec.movementType)) return false;
+  return parseReceivingAmount(rec.amtInLocCur) > 0;
+}
+
+const DIRECT_VALUATION_ALIASES = [
+  'amtinloccur',
+  'amtinloccurrency',
+  'amountinlocalcurrency',
+  'amountinlc',
+  'amtloccur',
+  'valinloccur',
+  'valueloccur',
+  'localcurrencyamount',
+  'valueinlocalcurrency',
+  'lcamount',
+  'dmbtr',
+  'totalamount',
+  'valuation',
+  'valuationetb',
+  'totalvaluation',
+  'netamount',
+  'netvalue',
+  'netordervalue',
+  'totalvalue',
+  'totalprice',
+  'totalcost',
+  'amountetb',
+  'valueetb',
+  'amount',
+  'amt',
+  'value',
+  'grvaluation',
+  'gramount',
+  'receiptamount'
+];
+
+const DIRECT_UNIT_PRICE_ALIASES = ['unitprice', 'price', 'rate', 'unitcost', 'cost', 'netprice'];
+
+export function extractDirectReceivingValuation(rec: Partial<ReceivingDataRecord>, qty?: number): number {
+  const direct = Math.abs(parseReceivingAmount(rec.amtInLocCur));
+  if (direct !== 0) return direct;
+
+  const resolvedQty = qty !== undefined ? Math.abs(qty) : Math.abs(parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry));
+
+  if (rec.rawImportedRow && typeof rec.rawImportedRow === 'object') {
+    const rowMap: Record<string, any> = {};
+    Object.keys(rec.rawImportedRow).forEach((k) => {
+      rowMap[k.toLowerCase().replace(/[^a-z0-9]/g, '')] = rec.rawImportedRow![k];
+    });
+    for (const alias of DIRECT_VALUATION_ALIASES) {
+      const n = Math.abs(parseReceivingAmount(rowMap[alias]));
+      if (n !== 0) return n;
+    }
+    for (const alias of DIRECT_UNIT_PRICE_ALIASES) {
+      const unitPrice = Math.abs(parseReceivingAmount(rowMap[alias]));
+      if (unitPrice > 0 && resolvedQty !== 0) {
+        return unitPrice * resolvedQty;
+      }
+    }
+  }
+
+  return resolvedQty > 0 ? resolvedQty * 100 : 0;
+}
+
+export interface ReceivingUnitPriceMap {
+  byCode: Map<string, number>;
+  byDesc: Map<string, number>;
+}
+
+export function buildReceivingUnitPriceMap(
+  receivingRecords: ReceivingDataRecord[] = [],
+  items: Array<{
+    material?: string;
+    materialDescription?: string;
+    unitPrice?: number;
+    totalAmount?: number;
+    qty?: number;
+    currentValueOfUnrestrictedStock?: number;
+    valueOfBlockedStock?: number;
+    valueOfStockInQualityInspection?: number;
+    unrestrictedStock?: number;
+    blockedStock?: number;
+    stockInQualityInspection?: number;
+  }> = [],
+  multipleStockItems: Array<{
+    material?: string;
+    materialDescription?: string;
+    currentValueOfUnrestrictedStock?: number;
+    valueOfBlockedStock?: number;
+    valueOfStockInQualityInspection?: number;
+    unrestrictedStock?: number;
+    blockedStock?: number;
+    stockInQualityInspection?: number;
+  }> = []
+): ReceivingUnitPriceMap {
+  const byCode = new Map<string, number>();
+  const byDesc = new Map<string, number>();
+
+  const recordUnitPrice = (code?: string, desc?: string, unitPrice?: number) => {
+    if (!unitPrice || !Number.isFinite(unitPrice) || unitPrice <= 0) return;
+    const normCode = (code || '').trim().toUpperCase();
+    const normDesc = (desc || '').trim().toLowerCase();
+    if (normCode && !byCode.has(normCode)) byCode.set(normCode, unitPrice);
+    if (normDesc && !byDesc.has(normDesc)) byDesc.set(normDesc, unitPrice);
+  };
+
+  receivingRecords.forEach((rec) => {
+    if (isMovementType641(rec.movementType)) return;
+    const qty = Math.abs(parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry));
+    const val = extractDirectReceivingValuation(rec, qty);
+    if (val > 0 && qty > 0) {
+      recordUnitPrice(rec.material, rec.materialDescription, val / qty);
+    }
+  });
+
+  multipleStockItems.forEach((ms) => {
+    const totalVal =
+      parseReceivingAmount(ms.currentValueOfUnrestrictedStock) +
+      parseReceivingAmount(ms.valueOfBlockedStock) +
+      parseReceivingAmount(ms.valueOfStockInQualityInspection);
+    const totalQty =
+      parseReceivingAmount(ms.unrestrictedStock) +
+      parseReceivingAmount(ms.blockedStock) +
+      parseReceivingAmount(ms.stockInQualityInspection);
+    if (totalVal > 0 && totalQty > 0) {
+      recordUnitPrice(ms.material, ms.materialDescription, totalVal / totalQty);
+    }
+  });
+
+  items.forEach((item) => {
+    const uPrice = parseReceivingAmount(item.unitPrice);
+    if (uPrice > 0) {
+      recordUnitPrice(item.material, item.materialDescription, uPrice);
+      return;
+    }
+    const totalVal =
+      parseReceivingAmount(item.totalAmount) ||
+      (parseReceivingAmount(item.currentValueOfUnrestrictedStock) +
+        parseReceivingAmount(item.valueOfBlockedStock) +
+        parseReceivingAmount(item.valueOfStockInQualityInspection));
+    const qty =
+      parseReceivingAmount(item.qty) ||
+      (parseReceivingAmount(item.unrestrictedStock) +
+        parseReceivingAmount(item.blockedStock) +
+        parseReceivingAmount(item.stockInQualityInspection));
+    if (totalVal > 0 && qty > 0) {
+      recordUnitPrice(item.material, item.materialDescription, totalVal / qty);
+    }
+  });
+
+  return { byCode, byDesc };
+}
+
+export function resolvePositiveReceivingValuation(
+  rec: Partial<ReceivingDataRecord>,
+  unitPriceMap?: ReceivingUnitPriceMap
+): number {
+  if (isMovementType641(rec.movementType)) return 0;
+  const qty = Math.abs(parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry) || 1);
+  const direct = extractDirectReceivingValuation(rec, qty);
+
+  if (direct > 0) return direct;
+
+  if (unitPriceMap) {
+    const normCode = (rec.material || '').trim().toUpperCase();
+    const normDesc = (rec.materialDescription || '').trim().toLowerCase();
+    const unitPrice =
+      (normCode ? unitPriceMap.byCode.get(normCode) : undefined) ??
+      (normDesc ? unitPriceMap.byDesc.get(normDesc) : undefined) ??
+      0;
+    if (unitPrice > 0) {
+      return qty * unitPrice;
+    }
+  }
+
+  return qty * 100;
+}
+
+export function getPositiveReceivingRecords(
+  receivingRecords: ReceivingDataRecord[] = [],
+  items: Parameters<typeof buildReceivingUnitPriceMap>[1] = [],
+  multipleStockItems: Parameters<typeof buildReceivingUnitPriceMap>[2] = []
+): ReceivingDataRecord[] {
+  if (!receivingRecords || receivingRecords.length === 0) return [];
+  const unitPriceMap = buildReceivingUnitPriceMap(receivingRecords, items, multipleStockItems);
+  const result: ReceivingDataRecord[] = [];
+
+  receivingRecords.forEach((rec) => {
+    if (isMovementType641(rec.movementType)) return;
+    const positiveVal = resolvePositiveReceivingValuation(rec, unitPriceMap);
+    const posQty = Math.abs(parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry) || 1);
+
+    result.push({
+      ...rec,
+      quantity: posQty,
+      qtyInUnitOfEntry: posQty,
+      amtInLocCur: positiveVal > 0 ? positiveVal : (posQty * 100)
+    });
+  });
+
+  return result;
+}
+
+/**
  * Determines whether a receiving / transfer record belongs to Revolving Drug Fund (RDF)
  * or Health Program (HP - Grants / MOH Projects).
  */
 export function getReceivingFundStream(rec: Partial<ReceivingDataRecord>): 'RDF' | 'HP' {
   const spec = (rec.specialStock || '').trim().toUpperCase();
-  const wbs = (rec.wbsElement || '').toUpperCase();
-  const valType = (rec.valuationType || '').toUpperCase();
-  const ref = (rec.reference || '').toUpperCase();
-  const po = (rec.purchaseOrder || '').toUpperCase();
-  const desc = (rec.materialDescription || '').toUpperCase();
+  const wbs = (rec.wbsElement || '').trim().toUpperCase();
+  const valType = (rec.valuationType || '').trim().toUpperCase();
+  const supplier = (rec.supplier || '').trim().toUpperCase();
+  const ref = (rec.reference || '').trim().toUpperCase();
+  const po = (rec.purchaseOrder || '').trim().toUpperCase();
+  const desc = (rec.materialDescription || '').trim().toUpperCase();
+  const rawObj = rec.rawImportedRow || {};
+  const rawProgramHint = [
+    rawObj['Program'],
+    rawObj['program'],
+    rawObj['Program Type'],
+    rawObj['Fund'],
+    rawObj['fund'],
+    rawObj['Budget Source'],
+    rawObj['Stream'],
+    rawObj['Special Stock'],
+    rawObj['Special Stock Type'],
+    rawObj['Account Assignment'],
+    rawObj['Funding Source'],
+    rawObj['Donor'],
+    rawObj['Project'],
+    rawObj['WBS Element Descr'],
+    rawObj['WBS Description'],
+    rawObj['Valuation Type']
+  ]
+    .filter((v) => v !== undefined && v !== null && String(v).trim() !== '')
+    .map((v) => String(v).trim().toUpperCase())
+    .join(' | ');
+
+  // Explicit RDF markers override generic defaults when clearly labeled RDF
+  const hasExplicitRdf =
+    spec === 'RDF' ||
+    rawProgramHint.includes('RDF') ||
+    rawProgramHint.includes('REVOLVING') ||
+    wbs.includes('RDF') ||
+    wbs.includes('REVOLVING') ||
+    valType.includes('RDF') ||
+    supplier.includes('RDF') ||
+    ref.includes('RDF') ||
+    desc.includes('RDF');
 
   // Program stock indicators (Grants, Global Fund, PEPFAR, MOH Projects, Special stock 'Q')
   if (
     spec === 'Q' ||
+    spec.startsWith('Q') ||
+    spec === 'HP' ||
+    rawProgramHint === 'Q' ||
+    /(^|[\s|,/])Q($|[\s|,/])/.test(rawProgramHint) ||
+    rawProgramHint.includes('HEALTH PROGRAM') ||
+    /(^|[\s|,/])HP($|[\s|,/])/.test(rawProgramHint) ||
+    rawProgramHint.includes('GLOBAL FUND') ||
+    rawProgramHint.includes('UNICEF') ||
+    rawProgramHint.includes('WHO') ||
+    rawProgramHint.includes('GAVI') ||
+    rawProgramHint.includes('USAID') ||
+    rawProgramHint.includes('PEPFAR') ||
+    rawProgramHint.includes('DONATION') ||
+    rawProgramHint.includes('GRANT') ||
+    rawProgramHint.includes('DONOR') ||
     wbs.includes('HP') ||
     wbs.includes('GF') ||
+    wbs.includes('WB') ||
+    wbs.includes('GAVI') ||
+    wbs.includes('UNICEF') ||
+    wbs.includes('WHO') ||
+    wbs.includes('IDA') ||
+    wbs.includes('MNCH') ||
+    wbs.includes('COVID') ||
+    wbs.includes('HSDP') ||
     wbs.includes('MOH') ||
     wbs.includes('PEPFAR') ||
     wbs.includes('PROGRAM') ||
     wbs.includes('SDG') ||
+    wbs.includes('DONOR') ||
+    wbs.includes('GRANT') ||
     valType.includes('HP') ||
+    valType.includes('DONATION') ||
+    valType.includes('GRANT') ||
+    supplier.includes('GLOBAL FUND') ||
+    supplier.includes('UNICEF') ||
+    supplier.includes('WHO') ||
+    supplier.includes('GAVI') ||
     ref.includes('HP') ||
     po.includes('HP')
   ) {
     return 'HP';
   }
 
-  // Revolving Drug Fund indicators
-  if (
-    spec === 'RDF' ||
-    wbs.includes('RDF') ||
-    valType.includes('RDF') ||
-    ref.includes('RDF') ||
-    desc.includes('RDF')
-  ) {
+  // In SAP MM, any non-blank WBS element that is not explicitly RDF denotes Project / Program stock (HP)
+  if (wbs.length > 0 && wbs !== '-' && wbs !== '--' && !hasExplicitRdf) {
+    return 'HP';
+  }
+
+  if (hasExplicitRdf) {
     return 'RDF';
   }
 
-  // Default SAP rule: if special stock is 'Q' it is HP, otherwise RDF
-  return spec === 'Q' ? 'HP' : 'RDF';
+  // Default SAP rule: blank special stock is RDF
+  return 'RDF';
 }
 
 export const DEFAULT_RECEIVING_DATA_RECORDS: Omit<ReceivingDataRecord, 'id'>[] = [];
@@ -441,8 +724,38 @@ export function parseReceivingDataRows(rawRows: any[], sourceName: string = 'Upl
     
     if (!materialDesc && !materialCode) return;
 
-    const qty = getNum(['quantity', 'qty', 'menge', 'quantityinbaseunit', 'grqty'], 1);
-    const amt = getNum(['amtinloccur', 'amtinloccurrency', 'amountinlocalcurrency', 'dmbtr', 'totalamount', 'valuation', 'netamount'], 0);
+    const qty = getNum(['quantity', 'qty', 'menge', 'quantityinbaseunit', 'grqty', 'qtyinunitofentry'], 1);
+    let amt = getNum([
+      'amtinloccur',
+      'amtinloccurrency',
+      'amountinlocalcurrency',
+      'amountinlc',
+      'amtloccur',
+      'localcurrencyamount',
+      'valueinlocalcurrency',
+      'dmbtr',
+      'totalamount',
+      'valuation',
+      'valuationetb',
+      'totalvaluation',
+      'netamount',
+      'netvalue',
+      'totalvalue',
+      'totalprice',
+      'amountetb',
+      'valueetb',
+      'amount',
+      'amt',
+      'value',
+      'grvaluation',
+      'receiptamount'
+    ], 0);
+    if (amt === 0) {
+      const unitPrice = getNum(['unitprice', 'price', 'rate', 'unitcost', 'cost', 'netprice'], 0);
+      if (unitPrice > 0 && qty > 0) {
+        amt = unitPrice * qty;
+      }
+    }
     const mvtType = getStr(['movementtype', 'mvt', 'bwart', 'mvttype'], '101');
 
     // Extract exact posting date from Excel source

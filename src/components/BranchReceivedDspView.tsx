@@ -18,7 +18,7 @@ import * as XLSX from 'xlsx';
 import { DspWorkflowRecord, EpssSubTab, MultipleStockRecord, DistributionDataRecord, ReceivingDataRecord } from '../types';
 import { formatNumber } from '../utils/formatters';
 import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
-import { isMovementType641 } from '../data/defaultReceivingData';
+import { isMovementType641, parseReceivingAmount } from '../data/defaultReceivingData';
 import { getHubByCode } from '../data/epssHubs';
 import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
 
@@ -539,6 +539,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
         // Receiving Quantity from ReceivingDataRecord[] (exclude 641 transfers & negative reversals)
         const receivingQuantity = receivingRecords.reduce((sum, rec) => {
           if (isMovementType641(rec.movementType)) return sum;
+          if (parseReceivingAmount(rec.amtInLocCur) < 0) return sum;
           const q = Number(rec.quantity) || 0;
           if (q <= 0) return sum;
 

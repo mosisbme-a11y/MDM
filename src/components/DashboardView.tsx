@@ -51,7 +51,7 @@ import {
 } from 'recharts';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { InventorySummary, RegionDistribution, MedicalDeviceItem, AuditLogEntry, DeviceDocument, ConfirmedUploadBatch, MultipleStockRecord, ReceivingDataRecord, MaterialMasterRecord, MedicalDeviceAgreement, UploadedAgreementBatch, ProgramMdRecord, AgreementProcurementRecord } from '../types';
+import { InventorySummary, RegionDistribution, MedicalDeviceItem, AuditLogEntry, DeviceDocument, ConfirmedUploadBatch, MultipleStockRecord, ReceivingDataRecord, MaterialMasterRecord, MedicalDeviceAgreement, UploadedAgreementBatch, ProgramMdRecord, AgreementProcurementRecord, InstallationWarrantyRecord } from '../types';
 import { DEFAULT_MEDICAL_DEVICE_AGREEMENTS } from '../data/defaultAgreements';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import { TotalDeliveryAgreementSection } from './TotalDeliveryAgreementSection';
@@ -64,6 +64,7 @@ import { WarehouseReceivedModal } from './WarehouseReceivedModal';
 import { ExpiryNotificationModal } from './ExpiryNotificationModal';
 import { DashboardAnalyticsTab } from './DashboardAnalyticsTab';
 import { getReceivingProgramType } from './ReceivingDataAnalyticsSection';
+import { parseReceivingAmount, getPositiveReceivingRecords } from '../data/defaultReceivingData';
 import { DashboardAlertsTab } from './DashboardAlertsTab';
 import { DashboardAuditTab } from './DashboardAuditTab';
 import { EpssMohWorkflowSection } from './EpssMohWorkflowSection';
@@ -94,6 +95,7 @@ interface DashboardViewProps {
   onUploadReceivingData?: (records: ReceivingDataRecord[], mode?: 'append' | 'replace') => void;
   programMdRecords?: ProgramMdRecord[];
   agreementProcurementRecords?: AgreementProcurementRecord[];
+  installationWarrantyRecords?: InstallationWarrantyRecord[];
   isSidebarCollapsed?: boolean;
   language: Language;
   auditLogs?: AuditLogEntry[];
@@ -137,6 +139,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onUploadReceivingData,
   programMdRecords = [],
   agreementProcurementRecords = [],
+  installationWarrantyRecords = [],
   isSidebarCollapsed,
   language,
   auditLogs = [],
@@ -210,9 +213,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const positiveReceivingRecords = useMemo(() => {
+    return getPositiveReceivingRecords(receivingRecords, items, multipleStockItems);
+  }, [receivingRecords, items, multipleStockItems]);
+
   // Filtered Receiving Records actively synchronized with unified Dashboard Filters (Plant, Stream, Dates, Search, WBS)
   const filteredReceivingRecords = useMemo(() => {
-    let f = receivingRecords;
+    let f = positiveReceivingRecords;
     if (selectedPlantList.length > 0 && !selectedPlantList.includes('all')) {
       f = f.filter(r => matchesPlantFilter(r.plant, r.plant));
     }
@@ -247,7 +254,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       f = f.filter(r => r.wbsElement === dashboardWbsFilter);
     }
     return f;
-  }, [receivingRecords, selectedPlantList, activeStreamFilter, dashboardStartDate, dashboardEndDate, dashboardSearchQuery, dashboardWbsFilter]);
+  }, [positiveReceivingRecords, selectedPlantList, activeStreamFilter, dashboardStartDate, dashboardEndDate, dashboardSearchQuery, dashboardWbsFilter]);
 
   // Receiving data aggregated stats for chart reporting
   const receivingStatsForExport = useMemo(() => {
@@ -259,8 +266,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     let hpUnits = 0;
 
     (filteredReceivingRecords || []).forEach((rec) => {
-      const val = Number(rec.amtInLocCur) || 0;
-      const qty = Number(rec.quantity) || 0;
+      const val = parseReceivingAmount(rec.amtInLocCur);
+      const qty = parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry);
       const isHp = getReceivingProgramType(rec) === 'HP';
 
       totalVal += val;
@@ -950,10 +957,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return isNaN(d.getTime()) ? null : d;
   };
 
-  // 1. Filter for Receiving Data (SAP MM Goods Receipt 22 Columns)
+  // 1. Filter for Receiving Data (SAP MM Goods Receipt, resolved positive amounts only)
   const warehouseReceivedFilteredRecords = useMemo(() => {
-    if (!receivingRecords || receivingRecords.length === 0) return [];
-    return receivingRecords.filter((rec) => {
+    if (positiveReceivingRecords.length === 0) return [];
+    return positiveReceivingRecords.filter((rec) => {
       if (warehouseReceivedDatePreset !== 'all') {
         const d = parseReceivingDate(rec.entryDate || rec.documentDate);
         if (!d) return false;
@@ -1009,7 +1016,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       );
     });
   }, [
-    receivingRecords,
+    positiveReceivingRecords,
     warehouseReceivedSearch,
     warehouseReceivedPoFilter,
     warehouseReceivedPlantFilter,
@@ -1077,8 +1084,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // 3. Consolidated Statistics for Total Item Received
   const warehouseReceivedStats = useMemo(() => {
-    if (receivingRecords && receivingRecords.length > 0) {
-      const totalUnitsAll = receivingRecords.reduce((acc, r) => acc + (Number(r.quantity) || Number(r.qtyInUnitOfEntry) || 0), 0) || 1;
+    if (positiveReceivingRecords.length > 0) {
+      const totalUnitsAll = positiveReceivingRecords.reduce((acc, r) => acc + (parseReceivingAmount(r.quantity) || parseReceivingAmount(r.qtyInUnitOfEntry)), 0) || 1;
       let units = 0;
       let valuation = 0;
       let lineItems = 0;
@@ -1086,8 +1093,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const plants = new Set<string>();
 
       warehouseReceivedFilteredRecords.forEach((r) => {
-        const u = Number(r.quantity) || Number(r.qtyInUnitOfEntry) || 0;
-        const v = Number(r.amtInLocCur) || 0;
+        const u = parseReceivingAmount(r.quantity) || parseReceivingAmount(r.qtyInUnitOfEntry);
+        const v = parseReceivingAmount(r.amtInLocCur);
         units += u;
         valuation += v;
         lineItems++;
@@ -1130,15 +1137,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       percentageUnits,
       isReceivingData: false
     };
-  }, [receivingRecords, warehouseReceivedFilteredRecords, warehouseReceivedFilteredItems, items]);
+  }, [positiveReceivingRecords, warehouseReceivedFilteredRecords, warehouseReceivedFilteredItems, items]);
 
   // 4. Warehouse Intake Horizons Bar Data
   const warehouseHorizonBarData = useMemo(() => {
-    if (receivingRecords && receivingRecords.length > 0) {
+    if (positiveReceivingRecords.length > 0) {
       const now = new Date();
       let maxRecordDate = new Date(0);
-      receivingRecords.forEach(r => {
-        const d = parseReceivingDate(r.entryDate || r.documentDate);
+      positiveReceivingRecords.forEach(r => {
+        const d = parseReceivingDate(r.postingDate || r.entryDate || r.documentDate);
         if (d && d > maxRecordDate) maxRecordDate = d;
       });
 
@@ -1159,14 +1166,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       let uCumul30 = 0;
       let uCumul90 = 0;
 
-      receivingRecords.forEach((rec) => {
-        const u = Number(rec.quantity) || Number(rec.qtyInUnitOfEntry) || 0;
-        const v = Number(rec.amtInLocCur) || 0;
+      positiveReceivingRecords.forEach((rec) => {
+        const u = parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry);
+        const v = parseReceivingAmount(rec.amtInLocCur);
         uTotal += u;
         lTotal += 1;
         vTotal += v;
 
-        const d = parseReceivingDate(rec.entryDate || rec.documentDate);
+        const d = parseReceivingDate(rec.postingDate || rec.entryDate || rec.documentDate);
         if (d) {
           if (d >= d7) {
             u7 += u; l7 += 1; v7 += v;
@@ -1270,7 +1277,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ];
 
     return { barChartSeries, presets, totalUnits: uTotal };
-  }, [items, receivingRecords, summary.totalQuantity, warehouseReceivedStartDate, warehouseReceivedEndDate, warehouseReceivedStats.units]);
+  }, [items, positiveReceivingRecords, summary.totalQuantity, warehouseReceivedStartDate, warehouseReceivedEndDate, warehouseReceivedStats.units]);
 
   const handleExportPDF = () => {
     const doc = new jsPDF();
@@ -1315,14 +1322,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     doc.text(`Total Valuation: ${formatCurrency(warehouseReceivedStats.valuation, true)}`, 130, 80);
 
     // Table
-    const isReceivingDataActive = receivingRecords && receivingRecords.length > 0;
+    const isReceivingDataActive = positiveReceivingRecords.length > 0;
     const tableData = isReceivingDataActive
       ? warehouseReceivedFilteredRecords.map(r => [
           r.materialDescription,
           r.material,
           `Plant ${r.plant} (${r.storageLocation})`,
           `${r.quantity} ${r.baseUnitOfMeasure}`,
-          formatCurrency(r.amtInLocCur, true),
+          formatCurrency(parseReceivingAmount(r.amtInLocCur), true),
           `PO: ${r.purchaseOrder}`
         ])
       : warehouseReceivedFilteredItems.map(item => [
@@ -2794,6 +2801,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           materialMasterItems={materialMasterItems}
           multipleStockItems={filteredMultipleStockItems}
           receivingRecords={filteredReceivingRecords}
+          installationWarrantyRecords={installationWarrantyRecords}
           sohStats={sohStats}
           warehouseReceivedStats={warehouseReceivedStats}
           onNavigateTab={onNavigateTab}

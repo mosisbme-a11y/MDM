@@ -3591,6 +3591,7 @@ export function App() {
               onUploadReceivingData={handleUploadReceivingData}
               programMdRecords={programMdRecords}
               agreementProcurementRecords={agreementProcurementRecords}
+              installationWarrantyRecords={installationWarrantyRecords}
               isSidebarCollapsed={isSidebarCollapsed}
               onNavigateTab={(tab) => {
                 if (tab === 'receiving-data') {
@@ -3789,6 +3790,7 @@ export function App() {
             ) : epssSubTab === 'receiving-data' ? (
               <ReceivingDataView
                 items={epssFilteredItems}
+                multipleStockItems={multipleStockItems}
                 receivingRecords={receivingDataRecords}
                 onUploadReceivingData={handleUploadReceivingData}
                 onClearReceivingData={handleClearReceivingData}

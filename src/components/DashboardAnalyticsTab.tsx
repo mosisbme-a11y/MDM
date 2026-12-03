@@ -24,13 +24,18 @@ import {
   Info,
   Layers3,
   Boxes,
-  FileText
+  FileText,
+  Hospital,
+  CheckCircle2,
+  Activity,
+  CircleDollarSign
 } from 'lucide-react';
-import { InventorySummary, MedicalDeviceItem, ReceivingDataRecord, MaterialMasterRecord, MultipleStockRecord } from '../types';
-import { formatNumber } from '../utils/formatters';
+import { InventorySummary, MedicalDeviceItem, ReceivingDataRecord, MaterialMasterRecord, MultipleStockRecord, InstallationWarrantyRecord } from '../types';
+import { formatNumber, formatCurrency } from '../utils/formatters';
 import { ReceivingDataAnalyticsSection } from './ReceivingDataAnalyticsSection';
 import { DashboardSourceDataModal, DashboardSourceDataMode } from './DashboardSourceDataModal';
 import { DataQualityWidget } from './DataQualityWidget';
+import { getPositiveReceivingRecords, parseReceivingAmount } from '../data/defaultReceivingData';
 
 interface DashboardAnalyticsTabProps {
   summary?: InventorySummary;
@@ -38,6 +43,7 @@ interface DashboardAnalyticsTabProps {
   materialMasterItems: MaterialMasterRecord[];
   multipleStockItems: MultipleStockRecord[];
   receivingRecords?: ReceivingDataRecord[];
+  installationWarrantyRecords?: InstallationWarrantyRecord[];
   isVerticalLayout?: boolean;
   showAllPrograms?: boolean;
   setShowAllPrograms?: (show: boolean) => void;
@@ -164,6 +170,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
   materialMasterItems,
   multipleStockItems,
   receivingRecords = [],
+  installationWarrantyRecords = [],
   sohStats,
   warehouseReceivedStats,
   onNavigateTab,
@@ -236,69 +243,82 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
     ];
   }, [items]);
 
-  // 2. Installation Status Data (Both Units and Line of Items integrated on graphic)
-  const installationBarData: GraphicDataItem[] = useMemo(() => {
-    let installedUnits = 0, installedLines = 0;
-    let commUnits = 0, commLines = 0;
-    let pendingUnits = 0, pendingLines = 0;
-    let assessUnits = 0, assessLines = 0;
+  // 2. Installation & Warranty Performance Data (Replacing old Installation Status card)
+  const installationOverviewData = useMemo(() => {
+    let poQty = 0;
+    let hfQty = 0;
+    let installedQty = 0;
+    let totalPrice = 0;
+    let lcRemaining = 0;
+    let payableAmountLc = 0;
+    let installationPayableAmount = 0;
+    let turnkeyWorksPayableAmount = 0;
+    let trainingPayableAmountSparePart = 0;
+    let extWarrantyPayableAmountMaterial = 0;
+    let extWarrantyPayableAmountLabor = 0;
+    let installedLines = 0;
 
-    items.forEach(item => {
-      const status = item.installationStatus || 'Installed';
-      const u = Number(item.qty) || 1;
-      if (status === 'Installed') {
-        installedUnits += u;
-        installedLines++;
-      } else if (status === 'Under Commissioning') {
-        commUnits += u;
-        commLines++;
-      } else if (status === 'Pending Installation') {
-        pendingUnits += u;
-        pendingLines++;
-      } else if (status === 'Site Assessment') {
-        assessUnits += u;
-        assessLines++;
-      } else {
-        installedUnits += u;
-        installedLines++;
+    const regionalMap: Record<string, { region: string; hfQty: number; installedQty: number }> = {};
+    const statusBuckets: Record<string, number> = {};
+
+    installationWarrantyRecords.forEach((r) => {
+      poQty += Number(r.poQuantity) || 0;
+      hfQty += Number(r.hfQuantity) || 0;
+      installedQty += Number(r.installedQuantity) || 0;
+      totalPrice += Number(r.totalPrice) || 0;
+      lcRemaining += Number(r.lcRemaining) || 0;
+      payableAmountLc += Number(r.payableAmountLc) || 0;
+      installationPayableAmount += Number(r.installationPayableAmount) || 0;
+      turnkeyWorksPayableAmount += Number(r.turnkeyWorksPayableAmount) || 0;
+      trainingPayableAmountSparePart += Number(r.trainingPayableAmountSparePart) || 0;
+      extWarrantyPayableAmountMaterial += Number(r.extWarrantyPayableAmountMaterial) || 0;
+      extWarrantyPayableAmountLabor += Number(r.extWarrantyPayableAmountLabor) || 0;
+
+      if (/install|commission|done|complet/i.test(r.installationStatus || '') || (Number(r.installedQuantity) || 0) > 0) {
+        installedLines += 1;
       }
+
+      const reg = r.region?.trim() || 'Unspecified';
+      if (!regionalMap[reg]) regionalMap[reg] = { region: reg, hfQty: 0, installedQty: 0 };
+      regionalMap[reg].hfQty += Number(r.hfQuantity) || 0;
+      regionalMap[reg].installedQty += Number(r.installedQuantity) || 0;
+
+      const st = r.installationStatus?.trim() || 'Unspecified';
+      statusBuckets[st] = (statusBuckets[st] || 0) + 1;
     });
 
-    return [
-      {
-        name: 'Installed',
-        fullName: 'Installed & Functional',
-        statusKey: 'Installed',
-        units: installedUnits,
-        lineItems: installedLines,
-        color: '#10b981'
+    const totalPayables =
+      payableAmountLc +
+      installationPayableAmount +
+      turnkeyWorksPayableAmount +
+      trainingPayableAmountSparePart +
+      extWarrantyPayableAmountMaterial +
+      extWarrantyPayableAmountLabor;
+
+    const palette = ['#10B981', '#3B82F6', '#8B5CF6', '#F59E0B', '#EF4444', '#06B6D4'];
+    const statusDistributionPie = Object.entries(statusBuckets).map(([name, value], idx) => ({
+      name,
+      value,
+      color: palette[idx % palette.length]
+    }));
+
+    return {
+      totals: {
+        poQty,
+        hfQty,
+        installedQty,
+        totalPrice,
+        lcRemaining,
+        payableAmountLc,
+        installationPayableAmount,
+        turnkeyWorksPayableAmount,
+        installedLines,
+        totalPayables
       },
-      {
-        name: 'Commissioning',
-        fullName: 'Under Commissioning',
-        statusKey: 'Under Commissioning',
-        units: commUnits,
-        lineItems: commLines,
-        color: '#3b82f6'
-      },
-      {
-        name: 'Pending Inst.',
-        fullName: 'Pending Installation',
-        statusKey: 'Pending Installation',
-        units: pendingUnits,
-        lineItems: pendingLines,
-        color: '#f59e0b'
-      },
-      {
-        name: 'Assessment',
-        fullName: 'Site Readiness Assessment',
-        statusKey: 'Site Assessment',
-        units: assessUnits,
-        lineItems: assessLines,
-        color: '#8b5cf6'
-      }
-    ];
-  }, [items]);
+      regionalChartData: Object.values(regionalMap),
+      statusDistributionPie
+    };
+  }, [installationWarrantyRecords]);
 
   // 3. DSP Delivery Status Data (Both Units and Line of Items integrated on graphic)
   const dspDeliveryPieData: GraphicDataItem[] = useMemo(() => {
@@ -324,8 +344,9 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
 
   // 5. Total Item Received Data (Both Units and Line of Items integrated on graphic)
   const receivedBarData: GraphicDataItem[] = useMemo(() => {
-    // If receivingRecords is available, compute intake directly from SAP Receiving Data
-    if (receivingRecords && receivingRecords.length > 0) {
+    const positiveReceiving = getPositiveReceivingRecords(receivingRecords, items, multipleStockItems);
+    // If receivingRecords is available, compute intake directly from SAP Receiving Data (positive amounts only)
+    if (positiveReceiving.length > 0) {
       const parseDate = (dStr?: string): Date | null => {
         if (!dStr) return null;
         if (dStr.includes('.')) {
@@ -341,8 +362,8 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
 
       const now = new Date();
       let maxRecordDate = new Date(0);
-      receivingRecords.forEach(r => {
-        const d = parseDate(r.entryDate || r.documentDate);
+      positiveReceiving.forEach(r => {
+        const d = parseDate(r.postingDate || r.entryDate || r.documentDate);
         if (d && d > maxRecordDate) maxRecordDate = d;
       });
 
@@ -359,14 +380,14 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
       let u90 = 0, l90 = 0, v90 = 0;
       let uTotal = 0, lTotal = 0, vTotal = 0;
 
-      receivingRecords.forEach(rec => {
-        const u = Number(rec.quantity) || Number(rec.qtyInUnitOfEntry) || 0;
-        const v = Number(rec.amtInLocCur) || 0;
+      positiveReceiving.forEach(rec => {
+        const u = parseReceivingAmount(rec.quantity) || parseReceivingAmount(rec.qtyInUnitOfEntry);
+        const v = parseReceivingAmount(rec.amtInLocCur);
         uTotal += u;
         lTotal += 1;
         vTotal += v;
 
-        const d = parseDate(rec.entryDate || rec.documentDate);
+        const d = parseDate(rec.postingDate || rec.entryDate || rec.documentDate);
         if (d) {
           if (d >= d7) {
             u7 += u; l7 += 1; v7 += v;
@@ -482,28 +503,6 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
     });
   };
 
-  const handleOpenInstallationSourceData = (statusKey?: string) => {
-    let filtered = items;
-    let titleText = 'Source Data: Installation & Commissioning Inventory';
-    let subtitleText = 'Medical equipment records categorized by commissioning stage.';
-
-    if (statusKey && statusKey !== 'all') {
-      filtered = items.filter(i => (i.installationStatus || 'Installed') === statusKey);
-      titleText = `Source Data: Installation Stage — ${statusKey}`;
-      subtitleText = `Medical equipment currently classified under '${statusKey}'.`;
-    }
-
-    setSourceDataModal({
-      isOpen: true,
-      title: titleText,
-      subtitle: subtitleText,
-      badge: 'Installation Source Data',
-      mode: 'medical-device',
-      items: filtered,
-      initialStatusFilter: statusKey && statusKey !== 'all' ? statusKey : 'all'
-    });
-  };
-
   const handleOpenDeliverySourceData = (deliveryStatus?: string) => {
     let filtered = items;
     let titleText = 'Source Data: DSP Delivery Pipeline Records';
@@ -584,67 +583,170 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
           </div>
         </div>
 
-        {/* 2. Installation Status Graphic (Units & Line of Items Integrated Directly on Graphic) */}
-        <div 
-          onDoubleClick={() => handleOpenInstallationSourceData('all')}
-          title="Double-click graph to view underlying source data"
-          className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-6 shadow-2xl space-y-4 cursor-pointer hover:border-emerald-400 transition-all relative overflow-hidden group"
-          style={{
-            backgroundImage: `linear-gradient(to bottom right, rgba(255,255,255,0.98), rgba(255,255,255,0.90)), url('/assets/aistudio/_DBA50BC6-6752-4B0C-80FB-27733FE85400__9fa3846e.png')`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center'
-          }}
-        >
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3 bg-white/80 p-3 rounded-xl shadow-2xs">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 group-hover:scale-105 transition-transform">
-                <Wrench className="w-5 h-5" />
-              </div>
+        {/* 2. Installation & Warranty Overview (Replaces Installation Status card) */}
+        <div className="lg:col-span-2 space-y-3">
+          {/* KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div
+              onClick={() => onNavigateTab('installation-warranty')}
+              className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between cursor-pointer hover:border-purple-300 transition"
+              title="Open Installation & Warranty Management"
+            >
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Installation Status</h3>
+                <div className="text-[11px] font-semibold text-slate-500">Total Price (PO Value)</div>
+                <div className="text-xl font-black text-slate-900 mt-0.5 font-mono">
+                  {formatCurrency(installationOverviewData.totals.totalPrice)}
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  PO Qty: {formatNumber(installationOverviewData.totals.poQty)} • HF Qty: {formatNumber(installationOverviewData.totals.hfQty)}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-600 shrink-0">
+                <Hospital className="w-5 h-5" />
               </div>
             </div>
-            <button
-              onClick={(e) => { e.stopPropagation(); onOpenInstallationModal('all'); }}
-              className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition"
+
+            <div
+              onClick={() => onNavigateTab('installation-warranty')}
+              className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between cursor-pointer hover:border-emerald-300 transition"
+              title="Open Installation & Warranty Management"
             >
-              <span>Audit Hub</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500">Installed Quantity</div>
+                <div className="text-xl font-black text-emerald-600 mt-0.5 font-mono">
+                  {formatNumber(installationOverviewData.totals.installedQty)} / {formatNumber(installationOverviewData.totals.hfQty)}
+                </div>
+                <div className="text-[10px] text-emerald-700 mt-0.5">
+                  {installationOverviewData.totals.installedLines} of {installationWarrantyRecords.length} line(s) active/installed
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div
+              onClick={() => onNavigateTab('installation-warranty')}
+              className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between cursor-pointer hover:border-cyan-300 transition"
+              title="Open Installation & Warranty Management"
+            >
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500">LC Remaining</div>
+                <div className="text-xl font-black text-cyan-700 mt-0.5 font-mono">
+                  {formatCurrency(installationOverviewData.totals.lcRemaining)}
+                </div>
+                <div className="text-[10px] text-cyan-700/80 mt-0.5">
+                  Payable (LC): {formatCurrency(installationOverviewData.totals.payableAmountLc)}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-600 shrink-0">
+                <Activity className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div
+              onClick={() => onNavigateTab('installation-warranty')}
+              className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs flex items-center justify-between cursor-pointer hover:border-amber-300 transition"
+              title="Open Installation & Warranty Management"
+            >
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500">Total Payable Breakdown</div>
+                <div className="text-xl font-black text-amber-600 mt-0.5 font-mono">
+                  {formatCurrency(installationOverviewData.totals.totalPayables)}
+                </div>
+                <div className="text-[10px] text-amber-700 mt-0.5">
+                  Inst: {formatCurrency(installationOverviewData.totals.installationPayableAmount)} • Turnkey: {formatCurrency(installationOverviewData.totals.turnkeyWorksPayableAmount)}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 shrink-0">
+                <CircleDollarSign className="w-5 h-5" />
+              </div>
+            </div>
           </div>
 
-          <div className="h-[280px] w-full bg-white shadow-md p-4 rounded-xl border border-slate-200">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={installationBarData}
-                margin={{ top: 30, right: 10, left: -20, bottom: 5 }}
-                onClick={(e: any) => {
-                  if (e && e.activePayload && e.activePayload[0]) {
-                    onOpenInstallationModal(e.activePayload[0].payload.statusKey);
-                  }
-                }}
-                onDoubleClick={() => handleOpenInstallationSourceData('all')}
-              >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="name" fontSize={11} tick={{ fill: '#475569', fontWeight: 600 }} axisLine={false} tickLine={false} />
-                <YAxis fontSize={11} tick={{ fill: '#475569' }} axisLine={false} tickLine={false} />
-                <Tooltip content={<CustomStatusTooltip />} />
-                <Bar dataKey="units" radius={[6, 6, 0, 0]}>
-                  {installationBarData.map((entry, index) => (
-                    <Cell
-                      key={`cell-inst-${index}`}
-                      fill={entry.color}
-                      className="cursor-pointer hover:opacity-85"
-                      onDoubleClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenInstallationSourceData(entry.statusKey);
-                      }}
-                    />
-                  ))}
-                  <LabelList content={renderIntegratedBarLabel(installationBarData)} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          {/* Charts: Regional HF Quantity vs Installed Quantity + Installation Status Breakdown */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    Regional HF Quantity vs Installed Quantity
+                  </h3>
+                  <p className="text-[11px] text-slate-500">Installation coverage across health facilities by region</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('installation-warranty')}
+                  className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                >
+                  <span>Manage</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="h-52 w-full">
+                {installationOverviewData.regionalChartData.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-slate-400 text-xs">
+                    <Wrench className="w-7 h-7 mb-2 opacity-30" />
+                    <span>No installation records uploaded yet</span>
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={installationOverviewData.regionalChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.8} />
+                      <XAxis dataKey="region" stroke="#64748b" fontSize={10} />
+                      <YAxis stroke="#64748b" fontSize={10} />
+                      <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '0.75rem', fontSize: '11px' }} />
+                      <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                      <Bar dataKey="hfQty" name="HF Quantity" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="installedQty" name="Installed Quantity" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+              <div>
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-1">
+                  Installation Status Breakdown
+                </h3>
+                <div className="h-40 w-full flex items-center justify-center">
+                  {installationOverviewData.statusDistributionPie.length === 0 ? (
+                    <div className="text-slate-400 text-xs">No status data</div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={installationOverviewData.statusDistributionPie}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={35}
+                          outerRadius={62}
+                          paddingAngle={3}
+                          dataKey="value"
+                        >
+                          {installationOverviewData.statusDistributionPie.map((entry, index) => (
+                            <Cell key={`cell-inst-brk-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '0.75rem', fontSize: '11px' }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </div>
+              <div className="space-y-1 pt-2 border-t border-slate-100 max-h-24 overflow-y-auto">
+                {installationOverviewData.statusDistributionPie.map((entry, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-[10px]">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
+                      <span className="text-slate-600 truncate max-w-[160px]">{entry.name}</span>
+                    </div>
+                    <span className="font-mono font-bold text-slate-900">{entry.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -726,6 +828,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
           <ReceivingDataAnalyticsSection
             receivingRecords={receivingRecords}
             items={items}
+            multipleStockItems={multipleStockItems}
             onNavigateTab={onNavigateTab}
             isDashboardEmbedded={true}
           />

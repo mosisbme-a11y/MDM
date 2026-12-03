@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { MedicalDeviceItem, MultipleStockRecord, ReceivingDataRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
+import { getPositiveReceivingRecords, parseReceivingAmount } from '../data/defaultReceivingData';
 
 interface DashboardFilteredSummaryCardProps {
   // Master Inventory datasets
@@ -181,27 +182,31 @@ export const DashboardFilteredSummaryCard: React.FC<DashboardFilteredSummaryCard
   const displayFilteredTotalValue = isMultipleStockMode ? msFilteredValuation : masterFilteredValuation;
   const displayTotalValuation = isMultipleStockMode ? msTotalValuation : masterTotalValuation;
 
-  // Receiving Data metrics (Authority for Total Item Received)
+  // Receiving Data metrics (Authority for Total Item Received, resolved positive amounts only)
+  const positiveReceivingRecords = useMemo(() => {
+    return getPositiveReceivingRecords(receivingRecords, items, multipleStockItems);
+  }, [receivingRecords, items, multipleStockItems]);
+
   const totalReceivedUnits = useMemo(() => {
-    if (receivingRecords && receivingRecords.length > 0) {
-      return receivingRecords.reduce((acc, r) => acc + (Number(r.quantity) || Number(r.qtyInUnitOfEntry) || 0), 0);
+    if (positiveReceivingRecords.length > 0) {
+      return positiveReceivingRecords.reduce((acc, r) => acc + (parseReceivingAmount(r.quantity) || parseReceivingAmount(r.qtyInUnitOfEntry)), 0);
     }
     return items.filter(i => i.deliveryStatus === 'Delivered & Dispatched').reduce((acc, i) => acc + (Number(i.qty) || 0), 0);
-  }, [receivingRecords, items]);
+  }, [positiveReceivingRecords, items]);
 
   const totalReceivedValuation = useMemo(() => {
-    if (receivingRecords && receivingRecords.length > 0) {
-      return receivingRecords.reduce((acc, r) => acc + (Number(r.amtInLocCur) || 0), 0);
+    if (positiveReceivingRecords.length > 0) {
+      return positiveReceivingRecords.reduce((acc, r) => acc + parseReceivingAmount(r.amtInLocCur), 0);
     }
     return items.filter(i => i.deliveryStatus === 'Delivered & Dispatched').reduce((acc, i) => acc + (Number(i.totalAmount) || (Number(i.qty || 0) * (Number(i.unitPrice) || 0))), 0);
-  }, [receivingRecords, items]);
+  }, [positiveReceivingRecords, items]);
 
   const totalReceivedLines = useMemo(() => {
-    if (receivingRecords && receivingRecords.length > 0) {
-      return receivingRecords.length;
+    if (positiveReceivingRecords.length > 0) {
+      return positiveReceivingRecords.length;
     }
     return items.filter(i => i.deliveryStatus === 'Delivered & Dispatched').length;
-  }, [receivingRecords, items]);
+  }, [positiveReceivingRecords, items]);
 
   // Percentage calculations
   const itemsPercentage = displayTotalItemsCount > 0
