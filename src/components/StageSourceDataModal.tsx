@@ -156,7 +156,6 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
             <div className="text-center py-16 text-slate-400">
               <FileText className="w-12 h-12 mx-auto mb-3 opacity-40 text-slate-300" />
               <p className="text-sm font-bold text-slate-600">No source dossiers found for this stage.</p>
-              <p className="text-xs text-slate-400 mt-1">Double-click on another stage or initiate new requests in the pipeline.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3">

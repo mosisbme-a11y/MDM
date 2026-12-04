@@ -1274,9 +1274,6 @@ TRANSMISSION METRICS:
                   • HP Items Only (Special Stock 'Q')
                 </span>
               </div>
-              <p className="text-xs text-slate-500 font-medium">
-                Official Distribution Suggestion Plan transmittal via Strict Binary Stream Protocol
-              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -1448,10 +1445,6 @@ TRANSMISSION METRICS:
                 <CheckCircle2 size={40} />
               </div>
               <h4 className="text-2xl font-black text-slate-900 mb-2">WhatsApp Dispatch Initiated!</h4>
-              <p className="text-slate-500 max-w-md text-sm font-medium leading-relaxed">
-                The DSP dossiers have been prepared for WhatsApp transmission. 
-                The chat window has been opened and items have been removed from your active suggestion plan.
-              </p>
               <div className="mt-8 flex items-center gap-3 text-xs font-bold text-emerald-700 uppercase tracking-widest bg-emerald-50 px-5 py-2.5 rounded-full border border-emerald-200 shadow-sm">
                 <ShieldCheck size={16} />
                 Binary Protocol Active
@@ -1466,9 +1459,6 @@ TRANSMISSION METRICS:
                 <Send size={38} />
               </div>
               <h4 className="text-2xl font-black text-slate-900 mb-2">Transmitted Directly to MOH Portal!</h4>
-              <p className="text-slate-600 max-w-md text-sm font-medium leading-relaxed">
-                The Distribution Suggestion Plan payload has been directly transmitted and registered in the Ministry of Health portal database without requiring Email or WhatsApp.
-              </p>
               <div className="mt-6 flex items-center gap-3 text-xs font-bold text-emerald-800 uppercase tracking-widest bg-emerald-50 px-5 py-2.5 rounded-2xl border border-emerald-200 shadow-sm">
                 <ShieldCheck size={16} className="text-emerald-600" />
                 Direct System Transmittal Stream Active • 100% Data Integrity
@@ -1594,9 +1584,6 @@ TRANSMISSION METRICS:
                   <ShieldCheck className="w-5 h-5 text-indigo-600" />
                   <h4 className="text-sm font-black text-slate-900 uppercase">DSP Dossier &amp; Authorized Signatory</h4>
                 </div>
-                <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
-                  Please provide the DSP Name and details of the official authorizing this DSP transmittal.
-                </p>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
@@ -1952,7 +1939,6 @@ TRANSMISSION METRICS:
                   </div>
                   <div>
                     <div className="text-[11px] font-black text-slate-400 uppercase">Letter Not Attached</div>
-                    <p className="text-[10px] text-slate-400 font-medium">Please upload a signed PDF letter if required.</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -2067,10 +2053,7 @@ TRANSMISSION METRICS:
             <div className="bg-emerald-50/50 border border-emerald-100 rounded-2xl p-4 flex items-start gap-3">
               <ShieldCheck className="text-emerald-600 shrink-0 mt-0.5" size={20} />
               <div className="text-xs text-emerald-900 flex-1">
-                <strong className="block font-black uppercase tracking-widest text-[10px] mb-1">Strict Binary Protocol Active</strong>
-                <p className="text-slate-600 font-medium leading-relaxed">
-                  Data is packaged as immutable <code className="bg-white px-1.5 py-0.5 rounded border border-emerald-100">Blob</code> binary streams. Zero text conversion occurred.
-                </p>
+                <strong className="block font-black uppercase tracking-widest text-[10px]">Strict Binary Protocol Active</strong>
               </div>
             </div>
 
@@ -2183,10 +2166,7 @@ TRANSMISSION METRICS:
 
             {/* Protocol Briefing Bar */}
             <div className="px-6 py-4 bg-slate-50 border-b border-slate-200">
-              <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                Selected items will be transmitted strictly as immutable <span className="text-slate-900 font-bold">Blob binary streams (.xlsx and .pdf)</span>. No text-based conversion occurs, and no unwanted files are downloaded to your device.
-              </p>
-              <div className="mt-3 flex items-center gap-4">
+              <div className="flex items-center gap-4">
                 <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   Total Capacity: <span className="text-slate-900 font-mono">{totalPackageCapacity.formatted} ({totalPackageCapacity.bytes.toLocaleString()} bytes)</span>
                 </div>
@@ -2386,9 +2366,6 @@ TRANSMISSION METRICS:
                       </div>
                       <div>
                         <div className="text-sm font-bold text-slate-900">Official Letter Not Attached</div>
-                        <p className="text-xs text-slate-500 max-w-[280px] mt-1">
-                          The default official letter has been removed. Please upload your own signed PDF document in the main footer.
-                        </p>
                       </div>
                       <button
                         type="button"

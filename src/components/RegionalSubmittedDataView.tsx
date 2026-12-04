@@ -263,9 +263,6 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
           <div className="text-center py-16 bg-slate-50/50 rounded-2xl border-2 border-dashed border-slate-200 space-y-2">
             <AlertCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
             <p className="text-sm font-bold text-slate-500">No RHB breakdown dossiers submitted to MOH yet.</p>
-            <p className="text-xs text-slate-400">
-              When a Regional Health Bureau submits its Health Facility Breakdown Matrix in Sub-step 3.2, the exact dossier will appear here.
-            </p>
           </div>
         ) : (
           /* Spreadsheet Table Format matching requested columns */

@@ -6,7 +6,6 @@ import {
   Hospital,
   Warehouse,
   FileSpreadsheet,
-  Cloud,
   Download,
   User,
   LogOut,
@@ -334,12 +333,6 @@ export const Header: React.FC<HeaderProps> = ({
       label: language === 'am' ? 'የቅርንጫፍ ማዕከላት' : 'HUB Network',
       icon: Building2,
       badge: latestConfirmed && latestConfirmed.distribution.hubCount > 0 ? `+${latestConfirmed.distribution.hubCount}` : undefined
-    },
-    {
-      id: 'workspace',
-      label: t.googleWorkspace,
-      icon: Cloud,
-      badge: latestConfirmed && latestConfirmed.distribution.workStationDocsCount > 0 ? `+${latestConfirmed.distribution.workStationDocsCount} Docs` : undefined
     }
   ];
 

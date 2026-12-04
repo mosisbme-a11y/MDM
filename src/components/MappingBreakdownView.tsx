@@ -1181,9 +1181,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                       Direct Transmittal
                     </span>
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Official transmittal authorizing delivering plant warehouses to receive & dispatch equipment
-                  </p>
                 </div>
               </div>
               <button
@@ -1329,7 +1326,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900 uppercase">Send Breakdown Email to Hub Managers</h3>
-                  <p className="text-[11px] text-slate-400">Official dispatch payload to EPSS Regional Hub & Branch Logistics Teams</p>
                 </div>
               </div>
               <button
@@ -1432,7 +1428,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900 uppercase">Hub Logistics WhatsApp Dispatch Desk</h3>
-                  <p className="text-[11px] text-slate-400">Broadcast breakdown transmittal to EPSS Regional Hub Coordinators</p>
                 </div>
               </div>
               <button

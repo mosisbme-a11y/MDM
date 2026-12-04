@@ -161,7 +161,6 @@ export const Stage4MatrixUploadModal: React.FC<Stage4MatrixUploadModalProps> = (
             </span>
             <div>
               <h3 className="text-base font-bold text-slate-900">Upload MOH-to-EPSS Breakdown Matrix (Stage 2.5)</h3>
-              <p className="text-xs text-slate-500">Two-tier header matrix submitted by MOH PMD to EPSS Head Office</p>
             </div>
           </div>
           <button

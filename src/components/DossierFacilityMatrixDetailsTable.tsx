@@ -545,9 +545,6 @@ export const DossierFacilityMatrixDetailsTable: React.FC<DossierFacilityMatrixDe
         <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center space-y-2">
           <FileSpreadsheet className="w-8 h-8 text-slate-300 mx-auto" />
           <p className="text-xs font-bold text-slate-700">No Facility Breakdown Rows in this Dossier</p>
-          <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-            This dossier does not contain detailed health facility breakdown matrix records.
-          </p>
         </div>
       )}
     </div>

@@ -724,9 +724,6 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
               ? '4.2 Analysis & Compare with DSP — No Dispatched Dossiers Yet'
               : '4.3 DSP Distribution Status — No Dispatched Dossiers Yet'}
         </h3>
-        <p className="text-xs text-slate-500 max-w-md mx-auto">
-          Dispatch a mapped Health Facility Allocation Matrix from EPSS Head Office (Sub-step 1.3.2 Send DSP to Hub) so regional branches receive the exact dispatched DSP.
-        </p>
         <button
           type="button"
           onClick={() => onSelectSubTab?.('dsp-ho-1-3-2')}
@@ -759,10 +756,6 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                     ? '4.2 Branch SOH Analysis & Compare with DSP'
                     : '4.3 Branch DSP Distribution Status'}
               </h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" />
-                Exact Dispatched Data
-              </span>
             </div>
             <p className="text-xs text-slate-500">
               {canonicalDspName || activeDossier?.dspName || activeDossier?.dspRefNumber} • Dispatched: {activeDossier?.dateSubmitted}

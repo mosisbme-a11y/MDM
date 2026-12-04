@@ -1691,7 +1691,6 @@ Authorized Directorate Desk`;
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900">Send DSP Request via Email</h3>
-                  <p className="text-[11px] text-slate-400">Transmit official 10-column Excel dossier to MOH PMD Directorate</p>
                 </div>
               </div>
               <button
@@ -1796,7 +1795,6 @@ Authorized Directorate Desk`;
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900">Send DSP Request via WhatsApp</h3>
-                  <p className="text-[11px] text-slate-400">Share Program (HP) equipment quota directly to MOH WhatsApp Desk</p>
                 </div>
               </div>
               <button
@@ -2155,7 +2153,6 @@ Authorized Directorate Desk`;
                           </div>
                           <div>
                             <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">Confirmation Criteria</h4>
-                            <p className="text-[10px] text-slate-400">Institutional Submission Quality Gate</p>
                           </div>
                         </div>
                         <button
@@ -2234,7 +2231,6 @@ Authorized Directorate Desk`;
                           <h4 className="text-[11px] font-black text-slate-900 uppercase tracking-wide">
                             Authorized Institutional Signatory
                           </h4>
-                          <p className="text-[10px] text-slate-500">Official Person & Role Required Before Transmittal</p>
                         </div>
                       </div>
                       
@@ -2601,7 +2597,6 @@ Authorized Directorate Desk`;
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900">Add Material to DSP Request</h3>
-                  <p className="text-[11px] text-slate-400">Append new equipment row matching template layout</p>
                 </div>
               </div>
               <button

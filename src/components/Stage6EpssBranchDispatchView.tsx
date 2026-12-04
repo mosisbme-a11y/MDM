@@ -749,9 +749,6 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                 </div>
                 <div>
                   <h3 className="text-sm font-black uppercase tracking-wide">Send to Branch</h3>
-                  <p className="text-[11px] text-rose-200">
-                    Transmit Hub-Mapped DSP Breakdown to Branches (4.1 Received DSP)
-                  </p>
                 </div>
               </div>
               <button

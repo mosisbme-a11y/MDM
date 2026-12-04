@@ -8,7 +8,6 @@ import {
   BarChart2,
   Target,
   Wrench,
-  FileSpreadsheet,
   ChevronLeft,
   ChevronRight,
   Layers,
@@ -88,14 +87,6 @@ export const INVENTORY_SUB_TABS: InventorySubTabDef[] = [
     categoryLabel: 'Operations & Pipelines',
     icon: Wrench,
     description: 'Clinical device assembly & commissioning'
-  },
-  {
-    id: 'workspace',
-    label: 'Google Workspace',
-    category: 'operations',
-    categoryLabel: 'Operations & Pipelines',
-    icon: FileSpreadsheet,
-    description: 'Live Drive & Sheets synchronization logs'
   },
 ];
 

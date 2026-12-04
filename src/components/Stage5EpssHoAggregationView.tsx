@@ -868,9 +868,6 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                 <h3 className="text-base font-black text-slate-900">
                   No Mapped Data Received from 1.3.1 Map HF to Hub Yet
                 </h3>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  <strong>1.3.3 Item Aggregation</strong> aggregates equipment quantities per <strong>Plant</strong> exclusively from facilities mapped in <strong>1.3.1 Map HF to Hub</strong>. Go to <strong>Map HF to Hub</strong>, map your health facilities to EPSS Plants/Hubs, and click <strong>Save &amp; Aggregate by Plant (1.3.3)</strong>.
-                </p>
               </div>
               {onNavigateToMapHfToHub && (
                 <button
@@ -1526,10 +1523,6 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <p className="text-xs text-slate-600">
-              This formatted text contains all 8 required SAP STO columns separated by tabs. You can copy and paste directly into SAP GUI ME21N:
-            </p>
 
             <div className="bg-slate-900 text-emerald-400 p-3 rounded-xl font-mono text-xs overflow-x-auto max-h-72 border border-slate-700">
               <pre className="whitespace-pre">

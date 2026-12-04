@@ -1280,9 +1280,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                       Official EPSS Standard
                     </span>
                   </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Preview and download two-tier Excel/CSV spreadsheet specifications for Health Facility allocation and Item Aggregation by Hub.
-                  </p>
                 </div>
               </div>
               <button

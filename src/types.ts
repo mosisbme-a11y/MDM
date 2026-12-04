@@ -354,7 +354,6 @@ export type EpssSubTab =
   | 'outbound-procurement'
   | 'outbound-analysis'
   | 'hubs'
-  | 'workspace'
   | 'dashboard'
   | 'procurement'
   | 'national-spec'

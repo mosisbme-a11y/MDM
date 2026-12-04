@@ -1176,13 +1176,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
               <span className="text-xs font-black text-slate-900 uppercase tracking-wide">
                 BREAKDOWN REQUEST SOURCE DATA
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900">
-                Selectable Request
-              </span>
             </div>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Select a breakdown request to dynamically update equipment columns and health facility allocations
-            </p>
           </div>
         </div>
 
@@ -1339,9 +1333,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                       <span className="text-sm font-black text-slate-900 uppercase tracking-wide">
                         Awaiting Transmitted Equipment Columns from EPSS
                       </span>
-                      <p className="text-xs text-slate-500 font-medium">
-                        EPSS HO has not transmitted an equipment payload to MOH yet. Once sent in Sub-step 1.1 ("DSP Request to MOH"), the exact equipment columns and data will automatically appear here.
-                      </p>
                       <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                         <button
                           type="button"
@@ -1501,7 +1492,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 </div>
                 <div>
                   <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight leading-none">Import Equipment Items into Matrix Columns</h3>
-                  <p className="text-xs text-slate-400 font-medium mt-1">Select verified equipment items transmitted from EPSS to MOH to include in Regional Breakdown</p>
                 </div>
               </div>
               <button
@@ -1638,9 +1628,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                                 <span className="text-sm font-black text-slate-900 uppercase tracking-wide">
                                   All Transmitted Items Imported ({exactTransmittedItems.length})
                                 </span>
-                                <p className="text-xs text-slate-500 font-medium max-w-md text-center">
-                                  All {exactTransmittedItems.length} medical equipment items transmitted by EPSS to MOH have been imported into the Regional Breakdown Matrix columns.
-                                </p>
                                 <div className="flex items-center gap-2 pt-2">
                                   <button
                                     type="button"
@@ -1667,9 +1654,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                                   No Transmitted DSP Items Received from EPSS Yet
                                 </span>
                                 <div className="space-y-3">
-                                  <p className="text-xs text-slate-400 max-w-md mx-auto">
-                                    Equipment items will appear here once EPSS transmits a DSP Request to MOH in Sub-step 1.1. Only verified payload data transmitted from EPSS to MOH can be imported into the Regional Breakdown Matrix.
-                                  </p>
                                   <button
                                     type="button"
                                     onClick={handleQuickTransmitSampleEpss}
@@ -1684,11 +1668,8 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                               <div className="flex flex-col items-center gap-3">
                                 <Package className="w-10 h-10 text-slate-200" />
                                 <span className="text-sm font-black text-slate-400 uppercase tracking-widest">
-                                  No items match your search filter
+                                  No items match search filter
                                 </span>
-                                <p className="text-xs text-slate-400">
-                                  No transmitted items matched "{importSearchQuery}". Try a different keyword or clear search.
-                                </p>
                               </div>
                             )}
                           </td>
@@ -1750,7 +1731,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900">Send DSP Breakdown Request via Email</h3>
-                  <p className="text-[11px] text-slate-400">Transmit official regional breakdown matrix Excel dossier to RHBs</p>
                 </div>
               </div>
               <button
@@ -1855,7 +1835,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900">Send DSP Breakdown Request via WhatsApp</h3>
-                  <p className="text-[11px] text-slate-400">Instant dispatch of regional breakdown matrix payload</p>
                 </div>
               </div>
               <button
@@ -2013,9 +1992,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                   ENCRYPTED TRANSMITTAL
                 </span>
               </div>
-              <p className="text-[11px] text-indigo-800 leading-relaxed font-medium">
-                For security and audit purposes, please verify all 15 Ethiopian Regions authorized to receive this breakdown quota letter. Only checked regions will be granted access in Stage 3.
-              </p>
             </div>
 
             {/* FULL COLUMNS DATA FOR CONFIRMATION (WHAT I SEND TO RHBs) */}
@@ -2321,9 +2297,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">
                       Authorized Signatory & Institutional Profile
                     </h4>
-                    <p className="text-[10px] text-slate-500 font-medium">
-                      Enter what you write manually for Authorized person, role, and organization
-                    </p>
                   </div>
                 </div>
                 <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-300">
@@ -2424,9 +2397,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                   placeholder="Auto-filled from selected EPSS source dossier"
                   className="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 cursor-not-allowed shadow-2xs"
                 />
-                <p className="text-[10px] text-slate-500 italic">
-                  Created by EPSS and automatically inherited across all downstream DSP hierarchies. Cannot be changed.
-                </p>
               </div>
             </div>
 
@@ -2822,9 +2792,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                       Isolated: 2. MOH DSP Management (2.2 Breakdown Request to RHB Only)
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Strictly isolated to MOH DSP Management (Sub-step 2.2 Breakdown Request to RHB). Other tiers and sub-steps are excluded.
-                  </p>
                 </div>
               </div>
 

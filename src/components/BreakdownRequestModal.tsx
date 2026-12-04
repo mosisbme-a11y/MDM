@@ -1266,9 +1266,6 @@ TRANSMISSION METRICS:
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 font-medium">
-                Pivoted column format based on transmitted EPSS to MOH dossiers sent via Email & WhatsApp
-              </p>
             </div>
           </div>
 
@@ -1363,9 +1360,6 @@ TRANSMISSION METRICS:
                           • View Before Sending
                         </span>
                       </h3>
-                      <p className="text-[11px] text-slate-500 font-medium">
-                        Review the exact breakdown data, official request letter, Excel dataset, Email text, and WhatsApp message before dispatching.
-                      </p>
                     </div>
                   </div>
 
@@ -1644,9 +1638,6 @@ TRANSMISSION METRICS:
                           • Email / WhatsApp Sent Data
                         </span>
                       </h3>
-                      <p className="text-[11px] text-slate-500 font-medium">
-                        Full column data sent from EPSS to MOH. Select a transmitted dossier to break down to regions.
-                      </p>
                     </div>
                   </div>
 
@@ -1845,11 +1836,7 @@ TRANSMISSION METRICS:
                                         <div className="p-3 bg-cyan-50/50 border border-cyan-100 rounded-xl space-y-1 text-xs font-sans">
                                           <div className="font-bold text-cyan-900 flex items-center gap-1.5">
                                             <ShieldCheck size={14} className="text-cyan-600" />
-                                            <span>Maintenance & Servicing Audit Log</span>
                                           </div>
-                                          <p className="text-cyan-800 text-[11px] leading-relaxed">
-                                            Verified compliant with EPSS cold-chain and medical equipment maintenance standards. Scheduled calibration is valid through Q4 2026. No active breakdown reports or spare part bottlenecks registered for this batch.
-                                          </p>
                                         </div>
                                       </div>
                                     </td>
@@ -1943,9 +1930,6 @@ TRANSMISSION METRICS:
                       <Layers className="w-4 h-4 text-teal-600" />
                       1. Select Medical Equipment Columns ({selectedDevices.length} Active Columns)
                     </h3>
-                    <p className="text-[11px] text-slate-500 font-medium">
-                      Each selected device creates a double-row header column (Description top, Code bottom).
-                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -2105,9 +2089,6 @@ TRANSMISSION METRICS:
                       <FileSpreadsheet className="w-4 h-4 text-teal-600" />
                       2. Regional Breakdown Matrix (Dynamic Multi-Region Selection)
                     </h3>
-                    <p className="text-[11px] text-slate-500 font-medium">
-                      Select one or multiple regions from the filter below. The matrix table and summary update automatically.
-                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -2556,7 +2537,6 @@ TRANSMISSION METRICS:
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">WhatsApp Regional Breakdown Dispatch Hub</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Preview text & copy binary attachments directly to WhatsApp</p>
                 </div>
               </div>
               <button 
@@ -2648,10 +2628,6 @@ TRANSMISSION METRICS:
               Regional Breakdown Dispatch Confirmed!
             </h3>
 
-            <p className="text-xs text-slate-500 font-medium leading-relaxed">
-              The regional allocation dossier has been processed and prepared for transmittal to <strong className="text-emerald-700 font-black">{dispatchReceipt.recipient}</strong>.
-            </p>
-
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl text-left text-xs space-y-1.5 font-mono shadow-inner">
               <div className="flex justify-between text-slate-500">
                 <span>Excel Matrix:</span>
@@ -2691,7 +2667,6 @@ TRANSMISSION METRICS:
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Manage Equipment Columns</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Add dynamic, item-based column for breakdown matrix</p>
                 </div>
               </div>
               <button

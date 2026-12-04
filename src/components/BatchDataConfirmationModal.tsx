@@ -6,7 +6,6 @@ import {
   Layers,
   HeartPulse,
   Hospital,
-  Cloud,
   Warehouse,
   FileCheck,
   Search,
@@ -35,7 +34,7 @@ interface BatchDataConfirmationModalProps {
   onAcceptAndConfirm: (confirmedBatch: ConfirmedUploadBatch) => void;
 }
 
-type NavTargetTab = 'all' | 'epss' | 'moh' | 'healthFacilities' | 'workStation';
+type NavTargetTab = 'all' | 'epss' | 'moh' | 'healthFacilities';
 
 export const BatchDataConfirmationModal: React.FC<BatchDataConfirmationModalProps> = ({
   isOpen,
@@ -53,8 +52,7 @@ export const BatchDataConfirmationModal: React.FC<BatchDataConfirmationModalProp
   const [acceptedDomains, setAcceptedDomains] = useState<Record<string, boolean>>({
     epss: true,
     moh: true,
-    healthFacilities: true,
-    workStation: true
+    healthFacilities: true
   });
   const [isFinalizing, setIsFinalizing] = useState(false);
 
@@ -252,7 +250,7 @@ export const BatchDataConfirmationModal: React.FC<BatchDataConfirmationModalProp
               </span>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {/* EPSS Tile */}
               <div
                 onClick={() => setActiveNavTab('epss')}
@@ -314,27 +312,6 @@ export const BatchDataConfirmationModal: React.FC<BatchDataConfirmationModalProp
                 </div>
                 <div className="text-xs font-bold text-white mt-2">HEALTH FACILITIES</div>
                 <div className="text-[10px] text-slate-400">Defects & Spares</div>
-              </div>
-
-              {/* WORK STATION Tile */}
-              <div
-                onClick={() => setActiveNavTab('workStation')}
-                className={`p-3 rounded-2xl border transition cursor-pointer relative ${
-                  activeNavTab === 'workStation'
-                    ? 'bg-amber-950/50 border-amber-500 ring-1 ring-amber-500'
-                    : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="p-1.5 rounded-lg bg-amber-950 text-amber-400 border border-amber-800">
-                    <Cloud className="w-4 h-4" />
-                  </div>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-900/60 text-amber-300 font-bold font-mono">
-                    {distribution.workStationDocsCount} Docs
-                  </span>
-                </div>
-                <div className="text-xs font-bold text-white mt-2">WORK STATION</div>
-                <div className="text-[10px] text-slate-400">Archive & Sync</div>
               </div>
             </div>
           </div>

@@ -18,7 +18,7 @@ import { formatCurrency, formatNumber } from '../utils/formatters';
 
 interface ConfirmedDataNavBannerProps {
   confirmedBatches: ConfirmedUploadBatch[];
-  currentNav: 'overview' | 'epss' | 'moh' | 'rhb' | 'hubs' | 'defective' | 'workspace';
+  currentNav: 'overview' | 'epss' | 'moh' | 'rhb' | 'hubs' | 'defective';
   onClearBatch?: (batchId: string) => void;
   language?: 'en' | 'am';
 }
@@ -46,8 +46,6 @@ export const ConfirmedDataNavBanner: React.FC<ConfirmedDataNavBannerProps> = ({
         return 'border-rose-200 bg-rose-50/90 text-rose-900';
       case 'defective':
         return 'border-emerald-200 bg-emerald-50/90 text-emerald-900';
-      case 'workspace':
-        return 'border-amber-200 bg-amber-50/90 text-amber-900';
       default:
         return 'border-emerald-200 bg-emerald-50/90 text-emerald-900';
     }
@@ -93,7 +91,7 @@ export const ConfirmedDataNavBanner: React.FC<ConfirmedDataNavBannerProps> = ({
 
       {/* Expanded Multi-Nav Ingestion Details */}
       {isExpanded && (
-        <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs animate-in fade-in duration-150">
+        <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs animate-in fade-in duration-150">
           <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
             <div className="text-[10px] font-bold text-cyan-700 uppercase">EPSS Master</div>
             <div className="text-sm font-bold text-slate-900 mt-0.5">{latestBatch.distribution.epssCount.toLocaleString()}</div>
@@ -110,12 +108,6 @@ export const ConfirmedDataNavBanner: React.FC<ConfirmedDataNavBannerProps> = ({
             <div className="text-[10px] font-bold text-emerald-700 uppercase">Health Facilities</div>
             <div className="text-sm font-bold text-slate-900 mt-0.5">{latestBatch.distribution.healthFacilitiesCount.toLocaleString()}</div>
             <div className="text-[10px] text-slate-500">Defects & Spares</div>
-          </div>
-
-          <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
-            <div className="text-[10px] font-bold text-amber-700 uppercase">Work Station</div>
-            <div className="text-sm font-bold text-slate-900 mt-0.5">{latestBatch.distribution.workStationDocsCount} Docs</div>
-            <div className="text-[10px] text-slate-500">Archived</div>
           </div>
         </div>
       )}

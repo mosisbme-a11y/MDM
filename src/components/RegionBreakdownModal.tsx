@@ -287,9 +287,6 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
                   DSP Submitted Region to MOH (Facility Breakdown)
                 </h2>
               </div>
-              <p className="text-xs text-amber-100/90 mt-0.5">
-                Two-tier Regional Health Facility Equipment Allocation Format
-              </p>
             </div>
           </div>
 
@@ -376,9 +373,6 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="text-xs font-bold text-slate-900">Paste Table Rows from Excel / Google Sheets</h4>
-                    <p className="text-[11px] text-slate-500">
-                      Copy the cells directly from your spreadsheet and paste them below:
-                    </p>
                   </div>
                   <button
                     onClick={() => {

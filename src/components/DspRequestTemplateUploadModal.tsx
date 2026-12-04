@@ -204,7 +204,6 @@ export const DspRequestTemplateUploadModal: React.FC<DspRequestTemplateUploadMod
             </span>
             <div>
               <h3 className="text-base font-bold text-slate-900">Upload DSP Request to MOH Template (10 Columns)</h3>
-              <p className="text-xs text-slate-500">Loads Program (HP) equipment requisition items into Stage 1.1</p>
             </div>
           </div>
           <button

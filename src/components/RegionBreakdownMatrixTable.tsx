@@ -2849,7 +2849,6 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900">Send Region Breakdown Matrix to MOH</h3>
-                  <p className="text-[11px] text-slate-400">Official Health Facility breakdown transmittal to MOH PMD Directorate</p>
                 </div>
               </div>
               <button
@@ -2903,14 +2902,9 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 space-y-1.5 text-xs">
-                  <div className="flex items-center gap-1.5 font-bold text-emerald-900">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Linked with MOH PMD Health Facility Master Data</span>
-                  </div>
-                  <p className="text-[11px] text-emerald-800 leading-relaxed">
-                    Submitting this matrix will transmit exact Region, Zone, Woreda, Health Facility Name, Packages, and Equipment quantities directly to MOH (PMD Directorate).
-                  </p>
+                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 flex items-center gap-1.5 font-bold text-xs">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Linked with MOH PMD Health Facility Master Data</span>
                 </div>
 
                 {/* SELECTED EQUIPMENT ITEM CONFIRMATION TABLE */}
@@ -3180,7 +3174,6 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900">Send Region Breakdown Matrix via Email</h3>
-                  <p className="text-[11px] text-slate-400">Dispatch matrix payload to Ministry of Health PMD Directorate</p>
                 </div>
               </div>
               <button
@@ -3290,7 +3283,6 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900">Send Region Breakdown Matrix via WhatsApp</h3>
-                  <p className="text-[11px] text-slate-400">Share health facility allocation matrix directly to MOH WhatsApp Desk</p>
                 </div>
               </div>
               <button
@@ -3404,11 +3396,6 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {hierarchyScopeTitle
-                      ? `Strictly isolated to ${hierarchyScopeTitle} — dossiers from other DSP Management tiers (e.g. EPSS HO / MOH / Branches) are excluded.`
-                      : 'Choose an official request dossier from the institutional table below'}
-                  </p>
                 </div>
               </div>
 

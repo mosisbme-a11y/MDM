@@ -36,7 +36,6 @@ import { InventoryView } from './components/InventoryView';
 import { InventoryViewHeader } from './components/InventoryViewHeader';
 import { DefectiveAndSpareView } from './components/DefectiveAndSpareView';
 import { NoBkdView } from './components/NoBkdView';
-import { GoogleWorkspaceView } from './components/GoogleWorkspaceView';
 import { DeliveryStatusView } from './components/DeliveryStatusView';
 import { HubsView } from './components/HubsView';
 import { DeviceDetailModal } from './components/DeviceDetailModal';
@@ -90,15 +89,11 @@ import { restoreSession, signOut as supabaseSignOut, onSignedOut } from './utils
 import { inventoryData } from './data/inventoryData';
 // purged default stock and medical device constants
 import {
-  initialCalendarEvents,
-  initialDocuments,
-  initialAlerts
+  initialDocuments
 } from './data/workspaceData';
 import {
   MedicalDeviceItem,
-  MaintenanceCalendarEvent,
   DeviceDocument,
-  AlertNotification,
   AuthUser,
   NoBkdItem,
   AuditLogEntry,
@@ -2437,8 +2432,6 @@ export function App() {
     return;
   };
 
-  // Google Workspace Integration State
-  const [calendarEvents, setCalendarEvents] = useState<MaintenanceCalendarEvent[]>(initialCalendarEvents);
   const [documents, setDocuments] = useState<DeviceDocument[]>(initialDocuments);
 
   useEffect(() => {
@@ -2456,9 +2449,6 @@ export function App() {
       window.removeEventListener('epss:open_upload_all_sql', handleOpenUploadAllSql);
     };
   }, []);
-
-  const [alerts, setAlerts] = useState<AlertNotification[]>(initialAlerts);
-  const [actionDevice, setActionDevice] = useState<MedicalDeviceItem | null>(null);
 
   // Auth Handlers
   const handleLogin = (user: AuthUser, _remember: boolean) => {
@@ -3131,15 +3121,13 @@ export function App() {
     );
   };
 
-  // Handlers for Google Workspace actions
+  // Notification / email action handlers
   const handleScheduleCalendar = (device: MedicalDeviceItem) => {
-    setActionDevice(device);
-    setActiveTab('workspace');
+    setToastMessage(`PPM schedule noted for ${device.materialDescription || device.material || 'device'}.`);
   };
 
   const handleSendAlert = (device: MedicalDeviceItem) => {
-    setActionDevice(device);
-    setActiveTab('workspace');
+    setToastMessage(`Notice prepared for ${device.materialDescription || device.material || 'device'}.`);
   };
 
   const handleUpdateNoBkdItem = (updatedItem: NoBkdItem) => {
@@ -3153,25 +3141,7 @@ export function App() {
   };
 
   const handleSendMohEmail = (batchNumber?: string) => {
-    if (batchNumber) {
-      const deviceInBatch = items.find((i) => i.batch === batchNumber);
-      if (deviceInBatch) {
-        setActionDevice(deviceInBatch);
-      } else {
-        setActionDevice(null);
-      }
-    } else {
-      setActionDevice(null);
-    }
-    setActiveTab('workspace');
-  };
-
-  const handleAddCalendarEvent = (newEvent: MaintenanceCalendarEvent) => {
-    setCalendarEvents((prev) => [newEvent, ...prev]);
-  };
-
-  const handleSendNewAlert = (newAlert: AlertNotification) => {
-    setAlerts((prev) => [newAlert, ...prev]);
+    setToastMessage(batchNumber ? `MoH requisition prepared for batch ${batchNumber}.` : 'MoH requisition notice prepared.');
   };
 
   const handleAddDocument = (newDoc: DeviceDocument) => {
@@ -3758,8 +3728,6 @@ export function App() {
                 ? 'defective'
                 : activeTab === 'hubs'
                 ? 'hubs'
-                : activeTab === 'workspace'
-                ? 'workspace'
                 : 'overview'
             }
             language={activeTab === 'dashboard' ? 'en' : language}
@@ -4107,23 +4075,6 @@ export function App() {
                 installationWarrantyRecords={installationWarrantyRecords}
                 onSelectItem={(item) => setSelectedDevice(item)}
               />
-            ) : epssSubTab === 'workspace' ? (
-              <GoogleWorkspaceView
-                items={filteredItems}
-                events={calendarEvents}
-                documents={documents}
-                alerts={alerts}
-                onAddEvent={handleAddCalendarEvent}
-                onSendAlert={handleSendNewAlert}
-                onAddDocument={handleAddDocument}
-                selectedDeviceForAction={actionDevice}
-                setItems={setItems}
-                noBkdItems={noBkdItems}
-                setNoBkdItems={setNoBkdItems}
-                isAdmin={isAdmin}
-                selectedSheetTabNames={selectedSheetTabs}
-                setSelectedSheetTabNames={setSelectedSheetTabs}
-              />
             ) : epssSubTab === 'cdss-management' ||
                epssSubTab === 'cdss-procurement-status' ||
                epssSubTab === 'cdss-committed-demand' ||
@@ -4347,33 +4298,6 @@ export function App() {
                 onSelectDeliverySubTab={setDeliverySubTab}
               />
             )}
-          </motion.div>
-        )}
-
-        {activeTab === 'workspace' && (
-          <motion.div
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            id="tab-view-workspace"
-          >
-            <GoogleWorkspaceView
-              items={filteredItems}
-              events={calendarEvents}
-              documents={documents}
-              alerts={alerts}
-              onAddEvent={handleAddCalendarEvent}
-              onSendAlert={handleSendNewAlert}
-              onAddDocument={handleAddDocument}
-              selectedDeviceForAction={actionDevice}
-              setItems={setItems}
-              noBkdItems={noBkdItems}
-              setNoBkdItems={setNoBkdItems}
-              isAdmin={isAdmin}
-              selectedSheetTabNames={selectedSheetTabs}
-              setSelectedSheetTabNames={setSelectedSheetTabs}
-              setAvailableSheetTitles={setAvailableSheetTitles}
-            />
           </motion.div>
         )}
 
