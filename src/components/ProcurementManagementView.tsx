@@ -55,6 +55,9 @@ interface ProcurementManagementViewProps {
   supplyPlanRecords?: SupplyPlanRecord[];
   onUploadCommittedDemandData?: (records: CommittedDemandRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
   onClearCommittedDemandData?: () => void;
+  onAddCommittedDemandRecord?: (record: CommittedDemandRecord) => void;
+  onUpdateCommittedDemandRecord?: (record: CommittedDemandRecord) => void;
+  onDeleteCommittedDemandRecord?: (id: string) => void;
   currentUserName?: string;
   isAdmin?: boolean;
   language?: string;
@@ -93,6 +96,9 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   supplyPlanRecords = [],
   onUploadCommittedDemandData,
   onClearCommittedDemandData,
+  onAddCommittedDemandRecord,
+  onUpdateCommittedDemandRecord,
+  onDeleteCommittedDemandRecord,
   currentUserName,
   isAdmin = false,
   language = 'en',
@@ -281,6 +287,9 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
             supplyPlanRecords={supplyPlanRecords}
             onUploadCommittedDemandData={onUploadCommittedDemandData}
             onClearCommittedDemandData={onClearCommittedDemandData}
+            onAddCommittedDemandRecord={onAddCommittedDemandRecord}
+            onUpdateCommittedDemandRecord={onUpdateCommittedDemandRecord}
+            onDeleteCommittedDemandRecord={onDeleteCommittedDemandRecord}
             isAdmin={isAdmin}
             onSelectItem={onSelectItem}
           />

@@ -1361,6 +1361,50 @@ export function App() {
     });
   };
 
+  const handleAddCommittedDemandRecord = (record: CommittedDemandRecord) => {
+    const updated = [record, ...committedDemandRecords];
+    setCommittedDemandRecords(updated);
+    pushCentralMasterData({
+      committedDemandRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Add Committed Demand: ${record.materialCode || record.itemDescription}`
+    });
+    triggerCloudSyncToast(`Added Committed Demand item ${record.materialCode || record.itemDescription}.`, {
+      type: 'CREATE',
+      title: 'Add Committed Demand Record',
+      payload: record
+    });
+  };
+
+  const handleUpdateCommittedDemandRecord = (record: CommittedDemandRecord) => {
+    const updated = committedDemandRecords.map(r => (r.id === record.id ? record : r));
+    setCommittedDemandRecords(updated);
+    pushCentralMasterData({
+      committedDemandRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Update Committed Demand: ${record.materialCode || record.itemDescription}`
+    });
+    triggerCloudSyncToast(`Updated Committed Demand item ${record.materialCode || record.itemDescription}.`, {
+      type: 'UPDATE',
+      title: 'Update Committed Demand Record',
+      payload: record
+    });
+  };
+
+  const handleDeleteCommittedDemandRecord = (id: string) => {
+    const updated = committedDemandRecords.filter(r => r.id !== id);
+    setCommittedDemandRecords(updated);
+    pushCentralMasterData({
+      committedDemandRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: updated.length === 0 ? 'Clear Committed Demand Record (Last Row)' : `Delete Committed Demand: ${id}`
+    });
+    triggerCloudSyncToast('Deleted Committed Demand record.', {
+      type: 'DELETE',
+      title: 'Delete Committed Demand Record'
+    });
+  };
+
   // Contract Management Dataset (14-column schema + 12 tracking statuses)
   const [contractManagementRecords, setContractManagementRecords] = useState<ContractManagementRecord[]>([]);
 
@@ -3790,6 +3834,9 @@ export function App() {
               supplyPlanRecords={supplyPlanRecords}
               onUploadCommittedDemandData={handleUploadCommittedDemandData}
               onClearCommittedDemandData={handleClearCommittedDemandData}
+              onAddCommittedDemandRecord={handleAddCommittedDemandRecord}
+              onUpdateCommittedDemandRecord={handleUpdateCommittedDemandRecord}
+              onDeleteCommittedDemandRecord={handleDeleteCommittedDemandRecord}
               currentUserName={currentUser?.name || currentUser?.email || 'EPSS Equipment Planning Team'}
               isAdmin={isAdmin}
               language={language}
@@ -3991,6 +4038,9 @@ export function App() {
                 supplyPlanRecords={supplyPlanRecords}
                 onUploadCommittedDemandData={handleUploadCommittedDemandData}
                 onClearCommittedDemandData={handleClearCommittedDemandData}
+                onAddCommittedDemandRecord={handleAddCommittedDemandRecord}
+                onUpdateCommittedDemandRecord={handleUpdateCommittedDemandRecord}
+                onDeleteCommittedDemandRecord={handleDeleteCommittedDemandRecord}
                 isAdmin={isAdmin}
                 onSelectItem={(item) => setSelectedDevice(item)}
               />
@@ -4133,6 +4183,9 @@ export function App() {
                 supplyPlanRecords={supplyPlanRecords}
                 onUploadCommittedDemandData={handleUploadCommittedDemandData}
                 onClearCommittedDemandData={handleClearCommittedDemandData}
+                onAddCommittedDemandRecord={handleAddCommittedDemandRecord}
+                onUpdateCommittedDemandRecord={handleUpdateCommittedDemandRecord}
+                onDeleteCommittedDemandRecord={handleDeleteCommittedDemandRecord}
                 isAdmin={isAdmin}
                 onSelectItem={(item) => setSelectedDevice(item)}
               />
