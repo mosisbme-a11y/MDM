@@ -1755,8 +1755,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Row 2: Collected Filter Controls Bar - Active for All Dashboard Views */}
-        <div className="bg-white/95 rounded-2xl p-4 sm:p-5 border-2 border-indigo-500/35 shadow-md ring-4 ring-indigo-500/5 space-y-4 transition-all">
+        {/* Row 2: Collected Filter Controls Bar - Brushed Metallic Stainless Steel UI matching screenshot */}
+        <div
+          className="rounded-3xl p-[3px] shadow-2xl relative overflow-hidden"
+          style={{
+            background:
+              'linear-gradient(135deg, #22d3ee 0%, #94a3b8 35%, #cbd5e1 70%, #10b981 100%)'
+          }}
+        >
+          <div
+            className="rounded-[22px] p-4 sm:p-5 space-y-4 text-slate-800 relative overflow-hidden border border-cyan-400/30"
+            style={{
+              background:
+                'linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 50%, #cbd5e1 100%)',
+              boxShadow: 'inset 0 1px 3px rgba(255,255,255,0.8)'
+            }}
+          >
           <div className="flex items-center justify-between gap-3 flex-wrap pb-1">
             <div className="flex items-center gap-2.5 flex-wrap">
               <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-teal-600 text-white shadow-xs shrink-0">
@@ -1821,14 +1835,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
               </div>
 
-              {/* Quick Time Horizon Presets */}
-              <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 text-xs shadow-2xs">
-                <span className="text-[10px] font-bold text-slate-400 px-1 uppercase tracking-wider">Horizon:</span>
+              {/* Quick Time Horizon Presets (Brushed Capsule Style matching screenshot) */}
+              <div className="flex items-center gap-1.5 p-1 rounded-xl text-xs">
+                <span className="text-xs font-black text-slate-700 tracking-wider uppercase pr-1">HORIZON:</span>
                 <button
                   type="button"
                   onClick={() => handleSetDatePreset('all')}
-                  className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${
-                    !dashboardStartDate && !dashboardEndDate ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                  className={`px-3.5 py-1 rounded-full text-xs font-bold transition cursor-pointer shadow-xs ${
+                    !dashboardStartDate && !dashboardEndDate
+                      ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-[0_0_12px_rgba(109,40,217,0.45)] ring-2 ring-purple-400'
+                      : 'bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60'
                   }`}
                 >
                   All Time
@@ -1836,28 +1852,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSetDatePreset('7d')}
-                  className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  className="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60 transition cursor-pointer shadow-xs"
                 >
                   7D
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetDatePreset('30d')}
-                  className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  className="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60 transition cursor-pointer shadow-xs"
                 >
                   30D
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetDatePreset('90d')}
-                  className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  className="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60 transition cursor-pointer shadow-xs"
                 >
                   90D
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetDatePreset('ytd')}
-                  className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  className="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60 transition cursor-pointer shadow-xs"
                 >
                   YTD
                 </button>
@@ -2125,6 +2141,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
         </div>
+      </div>
 
         {/* Row 3: Active Filters Pill Bar & Reset Button */}
         {hasActiveFilters && (
