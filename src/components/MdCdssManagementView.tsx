@@ -66,21 +66,16 @@ export interface CdssProcurementRecord {
 
 export interface CommittedDemandRecord {
   id: string;
-  demandCode: string;
-  region: string;
-  zone: string;
-  facilityName: string;
-  facilityLevel: 'Specialized Comprehensive' | 'General Hospital' | 'Primary Hospital' | 'Health Center';
+  sn: number;
+  plant: string;
   materialCode: string;
   itemDescription: string;
-  category: string;
-  committedDemandQty: number;
-  allocatedSupplyQty: number;
-  demandFulfillmentRate: number; // %
-  budgetApprovedETB: number;
-  demandPriority: 'P1 - Immediate Critical' | 'P2 - High Priority' | 'P3 - Standard Expansion';
-  submissionDate: string;
-  epssReviewStatus: 'Committed & Approved' | 'Partially Allocated' | 'Under Capacity Review' | 'Deferred to Next Cycle';
+  unitPrice: number;
+  committedQty: number;
+  deliveredQty: number;
+  remainQty: number;
+  deliveryAmount: number;
+  status: 'Delivered' | 'Partial' | 'Pending' | 'Over Delivered';
 }
 
 export interface CdssDeliveryRecord {
@@ -106,7 +101,86 @@ export interface CdssDeliveryRecord {
 
 const SAMPLE_PROCUREMENT_DATA: CdssProcurementRecord[] = [];
 
-const SAMPLE_DEMAND_DATA: CommittedDemandRecord[] = [];
+const SAMPLE_DEMAND_DATA: CommittedDemandRecord[] = [
+  {
+    id: 'dem-1',
+    sn: 1,
+    plant: 'AD01',
+    materialCode: '402-ELSU-0101N',
+    itemDescription: 'Electrosurgical unit',
+    unitPrice: 145000,
+    committedQty: 5,
+    deliveredQty: 5,
+    remainQty: 0,
+    deliveryAmount: 725000,
+    status: 'Delivered'
+  },
+  {
+    id: 'dem-2',
+    sn: 2,
+    plant: 'AA01',
+    materialCode: '403-ECGM-0102N',
+    itemDescription: 'ECG Machine - 12 Channel',
+    unitPrice: 85000,
+    committedQty: 14,
+    deliveredQty: 10,
+    remainQty: 4,
+    deliveryAmount: 850000,
+    status: 'Partial'
+  },
+  {
+    id: 'dem-3',
+    sn: 3,
+    plant: 'AA01',
+    materialCode: '402-DEFM-0101',
+    itemDescription: 'Defribrelator with Monitor',
+    unitPrice: 220000,
+    committedQty: 6,
+    deliveredQty: 0,
+    remainQty: 6,
+    deliveryAmount: 0,
+    status: 'Pending'
+  },
+  {
+    id: 'dem-4',
+    sn: 4,
+    plant: 'AA01',
+    materialCode: '403-LEDP-0101-01N',
+    itemDescription: 'Phototherapy unit Neonate',
+    unitPrice: 65000,
+    committedQty: 13,
+    deliveredQty: 20,
+    remainQty: -7,
+    deliveryAmount: 1300000,
+    status: 'Over Delivered'
+  },
+  {
+    id: 'dem-5',
+    sn: 5,
+    plant: 'AA01',
+    materialCode: '403-MOPE-0101',
+    itemDescription: 'Monitor Patient Elite V8',
+    unitPrice: 110000,
+    committedQty: 41,
+    deliveredQty: 5,
+    remainQty: 36,
+    deliveryAmount: 550000,
+    status: 'Partial'
+  },
+  {
+    id: 'dem-6',
+    sn: 6,
+    plant: 'AA01',
+    materialCode: '403-STEP-0101N',
+    itemDescription: 'Sthetoscope Pediatric',
+    unitPrice: 4500,
+    committedQty: 79,
+    deliveredQty: 20,
+    remainQty: 59,
+    deliveryAmount: 90000,
+    status: 'Partial'
+  }
+];
 
 const SAMPLE_DELIVERY_DATA: CdssDeliveryRecord[] = [];
 
@@ -143,18 +217,18 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
   );
 
   const totalDemandUnits = useMemo(
-    () => demandRecords.reduce((acc, r) => acc + r.committedDemandQty, 0),
+    () => demandRecords.reduce((acc, r) => acc + r.committedQty, 0),
     [demandRecords]
   );
 
-  const totalAllocatedUnits = useMemo(
-    () => demandRecords.reduce((acc, r) => acc + r.allocatedSupplyQty, 0),
+  const totalDeliveredDemandUnits = useMemo(
+    () => demandRecords.reduce((acc, r) => acc + r.deliveredQty, 0),
     [demandRecords]
   );
 
   const avgDemandFulfillment = useMemo(
-    () => Math.round((totalAllocatedUnits / (totalDemandUnits || 1)) * 100),
-    [totalAllocatedUnits, totalDemandUnits]
+    () => Math.round((totalDeliveredDemandUnits / (totalDemandUnits || 1)) * 100),
+    [totalDeliveredDemandUnits, totalDemandUnits]
   );
 
   const totalDispatched = useMemo(
@@ -184,10 +258,10 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
     const q = searchQuery.toLowerCase();
     return demandRecords.filter(
       r =>
-        r.demandCode.toLowerCase().includes(q) ||
-        r.facilityName.toLowerCase().includes(q) ||
-        r.region.toLowerCase().includes(q) ||
-        r.itemDescription.toLowerCase().includes(q)
+        r.plant.toLowerCase().includes(q) ||
+        r.materialCode.toLowerCase().includes(q) ||
+        r.itemDescription.toLowerCase().includes(q) ||
+        r.status.toLowerCase().includes(q)
     );
   }, [demandRecords, searchQuery]);
 
@@ -230,20 +304,19 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
       }));
       downloadCSV(`EPSS_CDSS_Procurement_${new Date().toISOString().split('T')[0]}.csv`, data);
     } else if (activeMode === 'demand') {
-      const data = filteredDemand.map((r, idx) => ({
-        '#': idx + 1,
-        'Demand Code': r.demandCode,
-        'Region': r.region,
-        'Health Facility': r.facilityName,
-        'Level': r.facilityLevel,
-        'Device': r.itemDescription,
-        'Committed Demand': r.committedDemandQty,
-        'Allocated Supply': r.allocatedSupplyQty,
-        'Fulfillment Rate': `${r.demandFulfillmentRate}%`,
-        'Budget Approved (ETB)': r.budgetApprovedETB,
-        'Status': r.epssReviewStatus
+      const data = filteredDemand.map((r) => ({
+        'S/N': r.sn,
+        'Plant': r.plant,
+        'Material Code': r.materialCode,
+        'Item Description': r.itemDescription,
+        'Unit Price': r.unitPrice,
+        'Committed Qty': r.committedQty,
+        'Delivered Qty': r.deliveredQty,
+        'Remain Qty': r.committedQty - r.deliveredQty,
+        'Delivery Amount': r.deliveredQty * r.unitPrice,
+        'Status': r.status
       }));
-      downloadCSV(`EPSS_CDSS_Committed_Demand_${new Date().toISOString().split('T')[0]}.csv`, data);
+      downloadCSV(`EPSS_Committed_Demand_${new Date().toISOString().split('T')[0]}.csv`, data);
     } else {
       const data = filteredDelivery.map((r, idx) => ({
         '#': idx + 1,
@@ -356,7 +429,7 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
             <div>
               <div className="text-[11px] font-semibold text-slate-400">Committed National Demand</div>
               <div className="text-xl font-black text-indigo-400 mt-0.5 font-mono">{totalDemandUnits} Units</div>
-              <div className="text-[10px] text-indigo-400/80 mt-0.5">Allocated: {totalAllocatedUnits} Units</div>
+              <div className="text-[10px] text-indigo-400/80 mt-0.5">Delivered: {totalDeliveredDemandUnits} Units</div>
             </div>
             <div className="p-2.5 rounded-xl bg-indigo-950/60 border border-indigo-800/40 text-indigo-400">
               <Target className="w-5 h-5" />
@@ -573,76 +646,71 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-950 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  <th className="py-3 px-4">Demand Code & Priority</th>
-                  <th className="py-3 px-4">Health Facility & Region</th>
-                  <th className="py-3 px-4">Requested Medical Device</th>
-                  <th className="py-3 px-4 text-center">Demand vs Allocated</th>
-                  <th className="py-3 px-4 text-center">Fulfillment Rate</th>
-                  <th className="py-3 px-4 text-right">Approved Budget (ETB)</th>
-                  <th className="py-3 px-4 text-center">EPSS Review Status</th>
-                  <th className="py-3 px-4 text-center">Actions</th>
+                  <th className="py-3 px-3 text-center w-12">S/N</th>
+                  <th className="py-3 px-3">Plant</th>
+                  <th className="py-3 px-3">Material Code</th>
+                  <th className="py-3 px-3">Item Description</th>
+                  <th className="py-3 px-3 text-right">Unit Price</th>
+                  <th className="py-3 px-3 text-center">Committed Qty</th>
+                  <th className="py-3 px-3 text-center">Delivered Qty</th>
+                  <th className="py-3 px-3 text-center">Remain Qty</th>
+                  <th className="py-3 px-3 text-right">Delivery Amount</th>
+                  <th className="py-3 px-3 text-center">Status</th>
+                  <th className="py-3 px-3 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-slate-300">
                 {filteredDemand.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-500">
+                    <td colSpan={11} className="py-8 text-center text-slate-500">
                       No committed demand records match search.
                     </td>
                   </tr>
                 ) : (
-                  filteredDemand.map((d) => (
-                    <tr key={d.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-4">
-                        <div className="font-mono font-bold text-indigo-400">{d.demandCode}</div>
-                        <span className="text-[10px] text-amber-300 font-semibold">{d.demandPriority}</span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-white">{d.facilityName}</div>
-                        <div className="text-[10px] text-slate-400">{d.region} • {d.facilityLevel}</div>
-                      </td>
-                      <td className="py-3 px-4 max-w-xs">
-                        <div className="font-semibold text-slate-200">{d.itemDescription}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">{d.materialCode}</div>
-                      </td>
-                      <td className="py-3 px-4 text-center font-mono">
-                        <span className="text-white">{d.committedDemandQty} Units</span>
-                        <span className="text-slate-500"> → </span>
-                        <span className="font-bold text-emerald-400">{d.allocatedSupplyQty} Allocated</span>
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span className="font-mono font-bold text-cyan-400">{d.demandFulfillmentRate}%</span>
-                        <div className="w-12 bg-slate-950 rounded-full h-1.5 mx-auto mt-1 overflow-hidden border border-slate-700">
-                          <div
-                            className={`h-full rounded-full ${
-                              d.demandFulfillmentRate >= 80 ? 'bg-emerald-500' : 'bg-amber-500'
-                            }`}
-                            style={{ width: `${d.demandFulfillmentRate}%` }}
-                          />
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono font-bold text-emerald-400">
-                        {formatCurrency(d.budgetApprovedETB)}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          d.epssReviewStatus === 'Committed & Approved'
-                            ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                            : 'bg-amber-950 text-amber-300 border border-amber-800'
-                        }`}>
-                          {d.epssReviewStatus}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <button
-                          onClick={() => setSelectedRecord(d)}
-                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 text-[10px] font-bold transition cursor-pointer border border-slate-700 shadow-xs"
-                        >
-                          Details
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                  filteredDemand.map((d) => {
+                    const remainQty = d.committedQty - d.deliveredQty;
+                    const deliveryAmount = d.deliveredQty * d.unitPrice;
+                    return (
+                      <tr key={d.id} className="hover:bg-slate-800/40 transition">
+                        <td className="py-3 px-3 text-center font-mono text-slate-400">{d.sn}</td>
+                        <td className="py-3 px-3 font-mono font-bold text-indigo-400">{d.plant}</td>
+                        <td className="py-3 px-3 font-mono text-slate-200">{d.materialCode}</td>
+                        <td className="py-3 px-3 font-semibold text-white max-w-xs">{d.itemDescription}</td>
+                        <td className="py-3 px-3 text-right font-mono text-slate-200">
+                          {d.unitPrice ? formatCurrency(d.unitPrice) : '-'}
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono font-bold text-white">{d.committedQty}</td>
+                        <td className="py-3 px-3 text-center font-mono font-bold text-emerald-400">{d.deliveredQty}</td>
+                        <td className={`py-3 px-3 text-center font-mono font-bold ${remainQty > 0 ? 'text-amber-400' : 'text-slate-400'}`}>
+                          {remainQty}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-bold text-emerald-400">
+                          {deliveryAmount ? formatCurrency(deliveryAmount) : '-'}
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            d.status === 'Delivered'
+                              ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                              : d.status === 'Over Delivered'
+                              ? 'bg-cyan-950 text-cyan-300 border border-cyan-800'
+                              : d.status === 'Partial'
+                              ? 'bg-amber-950 text-amber-300 border border-amber-800'
+                              : 'bg-rose-950 text-rose-300 border border-rose-800'
+                          }`}>
+                            {d.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          <button
+                            onClick={() => setSelectedRecord(d)}
+                            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 text-[10px] font-bold transition cursor-pointer border border-slate-700 shadow-xs"
+                          >
+                            Details
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

@@ -32,7 +32,11 @@ import {
   FileText,
   RotateCcw,
   SlidersHorizontal,
-  ShoppingBag
+  ShoppingBag,
+  Factory,
+  Box,
+  Smartphone,
+  Network
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -71,7 +75,6 @@ import { EpssMohWorkflowSection } from './EpssMohWorkflowSection';
 import { Language, translations } from '../utils/localization';
 import { SyncHealthIndicator } from './SyncHealthIndicator';
 import { DashboardViewMultipleStockAnalytics, getRdfHpCategory } from './DashboardViewMultipleStockAnalytics';
-import { DashboardFilteredSummaryCard } from './DashboardFilteredSummaryCard';
 import { ExportChartsModal } from './ExportChartsModal';
 import { exportElementAsPNG } from '../utils/chartExport';
 
@@ -202,6 +205,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const [isPlantDropdownOpen, setIsPlantDropdownOpen] = useState(false);
   const plantDropdownRef = useRef<HTMLDivElement>(null);
+  const [activeHorizon, setActiveHorizon] = useState<'all' | '7d' | '30d' | '90d' | 'ytd' | 'custom'>('all');
+  const startDateInputRef = useRef<HTMLInputElement>(null);
+  const endDateInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -516,6 +522,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   ]);
 
   const handleSetDatePreset = (preset: 'all' | '7d' | '30d' | '90d' | 'ytd') => {
+    setActiveHorizon(preset);
     const today = new Date();
     const todayStr = today.toISOString().split('T')[0];
     if (preset === 'all') {
@@ -546,6 +553,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setDashboardEndDate('');
     setDashboardSearchQuery('');
     setDashboardWbsFilter('all');
+    setActiveHorizon('all');
   };
 
   const totalQuantity = useMemo(() => summary.totalQuantity || items.reduce((acc, i) => acc + (Number(i.qty) || 0), 0), [summary.totalQuantity, items]);
@@ -1755,491 +1763,378 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Row 2: Collected Filter Controls Bar - Brushed Metallic Stainless Steel UI matching screenshot */}
+        {/* Row 2: Brushed Stainless Steel Filter Command Bar matching exact target design */}
         <div
-          className="rounded-3xl p-[3px] shadow-2xl relative overflow-hidden"
+          className="rounded-2xl px-4 py-4 sm:px-6 sm:py-5 space-y-4 border border-slate-300/80 shadow-xs"
           style={{
-            background:
-              'linear-gradient(135deg, #22d3ee 0%, #94a3b8 35%, #cbd5e1 70%, #10b981 100%)'
+            background: 'linear-gradient(180deg, #f3f4f6 0%, #e5e7eb 50%, #e2e4ea 100%)'
           }}
         >
-          <div
-            className="rounded-[22px] p-4 sm:p-5 space-y-4 text-slate-800 relative overflow-hidden border border-cyan-400/30"
-            style={{
-              background:
-                'linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 50%, #cbd5e1 100%)',
-              boxShadow: 'inset 0 1px 3px rgba(255,255,255,0.8)'
-            }}
-          >
-          <div className="flex items-center justify-between gap-3 flex-wrap pb-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-teal-600 text-white shadow-xs shrink-0">
-                <Filter className="w-4 h-4 text-white" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-tight">
-                    Unified Dashboard Filters
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5 shadow-2xs font-mono">
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                    </span>
-                    <span>Active</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* View Scope Controls & Presets */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* View Mode Switcher (Active for All Views) */}
-              <div className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200 shadow-2xs">
+          {/* Band 1: HORIZON Capsule Selector */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+            <span className="text-sm sm:text-base font-bold text-slate-800 tracking-wide uppercase mr-1">
+              HORIZON:
+            </span>
+            {(
+              [
+                { id: 'all', label: 'All Time' },
+                { id: '7d', label: '7D' },
+                { id: '30d', label: '30D' },
+                { id: '90d', label: '90D' },
+                { id: 'ytd', label: 'YTD' }
+              ] as const
+            ).map((preset) => {
+              const isSelected =
+                preset.id === 'all'
+                  ? activeHorizon === 'all' || (!dashboardStartDate && !dashboardEndDate)
+                  : activeHorizon === preset.id && Boolean(dashboardStartDate || dashboardEndDate);
+              return (
                 <button
+                  key={preset.id}
                   type="button"
-                  onClick={() => handleSelectDashboardMode('all')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                    dashboardAnalyticsMode === 'all'
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                  }`}
-                  title="Show all dashboard views concurrently (Multiple Stock + Master Inventory + Receiving Data)"
+                  onClick={() => handleSetDatePreset(preset.id)}
+                  className={
+                    isSelected
+                      ? 'px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-gradient-to-b from-[#7c3aed] via-[#6d28d9] to-[#5b21b6] ring-2 ring-[#6d28d9] ring-offset-2 ring-offset-[#e8eaee] shadow-sm cursor-pointer transition-all'
+                      : 'px-5 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 border border-slate-500/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_1px_2px_rgba(0,0,0,0.12)] hover:brightness-95 cursor-pointer transition-all'
+                  }
+                  style={
+                    isSelected
+                      ? undefined
+                      : {
+                          background:
+                            'linear-gradient(135deg, #f8fafc 0%, #cbd5e1 32%, #f1f5f9 52%, #94a3b8 78%, #e2e8f0 100%)'
+                        }
+                  }
                 >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>All Views Active</span>
+                  {preset.label}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDashboardMode('multiple-stock')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    dashboardAnalyticsMode === 'multiple-stock'
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                  }`}
-                  title="Multiple Stock Analytics View"
-                >
-                  Multiple Stock ({filteredMultipleStockItems.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDashboardMode('master')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    dashboardAnalyticsMode === 'master'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                  }`}
-                  title="Master Inventory View"
-                >
-                  Master Inventory ({filteredItems.length})
-                </button>
-              </div>
-
-              {/* Quick Time Horizon Presets (Brushed Capsule Style matching screenshot) */}
-              <div className="flex items-center gap-1.5 p-1 rounded-xl text-xs">
-                <span className="text-xs font-black text-slate-700 tracking-wider uppercase pr-1">HORIZON:</span>
-                <button
-                  type="button"
-                  onClick={() => handleSetDatePreset('all')}
-                  className={`px-3.5 py-1 rounded-full text-xs font-bold transition cursor-pointer shadow-xs ${
-                    !dashboardStartDate && !dashboardEndDate
-                      ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-[0_0_12px_rgba(109,40,217,0.45)] ring-2 ring-purple-400'
-                      : 'bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60'
-                  }`}
-                >
-                  All Time
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSetDatePreset('7d')}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60 transition cursor-pointer shadow-xs"
-                >
-                  7D
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSetDatePreset('30d')}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60 transition cursor-pointer shadow-xs"
-                >
-                  30D
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSetDatePreset('90d')}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60 transition cursor-pointer shadow-xs"
-                >
-                  90D
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSetDatePreset('ytd')}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-300 hover:to-slate-400 text-slate-800 border border-slate-400/60 transition cursor-pointer shadow-xs"
-                >
-                  YTD
-                </button>
-              </div>
-            </div>
+              );
+            })}
           </div>
 
-          {/* Primary Filter Grid: 6 Comprehensive Columns */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
-            {/* 1. Plant Hub */}
-            <div className="space-y-1 relative" ref={plantDropdownRef}>
-              <label className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
-                <Building2 className="w-3 h-3 text-slate-400" />
-                <span>Plant Hub</span>
-                {selectedPlantList.length > 0 && (
-                  <span className="ml-auto px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-indigo-600 text-white font-mono shadow-2xs">
-                    {selectedPlantList.length} Active
-                  </span>
-                )}
-              </label>
-              <button
-                type="button"
-                onClick={() => setIsPlantDropdownOpen(!isPlantDropdownOpen)}
-                className="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 shadow-2xs flex items-center justify-between text-left cursor-pointer"
-                title="Select multiple plant hubs"
-              >
-                <span className="truncate">
-                  {selectedPlantList.length === 0
-                    ? `All Plants & Hubs (${availableDashboardPlants.length})`
-                    : selectedPlantList.length === 1
-                    ? availableDashboardPlants.find(p => p.code === selectedPlantList[0])?.name || selectedPlantList[0]
-                    : `${selectedPlantList.length} Plants Selected`}
-                </span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-1" />
-              </button>
+          {/* Band 2: Brushed Stainless Steel Frame with Double Cyan/Mint Inner Border */}
+          <div
+            className="rounded-2xl p-[4px] border-2 border-slate-500/80 shadow-md relative"
+            style={{
+              background:
+                'linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 28%, #f1f5f9 50%, #cbd5e1 72%, #94a3b8 100%)'
+            }}
+          >
+            <div className="rounded-[12px] border-[1.5px] border-[#6ee7d8] ring-1 ring-inset ring-[#99f6e4]/80 p-3.5 sm:p-4 shadow-[inset_0_0_8px_rgba(110,231,216,0.35)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
+                {/* 1. PLANT */}
+                <div className="relative" ref={plantDropdownRef}>
+                  <label className="block text-[11px] font-bold text-slate-800 uppercase tracking-wide text-center mb-1.5 leading-tight">
+                    PLANT
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setIsPlantDropdownOpen(!isPlantDropdownOpen)}
+                    className="w-full h-9 rounded-lg border border-slate-500/80 bg-[#e8ecf1] hover:bg-white/95 px-2.5 flex items-center gap-1.5 text-xs font-medium text-slate-800 shadow-[inset_0_1px_2px_rgba(255,255,255,0.85)] cursor-pointer transition"
+                    title="Select Plant Hub(s)"
+                  >
+                    <Factory className="w-4 h-4 text-slate-600 shrink-0" />
+                    <span className="truncate flex-1 text-left">
+                      {selectedPlantList.length === 0
+                        ? 'All Plants'
+                        : selectedPlantList.length === 1
+                        ? availableDashboardPlants.find(p => p.code === selectedPlantList[0])?.name || selectedPlantList[0]
+                        : `${selectedPlantList.length} Plants`}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  </button>
 
-              {/* Multi-Select Dropdown Popup with Visual Indicators/Badges */}
-              {isPlantDropdownOpen && (
-                <div className="absolute left-0 top-full mt-1 w-72 bg-white rounded-xl shadow-xl border border-slate-200 z-50 p-2 space-y-2 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between px-2 py-1 border-b border-slate-100 text-[11px]">
-                    <span className="font-bold text-slate-700">Select Plant Hubs (Multi-Select)</span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setDashboardPlantFilter('all')}
-                        className="text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer"
-                      >
-                        All
-                      </button>
-                      <span className="text-slate-300">|</span>
-                      <button
-                        type="button"
-                        onClick={() => setDashboardPlantFilter([])}
-                        className="text-slate-500 hover:text-slate-700 font-semibold cursor-pointer"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  </div>
-                  <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
-                    <div
-                      onClick={() => setDashboardPlantFilter('all')}
-                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
-                        selectedPlantList.length === 0 ? 'bg-indigo-50 text-indigo-900 font-bold' : 'hover:bg-slate-50 text-slate-700'
-                      }`}
-                    >
-                      <span>All Plants ({availableDashboardPlants.length})</span>
-                      {selectedPlantList.length === 0 && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shadow-2xs">
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    {availableDashboardPlants.map((p) => {
-                      const isSelected = selectedPlantList.includes(p.code);
-                      const cleanName = (p.name || '').trim();
-                      const cleanCode = (p.code || '').trim();
-                      const label = !cleanName
-                        ? cleanCode
-                        : !cleanCode ||
-                          cleanName.toLowerCase() === cleanCode.toLowerCase() ||
-                          cleanName.toLowerCase().includes(`(${cleanCode.toLowerCase()})`) ||
-                          cleanName.toLowerCase() === `hub ${cleanCode.toLowerCase()}`
-                        ? cleanName
-                        : `${cleanName} (${cleanCode})`;
-                      return (
+                  {isPlantDropdownOpen && (
+                    <div className="absolute left-0 top-full mt-1.5 w-72 bg-white rounded-xl shadow-xl border border-slate-200 z-50 p-2 space-y-2 animate-in fade-in duration-150">
+                      <div className="flex items-center justify-between px-2 py-1 border-b border-slate-100 text-[11px]">
+                        <span className="font-bold text-slate-700">Select Plant Hubs</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setDashboardPlantFilter('all')}
+                            className="text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer"
+                          >
+                            All
+                          </button>
+                          <span className="text-slate-300">|</span>
+                          <button
+                            type="button"
+                            onClick={() => setDashboardPlantFilter([])}
+                            className="text-slate-500 hover:text-slate-700 font-semibold cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </div>
+                      <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
                         <div
-                          key={p.code}
-                          onClick={() => {
-                            let next: string[];
-                            if (isSelected) {
-                              next = selectedPlantList.filter(c => c !== p.code);
-                            } else {
-                              next = [...selectedPlantList, p.code];
-                            }
-                            setDashboardPlantFilter(next.length === 0 ? 'all' : next);
-                          }}
+                          onClick={() => setDashboardPlantFilter('all')}
                           className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
-                            isSelected ? 'bg-indigo-50 text-indigo-900 font-semibold' : 'hover:bg-slate-50 text-slate-700'
+                            selectedPlantList.length === 0 ? 'bg-indigo-50 text-indigo-900 font-bold' : 'hover:bg-slate-50 text-slate-700'
                           }`}
                         >
-                          <div className="flex items-center gap-2 truncate">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => {}}
-                              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 pointer-events-none"
-                            />
-                            <span className="truncate">{label}</span>
-                          </div>
-                          {isSelected && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shadow-2xs shrink-0 flex items-center gap-1">
-                              <span>✓ Active</span>
+                          <span>All Plants ({availableDashboardPlants.length})</span>
+                          {selectedPlantList.length === 0 && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">
+                              Active
                             </span>
                           )}
                         </div>
-                      );
-                    })}
+                        {availableDashboardPlants.map((p) => {
+                          const isSelected = selectedPlantList.includes(p.code);
+                          const cleanName = (p.name || '').trim();
+                          const cleanCode = (p.code || '').trim();
+                          const label = !cleanName
+                            ? cleanCode
+                            : !cleanCode ||
+                              cleanName.toLowerCase() === cleanCode.toLowerCase() ||
+                              cleanName.toLowerCase().includes(`(${cleanCode.toLowerCase()})`) ||
+                              cleanName.toLowerCase() === `hub ${cleanCode.toLowerCase()}`
+                            ? cleanName
+                            : `${cleanName} (${cleanCode})`;
+                          return (
+                            <div
+                              key={p.code}
+                              onClick={() => {
+                                let next: string[];
+                                if (isSelected) {
+                                  next = selectedPlantList.filter(c => c !== p.code);
+                                } else {
+                                  next = [...selectedPlantList, p.code];
+                                }
+                                setDashboardPlantFilter(next.length === 0 ? 'all' : next);
+                              }}
+                              className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
+                                isSelected ? 'bg-indigo-50 text-indigo-900 font-semibold' : 'hover:bg-slate-50 text-slate-700'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 truncate">
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => {}}
+                                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 pointer-events-none"
+                                />
+                                <span className="truncate">{label}</span>
+                              </div>
+                              {isSelected && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. MATERIAL GROUP */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-800 uppercase tracking-wide text-center mb-1.5 leading-tight">
+                    MATERIAL GROUP
+                  </label>
+                  <div className="relative w-full h-9 rounded-lg border border-slate-500/80 bg-[#e8ecf1] hover:bg-white/95 flex items-center shadow-[inset_0_1px_2px_rgba(255,255,255,0.85)] transition">
+                    <Box className="w-4 h-4 text-slate-600 shrink-0 ml-2.5 pointer-events-none" />
+                    <select
+                      value={dashboardGroupFilter}
+                      onChange={(e) => setDashboardGroupFilter(e.target.value)}
+                      className="w-full h-full bg-transparent pl-1.5 pr-6 text-xs font-medium text-slate-800 appearance-none focus:outline-none cursor-pointer truncate"
+                      title="Filter by Material Group"
+                    >
+                      <option value="all">All Groups</option>
+                      {availableDashboardGroups.map((g: string) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-600 absolute right-2 pointer-events-none" />
                   </div>
                 </div>
-              )}
-            </div>
 
-            {/* 2. Material Group */}
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
-                <Layers className="w-3 h-3 text-slate-400" />
-                <span>Material Group</span>
-              </label>
-              <select
-                value={dashboardGroupFilter}
-                onChange={(e) => setDashboardGroupFilter(e.target.value)}
-                className="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 shadow-2xs truncate"
-                title="Filter by Material Group / Category"
-              >
-                <option value="all">All Groups ({availableDashboardGroups.length})</option>
-                {availableDashboardGroups.map((g: string) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
-            </div>
+                {/* 3. FUND STREAM */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-800 uppercase tracking-wide text-center mb-1.5 leading-tight">
+                    FUND STREAM
+                  </label>
+                  <div className="relative w-full h-9 rounded-lg border border-slate-500/80 bg-[#e8ecf1] hover:bg-white/95 flex items-center shadow-[inset_0_1px_2px_rgba(255,255,255,0.85)] transition">
+                    <Coins className="w-4 h-4 text-slate-600 shrink-0 ml-2.5 pointer-events-none" />
+                    <select
+                      value={activeStreamFilter}
+                      onChange={(e) => setActiveStreamFilter(e.target.value as 'all' | 'RDF' | 'HP')}
+                      className="w-full h-full bg-transparent pl-1.5 pr-6 text-xs font-medium text-slate-800 appearance-none focus:outline-none cursor-pointer truncate"
+                      title="Filter by Fund Stream"
+                    >
+                      <option value="all">All Funds</option>
+                      <option value="RDF">RDF — Revolving Drug Fund</option>
+                      <option value="HP">HP — Health Program</option>
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-600 absolute right-2 pointer-events-none" />
+                  </div>
+                </div>
 
-            {/* 3. Fund Stream (RDF vs HP) */}
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
-                <Coins className="w-3 h-3 text-slate-400" />
-                <span>Fund Stream</span>
-              </label>
-              <select
-                value={activeStreamFilter}
-                onChange={(e) => setActiveStreamFilter(e.target.value as 'all' | 'RDF' | 'HP')}
-                className="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 shadow-2xs"
-                title="Filter by Fund Stream (Revolving Drug Fund vs Health Program)"
-              >
-                <option value="all">All Funds (RDF & HP)</option>
-                <option value="RDF">RDF — Revolving Drug Fund</option>
-                <option value="HP">HP — Health Program (Q Stock)</option>
-              </select>
-            </div>
+                {/* 4. DEVICE STATUS */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-800 uppercase tracking-wide text-center mb-1.5 leading-tight">
+                    DEVICE STATUS
+                  </label>
+                  <div className="relative w-full h-9 rounded-lg border border-slate-500/80 bg-[#e8ecf1] hover:bg-white/95 flex items-center shadow-[inset_0_1px_2px_rgba(255,255,255,0.85)] transition">
+                    <Smartphone className="w-4 h-4 text-slate-600 shrink-0 ml-2.5 pointer-events-none" />
+                    <select
+                      value={dashboardStatusFilter}
+                      onChange={(e) => setDashboardStatusFilter(e.target.value)}
+                      className="w-full h-full bg-transparent pl-1.5 pr-6 text-xs font-medium text-slate-800 appearance-none focus:outline-none cursor-pointer truncate"
+                      title="Filter by Device Status"
+                    >
+                      <option value="all">All Statuses</option>
+                      <option value="Functional">Functional (Active)</option>
+                      <option value="Defective">Defective (Faulty)</option>
+                      <option value="Needs Spare Part">Needs Spare Part</option>
+                      <option value="Non-Moving">Non-Moving Stock</option>
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-600 absolute right-2 pointer-events-none" />
+                  </div>
+                </div>
 
-            {/* 4. Equipment Operational Status */}
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 text-slate-400" />
-                <span>Device Status</span>
-              </label>
-              <select
-                value={dashboardStatusFilter}
-                onChange={(e) => setDashboardStatusFilter(e.target.value)}
-                className="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 shadow-2xs"
-                title="Filter by Operational Status"
-              >
-                <option value="all">All Statuses</option>
-                <option value="Functional">Functional (Active)</option>
-                <option value="Defective">Defective (Faulty)</option>
-                <option value="Needs Spare Part">Needs Spare Part</option>
-                <option value="Non-Moving">Non-Moving Stock</option>
-              </select>
-            </div>
+                {/* 5. WBS ELEMENT */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-800 uppercase tracking-wide text-center mb-1.5 leading-tight">
+                    WBS ELEMENT
+                  </label>
+                  <div className="relative w-full h-9 rounded-lg border border-slate-500/80 bg-[#e8ecf1] hover:bg-white/95 flex items-center shadow-[inset_0_1px_2px_rgba(255,255,255,0.85)] transition">
+                    <Network className="w-4 h-4 text-slate-600 shrink-0 ml-2.5 pointer-events-none" />
+                    <select
+                      value={dashboardWbsFilter}
+                      onChange={(e) => setDashboardWbsFilter(e.target.value)}
+                      className="w-full h-full bg-transparent pl-1.5 pr-6 text-xs font-medium text-slate-800 appearance-none focus:outline-none cursor-pointer truncate"
+                      title="Filter by WBS Element"
+                    >
+                      <option value="all">All WBS</option>
+                      {availableWbsElements.map((w: string) => (
+                        <option key={w} value={w}>
+                          {w}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-600 absolute right-2 pointer-events-none" />
+                  </div>
+                </div>
 
-            {/* 5. WBS Element */}
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
-                <FileText className="w-3 h-3 text-slate-400" />
-                <span>WBS Element</span>
-              </label>
-              <select
-                value={dashboardWbsFilter}
-                onChange={(e) => setDashboardWbsFilter(e.target.value)}
-                className="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 shadow-2xs truncate"
-                title="Filter by WBS Element / Project"
-              >
-                <option value="all">All WBS Elements</option>
-                {availableWbsElements.map((w: string) => (
-                  <option key={w} value={w}>
-                    {w}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* 6. Live Search */}
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
-                <Search className="w-3 h-3 text-slate-400" />
-                <span>Search</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={dashboardSearchQuery}
-                  onChange={(e) => setDashboardSearchQuery(e.target.value)}
-                  placeholder="Material, PO, batch..."
-                  className="w-full text-xs bg-white border border-slate-300 rounded-lg pl-2.5 pr-7 py-1.5 focus:ring-2 focus:ring-indigo-500 text-slate-800 shadow-2xs placeholder:text-slate-400"
-                />
-                {dashboardSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setDashboardSearchQuery('')}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                {/* 6. SEARCH */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-800 uppercase tracking-wide text-center mb-1.5 leading-tight">
+                    SEARCH
+                  </label>
+                  <div className="relative w-full h-9 rounded-lg border border-slate-500/80 bg-[#e8ecf1] focus-within:bg-white flex items-center shadow-[inset_0_1px_2px_rgba(255,255,255,0.85)] transition">
+                    <Search className="w-4 h-4 text-slate-600 shrink-0 ml-2.5 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={dashboardSearchQuery}
+                      onChange={(e) => setDashboardSearchQuery(e.target.value)}
+                      placeholder="Search..."
+                      className="w-full h-full bg-transparent pl-1.5 pr-6 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                    />
+                    {dashboardSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setDashboardSearchQuery('')}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Custom Date Horizon Inputs & Results Counter */}
-          <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-slate-200/80 text-xs">
-            <div className="flex items-center gap-2">
-              <Calendar className="w-3.5 h-3.5 text-indigo-500" />
-              <span className="text-[10px] font-bold text-slate-500 uppercase">Custom Dates:</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-slate-500">From</span>
-              <input
-                type="date"
-                value={dashboardStartDate}
-                onChange={(e) => setDashboardStartDate(e.target.value)}
-                className="text-xs bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-800 shadow-2xs"
-                title="Start Date"
-              />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-slate-500">To</span>
-              <input
-                type="date"
-                value={dashboardEndDate}
-                onChange={(e) => setDashboardEndDate(e.target.value)}
-                className="text-xs bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-800 shadow-2xs"
-                title="End Date"
-              />
-            </div>
-
-            {/* Filter Stats Badge */}
-            <div className="ml-auto flex items-center gap-2.5 flex-wrap">
-              <span className="text-xs font-semibold text-slate-600">
-                Active Matching: <strong className="text-indigo-600 font-bold">{filteredItems.length.toLocaleString()}</strong> devices &bull;{' '}
-                <strong className="text-indigo-600 font-bold">{filteredMultipleStockItems.length.toLocaleString()}</strong> stock records &bull;{' '}
-                <strong className="text-teal-600 font-bold">{filteredReceivingRecords.length.toLocaleString()}</strong> receiving entries
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-        {/* Row 3: Active Filters Pill Bar & Reset Button */}
-        {hasActiveFilters && (
-          <div className="flex flex-wrap items-center gap-2 pt-1 animate-in fade-in duration-150">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-              <SlidersHorizontal className="w-3 h-3 text-indigo-500" />
-              <span>Active Filters ({activeFilterCount}):</span>
+          {/* Band 3: CUSTOM DATES Row */}
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <span className="text-xs sm:text-sm font-bold text-slate-800 uppercase tracking-wide">
+              CUSTOM DATES:
             </span>
 
-            {selectedPlantList.length > 0 && (
-              selectedPlantList.map((code) => {
-                const plantObj = availableDashboardPlants.find(p => p.code === code);
-                const displayName = plantObj ? (plantObj.name ? `${plantObj.name} (${code})` : code) : code;
-                return (
-                  <span key={code} className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-0.5 rounded-full shadow-2xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
-                    <span>Plant: {displayName}</span>
-                    <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-indigo-600 text-white font-mono">Active</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = selectedPlantList.filter(c => c !== code);
-                        setDashboardPlantFilter(next.length === 0 ? 'all' : next);
-                      }}
-                      className="hover:text-indigo-900 cursor-pointer ml-0.5"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                );
-              })
-            )}
-
-            {dashboardGroupFilter !== 'all' && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-0.5 rounded-full">
-                <span>Group: {dashboardGroupFilter}</span>
-                <button type="button" onClick={() => setDashboardGroupFilter('all')} className="hover:text-indigo-900 cursor-pointer">
-                  <X className="w-3 h-3" />
+            <div className="flex items-center gap-2">
+              <span className="text-xs sm:text-sm font-medium text-slate-800">From</span>
+              <div className="flex items-center h-9 rounded-xl border-2 border-slate-500/80 bg-[#e8ecf1] overflow-hidden shadow-xs">
+                <input
+                  ref={startDateInputRef}
+                  type="date"
+                  value={dashboardStartDate}
+                  onChange={(e) => {
+                    setDashboardStartDate(e.target.value);
+                    setActiveHorizon('custom');
+                  }}
+                  className="w-32 sm:w-36 h-full bg-transparent px-2.5 text-xs font-medium text-slate-800 focus:outline-none date-input-clean"
+                  title="From Date"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = startDateInputRef.current;
+                    if (el && typeof (el as any).showPicker === 'function') {
+                      (el as any).showPicker();
+                    } else {
+                      el?.focus();
+                    }
+                  }}
+                  className="h-full w-9 bg-[#cbd5e1]/80 border-l border-slate-400/70 flex items-center justify-center text-blue-600 hover:bg-blue-100/80 transition cursor-pointer shrink-0"
+                  title="Pick Start Date"
+                >
+                  <Calendar className="w-4 h-4" />
                 </button>
-              </span>
-            )}
+              </div>
+            </div>
 
-            {activeStreamFilter !== 'all' && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                <span>Fund: {activeStreamFilter === 'RDF' ? 'RDF (Blank Stock)' : 'HP (Q Stock / Grants)'}</span>
-                <button type="button" onClick={() => setActiveStreamFilter('all')} className="hover:text-emerald-900 cursor-pointer">
-                  <X className="w-3 h-3" />
+            <div className="flex items-center gap-2">
+              <span className="text-xs sm:text-sm font-medium text-slate-800">To</span>
+              <div className="flex items-center h-9 rounded-xl border-2 border-slate-500/80 bg-[#e8ecf1] overflow-hidden shadow-xs">
+                <input
+                  ref={endDateInputRef}
+                  type="date"
+                  value={dashboardEndDate}
+                  onChange={(e) => {
+                    setDashboardEndDate(e.target.value);
+                    setActiveHorizon('custom');
+                  }}
+                  className="w-32 sm:w-36 h-full bg-transparent px-2.5 text-xs font-medium text-slate-800 focus:outline-none date-input-clean"
+                  title="To Date"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = endDateInputRef.current;
+                    if (el && typeof (el as any).showPicker === 'function') {
+                      (el as any).showPicker();
+                    } else {
+                      el?.focus();
+                    }
+                  }}
+                  className="h-full w-9 bg-[#cbd5e1]/80 border-l border-slate-400/70 flex items-center justify-center text-blue-600 hover:bg-blue-100/80 transition cursor-pointer shrink-0"
+                  title="Pick End Date"
+                >
+                  <Calendar className="w-4 h-4" />
                 </button>
-              </span>
-            )}
+              </div>
+            </div>
 
-            {dashboardStatusFilter !== 'all' && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                <span>Status: {dashboardStatusFilter}</span>
-                <button type="button" onClick={() => setDashboardStatusFilter('all')} className="hover:text-amber-900 cursor-pointer">
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetDashboardFilters}
+                className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-700 bg-white/80 hover:bg-rose-50 border border-rose-300 px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                title="Reset all filters"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset ({activeFilterCount})</span>
+              </button>
             )}
-
-            {dashboardWbsFilter !== 'all' && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200 px-2.5 py-0.5 rounded-full">
-                <span>WBS: {dashboardWbsFilter}</span>
-                <button type="button" onClick={() => setDashboardWbsFilter('all')} className="hover:text-purple-900 cursor-pointer">
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {(dashboardStartDate || dashboardEndDate) && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-cyan-50 text-cyan-700 border border-cyan-200 px-2.5 py-0.5 rounded-full">
-                <span>Date: {dashboardStartDate || 'Start'} to {dashboardEndDate || 'Now'}</span>
-                <button type="button" onClick={() => { setDashboardStartDate(''); setDashboardEndDate(''); }} className="hover:text-cyan-900 cursor-pointer">
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {dashboardSearchQuery && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-0.5 rounded-full">
-                <span>Search: "{dashboardSearchQuery}"</span>
-                <button type="button" onClick={() => setDashboardSearchQuery('')} className="hover:text-slate-900 cursor-pointer">
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={handleResetDashboardFilters}
-              className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
-              title="Reset all applied filters back to default"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Reset All Filters</span>
-            </button>
           </div>
-        )}
+        </div>
         {/* Dashboard Perspective Tabs - High discoverability for specific modules */}
         <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-inner w-full sm:w-max">
           <button
