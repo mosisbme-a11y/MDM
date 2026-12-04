@@ -473,9 +473,6 @@ export const DistributionRateAndSohView: React.FC<DistributionRateAndSohViewProp
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wider">
                 Distribution Report Restricted Access
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                This regional distribution ledger contains confidential Ministry of Health allocation metrics and regional transit data. Official security clearance is required to view raw dispatch records.
-              </p>
             </div>
 
             <div className="flex items-center gap-3 pt-2">

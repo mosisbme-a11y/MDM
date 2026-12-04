@@ -558,7 +558,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300 max-w-7xl mx-auto pb-12">
+    <div className="space-y-6 animate-in fade-in duration-300 w-full pb-4">
       <DataQualityWidget materialMasterItems={materialMasterItems} multipleStockItems={multipleStockItems} />
       <div id="dashboard-analytics-charts-grid" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* 1. Procurement Status Graphic (Units & Line of Items Integrated Directly on Graphic) */}

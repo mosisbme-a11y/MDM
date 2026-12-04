@@ -564,7 +564,6 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
             <div>
               <div className="text-[11px] font-semibold text-slate-500">Active Tenders &amp; POs</div>
               <div className="text-xl font-black text-slate-900 mt-0.5 font-mono tabular-nums">{procurementRecords.length}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">CDSS Procurement Status View</div>
             </div>
             <div className="p-2.5 bg-slate-100 border border-slate-300 text-amber-700">
               <ShoppingBag className="w-5 h-5" />
@@ -662,7 +661,6 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
               <div className="text-xl font-black text-emerald-700 mt-0.5 font-mono tabular-nums">
                 {totalDispatched > 0 ? Math.round((totalDelivered / totalDispatched) * 100) : 0}%
               </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">CDSS Delivery Status View</div>
             </div>
             <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700">
               <CheckCircle2 className="w-5 h-5" />
@@ -940,8 +938,8 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
                       <div className="flex flex-col items-center justify-center gap-3">
                         <span>
                           {demandRecords.length === 0
-                            ? 'No Committed Demand data uploaded yet. Upload your spreadsheet in Data Upload Center or add a record.'
-                            : 'No committed demand records match the selected hub or filters.'}
+                            ? 'No Committed Demand Records Yet'
+                            : 'No committed demand records match the selected filters.'}
                         </span>
                         <div className="flex flex-wrap items-center justify-center gap-2">
                           <button
@@ -1348,9 +1346,6 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
                 <h3 className="text-sm font-black text-slate-900">
                   {editingRecord ? 'Edit Committed Demand Record' : 'Add New Committed Demand Record'}
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Remain Qty and Delivery Amount update automatically from Committed Qty, Delivered Qty, and Unit Price.
-                </p>
               </div>
               <button
                 type="button"

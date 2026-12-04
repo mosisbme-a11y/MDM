@@ -245,7 +245,6 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   onUpdateData,
   isEditable = false,
   title = 'Stage 3: Regional Health Facility Allocation Matrix',
-  subtitle = 'Official Region to MOH PMD format showing equipment quantities allocated per health facility',
   hfListItems = [],
   breakdownRequests = [],
   selectedBreakdownRequestId = '',
@@ -1548,11 +1547,6 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                 All Regions & HF Master Linked
               </span>
             </div>
-            {subtitle && (
-              <p className={allowedTier === 'head-office-dsp' ? 'hidden' : 'text-xs text-slate-500 mt-0.5'}>
-                {subtitle}
-              </p>
-            )}
           </div>
         </div>
 

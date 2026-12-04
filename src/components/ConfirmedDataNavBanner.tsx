@@ -37,52 +37,24 @@ export const ConfirmedDataNavBanner: React.FC<ConfirmedDataNavBannerProps> = ({
   const totalAcceptedItems = confirmedBatches.reduce((acc, b) => acc + b.totalRecords, 0);
   const totalAcceptedValuation = confirmedBatches.reduce((acc, b) => acc + b.totalValuation, 0);
 
-  // Get specific badge details for current navigation bar
-  const getNavContextDetails = () => {
+  // Get border/background styling for current navigation bar
+  const getNavColorClass = () => {
     switch (currentNav) {
-      case 'overview':
-        return {
-          title: 'Multi-Upload Ingestion Confirmed',
-          desc: `${totalAcceptedItems.toLocaleString()} items ingested across all operations`,
-          color: 'border-emerald-200 bg-emerald-50/90 text-emerald-900'
-        };
       case 'epss':
-        return {
-          title: language === 'am' ? 'የተረጋገጠ የክምችት ዝርዝር (EPSS)' : 'Confirmed Master Inventory SOH',
-          desc: language === 'am' ? 'በቅርብ የተጫኑ እና የተረጋገጡ የመሣሪያዎች ክምችት' : `${latestBatch.distribution.epssCount.toLocaleString()} units routed to EPSS Master Stock`,
-          color: 'border-cyan-200 bg-cyan-50/90 text-cyan-900'
-        };
+        return 'border-cyan-200 bg-cyan-50/90 text-cyan-900';
       case 'moh':
-        return {
-          title: language === 'am' ? 'የተረጋገጠ የጤና ጥበቃ ሚኒስቴር ሪፖርት' : 'Confirmed MoH Delivery Pipeline',
-          desc: language === 'am' ? 'የተረጋገጡ የውል እና የማጓጓዣ መረጃዎች' : `${latestBatch.distribution.mohCount.toLocaleString()} delivery items with linked authorization letters`,
-          color: 'border-rose-200 bg-rose-50/90 text-rose-900'
-        };
+        return 'border-rose-200 bg-rose-50/90 text-rose-900';
       case 'defective':
-        return {
-          title: language === 'am' ? 'የተረጋገጠ የጤና ተቋማት ጥገና' : 'Confirmed Health Facilities Maintenance',
-          desc: language === 'am' ? 'ብልሽት ያለባቸው እና የመለዋወጫ እቃዎች' : `${latestBatch.distribution.healthFacilitiesCount.toLocaleString()} items tracked for facility maintenance and spare parts`,
-          color: 'border-emerald-200 bg-emerald-50/90 text-emerald-900'
-        };
+        return 'border-emerald-200 bg-emerald-50/90 text-emerald-900';
       case 'workspace':
-        return {
-          title: language === 'am' ? 'የተረጋገጠ የስራ ቦታ ማህደር (Archive)' : 'Confirmed Work Station Document Sync',
-          desc: language === 'am' ? 'የተቀመጡ ሰነዶች እና የቀን መቁጠሪያ ማስታወሻዎች' : `${latestBatch.distribution.workStationDocsCount} official letters archived and scheduled`,
-          color: 'border-amber-200 bg-amber-50/90 text-amber-900'
-        };
+        return 'border-amber-200 bg-amber-50/90 text-amber-900';
       default:
-        return {
-          title: 'Multi-Upload Ingestion Confirmed',
-          desc: `${totalAcceptedItems.toLocaleString()} items ingested across all 6 navigation systems`,
-          color: 'border-emerald-200 bg-emerald-50/90 text-emerald-900'
-        };
+        return 'border-emerald-200 bg-emerald-50/90 text-emerald-900';
     }
   };
 
-  const navContext = getNavContextDetails();
-
   return (
-    <div className={`border rounded-2xl p-3.5 transition-all shadow-xs ${navContext.color} mb-4 relative overflow-hidden`}>
+    <div className={`border rounded-2xl p-3.5 transition-all shadow-xs ${getNavColorClass()} mb-4 relative overflow-hidden`}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-800 shrink-0">
@@ -91,19 +63,12 @@ export const ConfirmedDataNavBanner: React.FC<ConfirmedDataNavBannerProps> = ({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-black uppercase tracking-wider text-slate-900">
-                {navContext.title}
+                {latestBatch.batchName}
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300 flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" />
-                Accepted & Displayed
-              </span>
-              <span className="text-[10px] text-slate-500 font-mono">
-                {new Date(latestBatch.confirmedAt).toLocaleDateString()}
+              <span className="text-xs text-slate-600 font-mono tabular-nums">
+                · {totalAcceptedItems.toLocaleString()} Records · {new Date(latestBatch.confirmedAt).toLocaleDateString()}
               </span>
             </div>
-            <p className="text-xs text-slate-700 mt-0.5">
-              {navContext.desc} <span className="text-slate-500 font-medium">({latestBatch.batchName})</span>
-            </p>
           </div>
         </div>
 

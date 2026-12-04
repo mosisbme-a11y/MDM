@@ -1674,7 +1674,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [items, installationMetrics, totalInstQty]);
 
   return (
-    <div className="space-y-6 pb-12 w-full min-w-0 max-w-full hover:bg-sky-50 transition-colors">
+    <div className="space-y-6 pb-8 w-full min-w-0 max-w-full">
       {/* =========================================================================
           COLLECTED DASHBOARD HEADER & UNIFIED FILTER COMMAND CENTER
           ========================================================================= */}
@@ -1686,13 +1686,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <BarChart3 className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-sm sm:text-base font-black text-slate-900 uppercase tracking-tight">
                   Dashboard Analytics & Stock Intelligence
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 font-mono shadow-2xs">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                  <span>{(items.length + multipleStockItems.length).toLocaleString()} Live Records</span>
+                <span className="text-xs font-medium text-slate-500 font-mono tabular-nums">
+                  · {(items.length + multipleStockItems.length).toLocaleString()} Records
                 </span>
               </div>
             </div>
@@ -2197,13 +2196,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <h4 className="text-base font-black text-slate-900 tracking-tight">
                   MD Agreement Management
                 </h4>
-                <span className="hidden px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200 uppercase tracking-wider font-mono shadow-2xs">
-                  Stacked Performance
-                </span>
               </div>
-              <p className="hidden text-[11px] text-slate-500 mt-1 font-medium">
-                Annual Stacked Performance Analysis: Total Delivered of Line, Total Line of Item & Total Delivered Value Item per Year.
-              </p>
             </div>
             
             <div className="hidden items-center gap-2 flex-wrap">
@@ -2289,10 +2282,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <ArrowUpRight className="w-3 h-3 text-indigo-400 group-hover:text-indigo-600 transition-colors" />
                 </div>
                 <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <p className="text-lg font-black text-slate-900 truncate">{formatNumber(agreementKpiMetrics.totalRequests)}</p>
-                  <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100/70 px-1.5 py-0.2 rounded-full">
-                    Total Lines
-                  </span>
+                  <p className="text-lg font-black text-slate-900 truncate tabular-nums">{formatNumber(agreementKpiMetrics.totalRequests)}</p>
                 </div>
               </div>
             </div>
@@ -2310,10 +2300,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Total Delivered of Line</p>
                   <ArrowUpRight className="w-3 h-3 text-sky-400 group-hover:text-sky-600 transition-colors" />
                 </div>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <p className="text-lg font-black text-sky-900 truncate">{formatNumber(agreementKpiMetrics.totalDeliveredLines)}</p>
-                  <span className="text-[10px] font-bold text-sky-800 bg-sky-100 px-1.5 py-0.2 rounded-full">
-                    {agreementKpiMetrics.overallRate}% Delivered
+                <div className="flex items-baseline gap-2 mt-0.5">
+                  <p className="text-lg font-black text-sky-900 truncate tabular-nums">{formatNumber(agreementKpiMetrics.totalDeliveredLines)}</p>
+                  <span className="text-xs font-semibold text-sky-700 font-mono tabular-nums">
+                    {agreementKpiMetrics.overallRate}%
                   </span>
                 </div>
               </div>

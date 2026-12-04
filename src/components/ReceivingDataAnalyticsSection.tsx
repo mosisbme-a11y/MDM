@@ -979,20 +979,9 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
               <PackageCheck className="w-6 h-6 text-teal-400" />
             </div>
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-500/40 font-mono">
-                  Receiving Data Analytics
-                </span>
-                {isDashboardEmbedded && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>Active & Synced with Dashboard Filters</span>
-                  </span>
-                )}
-                <h3 className="text-base sm:text-lg font-black tracking-tight text-white">
-                  Goods Receipt by Time Period, Program Type (RDF vs HP) & Plant
-                </h3>
-              </div>
+              <h3 className="text-base sm:text-lg font-black tracking-tight text-white">
+                Goods Receipt by Time Period, Program Type (RDF vs HP) & Plant
+              </h3>
             </div>
           </div>
 
@@ -1288,14 +1277,9 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                 <BarChart3 className="w-5 h-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h4 className="text-sm font-black text-slate-900 uppercase tracking-tight">
-                    Logistics Operations Performance Metrics
-                  </h4>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                    {barChartGrouping === 'plant' ? 'By Plant Hub' : 'By Time Period'}
-                  </span>
-                </div>
+                <h4 className="text-sm font-black text-slate-900 uppercase tracking-tight">
+                  Logistics Operations Performance Metrics
+                </h4>
               </div>
             </div>
 
@@ -1439,32 +1423,6 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                 />
               </BarChart>
             </ResponsiveContainer>
-          </div>
-
-          {/* Bar Chart Legend & Note */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
-            <div className="flex items-center gap-4">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#2563eb]" />
-                <span>RDF Procure</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#f97316]" />
-                <span>Health Program</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#0d9488]" />
-                <span>Movement 641</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#9333ea]" />
-                <span>Movement 501</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#38bdf8]" />
-                <span>SKU Trend</span>
-              </span>
-            </div>
           </div>
         </div>
 

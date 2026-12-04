@@ -3554,7 +3554,7 @@ export function App() {
       )}
 
       {/* Main Content & Top Header Area */}
-      <div className={`flex-1 flex flex-col min-w-0 min-h-screen transition-all duration-300 ${
+      <div className={`flex-1 flex flex-col min-w-0 min-h-screen bg-[#f3f6fa] transition-all duration-300 ${
         systemLayout === 'vertical' ? (isSidebarCollapsed ? 'md:pl-20' : 'md:pl-76') : ''
       }`}>
         <SupabaseSyncBadge />
@@ -3744,7 +3744,7 @@ export function App() {
       )}
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 min-w-0">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 pt-6 pb-12 min-w-0 bg-[#f4f7fb] bg-[radial-gradient(ellipse_85%_40%_at_50%_0%,rgba(15,23,42,0.04),transparent),radial-gradient(circle_at_12%_8%,rgba(13,148,136,0.045),transparent_42%),radial-gradient(circle_at_88%_12%,rgba(79,70,229,0.035),transparent_42%)] border-t border-slate-200/70">
         {/* Confirmed Multi-Dataset Ingestion Status Banner for current Navigation Bar */}
         {confirmedBatches.length > 0 && (
           <ConfirmedDataNavBanner
@@ -3768,8 +3768,8 @@ export function App() {
 
         <React.Suspense fallback={
           <div className="flex flex-col items-center justify-center min-h-[400px] text-slate-500">
-            <Database className="w-10 h-10 animate-bounce mb-4 text-emerald-500" />
-            <p className="text-sm font-medium animate-pulse">Loading secure medical inventory data...</p>
+            <Database className="w-8 h-8 mb-3 text-teal-600" />
+            <p className="text-sm font-medium">Loading...</p>
           </div>
         }>
         {activeTab === 'dashboard' && (
@@ -4395,7 +4395,7 @@ export function App() {
       </main>
 
       {/* Application Footer */}
-      <footer className="mt-12 border-t border-slate-200 bg-white py-6 text-xs text-slate-500">
+      <footer className="mt-0 border-t border-slate-200 bg-white py-5 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-slate-800">EPSS@2026</span>

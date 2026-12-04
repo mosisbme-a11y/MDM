@@ -1608,27 +1608,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               </div>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-100">
-              <div className="p-3 rounded-xl bg-white/10 border border-white/15">
-                <span className="font-bold text-white block">1. One-Click Cloud Upload</span>
-                <p className="text-slate-200/85 mt-1">
-                  Uploads all visible records from inventory, facilities, multiple stock, receiving, and distribution in one operation.
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-white/10 border border-white/15">
-                <span className="font-bold text-white block">2. Complete Supabase Schema</span>
-                <p className="text-slate-200/85 mt-1">
-                  Ready-to-run <code className="text-cyan-200">/supabase_schema.sql</code> script with RLS policies and high-speed B-Tree indexes.
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-white/10 border border-white/15">
-                <span className="font-bold text-white block">3. Drizzle ORM Sync</span>
-                <p className="text-slate-200/85 mt-1">
-                  All 13 tables are mapped in <code className="text-cyan-200">src/db/schema.ts</code> for TypeScript type safety.
-                </p>
-              </div>
-            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

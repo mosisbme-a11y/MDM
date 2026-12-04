@@ -618,11 +618,6 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                 ? 'No Agreement Procurement Status Data Uploaded Yet'
                 : 'No Records Match Your Filters'}
             </div>
-            <p className="text-xs text-slate-500 max-w-lg mx-auto">
-              {records.length === 0
-                ? 'Upload your Excel (.xlsx / .xls) or CSV file with columns: S/N, Agreement Year, Execution Date, Facility Name, Total Contract Value, Advance Payment, Amount, Delivery Date, and Fulfillment Status.'
-                : 'Try adjusting your search keywords, Agreement Year, or Fulfillment Status filter.'}
-            </p>
             <div className="flex items-center justify-center gap-2 pt-1">
               {records.length === 0 ? (
                 <>

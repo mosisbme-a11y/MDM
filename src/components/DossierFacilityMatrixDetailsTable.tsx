@@ -29,7 +29,6 @@ export const DossierFacilityMatrixDetailsTable: React.FC<DossierFacilityMatrixDe
   data,
   record,
   title = 'Exact Sent Health Facility Breakdown Matrix',
-  subtitle = 'Official two-tier equipment allocation matrix as transmitted (RHB / MOH Format)',
   onResendEmail,
   onResendWhatsApp
 }) => {
@@ -273,9 +272,6 @@ export const DossierFacilityMatrixDetailsTable: React.FC<DossierFacilityMatrixDe
                 Official Two-Tier Dossier Format
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {subtitle}
-            </p>
           </div>
         </div>
 

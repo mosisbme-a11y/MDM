@@ -527,7 +527,6 @@ export const HFListView: React.FC<HFListViewProps> = ({
                   <span className="text-[10px] font-semibold text-emerald-700">Delivering Plants</span>
                 </div>
               </div>
-              <p className="text-[11px] text-slate-400 mt-4 text-center">Hover segments for plant allocation details</p>
             </div>
 
             {/* Plant Legend & Breakdown */}
@@ -660,7 +659,6 @@ export const HFListView: React.FC<HFListViewProps> = ({
               <div className="py-10 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
                 <Hospital className="w-6 h-6 mx-auto mb-2 text-slate-300" />
                 <p className="font-semibold text-slate-600">No regional data available to graph</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Upload HF Master List via Settings → Data Upload Center or add facilities above to generate the regional breakdown.</p>
               </div>
             ) : chartViewMode === 'bar' ? (
               <div className="h-64 sm:h-72 w-full pt-2">
@@ -1203,14 +1201,6 @@ export const HFListView: React.FC<HFListViewProps> = ({
                           <h4 className="text-sm font-bold text-slate-800">
                             No Facilities Match Selected Filter Criteria
                           </h4>
-                          <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                            No health facilities found matching
-                            {selectedRegion !== 'all' ? ` Region "${selectedRegion}"` : ''}
-                            {selectedPlant !== 'all' ? ` Plant "${selectedPlant}"` : ''}
-                            {selectedOwnership !== 'all' ? ` Ownership "${selectedOwnership}"` : ''}
-                            {selectedFacilityType !== 'all' ? ` Type "${selectedFacilityType}"` : ''}
-                            {searchQuery ? ` Search "${searchQuery}"` : ''}.
-                          </p>
                           <div className="pt-2">
                             <button
                               type="button"
@@ -1233,9 +1223,6 @@ export const HFListView: React.FC<HFListViewProps> = ({
                           <h4 className="text-sm font-bold text-slate-800">
                             No Health Facility Records on File
                           </h4>
-                          <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                            Upload Health Facility datasets in Settings → Data Upload Center (HF Master List), or add a facility manually below.
-                          </p>
                         </div>
                       )}
                       <div className="pt-2 flex flex-wrap items-center justify-center gap-2">

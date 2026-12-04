@@ -684,9 +684,6 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
                 RDF vs HP Valuations
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Multi-dimensional analysis computed strictly from current system stock, inbound receipts, and hub distributions
-            </p>
           </div>
         </div>
 
@@ -781,7 +778,6 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-extrabold text-white">Historical Stock Intake Accumulation Trend</h3>
-                <p className="text-[11px] text-slate-400">Quarterly cumulative intake valuation and units computed strictly from real inbound dates</p>
               </div>
             </div>
             <div className="flex items-center gap-2 text-xs font-mono bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-slate-300">
@@ -963,7 +959,6 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
                 Plant-by-Plant Inventory & Valuation Matrix
               </h3>
-              <p className="text-xs text-slate-400">Total physical units, unrestricted stock, and RDF vs HP valuations per hub</p>
             </div>
             <div className="text-xs font-mono text-teal-400">
               {plantDistributionMatrix.length} Delivering Plants Active

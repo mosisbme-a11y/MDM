@@ -901,9 +901,6 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
                       <h3 className="text-sm font-extrabold text-slate-900">
                         No Supply Plan Data Uploaded Yet
                       </h3>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        Upload your MD CDSS Supply Plan Excel or CSV file matching the 21 two-tier columns (MD CDSS Supply Plan, Demand Status, Tender Status, Contract Status, Action Plan, and Quarter) to populate this table.
-                      </p>
                       <div className="flex items-center justify-center gap-2 pt-1">
                         <button
                           onClick={handleDownloadOfficialTemplate}

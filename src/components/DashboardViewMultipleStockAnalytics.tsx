@@ -637,18 +637,9 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
               <Boxes className="w-7 h-7 text-indigo-300" />
             </div>
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/50 text-indigo-200 border border-indigo-400/40 font-mono">
-                  Dashboard View Module
-                </span>
-                <h3 className="text-base sm:text-lg font-black uppercase tracking-wide text-white">
-                  Multiple Stock Analytics & Multi-Plant Ledger
-                </h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1 font-mono">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                  <span>Auto-Save Online & Active</span>
-                </span>
-              </div>
+              <h3 className="text-base sm:text-lg font-black uppercase tracking-wide text-white">
+                Multiple Stock Analytics & Multi-Plant Ledger
+              </h3>
             </div>
           </div>
 
@@ -732,7 +723,7 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
   // when sidebar is COLLAPSED and when sidebar is EXPANDED!
   // =========================================================================
   return (
-    <div className="w-full min-w-0 max-w-full bg-[#f8fafc] rounded-2xl border border-slate-200/90 p-4 sm:p-5 space-y-4 mt-6 transition-all duration-300">
+    <div className="w-full min-w-0 max-w-full bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 space-y-4 mt-6 transition-all duration-300">
       {/* Compact Header & Filter Controls */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
         <div className="flex flex-wrap items-center gap-2.5">

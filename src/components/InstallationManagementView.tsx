@@ -716,7 +716,6 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                   Regional HF Quantity vs Installed Quantity
                 </h3>
-                <p className="text-[11px] text-slate-500">Installation coverage across health facilities by region</p>
               </div>
             </div>
             <div className="h-52 w-full">
@@ -866,11 +865,6 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
                           ? 'No Installation & Warranty Records Yet'
                           : 'No Records Match Your Filters'}
                       </div>
-                      <p className="text-xs text-slate-500">
-                        {records.length === 0
-                          ? 'Upload your 52-column Excel/CSV sheet, download the exact template, or add a row manually.'
-                          : 'Adjust or reset your search and filter selections to view records.'}
-                      </p>
                       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                         {records.length === 0 ? (
                           <>

@@ -483,9 +483,6 @@ export const DeliveryStatusView: React.FC<DeliveryStatusViewProps> = ({
                       {deliveryStats.dispatchPending} Units Pending Dispatch
                     </span>
                   </div>
-                  <p className="text-[11px] text-purple-300/90 mt-0.5">
-                    Equipment is staged in warehouse storage but awaiting final transport dispatch to healthcare facilities.
-                  </p>
                 </div>
               </div>
 

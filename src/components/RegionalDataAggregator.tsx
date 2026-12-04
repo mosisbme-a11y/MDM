@@ -514,7 +514,6 @@ export const RegionalDataAggregator: React.FC<Props> = ({
                             <td colSpan={6} className="py-24 text-center">
                                 <Archive size={40} className="mx-auto text-slate-200 mb-4" />
                                 <p className="text-sm font-bold text-slate-400">No consolidated records match the current filters.</p>
-                                <p className="text-xs text-slate-400 mt-1">Try broadening your region or facility selection.</p>
                             </td>
                         </tr>
                     ) : (

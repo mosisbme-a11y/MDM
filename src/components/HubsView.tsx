@@ -148,7 +148,6 @@ export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, is
             <div className="text-2xl font-black text-slate-900 mt-0.5 font-mono">
               {formatNumber(totalStockUnits)}
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Active physical stock pieces</div>
           </div>
         </div>
 
@@ -161,9 +160,6 @@ export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, is
             <div className="text-2xl font-black text-slate-900 mt-0.5 font-mono">
               {formatCurrency(totalFinancialValuation)}
             </div>
-            <div className="text-[10px] text-emerald-600 mt-0.5 font-semibold">
-              Live valuation of stock in transit/hubs
-            </div>
           </div>
         </div>
 
@@ -175,9 +171,6 @@ export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, is
             <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Defect & Repair Stock</div>
             <div className="text-2xl font-black text-rose-600 mt-0.5 font-mono">
               {formatNumber(totalDefects)}
-            </div>
-            <div className="text-[10px] text-rose-500 mt-0.5 font-semibold">
-              Units flagged for technical verification
             </div>
           </div>
         </div>
@@ -310,7 +303,6 @@ export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, is
               <div className="col-span-2 bg-white p-12 text-center rounded-2xl border border-slate-200 flex flex-col items-center justify-center space-y-3">
                 <Warehouse className="w-10 h-10 text-slate-300" />
                 <div className="text-sm font-bold text-slate-700">No hubs found matching filters</div>
-                <div className="text-xs text-slate-400">Try loosening your search query or region tab select.</div>
               </div>
             )}
           </div>
@@ -421,9 +413,6 @@ export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, is
               </div>
               <div>
                 <h4 className="font-bold text-sm text-slate-800">No Hub Selected</h4>
-                <p className="text-xs text-slate-400 mt-1 max-w-[200px] mx-auto">
-                  Select any EPSS branch warehouse card to explore detailed stock list and asset values
-                </p>
               </div>
             </div>
           )}

@@ -1674,9 +1674,6 @@ interface DeliveryFocusItem {
                         <p className="text-sm font-semibold text-slate-800">
                           No Movement Type 641 transfer records match your current filters
                         </p>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Try resetting filters or uploading receiving data containing 641 movement types.
-                        </p>
                       </td>
                     </tr>
                   ) : (
@@ -2690,7 +2687,6 @@ interface DeliveryFocusItem {
                       <td colSpan={11} className="py-16 text-center text-slate-400">
                         <Truck className="w-12 h-12 mx-auto mb-3 opacity-30" />
                         <p className="text-sm font-semibold">No distribution records match your current filters</p>
-                        <p className="text-xs text-slate-400 mt-1">Try resetting filters or uploading new distribution records.</p>
                       </td>
                     </tr>
                   ) : (
