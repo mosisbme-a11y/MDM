@@ -38,7 +38,8 @@ type SupplyPlanFieldKey =
   | 'rootCauseForPend'
   | 'responsibleBody'
   | 'edd'
-  | 'remark';
+  | 'remark'
+  | 'quarter';
 
 const POSITIONAL_KEYS: SupplyPlanFieldKey[] = [
   'sn',
@@ -61,7 +62,7 @@ const POSITIONAL_KEYS: SupplyPlanFieldKey[] = [
   'rootCauseForPend',
   'responsibleBody',
   'edd',
-  'remark'
+  'quarter'
 ];
 
 const GROUP_ROW_EXPORT = [
@@ -94,7 +95,7 @@ const SUB_HEADER_ROW_EXPORT = [
   'Root cause for Pend',
   'Responsible Body',
   'EDD',
-  'Remark'
+  'Quarter'
 ];
 
 const normalizeSpace = (val: unknown): string =>
@@ -292,6 +293,14 @@ function mapColumnsFromHeaders(
       assign(c, 'edd');
     } else if (sub.includes('remark') || sub.includes('note')) {
       assign(c, 'remark');
+    } else if (
+      sub === 'quarter' ||
+      sub === 'qtr' ||
+      sub === 'reportingquarter' ||
+      sub === 'fiscalquarter' ||
+      sub === 'period'
+    ) {
+      assign(c, 'quarter');
     }
   }
 
@@ -320,7 +329,7 @@ function findHeaderRowIndex(aoa: any[][]): { subHeaderIdx: number; groupHeaderId
       if (t.includes('pipeline')) score += 2;
       if (t.includes('responsible')) score += 2;
       if (t === 'edd') score += 2;
-      if (t.includes('remark')) score += 2;
+      if (t.includes('remark') || t === 'quarter' || t === 'qtr') score += 2;
       if (t === 'sn' || t === 'unit' || t === 'qty' || t === 'po' || t === 'status') score += 1;
     }
     if (score > bestScore) {
@@ -433,6 +442,7 @@ function parseSupplyPlanMatrix(
     const respCell = getRaw('responsibleBody');
     const eddCell = getRaw('edd');
     const remarkCell = getRaw('remark');
+    const quarterCell = getRaw('quarter');
 
     const materialCode = formatCellString(codeCell.raw, codeCell.fmt);
     const materialDescription = formatCellString(descCell.raw, descCell.fmt);
@@ -491,6 +501,7 @@ function parseSupplyPlanMatrix(
       responsibleBody,
       edd: formatEddString(eddCell.raw, eddCell.fmt),
       remark: formatCellString(remarkCell.raw, remarkCell.fmt),
+      quarter: formatCellString(quarterCell.raw, quarterCell.fmt) || undefined,
       uploadedAt: nowIso,
       sourceFile: sourceFile || 'Uploaded Sheet'
     });
@@ -640,8 +651,8 @@ export const SupplyPlanUploadModal: React.FC<SupplyPlanUploadModalProps> = ({
       1, '403-DEV-001', 'Patient Monitor, Multi-parameter', 'Each',
       150, 20, 40, 10, 80, 'Yes',
       60, '4500001801', 'Under Evaluation', '',
-      20, '4500001802', 'Contract Signed', '',
-      'EPSS Procurement', '2026-09-30', ''
+      20, '450001802', 'Contract Signed', '',
+      'EPSS Procurement', '2026-09-30', 'Q3'
     ];
     const ws = XLSX.utils.aoa_to_sheet([GROUP_ROW_EXPORT, SUB_HEADER_ROW_EXPORT, sampleRow]);
     ws['!merges'] = [
@@ -733,7 +744,7 @@ export const SupplyPlanUploadModal: React.FC<SupplyPlanUploadModalProps> = ({
                 {selectedFileName ? `Selected: ${selectedFileName}` : 'Click to choose Supply Plan Excel (.xlsx / .xls / .csv)'}
               </div>
               <div className="text-[11px] text-slate-500">
-                21 Columns: S.N, Material Code, Description, Unit, Demand Status (6), Tender Status (4), Contract Status (4), Action Plan (2), Remark
+                21 Columns: S.N, Material Code, Description, Unit, Demand Status (6), Tender Status (4), Contract Status (4), Action Plan (2), Quarter
               </div>
             </label>
             <input
@@ -808,6 +819,7 @@ export const SupplyPlanUploadModal: React.FC<SupplyPlanUploadModalProps> = ({
                     <th className="px-2 py-1.5 text-right">Unmet</th>
                     <th className="px-2 py-1.5">Tender Status</th>
                     <th className="px-2 py-1.5">Contract Status</th>
+                    <th className="px-2 py-1.5">Quarter</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -821,6 +833,7 @@ export const SupplyPlanUploadModal: React.FC<SupplyPlanUploadModalProps> = ({
                       <td className="px-2 py-1.5 text-right font-mono">{formatNumber(r.unmetDemand)}</td>
                       <td className="px-2 py-1.5">{r.tenderStatus || '-'}</td>
                       <td className="px-2 py-1.5">{r.contractStatus || '-'}</td>
+                      <td className="px-2 py-1.5 font-mono">{r.quarter || r.remark || '-'}</td>
                     </tr>
                   ))}
                 </tbody>

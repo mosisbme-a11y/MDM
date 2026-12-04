@@ -117,6 +117,7 @@ import {
   ProcurementTeamRecord,
   SupplyPlanRecord,
   CommittedDemandRecord,
+  DonationReceivingRecord,
   MasterDataLog,
   DspWorkflowRecord,
   AgreementProcurementRecord,
@@ -418,6 +419,7 @@ export function App() {
       if (centralData.agreementProcurementRecords !== undefined) setAgreementProcurementRecords(centralData.agreementProcurementRecords);
       if (centralData.supplyPlanRecords !== undefined) setSupplyPlanRecords(centralData.supplyPlanRecords);
       if (centralData.committedDemandRecords !== undefined) setCommittedDemandRecords(centralData.committedDemandRecords);
+      if (centralData.donationReceivingRecords !== undefined) setDonationReceivingRecords(centralData.donationReceivingRecords);
       if (centralData.contractManagementRecords !== undefined) setContractManagementRecords(centralData.contractManagementRecords);
       if (centralData.installationWarrantyRecords !== undefined) setInstallationWarrantyRecords(centralData.installationWarrantyRecords);
 
@@ -597,6 +599,14 @@ export function App() {
           setCommittedDemandRecords([]);
         } else if (remoteData.committedDemandRecords.length > 0) {
           setCommittedDemandRecords(remoteData.committedDemandRecords);
+        }
+      }
+
+      if (remoteData.donationReceivingRecords !== undefined) {
+        if (remoteData.donationReceivingRecords.length === 0 && /clear/i.test(remoteData.updateKind || '')) {
+          setDonationReceivingRecords([]);
+        } else if (remoteData.donationReceivingRecords.length > 0) {
+          setDonationReceivingRecords(remoteData.donationReceivingRecords);
         }
       }
 
@@ -1402,6 +1412,95 @@ export function App() {
     triggerCloudSyncToast('Deleted Committed Demand record.', {
       type: 'DELETE',
       title: 'Delete Committed Demand Record'
+    });
+  };
+
+  // Donation Receiving Status Dataset (10-column schema)
+  const [donationReceivingRecords, setDonationReceivingRecords] = useState<DonationReceivingRecord[]>([]);
+
+  const handleUploadDonationReceivingData = (
+    newRecords: DonationReceivingRecord[],
+    mode: 'append' | 'replace' = 'replace',
+    fileName?: string
+  ) => {
+    const updated = mode === 'replace' ? newRecords : [...donationReceivingRecords, ...newRecords];
+    setDonationReceivingRecords(updated);
+    pushCentralMasterData({
+      donationReceivingRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Upload Donation Receiving (${newRecords.length} Records)`
+    });
+    recordMasterDataLog({
+      type: 'Donation Receiving',
+      fileName: fileName || 'Donation Receiving Status',
+      rowCount: newRecords.length,
+      uploadedAt: new Date().toISOString(),
+      status: 'Success'
+    });
+    triggerCloudSyncToast(
+      `✓ Successfully saved ${newRecords.length} Donation Receiving records (Total: ${updated.length}).`,
+      {
+        type: 'CREATE',
+        title: `Upload ${newRecords.length} Donation Receiving Records`,
+        payload: newRecords
+      }
+    );
+  };
+
+  const handleClearDonationReceivingData = () => {
+    setDonationReceivingRecords([]);
+    pushCentralMasterData({
+      donationReceivingRecords: [],
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: 'Clear Donation Receiving Records'
+    });
+    triggerCloudSyncToast('Cleared all Donation Receiving records.', {
+      type: 'DELETE',
+      title: 'Clear Donation Receiving Records'
+    });
+  };
+
+  const handleAddDonationReceivingRecord = (record: DonationReceivingRecord) => {
+    const updated = [record, ...donationReceivingRecords];
+    setDonationReceivingRecords(updated);
+    pushCentralMasterData({
+      donationReceivingRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Add Donation Record: ${record.itemDescription}`
+    });
+    triggerCloudSyncToast(`Added donation record ${record.itemDescription}.`, {
+      type: 'CREATE',
+      title: 'Add Donation Receiving Record',
+      payload: record
+    });
+  };
+
+  const handleUpdateDonationReceivingRecord = (record: DonationReceivingRecord) => {
+    const updated = donationReceivingRecords.map(r => (r.id === record.id ? record : r));
+    setDonationReceivingRecords(updated);
+    pushCentralMasterData({
+      donationReceivingRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Update Donation Record: ${record.itemDescription}`
+    });
+    triggerCloudSyncToast(`Updated donation record ${record.itemDescription}.`, {
+      type: 'UPDATE',
+      title: 'Update Donation Receiving Record',
+      payload: record
+    });
+  };
+
+  const handleDeleteDonationReceivingRecord = (id: string) => {
+    const updated = donationReceivingRecords.filter(r => r.id !== id);
+    setDonationReceivingRecords(updated);
+    pushCentralMasterData({
+      donationReceivingRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: updated.length === 0 ? 'Clear Donation Receiving Record (Last Row)' : `Delete Donation Record: ${id}`
+    });
+    triggerCloudSyncToast('Deleted Donation Receiving record.', {
+      type: 'DELETE',
+      title: 'Delete Donation Receiving Record'
     });
   };
 
@@ -4113,6 +4212,7 @@ export function App() {
               distributionDataRecords={distributionDataRecords}
               supplyPlanRecords={supplyPlanRecords}
               committedDemandRecords={committedDemandRecords}
+              donationReceivingRecords={donationReceivingRecords}
               installationWarrantyRecords={installationWarrantyRecords}
               contractManagementRecords={contractManagementRecords}
               programMdRecords={programMdRecords}
@@ -4128,6 +4228,7 @@ export function App() {
               onUploadDistributionData={handleUploadDistributionData}
               onUploadSupplyPlanData={handleUploadSupplyPlanData}
               onUploadCommittedDemandData={handleUploadCommittedDemandData}
+              onUploadDonationReceivingData={handleUploadDonationReceivingData}
               onUploadInstallationWarrantyData={handleUploadInstallationWarrantyData}
               onUploadContractManagementData={handleUploadContractManagementData}
               onUploadProgramMdData={handleUploadProgramMdData}
@@ -4216,6 +4317,13 @@ export function App() {
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
                 items={mohFilteredItems}
                 onSelectItem={(item) => setSelectedDevice(item)}
+                records={donationReceivingRecords}
+                onUploadRecords={handleUploadDonationReceivingData}
+                onClearRecords={handleClearDonationReceivingData}
+                onAddRecord={handleAddDonationReceivingRecord}
+                onUpdateRecord={handleUpdateDonationReceivingRecord}
+                onDeleteRecord={handleDeleteDonationReceivingRecord}
+                isAdmin={isAdmin}
               />
             ) : deliverySubTab === 'supply' ? (
               <SupplyPlanManagementView

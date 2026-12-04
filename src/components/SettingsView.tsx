@@ -63,6 +63,7 @@ import {
   DistributionDataRecord,
   SupplyPlanRecord,
   CommittedDemandRecord,
+  DonationReceivingRecord,
   InstallationWarrantyRecord,
   ContractManagementRecord,
   ProgramMdRecord,
@@ -84,6 +85,7 @@ import { HFMasterDataRegionalUploadModal } from './HFMasterDataRegionalUploadMod
 import { UploadAllVisibleSqlModal } from './UploadAllVisibleSqlModal';
 import { SupplyPlanUploadModal } from './SupplyPlanUploadModal';
 import { CommittedDemandUploadModal } from './CommittedDemandUploadModal';
+import { DonationReceivingUploadModal } from './DonationReceivingUploadModal';
 import { InstallationWarrantyUploadModal } from './InstallationWarrantyUploadModal';
 import { ContractManagementUploadModal } from './ContractManagementUploadModal';
 import { ProgramMdAgreementUploadModal } from './ProgramMdAgreementUploadModal';
@@ -134,6 +136,7 @@ interface SettingsViewProps {
   distributionDataRecords?: DistributionDataRecord[];
   supplyPlanRecords?: SupplyPlanRecord[];
   committedDemandRecords?: CommittedDemandRecord[];
+  donationReceivingRecords?: DonationReceivingRecord[];
   installationWarrantyRecords?: InstallationWarrantyRecord[];
   contractManagementRecords?: ContractManagementRecord[];
   programMdRecords?: ProgramMdRecord[];
@@ -149,6 +152,7 @@ interface SettingsViewProps {
   onUploadDistributionData?: (records: any[]) => void;
   onUploadSupplyPlanData?: (records: SupplyPlanRecord[], mode: 'append' | 'replace', fileName?: string) => void;
   onUploadCommittedDemandData?: (records: CommittedDemandRecord[], mode: 'append' | 'replace', fileName?: string) => void;
+  onUploadDonationReceivingData?: (records: DonationReceivingRecord[], mode: 'append' | 'replace', fileName?: string) => void;
   onUploadInstallationWarrantyData?: (records: InstallationWarrantyRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
   onUploadContractManagementData?: (records: ContractManagementRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
   onUploadProgramMdData?: (records: ProgramMdRecord[], mode?: 'append' | 'replace', files?: { name: string; url: string }[]) => void;
@@ -185,6 +189,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   distributionDataRecords = [],
   supplyPlanRecords = [],
   committedDemandRecords = [],
+  donationReceivingRecords = [],
   installationWarrantyRecords = [],
   contractManagementRecords = [],
   programMdRecords = [],
@@ -200,6 +205,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUploadDistributionData,
   onUploadSupplyPlanData,
   onUploadCommittedDemandData,
+  onUploadDonationReceivingData,
   onUploadInstallationWarrantyData,
   onUploadContractManagementData,
   onUploadProgramMdData,
@@ -230,6 +236,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isSqlUploadOpen, setIsSqlUploadOpen] = useState(false);
   const [isSupplyPlanUploadOpen, setIsSupplyPlanUploadOpen] = useState(false);
   const [isCommittedDemandUploadOpen, setIsCommittedDemandUploadOpen] = useState(false);
+  const [isDonationReceivingUploadOpen, setIsDonationReceivingUploadOpen] = useState(false);
   const [isInstallationUploadOpen, setIsInstallationUploadOpen] = useState(false);
   const [isContractMgmtUploadOpen, setIsContractMgmtUploadOpen] = useState(false);
   const [isProgramMdUploadOpen, setIsProgramMdUploadOpen] = useState(false);
@@ -2472,6 +2479,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     action: () => setIsCommittedDemandUploadOpen(true)
                   },
                   {
+                    id: 'donation-receiving',
+                    title: 'Donation Receiving Status Upload (10-Column)',
+                    targetView: 'Donation -> Receiving Status',
+                    countLabel: `${donationReceivingRecords.length.toLocaleString()} records`,
+                    desc: 'Upload 10-column Donation Receiving spreadsheet (S/N, Date Received, Item Description, Manufacturer, Quantity, Unit Price, Total Price, Receiving Organization, Donor Organization, Accessories / Manual Included?).',
+                    buttonLabel: 'Upload Donation Receiving',
+                    icon: Package,
+                    color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+                    action: () => setIsDonationReceivingUploadOpen(true)
+                  },
+                  {
                     id: 'installation-warranty',
                     title: 'Installation & Warranty Management Upload (52-Column)',
                     targetView: 'Installation & Warranty',
@@ -2767,6 +2785,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onUploadCommittedDemandData?.(records, mode, fileName);
             setIsCommittedDemandUploadOpen(false);
             triggerSuccess(`Successfully uploaded ${records.length} Committed Demand records`);
+          }}
+        />
+      )}
+
+      {isDonationReceivingUploadOpen && (
+        <DonationReceivingUploadModal
+          isOpen={isDonationReceivingUploadOpen}
+          onClose={() => setIsDonationReceivingUploadOpen(false)}
+          onUploadRecords={(records, mode, fileName) => {
+            onUploadDonationReceivingData?.(records, mode, fileName);
+            setIsDonationReceivingUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${records.length} Donation Receiving records`);
           }}
         />
       )}

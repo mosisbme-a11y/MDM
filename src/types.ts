@@ -842,6 +842,7 @@ export interface SupplyPlanRecord {
   edd: string;
   // Final Column: Remark
   remark: string;
+  quarter?: string;
   uploadedAt?: string;
   sourceFile?: string;
 }
@@ -858,6 +859,22 @@ export interface CommittedDemandRecord {
   remainQty: number;
   deliveryAmount: number;
   status: 'Delivered' | 'Partial' | 'Pending' | 'Over Delivered' | string;
+  uploadedAt?: string;
+  sourceFile?: string;
+}
+
+export interface DonationReceivingRecord {
+  id: string;
+  sn: number | string;
+  dateReceived: string;
+  itemDescription: string;
+  manufacturer: string;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  receivingOrganization: string;
+  donorOrganization: string;
+  accessoriesManualIncluded: string;
   uploadedAt?: string;
   sourceFile?: string;
 }

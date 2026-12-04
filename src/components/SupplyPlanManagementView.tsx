@@ -14,7 +14,6 @@ import {
   ClipboardList,
   ShoppingCart,
   FileCheck2,
-  CalendarClock,
   Filter,
   RotateCcw,
   Layers
@@ -63,7 +62,7 @@ const SUB_HEADER_ROW_EXPORT = [
   'Root cause for Pend',
   'Responsible Body',
   'EDD',
-  'Remark'
+  'Quarter'
 ];
 
 const EMPTY_FORM_RECORD: Omit<SupplyPlanRecord, 'id'> = {
@@ -87,8 +86,99 @@ const EMPTY_FORM_RECORD: Omit<SupplyPlanRecord, 'id'> = {
   rootCauseForPend: '',
   responsibleBody: '',
   edd: '',
-  remark: ''
+  remark: '',
+  quarter: ''
 };
+
+type QuarterKey = 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'Unassigned';
+type QuarterFilterValue = 'all' | QuarterKey | string;
+
+function monthNumberToQuarter(month: number): Exclude<QuarterKey, 'Unassigned'> | null {
+  if (!Number.isFinite(month) || month < 1 || month > 12) return null;
+  if (month <= 3) return 'Q1';
+  if (month <= 6) return 'Q2';
+  if (month <= 9) return 'Q3';
+  return 'Q4';
+}
+
+function resolveQuarterFromText(
+  rawText: string | undefined | null,
+  allowBareNumber = false
+): Exclude<QuarterKey, 'Unassigned'> | null {
+  const text = String(rawText ?? '').trim();
+  if (!text) return null;
+
+  if (allowBareNumber) {
+    const bare = text.match(/^[1-4]$/);
+    if (bare) return `Q${bare[0]}` as Exclude<QuarterKey, 'Unassigned'>;
+  }
+
+  // Explicit Q1-Q4 / 1st Quarter / Quarter 2 patterns
+  const qMatch =
+    text.match(/\bQ([1-4])\b/i) ||
+    text.match(/\b([1-4])(?:st|nd|rd|th)?\s*(?:quarter|qtr)\b/i) ||
+    text.match(/\b(?:quarter|qtr)\s*[-:#]?\s*([1-4])\b/i);
+  if (qMatch) {
+    return `Q${qMatch[1]}` as Exclude<QuarterKey, 'Unassigned'>;
+  }
+
+  // ISO date YYYY-MM-DD or YYYY/MM/DD or YYYY-MM
+  const isoMatch = text.match(/\b(20\d{2}|19\d{2})[-/](\d{1,2})(?:[-/](\d{1,2}))?\b/);
+  if (isoMatch) {
+    const q = monthNumberToQuarter(Number(isoMatch[2]));
+    if (q) return q;
+  }
+
+  // Numeric slash/dash date DD/MM/YYYY or MM/DD/YYYY
+  const slashMatch = text.match(/\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2}|19\d{2}|\d{2})\b/);
+  if (slashMatch) {
+    const first = Number(slashMatch[1]);
+    const second = Number(slashMatch[2]);
+    if (first > 12 && second >= 1 && second <= 12) {
+      return monthNumberToQuarter(second);
+    }
+    if (second > 12 && first >= 1 && first <= 12) {
+      return monthNumberToQuarter(first);
+    }
+    if (first >= 1 && first <= 12) {
+      return monthNumberToQuarter(first);
+    }
+  }
+
+  // Month name matching (e.g., "End of January", "Sept 2026", "March")
+  const lower = text.toLowerCase();
+  if (/\b(january|jan|february|feb|march|mar)\b/.test(lower)) return 'Q1';
+  if (/\b(april|apr|may|june|jun)\b/.test(lower)) return 'Q2';
+  if (/\b(july|jul|august|aug|september|sept|sep)\b/.test(lower)) return 'Q3';
+  if (/\b(october|oct|november|nov|december|dec)\b/.test(lower)) return 'Q4';
+
+  return null;
+}
+
+function resolveSupplyPlanQuarter(row: SupplyPlanRecord): QuarterKey {
+  const explicit = resolveQuarterFromText(row.quarter, true);
+  if (explicit) return explicit;
+
+  const fromEdd = resolveQuarterFromText(row.edd, false);
+  if (fromEdd) return fromEdd;
+
+  const fromRemark = resolveQuarterFromText(row.remark, false);
+  if (fromRemark) return fromRemark;
+
+  // Only match explicit Q1-Q4 tags in source file names
+  const sourceFileMatch = String(row.sourceFile ?? '').match(/\bQ([1-4])\b/i);
+  if (sourceFileMatch) return `Q${sourceFileMatch[1]}` as Exclude<QuarterKey, 'Unassigned'>;
+
+  return 'Unassigned';
+}
+
+function getSupplyPlanQuarterDisplay(row: SupplyPlanRecord): string {
+  const explicit = row.quarter?.trim();
+  if (explicit) return explicit;
+  const resolved = resolveSupplyPlanQuarter(row);
+  if (resolved !== 'Unassigned') return resolved;
+  return row.remark?.trim() || '';
+}
 
 export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> = ({
   records = [],
@@ -103,6 +193,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
   const [tenderStatusFilter, setTenderStatusFilter] = useState<string>('all');
   const [contractStatusFilter, setContractStatusFilter] = useState<string>('all');
   const [responsibleFilter, setResponsibleFilter] = useState<string>('all');
+  const [quarterFilter, setQuarterFilter] = useState<QuarterFilterValue>('all');
 
   // Add / Edit / Dossier / Clear confirmations
   const [isAddEditOpen, setIsAddEditOpen] = useState(false);
@@ -130,7 +221,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
     return Array.from(s).sort();
   }, [records]);
 
-  const filteredRecords = useMemo(() => {
+  const baseFilteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return records.filter(r => {
       if (stockOutFilter !== 'all') {
@@ -148,6 +239,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
         return false;
       }
       if (!q) return true;
+      const resolvedQuarter = resolveSupplyPlanQuarter(r).toLowerCase();
       return (
         String(r.sn ?? '').toLowerCase().includes(q) ||
         (r.materialCode || '').toLowerCase().includes(q) ||
@@ -161,10 +253,50 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
         (r.rootCauseForPend || '').toLowerCase().includes(q) ||
         (r.responsibleBody || '').toLowerCase().includes(q) ||
         (r.edd || '').toLowerCase().includes(q) ||
-        (r.remark || '').toLowerCase().includes(q)
+        (r.remark || '').toLowerCase().includes(q) ||
+        resolvedQuarter.includes(q)
       );
     });
   }, [records, searchQuery, stockOutFilter, tenderStatusFilter, contractStatusFilter, responsibleFilter]);
+
+  const quarterCounts = useMemo(() => {
+    const counts: Record<QuarterKey, number> = {
+      Q1: 0,
+      Q2: 0,
+      Q3: 0,
+      Q4: 0,
+      Unassigned: 0
+    };
+    const customCounts: Record<string, number> = {};
+    baseFilteredRecords.forEach(r => {
+      const resolved = resolveSupplyPlanQuarter(r);
+      if (resolved !== 'Unassigned') {
+        counts[resolved] += 1;
+      } else {
+        const rawCustom = r.quarter?.trim();
+        if (rawCustom) {
+          customCounts[rawCustom] = (customCounts[rawCustom] || 0) + 1;
+        } else {
+          counts.Unassigned += 1;
+        }
+      }
+    });
+    return { ...counts, customCounts };
+  }, [baseFilteredRecords]);
+
+  const filteredRecords = useMemo(() => {
+    if (quarterFilter === 'all') return baseFilteredRecords;
+    return baseFilteredRecords.filter(r => {
+      const resolved = resolveSupplyPlanQuarter(r);
+      if (quarterFilter === 'Q1' || quarterFilter === 'Q2' || quarterFilter === 'Q3' || quarterFilter === 'Q4') {
+        return resolved === quarterFilter;
+      }
+      if (quarterFilter === 'Unassigned') {
+        return resolved === 'Unassigned' && !r.quarter?.trim();
+      }
+      return (r.quarter?.trim() || '') === quarterFilter;
+    });
+  }, [baseFilteredRecords, quarterFilter]);
 
   const totals = useMemo(() => {
     let annualDemand = 0;
@@ -262,7 +394,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
       '',
       'PMD & CMD',
       'End of January',
-      ''
+      'Q1'
     ];
     const ws = XLSX.utils.aoa_to_sheet([GROUP_ROW_EXPORT, SUB_HEADER_ROW_EXPORT, sampleRow]);
     ws['!merges'] = [
@@ -293,7 +425,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
       { wch: 22 }, // Root cause for Pend
       { wch: 18 }, // Responsible Body
       { wch: 16 }, // EDD
-      { wch: 20 }  // Remark
+      { wch: 14 }  // Quarter
     ];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'MD CDSS Supply Plan');
@@ -322,7 +454,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
       r.rootCauseForPend,
       r.responsibleBody,
       r.edd,
-      r.remark
+      getSupplyPlanQuarterDisplay(r)
     ]);
     const ws = XLSX.utils.aoa_to_sheet([GROUP_ROW_EXPORT, SUB_HEADER_ROW_EXPORT, ...dataRows]);
     ws['!merges'] = [
@@ -337,7 +469,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
       { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 14 },
       { wch: 11 }, { wch: 16 }, { wch: 18 }, { wch: 24 },
       { wch: 13 }, { wch: 16 }, { wch: 18 }, { wch: 22 },
-      { wch: 18 }, { wch: 16 }, { wch: 22 }
+      { wch: 18 }, { wch: 16 }, { wch: 14 }
     ];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'MD CDSS Supply Plan');
@@ -366,7 +498,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
       'Root cause for Pend': r.rootCauseForPend,
       'Responsible Body': r.responsibleBody,
       'EDD': r.edd,
-      'Remark': r.remark
+      'Quarter': getSupplyPlanQuarterDisplay(r)
     }));
     downloadCSV(`MD_CDSS_Supply_Plan_${new Date().toISOString().split('T')[0]}.csv`, csvRows);
   };
@@ -383,21 +515,27 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
   const openEditModal = (rec: SupplyPlanRecord) => {
     setEditingRecord(rec);
     const { id: _id, uploadedAt: _up, sourceFile: _sf, ...rest } = rec;
-    setFormState(rest);
+    setFormState({
+      ...rest,
+      quarter: rec.quarter || ''
+    });
     setIsAddEditOpen(true);
   };
 
   const handleSaveForm = (e: React.FormEvent) => {
     e.preventDefault();
+    const normalizedQuarter = formState.quarter?.trim() || undefined;
     if (editingRecord) {
       onUpdateRecord?.({
         ...editingRecord,
-        ...formState
+        ...formState,
+        quarter: normalizedQuarter
       });
     } else {
       onAddRecord?.({
         id: `sp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         ...formState,
+        quarter: normalizedQuarter,
         uploadedAt: new Date().toISOString(),
         sourceFile: 'Manual Entry'
       });
@@ -412,6 +550,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
     setTenderStatusFilter('all');
     setContractStatusFilter('all');
     setResponsibleFilter('all');
+    setQuarterFilter('all');
   };
 
   const hasActiveFilters =
@@ -419,7 +558,8 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
     stockOutFilter !== 'all' ||
     tenderStatusFilter !== 'all' ||
     contractStatusFilter !== 'all' ||
-    responsibleFilter !== 'all';
+    responsibleFilter !== 'all' ||
+    quarterFilter !== 'all';
 
   return (
     <div className="space-y-4">
@@ -577,21 +717,40 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search material code, description, PO, status, root cause, body, EDD, remark..."
+            placeholder="Search material code, description, PO, status, root cause, body, EDD, quarter..."
             className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-indigo-500 focus:bg-white"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 font-semibold">
+          <div className="flex items-center gap-1.5 text-xs text-slate-500 font-semibold whitespace-nowrap shrink-0">
             <Filter className="w-3.5 h-3.5" />
             <span>Filters:</span>
           </div>
 
           <select
+            aria-label="Quarter Filter"
+            value={quarterFilter}
+            onChange={(e) => setQuarterFilter(e.target.value as QuarterFilterValue)}
+            className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-indigo-500 whitespace-nowrap shrink-0"
+          >
+            <option value="all">Quarter: All ({baseFilteredRecords.length})</option>
+            <option value="Q1">Quarter: Q1 · Jan–Mar ({quarterCounts.Q1})</option>
+            <option value="Q2">Quarter: Q2 · Apr–Jun ({quarterCounts.Q2})</option>
+            <option value="Q3">Quarter: Q3 · Jul–Sep ({quarterCounts.Q3})</option>
+            <option value="Q4">Quarter: Q4 · Oct–Dec ({quarterCounts.Q4})</option>
+            {Object.entries(quarterCounts.customCounts).map(([label, count]) => (
+              <option key={label} value={label}>Quarter: {label} ({count})</option>
+            ))}
+            {quarterCounts.Unassigned > 0 && (
+              <option value="Unassigned">Quarter: Unassigned ({quarterCounts.Unassigned})</option>
+            )}
+          </select>
+
+          <select
             value={stockOutFilter}
             onChange={(e) => setStockOutFilter(e.target.value as 'all' | 'Yes' | 'No')}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-indigo-500"
+            className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-indigo-500 whitespace-nowrap shrink-0"
           >
             <option value="all">Stock Out: All</option>
             <option value="Yes">Stock Out: Yes</option>
@@ -634,7 +793,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
           {hasActiveFilters && (
             <button
               onClick={resetFilters}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Reset</span>
@@ -726,8 +885,8 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
                 <th className="py-2 px-2.5 bg-blue-200/80 border-r border-slate-300 text-left whitespace-nowrap">Responsible Body</th>
                 <th className="py-2 px-2.5 bg-blue-200/80 border-r border-slate-400 text-left whitespace-nowrap">EDD</th>
 
-                {/* Remark */}
-                <th className="py-2 px-2.5 bg-amber-200 border-r border-slate-400 text-left min-w-[150px]">Remark</th>
+                {/* Quarter */}
+                <th className="py-2 px-2.5 bg-amber-200 border-r border-slate-400 text-left min-w-[110px] whitespace-nowrap">Quarter</th>
               </tr>
             </thead>
 
@@ -743,7 +902,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
                         No Supply Plan Data Uploaded Yet
                       </h3>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        Upload your MD CDSS Supply Plan Excel or CSV file matching the 21 two-tier columns (MD CDSS Supply Plan, Demand Status, Tender Status, Contract Status, Action Plan, and Remark) to populate this table.
+                        Upload your MD CDSS Supply Plan Excel or CSV file matching the 21 two-tier columns (MD CDSS Supply Plan, Demand Status, Tender Status, Contract Status, Action Plan, and Quarter) to populate this table.
                       </p>
                       <div className="flex items-center justify-center gap-2 pt-1">
                         <button
@@ -870,9 +1029,9 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
                         {row.edd}
                       </td>
 
-                      {/* Remark */}
-                      <td className="py-2 px-2.5 border-r border-slate-300 text-slate-700">
-                        {row.remark}
+                      {/* Quarter */}
+                      <td className="py-2 px-2.5 border-r border-slate-300 font-semibold text-slate-800 whitespace-nowrap font-mono">
+                        {getSupplyPlanQuarterDisplay(row) || '—'}
                       </td>
 
                       {/* Actions */}
@@ -1164,9 +1323,9 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
                 </div>
               </div>
 
-              {/* Group 5: Action Plan & Remark */}
+              {/* Group 5: Action Plan & Quarter */}
               <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-3">
-                <div className="text-[11px] font-extrabold text-blue-900 uppercase tracking-wider">Action Plan & Remark</div>
+                <div className="text-[11px] font-extrabold text-blue-900 uppercase tracking-wider">Action Plan & Quarter</div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Responsible Body</label>
@@ -1183,17 +1342,23 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
                       type="text"
                       value={formState.edd}
                       onChange={e => setFormState({ ...formState, edd: e.target.value })}
+                      placeholder="e.g. End of January or 2026-09-30"
                       className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Remark</label>
-                    <input
-                      type="text"
-                      value={formState.remark}
-                      onChange={e => setFormState({ ...formState, remark: e.target.value })}
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
-                    />
+                    <label className="block font-bold text-slate-700 mb-1">Quarter</label>
+                    <select
+                      value={formState.quarter || ''}
+                      onChange={e => setFormState({ ...formState, quarter: e.target.value })}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold"
+                    >
+                      <option value="">Auto (from EDD)</option>
+                      <option value="Q1">Q1 (Jan–Mar)</option>
+                      <option value="Q2">Q2 (Apr–Jun)</option>
+                      <option value="Q3">Q3 (Jul–Sep)</option>
+                      <option value="Q4">Q4 (Oct–Dec)</option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -1275,7 +1440,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-blue-50/70 border border-blue-200 rounded-xl p-3">
                 <div><span className="text-[10px] font-bold text-slate-500 block">RESPONSIBLE BODY</span><span className="font-semibold">{inspectRecord.responsibleBody || '—'}</span></div>
                 <div><span className="text-[10px] font-bold text-slate-500 block">EDD</span><span className="font-semibold">{inspectRecord.edd || '—'}</span></div>
-                <div><span className="text-[10px] font-bold text-slate-500 block">REMARK</span><span>{inspectRecord.remark || '—'}</span></div>
+                <div><span className="text-[10px] font-bold text-slate-500 block">QUARTER</span><span className="font-mono font-bold text-indigo-800">{getSupplyPlanQuarterDisplay(inspectRecord) || '—'}</span></div>
               </div>
             </div>
 

@@ -8,6 +8,7 @@ import {
   ProgramMdRecord,
   SupplyPlanRecord,
   CommittedDemandRecord,
+  DonationReceivingRecord,
   NoBkdItem,
   ConfirmedUploadBatch,
   CategoryThreshold,
@@ -33,6 +34,7 @@ export interface CentralMasterDataCounts {
   programMd?: number;
   supplyPlan?: number;
   committedDemand?: number;
+  donationReceiving?: number;
   noBkd?: number;
   confirmedBatches?: number;
   dspWorkflows?: number;
@@ -60,6 +62,7 @@ export interface CentralMasterData {
   programMdRecords?: ProgramMdRecord[];
   supplyPlanRecords?: SupplyPlanRecord[];
   committedDemandRecords?: CommittedDemandRecord[];
+  donationReceivingRecords?: DonationReceivingRecord[];
   noBkdItems?: NoBkdItem[];
   confirmedBatches?: ConfirmedUploadBatch[];
   dspWorkflowRecords?: DspWorkflowRecord[];
@@ -136,6 +139,7 @@ const ARRAY_FIELDS = [
   'programMdRecords',
   'supplyPlanRecords',
   'committedDemandRecords',
+  'donationReceivingRecords',
   'noBkdItems',
   'confirmedBatches',
   'dspWorkflowRecords',
