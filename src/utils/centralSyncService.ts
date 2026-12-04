@@ -7,6 +7,7 @@ import {
   HealthFacilityRecord,
   ProgramMdRecord,
   SupplyPlanRecord,
+  CommittedDemandRecord,
   NoBkdItem,
   ConfirmedUploadBatch,
   CategoryThreshold,
@@ -31,6 +32,7 @@ export interface CentralMasterDataCounts {
   hfList: number;
   programMd?: number;
   supplyPlan?: number;
+  committedDemand?: number;
   noBkd?: number;
   confirmedBatches?: number;
   dspWorkflows?: number;
@@ -57,6 +59,7 @@ export interface CentralMasterData {
   hfListItems?: HealthFacilityRecord[];
   programMdRecords?: ProgramMdRecord[];
   supplyPlanRecords?: SupplyPlanRecord[];
+  committedDemandRecords?: CommittedDemandRecord[];
   noBkdItems?: NoBkdItem[];
   confirmedBatches?: ConfirmedUploadBatch[];
   dspWorkflowRecords?: DspWorkflowRecord[];
@@ -132,6 +135,7 @@ const ARRAY_FIELDS = [
   'hfListItems',
   'programMdRecords',
   'supplyPlanRecords',
+  'committedDemandRecords',
   'noBkdItems',
   'confirmedBatches',
   'dspWorkflowRecords',

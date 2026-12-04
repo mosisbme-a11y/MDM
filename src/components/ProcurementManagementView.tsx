@@ -12,6 +12,8 @@ import {
   AgreementProcurementRecord,
   NationalSpecRecord,
   ProcurementTeamRecord,
+  CommittedDemandRecord,
+  SupplyPlanRecord,
   EpssSubTab
 } from '../types';
 import { formatNumber } from '../utils/formatters';
@@ -49,6 +51,10 @@ interface ProcurementManagementViewProps {
   onUpdateProcurementTeamRecord?: (record: ProcurementTeamRecord) => void;
   onDeleteProcurementTeamRecord?: (id: string) => void;
   onClearProcurementTeamData?: () => void;
+  committedDemandRecords?: CommittedDemandRecord[];
+  supplyPlanRecords?: SupplyPlanRecord[];
+  onUploadCommittedDemandData?: (records: CommittedDemandRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
+  onClearCommittedDemandData?: () => void;
   currentUserName?: string;
   isAdmin?: boolean;
   language?: string;
@@ -83,6 +89,10 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   onUpdateProcurementTeamRecord,
   onDeleteProcurementTeamRecord,
   onClearProcurementTeamData,
+  committedDemandRecords = [],
+  supplyPlanRecords = [],
+  onUploadCommittedDemandData,
+  onClearCommittedDemandData,
   currentUserName,
   isAdmin = false,
   language = 'en',
@@ -267,6 +277,11 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
             }
             onSelectSubTab={(tab) => onSelectEpssSubTab?.(tab)}
             items={epssFilteredItems}
+            committedDemandRecords={committedDemandRecords}
+            supplyPlanRecords={supplyPlanRecords}
+            onUploadCommittedDemandData={onUploadCommittedDemandData}
+            onClearCommittedDemandData={onClearCommittedDemandData}
+            isAdmin={isAdmin}
             onSelectItem={onSelectItem}
           />
         </div>

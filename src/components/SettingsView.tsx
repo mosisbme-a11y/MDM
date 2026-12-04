@@ -62,6 +62,7 @@ import {
   ReceivingDataRecord,
   DistributionDataRecord,
   SupplyPlanRecord,
+  CommittedDemandRecord,
   InstallationWarrantyRecord,
   ContractManagementRecord,
   ProgramMdRecord,
@@ -82,6 +83,7 @@ import { MultipleAgreementUploadModal } from './MultipleAgreementUploadModal';
 import { HFMasterDataRegionalUploadModal } from './HFMasterDataRegionalUploadModal';
 import { UploadAllVisibleSqlModal } from './UploadAllVisibleSqlModal';
 import { SupplyPlanUploadModal } from './SupplyPlanUploadModal';
+import { CommittedDemandUploadModal } from './CommittedDemandUploadModal';
 import { InstallationWarrantyUploadModal } from './InstallationWarrantyUploadModal';
 import { ContractManagementUploadModal } from './ContractManagementUploadModal';
 import { ProgramMdAgreementUploadModal } from './ProgramMdAgreementUploadModal';
@@ -131,6 +133,7 @@ interface SettingsViewProps {
   receivingDataRecords?: ReceivingDataRecord[];
   distributionDataRecords?: DistributionDataRecord[];
   supplyPlanRecords?: SupplyPlanRecord[];
+  committedDemandRecords?: CommittedDemandRecord[];
   installationWarrantyRecords?: InstallationWarrantyRecord[];
   contractManagementRecords?: ContractManagementRecord[];
   programMdRecords?: ProgramMdRecord[];
@@ -145,6 +148,7 @@ interface SettingsViewProps {
   onUploadReceivingData?: (records: any[]) => void;
   onUploadDistributionData?: (records: any[]) => void;
   onUploadSupplyPlanData?: (records: SupplyPlanRecord[], mode: 'append' | 'replace', fileName?: string) => void;
+  onUploadCommittedDemandData?: (records: CommittedDemandRecord[], mode: 'append' | 'replace', fileName?: string) => void;
   onUploadInstallationWarrantyData?: (records: InstallationWarrantyRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
   onUploadContractManagementData?: (records: ContractManagementRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
   onUploadProgramMdData?: (records: ProgramMdRecord[], mode?: 'append' | 'replace', files?: { name: string; url: string }[]) => void;
@@ -180,6 +184,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   receivingDataRecords = [],
   distributionDataRecords = [],
   supplyPlanRecords = [],
+  committedDemandRecords = [],
   installationWarrantyRecords = [],
   contractManagementRecords = [],
   programMdRecords = [],
@@ -194,6 +199,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUploadReceivingData,
   onUploadDistributionData,
   onUploadSupplyPlanData,
+  onUploadCommittedDemandData,
   onUploadInstallationWarrantyData,
   onUploadContractManagementData,
   onUploadProgramMdData,
@@ -223,6 +229,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isRegionalHfUploadOpen, setIsRegionalHfUploadOpen] = useState(false);
   const [isSqlUploadOpen, setIsSqlUploadOpen] = useState(false);
   const [isSupplyPlanUploadOpen, setIsSupplyPlanUploadOpen] = useState(false);
+  const [isCommittedDemandUploadOpen, setIsCommittedDemandUploadOpen] = useState(false);
   const [isInstallationUploadOpen, setIsInstallationUploadOpen] = useState(false);
   const [isContractMgmtUploadOpen, setIsContractMgmtUploadOpen] = useState(false);
   const [isProgramMdUploadOpen, setIsProgramMdUploadOpen] = useState(false);
@@ -2440,7 +2447,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               },
               {
                 groupTitle: 'Supply Plan, Agreements, Contracts & Installation',
-                groupBadge: '7 Upload Tools',
+                groupBadge: '8 Upload Tools',
                 cards: [
                   {
                     id: 'supply-plan',
@@ -2452,6 +2459,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     icon: ClipboardList,
                     color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
                     action: () => setIsSupplyPlanUploadOpen(true)
+                  },
+                  {
+                    id: 'committed-demand',
+                    title: 'Committed Demand Management Upload (10-Column)',
+                    targetView: 'CDSS -> Committed Demand Management',
+                    countLabel: `${committedDemandRecords.length.toLocaleString()} records`,
+                    desc: 'Upload 10-column Committed Demand spreadsheet (S/N, Plant, Material Code, Item Description, Unit Price, Committed Qty, Delivered Qty, Remain Qty, Delivery Amount, Status).',
+                    buttonLabel: 'Upload Committed Demand',
+                    icon: ShoppingBag,
+                    color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+                    action: () => setIsCommittedDemandUploadOpen(true)
                   },
                   {
                     id: 'installation-warranty',
@@ -2737,6 +2755,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onUploadSupplyPlanData?.(records, mode, fileName);
             setIsSupplyPlanUploadOpen(false);
             triggerSuccess(`Successfully uploaded ${records.length} Supply Plan rows`);
+          }}
+        />
+      )}
+
+      {isCommittedDemandUploadOpen && (
+        <CommittedDemandUploadModal
+          isOpen={isCommittedDemandUploadOpen}
+          onClose={() => setIsCommittedDemandUploadOpen(false)}
+          onUploadRecords={(records, mode, fileName) => {
+            onUploadCommittedDemandData?.(records, mode, fileName);
+            setIsCommittedDemandUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${records.length} Committed Demand records`);
           }}
         />
       )}

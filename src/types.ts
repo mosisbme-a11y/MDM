@@ -846,6 +846,22 @@ export interface SupplyPlanRecord {
   sourceFile?: string;
 }
 
+export interface CommittedDemandRecord {
+  id: string;
+  sn: number | string;
+  plant: string;
+  materialCode: string;
+  itemDescription: string;
+  unitPrice: number;
+  committedQty: number;
+  deliveredQty: number;
+  remainQty: number;
+  deliveryAmount: number;
+  status: 'Delivered' | 'Partial' | 'Pending' | 'Over Delivered' | string;
+  uploadedAt?: string;
+  sourceFile?: string;
+}
+
 export type ContractTrackingStatus =
   | 'Under Production'
   | 'Shipped'

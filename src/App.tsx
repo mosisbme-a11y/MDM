@@ -116,6 +116,7 @@ import {
   NationalSpecRecord,
   ProcurementTeamRecord,
   SupplyPlanRecord,
+  CommittedDemandRecord,
   MasterDataLog,
   DspWorkflowRecord,
   AgreementProcurementRecord,
@@ -416,6 +417,7 @@ export function App() {
       if (centralData.procurementTeamRecords !== undefined) setProcurementTeamRecords(centralData.procurementTeamRecords);
       if (centralData.agreementProcurementRecords !== undefined) setAgreementProcurementRecords(centralData.agreementProcurementRecords);
       if (centralData.supplyPlanRecords !== undefined) setSupplyPlanRecords(centralData.supplyPlanRecords);
+      if (centralData.committedDemandRecords !== undefined) setCommittedDemandRecords(centralData.committedDemandRecords);
       if (centralData.contractManagementRecords !== undefined) setContractManagementRecords(centralData.contractManagementRecords);
       if (centralData.installationWarrantyRecords !== undefined) setInstallationWarrantyRecords(centralData.installationWarrantyRecords);
 
@@ -587,6 +589,14 @@ export function App() {
             });
             return changed ? Array.from(map.values()) : prev;
           });
+        }
+      }
+
+      if (remoteData.committedDemandRecords !== undefined) {
+        if (remoteData.committedDemandRecords.length === 0 && /clear/i.test(remoteData.updateKind || '')) {
+          setCommittedDemandRecords([]);
+        } else if (remoteData.committedDemandRecords.length > 0) {
+          setCommittedDemandRecords(remoteData.committedDemandRecords);
         }
       }
 
@@ -1303,6 +1313,51 @@ export function App() {
     triggerCloudSyncToast(`Deleted Supply Plan item.`, {
       type: 'DELETE',
       title: `Delete Supply Plan Item`
+    });
+  };
+
+  // Committed Demand Management Dataset (10-column schema)
+  const [committedDemandRecords, setCommittedDemandRecords] = useState<CommittedDemandRecord[]>([]);
+
+  const handleUploadCommittedDemandData = (
+    newRecords: CommittedDemandRecord[],
+    mode: 'append' | 'replace' = 'replace',
+    fileName?: string
+  ) => {
+    const updated = mode === 'replace' ? newRecords : [...committedDemandRecords, ...newRecords];
+    setCommittedDemandRecords(updated);
+    pushCentralMasterData({
+      committedDemandRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: `Upload Committed Demand (${newRecords.length} Records)`
+    });
+    recordMasterDataLog({
+      type: 'Committed Demand',
+      fileName: fileName || 'Committed Demand Management',
+      rowCount: newRecords.length,
+      uploadedAt: new Date().toISOString(),
+      status: 'Success'
+    });
+    triggerCloudSyncToast(
+      `✓ Successfully saved ${newRecords.length} Committed Demand records (Total: ${updated.length}).`,
+      {
+        type: 'CREATE',
+        title: `Upload ${newRecords.length} Committed Demand Records`,
+        payload: newRecords
+      }
+    );
+  };
+
+  const handleClearCommittedDemandData = () => {
+    setCommittedDemandRecords([]);
+    pushCentralMasterData({
+      committedDemandRecords: [],
+      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updateKind: 'Clear Committed Demand Records'
+    });
+    triggerCloudSyncToast('Cleared all Committed Demand records.', {
+      type: 'DELETE',
+      title: 'Clear Committed Demand Records'
     });
   };
 
@@ -3731,6 +3786,10 @@ export function App() {
               onUpdateProcurementTeamRecord={handleUpdateProcurementTeamRecord}
               onDeleteProcurementTeamRecord={handleDeleteProcurementTeamRecord}
               onClearProcurementTeamData={handleClearProcurementTeamData}
+              committedDemandRecords={committedDemandRecords}
+              supplyPlanRecords={supplyPlanRecords}
+              onUploadCommittedDemandData={handleUploadCommittedDemandData}
+              onClearCommittedDemandData={handleClearCommittedDemandData}
               currentUserName={currentUser?.name || currentUser?.email || 'EPSS Equipment Planning Team'}
               isAdmin={isAdmin}
               language={language}
@@ -3928,6 +3987,11 @@ export function App() {
                 currentSubTab={epssSubTab}
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
                 items={epssFilteredItems}
+                committedDemandRecords={committedDemandRecords}
+                supplyPlanRecords={supplyPlanRecords}
+                onUploadCommittedDemandData={handleUploadCommittedDemandData}
+                onClearCommittedDemandData={handleClearCommittedDemandData}
+                isAdmin={isAdmin}
                 onSelectItem={(item) => setSelectedDevice(item)}
               />
             ) : epssSubTab === 'distribution-data' ? (
@@ -3998,6 +4062,7 @@ export function App() {
               receivingDataRecords={receivingDataRecords}
               distributionDataRecords={distributionDataRecords}
               supplyPlanRecords={supplyPlanRecords}
+              committedDemandRecords={committedDemandRecords}
               installationWarrantyRecords={installationWarrantyRecords}
               contractManagementRecords={contractManagementRecords}
               programMdRecords={programMdRecords}
@@ -4012,6 +4077,7 @@ export function App() {
               onUploadReceivingData={handleUploadReceivingData}
               onUploadDistributionData={handleUploadDistributionData}
               onUploadSupplyPlanData={handleUploadSupplyPlanData}
+              onUploadCommittedDemandData={handleUploadCommittedDemandData}
               onUploadInstallationWarrantyData={handleUploadInstallationWarrantyData}
               onUploadContractManagementData={handleUploadContractManagementData}
               onUploadProgramMdData={handleUploadProgramMdData}
@@ -4063,6 +4129,11 @@ export function App() {
                 currentSubTab={epssSubTab}
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
                 items={epssFilteredItems}
+                committedDemandRecords={committedDemandRecords}
+                supplyPlanRecords={supplyPlanRecords}
+                onUploadCommittedDemandData={handleUploadCommittedDemandData}
+                onClearCommittedDemandData={handleClearCommittedDemandData}
+                isAdmin={isAdmin}
                 onSelectItem={(item) => setSelectedDevice(item)}
               />
             ) : deliverySubTab === 'agreement' ? (

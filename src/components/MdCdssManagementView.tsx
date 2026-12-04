@@ -26,7 +26,9 @@ import {
   Calendar,
   Sparkles,
   RefreshCw,
-  Eye
+  Eye,
+  Upload,
+  Trash2
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -41,8 +43,11 @@ import {
   Pie,
   Cell
 } from 'recharts';
-import { MedicalDeviceItem, EpssSubTab } from '../types';
+import { MedicalDeviceItem, EpssSubTab, CommittedDemandRecord, SupplyPlanRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
+import { CommittedDemandUploadModal } from './CommittedDemandUploadModal';
+
+export type { CommittedDemandRecord };
 
 export interface CdssProcurementRecord {
   id: string;
@@ -62,20 +67,6 @@ export interface CdssProcurementRecord {
   fundingYear: string;
   lcStatus: 'LC Settled' | 'LC In Progress' | 'CAD' | 'Exempt / Grant';
   estimatedArrival: string;
-}
-
-export interface CommittedDemandRecord {
-  id: string;
-  sn: number;
-  plant: string;
-  materialCode: string;
-  itemDescription: string;
-  unitPrice: number;
-  committedQty: number;
-  deliveredQty: number;
-  remainQty: number;
-  deliveryAmount: number;
-  status: 'Delivered' | 'Partial' | 'Pending' | 'Over Delivered';
 }
 
 export interface CdssDeliveryRecord {
@@ -100,94 +91,27 @@ export interface CdssDeliveryRecord {
 }
 
 const SAMPLE_PROCUREMENT_DATA: CdssProcurementRecord[] = [];
-
-const SAMPLE_DEMAND_DATA: CommittedDemandRecord[] = [
-  {
-    id: 'dem-1',
-    sn: 1,
-    plant: 'AD01',
-    materialCode: '402-ELSU-0101N',
-    itemDescription: 'Electrosurgical unit',
-    unitPrice: 145000,
-    committedQty: 5,
-    deliveredQty: 5,
-    remainQty: 0,
-    deliveryAmount: 725000,
-    status: 'Delivered'
-  },
-  {
-    id: 'dem-2',
-    sn: 2,
-    plant: 'AA01',
-    materialCode: '403-ECGM-0102N',
-    itemDescription: 'ECG Machine - 12 Channel',
-    unitPrice: 85000,
-    committedQty: 14,
-    deliveredQty: 10,
-    remainQty: 4,
-    deliveryAmount: 850000,
-    status: 'Partial'
-  },
-  {
-    id: 'dem-3',
-    sn: 3,
-    plant: 'AA01',
-    materialCode: '402-DEFM-0101',
-    itemDescription: 'Defribrelator with Monitor',
-    unitPrice: 220000,
-    committedQty: 6,
-    deliveredQty: 0,
-    remainQty: 6,
-    deliveryAmount: 0,
-    status: 'Pending'
-  },
-  {
-    id: 'dem-4',
-    sn: 4,
-    plant: 'AA01',
-    materialCode: '403-LEDP-0101-01N',
-    itemDescription: 'Phototherapy unit Neonate',
-    unitPrice: 65000,
-    committedQty: 13,
-    deliveredQty: 20,
-    remainQty: -7,
-    deliveryAmount: 1300000,
-    status: 'Over Delivered'
-  },
-  {
-    id: 'dem-5',
-    sn: 5,
-    plant: 'AA01',
-    materialCode: '403-MOPE-0101',
-    itemDescription: 'Monitor Patient Elite V8',
-    unitPrice: 110000,
-    committedQty: 41,
-    deliveredQty: 5,
-    remainQty: 36,
-    deliveryAmount: 550000,
-    status: 'Partial'
-  },
-  {
-    id: 'dem-6',
-    sn: 6,
-    plant: 'AA01',
-    materialCode: '403-STEP-0101N',
-    itemDescription: 'Sthetoscope Pediatric',
-    unitPrice: 4500,
-    committedQty: 79,
-    deliveredQty: 20,
-    remainQty: 59,
-    deliveryAmount: 90000,
-    status: 'Partial'
-  }
-];
-
 const SAMPLE_DELIVERY_DATA: CdssDeliveryRecord[] = [];
+
+const resolveDerivedDemandStatus = (
+  committedQty: number,
+  deliveredQty: number
+): CommittedDemandRecord['status'] => {
+  if (committedQty > 0 && deliveredQty > committedQty) return 'Over Delivered';
+  if (committedQty > 0 && deliveredQty === committedQty) return 'Delivered';
+  if (deliveredQty > 0) return 'Partial';
+  return 'Pending';
+};
 
 interface MdCdssManagementViewProps {
   currentSubTab?: EpssSubTab;
   onSelectSubTab?: (tab: EpssSubTab) => void;
   items?: MedicalDeviceItem[];
+  committedDemandRecords?: CommittedDemandRecord[];
+  supplyPlanRecords?: SupplyPlanRecord[];
+  onUploadCommittedDemandData?: (records: CommittedDemandRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
+  onClearCommittedDemandData?: () => void;
+  isAdmin?: boolean;
   onSelectItem?: (item: MedicalDeviceItem) => void;
 }
 
@@ -195,13 +119,59 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
   currentSubTab = 'cdss-management',
   onSelectSubTab,
   items = [],
+  committedDemandRecords = [],
+  supplyPlanRecords = [],
+  onUploadCommittedDemandData,
+  onClearCommittedDemandData,
+  isAdmin = false,
   onSelectItem
 }) => {
   const [procurementRecords] = useState<CdssProcurementRecord[]>(SAMPLE_PROCUREMENT_DATA);
-  const [demandRecords] = useState<CommittedDemandRecord[]>(SAMPLE_DEMAND_DATA);
   const [deliveryRecords] = useState<CdssDeliveryRecord[]>(SAMPLE_DELIVERY_DATA);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+
+  const demandRecords = useMemo<CommittedDemandRecord[]>(() => {
+    if (committedDemandRecords.length > 0) {
+      return committedDemandRecords;
+    }
+
+    if (supplyPlanRecords.length > 0) {
+      const itemLookup = new Map<string, MedicalDeviceItem>();
+      items.forEach((it) => {
+        const key = String(it.material || '').trim().toLowerCase();
+        if (key && !itemLookup.has(key)) itemLookup.set(key, it);
+      });
+
+      return supplyPlanRecords
+        .filter((sp) => (sp.committedQuantity || 0) > 0 || (sp.deliveredQuantity || 0) > 0 || (sp.annualDemand || 0) > 0)
+        .map((sp, idx) => {
+          const matchedItem = itemLookup.get(String(sp.materialCode || '').trim().toLowerCase());
+          const unitPrice = Number(matchedItem?.unitPrice || 0);
+          const committedQty = Number(sp.committedQuantity ?? sp.annualDemand ?? 0);
+          const deliveredQty = Number(sp.deliveredQuantity ?? 0);
+          const remainQty = committedQty - deliveredQty;
+          return {
+            id: sp.id || `sp-cmd-${idx + 1}`,
+            sn: sp.sn || idx + 1,
+            plant: matchedItem?.plant || 'AA01',
+            materialCode: sp.materialCode || '',
+            itemDescription: sp.materialDescription || '',
+            unitPrice,
+            committedQty,
+            deliveredQty,
+            remainQty,
+            deliveryAmount: deliveredQty * unitPrice,
+            status: resolveDerivedDemandStatus(committedQty, deliveredQty),
+            uploadedAt: sp.uploadedAt,
+            sourceFile: sp.sourceFile
+          };
+        });
+    }
+
+    return [];
+  }, [committedDemandRecords, supplyPlanRecords, items]);
 
   const activeMode: 'procurement' | 'demand' | 'delivery' = useMemo(() => {
     if (currentSubTab === 'cdss-procurement-status') return 'procurement';
@@ -217,17 +187,17 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
   );
 
   const totalDemandUnits = useMemo(
-    () => demandRecords.reduce((acc, r) => acc + r.committedQty, 0),
+    () => demandRecords.reduce((acc, r) => acc + Number(r.committedQty || 0), 0),
     [demandRecords]
   );
 
   const totalDeliveredDemandUnits = useMemo(
-    () => demandRecords.reduce((acc, r) => acc + r.deliveredQty, 0),
+    () => demandRecords.reduce((acc, r) => acc + Number(r.deliveredQty || 0), 0),
     [demandRecords]
   );
 
   const avgDemandFulfillment = useMemo(
-    () => Math.round((totalDeliveredDemandUnits / (totalDemandUnits || 1)) * 100),
+    () => (totalDemandUnits > 0 ? Math.round((totalDeliveredDemandUnits / totalDemandUnits) * 100) : 0),
     [totalDeliveredDemandUnits, totalDemandUnits]
   );
 
@@ -312,8 +282,8 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
         'Unit Price': r.unitPrice,
         'Committed Qty': r.committedQty,
         'Delivered Qty': r.deliveredQty,
-        'Remain Qty': r.committedQty - r.deliveredQty,
-        'Delivery Amount': r.deliveredQty * r.unitPrice,
+        'Remain Qty': r.remainQty !== undefined ? r.remainQty : r.committedQty - r.deliveredQty,
+        'Delivery Amount': r.deliveryAmount !== undefined ? r.deliveryAmount : r.deliveredQty * r.unitPrice,
         'Status': r.status
       }));
       downloadCSV(`EPSS_Committed_Demand_${new Date().toISOString().split('T')[0]}.csv`, data);
@@ -529,7 +499,7 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
         </div>
       )}
 
-      {/* Search Input */}
+      {/* Search Input & Toolbar Actions */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -539,7 +509,7 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
               activeMode === 'procurement'
                 ? 'Search tender, contract, supplier, item...'
                 : activeMode === 'demand'
-                ? 'Search demand code, facility, region...'
+                ? 'Search plant, material code, item, status...'
                 : 'Search delivery ref, facility, waybill...'
             }
             value={searchQuery}
@@ -547,14 +517,44 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
             className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
           />
         </div>
-        <div className="text-xs text-slate-400 font-mono">
-          Showing {
-            activeMode === 'procurement'
-              ? filteredProcurement.length
-              : activeMode === 'demand'
-              ? filteredDemand.length
-              : filteredDelivery.length
-          } Records
+        <div className="flex flex-wrap items-center gap-2">
+          {activeMode === 'demand' && onUploadCommittedDemandData && (
+            <button
+              type="button"
+              onClick={() => setIsUploadModalOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Upload Excel / CSV</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Export CSV</span>
+          </button>
+          {activeMode === 'demand' && committedDemandRecords.length > 0 && onClearCommittedDemandData && isAdmin && (
+            <button
+              type="button"
+              onClick={onClearCommittedDemandData}
+              className="px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-rose-300 border border-rose-800/70 text-xs font-bold flex items-center gap-1 transition cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear</span>
+            </button>
+          )}
+          <div className="text-xs text-slate-400 font-mono pl-1">
+            Showing {
+              activeMode === 'procurement'
+                ? filteredProcurement.length
+                : activeMode === 'demand'
+                ? filteredDemand.length
+                : filteredDelivery.length
+            } Records
+          </div>
         </div>
       </div>
 
@@ -662,14 +662,30 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
               <tbody className="divide-y divide-slate-800/60 text-slate-300">
                 {filteredDemand.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="py-8 text-center text-slate-500">
-                      No committed demand records match search.
+                    <td colSpan={11} className="py-10 text-center text-slate-400">
+                      <div className="flex flex-col items-center justify-center gap-2.5">
+                        <span>
+                          {demandRecords.length === 0
+                            ? 'No Committed Demand data uploaded yet. Upload your spreadsheet in Data Upload Center or click below.'
+                            : 'No committed demand records match search.'}
+                        </span>
+                        {demandRecords.length === 0 && onUploadCommittedDemandData && (
+                          <button
+                            type="button"
+                            onClick={() => setIsUploadModalOpen(true)}
+                            className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                          >
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>Upload Committed Demand Data</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ) : (
                   filteredDemand.map((d) => {
-                    const remainQty = d.committedQty - d.deliveredQty;
-                    const deliveryAmount = d.deliveredQty * d.unitPrice;
+                    const remainQty = d.remainQty !== undefined ? d.remainQty : d.committedQty - d.deliveredQty;
+                    const deliveryAmount = d.deliveryAmount !== undefined ? d.deliveryAmount : d.deliveredQty * d.unitPrice;
                     return (
                       <tr key={d.id} className="hover:bg-slate-800/40 transition">
                         <td className="py-3 px-3 text-center font-mono text-slate-400">{d.sn}</td>
@@ -803,7 +819,7 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
           <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-sm font-bold text-white">
-                CDSS Record Dossier: {selectedRecord.tenderRef || selectedRecord.demandCode || selectedRecord.deliveryRef}
+                CDSS Record Dossier: {selectedRecord.tenderRef || selectedRecord.materialCode || selectedRecord.deliveryRef}
               </h3>
               <button
                 onClick={() => setSelectedRecord(null)}
@@ -814,7 +830,7 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
             </div>
 
             <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2 text-xs">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <span className="text-[10px] text-slate-500 block">ITEM DESCRIPTION</span>
                   <span className="font-semibold text-white">{selectedRecord.itemDescription}</span>
@@ -823,6 +839,48 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
                   <span className="text-[10px] text-slate-500 block">MATERIAL CODE</span>
                   <span className="font-mono text-amber-400">{selectedRecord.materialCode}</span>
                 </div>
+                {selectedRecord.plant !== undefined && (
+                  <div>
+                    <span className="text-[10px] text-slate-500 block">PLANT</span>
+                    <span className="font-mono font-bold text-indigo-400">{selectedRecord.plant}</span>
+                  </div>
+                )}
+                {selectedRecord.unitPrice !== undefined && (
+                  <div>
+                    <span className="text-[10px] text-slate-500 block">UNIT PRICE</span>
+                    <span className="font-mono text-slate-200">{selectedRecord.unitPrice ? formatCurrency(selectedRecord.unitPrice) : '-'}</span>
+                  </div>
+                )}
+                {selectedRecord.committedQty !== undefined && (
+                  <div>
+                    <span className="text-[10px] text-slate-500 block">COMMITTED QTY</span>
+                    <span className="font-mono font-bold text-white">{formatNumber(selectedRecord.committedQty)}</span>
+                  </div>
+                )}
+                {selectedRecord.deliveredQty !== undefined && (
+                  <div>
+                    <span className="text-[10px] text-slate-500 block">DELIVERED QTY</span>
+                    <span className="font-mono font-bold text-emerald-400">{formatNumber(selectedRecord.deliveredQty)}</span>
+                  </div>
+                )}
+                {selectedRecord.remainQty !== undefined && (
+                  <div>
+                    <span className="text-[10px] text-slate-500 block">REMAIN QTY</span>
+                    <span className="font-mono font-bold text-amber-400">{formatNumber(selectedRecord.remainQty)}</span>
+                  </div>
+                )}
+                {selectedRecord.deliveryAmount !== undefined && (
+                  <div>
+                    <span className="text-[10px] text-slate-500 block">DELIVERY AMOUNT</span>
+                    <span className="font-mono font-bold text-emerald-400">{selectedRecord.deliveryAmount ? formatCurrency(selectedRecord.deliveryAmount) : '-'}</span>
+                  </div>
+                )}
+                {selectedRecord.status && (
+                  <div>
+                    <span className="text-[10px] text-slate-500 block">STATUS</span>
+                    <span className="font-bold text-cyan-300">{selectedRecord.status}</span>
+                  </div>
+                )}
                 {selectedRecord.contractNumber && (
                   <div>
                     <span className="text-[10px] text-slate-500 block">CONTRACT NUMBER</span>
@@ -866,6 +924,17 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {isUploadModalOpen && onUploadCommittedDemandData && (
+        <CommittedDemandUploadModal
+          isOpen={isUploadModalOpen}
+          onClose={() => setIsUploadModalOpen(false)}
+          onUploadRecords={(records, mode, fileName) => {
+            onUploadCommittedDemandData(records, mode, fileName);
+            setIsUploadModalOpen(false);
+          }}
+        />
       )}
     </div>
   );
