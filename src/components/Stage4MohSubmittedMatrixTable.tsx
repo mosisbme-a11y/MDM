@@ -454,7 +454,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
       quantities: {}
     };
     columns.forEach(col => {
-      newRow.quantities[col.id] = 2; // Default 2 matching user screenshot
+      newRow.quantities[col.id] = 0;
     });
     const updated = [...rows, newRow];
     setRows(updated);
@@ -489,7 +489,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
       ...r,
       quantities: {
         ...r.quantities,
-        [newCol.id]: 2
+        [newCol.id]: 0
       }
     }));
     setRows(updatedRows);

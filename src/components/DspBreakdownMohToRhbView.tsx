@@ -508,7 +508,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
     }
 
     const defaultQty: Record<string, number> = {};
-    columns.forEach(c => { defaultQty[c.id] = 10; });
+    columns.forEach(c => { defaultQty[c.id] = 0; });
 
     const newRow: MatrixRow = {
       id: `row-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -534,7 +534,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
     }
 
     const defaultQty: Record<string, number> = {};
-    columns.forEach(c => { defaultQty[c.id] = 10; });
+    columns.forEach(c => { defaultQty[c.id] = 0; });
 
     const newRows: MatrixRow[] = missing.map((reg, idx) => ({
       id: `row-all-${idx}-${Date.now()}`,
@@ -608,8 +608,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
       return baseRows.map(row => {
         const updatedQty = { ...row.quantities };
         newCols.forEach(col => {
-          const itemObj = itemsToApply.find(it => it.materialCode === col.materialCode);
-          updatedQty[col.id] = row.quantities[col.id] ?? Math.max(1, Math.floor((itemObj?.qty || 1) / baseRows.length));
+          updatedQty[col.id] = row.quantities[col.id] ?? 0;
         });
         return { ...row, quantities: updatedQty };
       });

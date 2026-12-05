@@ -143,15 +143,10 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     if (selectedDossier.facilityMatrixData?.rows && selectedDossier.facilityMatrixData.rows.length > 0) {
       rows = selectedDossier.facilityMatrixData.rows;
     } else if (selectedDossier.targetedRegions && selectedDossier.targetedRegions.length > 0) {
-      const regionCount = selectedDossier.targetedRegions.length;
       rows = selectedDossier.targetedRegions.map((reg, rIdx) => {
         const qObj: Record<string, number> = {};
-        cols.forEach((col, cIdx) => {
-          const item = selectedDossier.itemsIncluded?.[cIdx];
-          const total = Number(item?.quantity) || 0;
-          const base = Math.floor(total / regionCount);
-          const rem = rIdx < (total % regionCount) ? 1 : 0;
-          qObj[col.id] = base + rem;
+        cols.forEach((col) => {
+          qObj[col.id] = 0;
         });
         return {
           id: `fallback-reg-${rIdx}`,
@@ -246,11 +241,8 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
       const targetFacilities = regionFacilities.slice(0, Math.min(10, regionFacilities.length));
       facilityRows = targetFacilities.map((hf, fIdx) => {
         const qObj: Record<string, number> = {};
-        cols.forEach((col, cIdx) => {
-          const totalRegQty = getRegionalQuotaForColumn(col, cIdx);
-          const base = Math.floor(totalRegQty / targetFacilities.length);
-          const rem = fIdx < (totalRegQty % targetFacilities.length) ? 1 : 0;
-          qObj[col.id] = base + rem;
+        cols.forEach((col) => {
+          qObj[col.id] = 0;
         });
         return {
           id: `row-hf-${hf.id || fIdx}-${Date.now()}`,
@@ -277,11 +269,8 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
 
       facilityRows = standardFacilityNames.map((name, fIdx) => {
         const qObj: Record<string, number> = {};
-        cols.forEach((col, cIdx) => {
-          const totalRegQty = getRegionalQuotaForColumn(col, cIdx);
-          const base = Math.floor(totalRegQty / standardFacilityNames.length);
-          const rem = fIdx < (totalRegQty % standardFacilityNames.length) ? 1 : 0;
-          qObj[col.id] = base + rem;
+        cols.forEach((col) => {
+          qObj[col.id] = 0;
         });
         return {
           id: `row-std-${fIdx}-${Date.now()}`,

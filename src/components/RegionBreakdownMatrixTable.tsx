@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Download, 
   FileSpreadsheet, 
@@ -142,7 +142,7 @@ export const DEFAULT_STAGE_3_ROWS: RegionBreakdownRow[] = [
     customerDescription: 'Tikur Anbessa Specialized Hospital',
     packages: 'MCH',
     hub: 'AA01',
-    quantities: { 'col-default-1': 2, 'col-default-2': 2, 'col-default-3': 2, 'col-default-4': 2, 'col-default-5': 2, 'col-default-6': 2 }
+    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
   },
   {
     id: 'row-default-2',
@@ -154,7 +154,7 @@ export const DEFAULT_STAGE_3_ROWS: RegionBreakdownRow[] = [
     customerId: '40002328',
     packages: 'MCH',
     hub: 'AD01',
-    quantities: { 'col-default-1': 2, 'col-default-2': 2, 'col-default-3': 2, 'col-default-4': 2, 'col-default-5': 2, 'col-default-6': 2 }
+    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
   },
   {
     id: 'row-default-3',
@@ -166,7 +166,7 @@ export const DEFAULT_STAGE_3_ROWS: RegionBreakdownRow[] = [
     customerId: '40002962',
     packages: 'MCH',
     hub: 'DD01',
-    quantities: { 'col-default-1': 2, 'col-default-2': 2, 'col-default-3': 2, 'col-default-4': 2, 'col-default-5': 2, 'col-default-6': 2 }
+    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
   },
   {
     id: 'row-default-4',
@@ -177,7 +177,7 @@ export const DEFAULT_STAGE_3_ROWS: RegionBreakdownRow[] = [
     customerDescription: 'Abeshige Woreda Health Office',
     packages: 'MCH',
     hub: 'AD01',
-    quantities: { 'col-default-1': 2, 'col-default-2': 2, 'col-default-3': 2, 'col-default-4': 2, 'col-default-5': 2, 'col-default-6': 2 }
+    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
   },
   {
     id: 'row-default-5',
@@ -188,7 +188,7 @@ export const DEFAULT_STAGE_3_ROWS: RegionBreakdownRow[] = [
     customerDescription: 'Addis Hiwot Health Center',
     packages: 'OR',
     hub: 'AD01',
-    quantities: { 'col-default-1': 2, 'col-default-2': 2, 'col-default-3': 2, 'col-default-4': 2, 'col-default-5': 2, 'col-default-6': 2 }
+    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
   }
 ];
 
@@ -228,6 +228,8 @@ interface RegionBreakdownMatrixTableProps {
   subtitle?: string;
   hfListItems?: HealthFacilityRecord[];
   breakdownRequests?: any[];
+  dspSourceRecords?: DspWorkflowRecord[];
+  dsp22Rows?: any[];
   selectedBreakdownRequestId?: string;
   onSelectBreakdownRequest?: (requestId: string, requestRecord?: any) => void;
   disableBreakdownLink?: boolean;
@@ -250,6 +252,8 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   title = 'Stage 3: Regional Health Facility Allocation Matrix',
   hfListItems = [],
   breakdownRequests = [],
+  dspSourceRecords = [],
+  dsp22Rows = [],
   selectedBreakdownRequestId = '',
   onSelectBreakdownRequest,
   disableBreakdownLink = false,
@@ -285,6 +289,9 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const [selectedAutoRegions, setSelectedAutoRegions] = useState<string[]>([]);
   const [selectedAutoFacilityIds, setSelectedAutoFacilityIds] = useState<string[]>([]);
   const [autoPopulateFacilitySearch, setAutoPopulateFacilitySearch] = useState('');
+  const [isAutoFacilityDropdownOpen, setIsAutoFacilityDropdownOpen] = useState(false);
+  const [autoFacilityDropdownTab, setAutoFacilityDropdownTab] = useState<'all' | 'selected'>('all');
+  const autoFacilityDropdownRef = useRef<HTMLDivElement | null>(null);
   const [isEditingMode, setIsEditingMode] = useState(isEditable);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const isAllowedHubContext = allowedTier !== 'moh-osp-management' && allowedTier !== 'rhb-breakdown-management';
@@ -307,7 +314,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     const updatedRows = rows.map(r => {
       const q: Record<string, number> = {};
       newCols.forEach(col => {
-        q[col.id] = r.quantities[col.id] || 2;
+        q[col.id] = r.quantities[col.id] ?? 0;
       });
       return { ...r, quantities: q };
     });
@@ -396,15 +403,8 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const [newColumnCode, setNewColumnCode] = useState<string>('');
   const [batchQtyInputs, setBatchQtyInputs] = useState<Record<string, string>>({});
 
-  // EPSS Base Benchmark & Alarm State
-  const [itemBenchmarks, setItemBenchmarks] = useState<Record<string, number>>({
-    'col-default-1': 10,
-    'col-default-2': 10,
-    'col-default-3': 10,
-    'col-default-4': 10,
-    'col-default-5': 10,
-    'col-default-6': 10
-  });
+  // EPSS Base Benchmark & Alarm State (populated dynamically from DSP quantities, never constant)
+  const [itemBenchmarks, setItemBenchmarks] = useState<Record<string, number>>({});
   const [audioAlarmEnabled, setAudioAlarmEnabled] = useState<boolean>(true);
   const [showBenchmarkPanel, setShowBenchmarkPanel] = useState<boolean>(false);
 
@@ -444,11 +444,123 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     }
   };
 
-  // Helper to get EPSS Base Benchmark limit for a column
-  const getItemBenchmarkLimit = (col: RegionBreakdownColumn): number => {
+  // Dynamically derive Base Quantity directly from DSP quantities (selected dossier, 2.2/3.1 regional quota, 1.1/2.1/1.2 items, or dsp22Rows)
+  const derivedDspBenchmarks = useMemo(() => {
+    const byCode: Record<string, number> = {};
+    const byName: Record<string, number> = {};
+
+    const registerQty = (code?: string, name?: string, qty?: number) => {
+      const nQty = Number(qty);
+      if (!Number.isFinite(nQty) || nQty <= 0) return;
+      const normCode = (code || '').trim().toLowerCase();
+      const normName = (name || '').trim().toLowerCase();
+      if (normCode && byCode[normCode] === undefined) byCode[normCode] = nQty;
+      if (normName && byName[normName] === undefined) byName[normName] = nQty;
+    };
+
+    const allCandidateRecords: DspWorkflowRecord[] = [
+      ...(scopedBreakdownRequests || []),
+      ...(breakdownRequests || []),
+      ...(dspSourceRecords || []),
+    ];
+
+    const activeReqId = selectedRequestId || selectedBreakdownRequestId;
+    const activeDossier = activeReqId
+      ? allCandidateRecords.find(r => r.id === activeReqId)
+      : undefined;
+
+    // 1. If filtering by a specific region, check 2.2/3.1 regional quota rows first
+    if (selectedRegionFilter && selectedRegionFilter !== 'all') {
+      const regTarget = selectedRegionFilter.trim().toLowerCase();
+      const regionalSources = allCandidateRecords.filter(r => {
+        const sub = canonicalizeSubStage(r.subStage, r.stage);
+        return sub === '3.1' || sub === '2.2';
+      });
+      for (const src of regionalSources) {
+        const fCols = src.facilityMatrixData?.columns || [];
+        const fRows = src.facilityMatrixData?.rows || [];
+        const regRow = fRows.find((rw: any) => (rw.region || '').trim().toLowerCase() === regTarget);
+        if (regRow && fCols.length > 0) {
+          fCols.forEach((fc: any) => {
+            const val = Number(regRow.quantities?.[fc.id]);
+            if (Number.isFinite(val) && val > 0) {
+              registerQty(fc.code, fc.name, val);
+            }
+          });
+        }
+      }
+    }
+
+    // 2. Active DSP dossier itemsIncluded / exactRows
+    if (activeDossier) {
+      (activeDossier.itemsIncluded || []).forEach((it: any) => {
+        registerQty(it.material || it.materialCode, it.description || it.materialDescription, it.quantity ?? it.qty);
+      });
+      ((activeDossier as any).exactRows || []).forEach((er: any) => {
+        registerQty(er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
+      });
+    }
+
+    // 3. Fallback across DSP workflow records (preferring 3.1, 2.2, 2.1, 1.1, 1.2, 1.3.1)
+    const stagePriority = ['3.2', '3.1', '2.2', '2.1', '1.2', '1.1', '1.3.1'];
+    const sortedRecords = [...allCandidateRecords].sort((a, b) => {
+      const sa = canonicalizeSubStage(a.subStage, a.stage);
+      const sb = canonicalizeSubStage(b.subStage, b.stage);
+      const ia = stagePriority.indexOf(sa);
+      const ib = stagePriority.indexOf(sb);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+
+    sortedRecords.forEach(rec => {
+      (rec.itemsIncluded || []).forEach((it: any) => {
+        registerQty(it.material || it.materialCode, it.description || it.materialDescription, it.quantity ?? it.qty);
+      });
+      ((rec as any).exactRows || []).forEach((er: any) => {
+        registerQty(er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
+      });
+    });
+
+    // 4. Fallback to dsp22Rows / transmitted EPSS rows
+    (dsp22Rows || []).forEach((er: any) => {
+      registerQty(er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
+    });
+
+    try {
+      const rawEpssRows = localStorage.getItem('epss_dsp_received_epss_rows');
+      if (rawEpssRows) {
+        const parsed = JSON.parse(rawEpssRows);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((er: any) => {
+            registerQty(er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
+          });
+        }
+      }
+    } catch {}
+
+    return { byCode, byName };
+  }, [
+    scopedBreakdownRequests,
+    breakdownRequests,
+    dspSourceRecords,
+    dsp22Rows,
+    selectedRequestId,
+    selectedBreakdownRequestId,
+    selectedRegionFilter
+  ]);
+
+  // Helper to get EPSS Base Benchmark limit for a column based on DSP quantity
+  const getItemBenchmarkLimit = (col: RegionBreakdownColumn): number | null => {
     if (itemBenchmarks[col.id] !== undefined) return itemBenchmarks[col.id];
     if (itemBenchmarks[col.code] !== undefined) return itemBenchmarks[col.code];
-    return 10; // Default EPSS Base Benchmark to send for MOH
+    const normCode = (col.code || '').trim().toLowerCase();
+    const normName = (col.name || '').trim().toLowerCase();
+    if (normCode && derivedDspBenchmarks.byCode[normCode] !== undefined) {
+      return derivedDspBenchmarks.byCode[normCode];
+    }
+    if (normName && derivedDspBenchmarks.byName[normName] !== undefined) {
+      return derivedDspBenchmarks.byName[normName];
+    }
+    return null;
   };
 
   const handleBatchApplyQtyToAllRows = (colId: string, customQty?: number) => {
@@ -467,7 +579,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     if (targetCol) {
       const colBase = getItemBenchmarkLimit(targetCol);
       const newTotal = updated.reduce((sum, r) => sum + (Number(r.quantities[colId]) || 0), 0);
-      if (newTotal > colBase) {
+      if (colBase !== null && newTotal > colBase) {
         triggerBenchmarkAlarmSound();
         showToast(`🚨 ALARM: "${targetCol.name}" total (${newTotal}) EXCEEDS EPSS Base (${colBase}) by +${newTotal - colBase} units!`);
       } else {
@@ -500,7 +612,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
 
     const updatedRows = rows.map(r => ({
       ...r,
-      quantities: { ...r.quantities, [newCol.id]: 2 }
+      quantities: { ...r.quantities, [newCol.id]: 0 }
     }));
     setRows(updatedRows);
     notifyChange(internalDate, updatedCols, updatedRows);
@@ -561,6 +673,25 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       if (matched.facilityMatrixData.rows && matched.facilityMatrixData.rows.length > 0) {
         setRows(matched.facilityMatrixData.rows);
       }
+      // Update Base Benchmarks dynamically from matched DSP dossier itemsIncluded
+      if (matched.itemsIncluded && matched.itemsIncluded.length > 0) {
+        const newBenchmarks: Record<string, number> = {};
+        const colsToUse = matched.facilityMatrixData.columns || columns;
+        colsToUse.forEach((col: RegionBreakdownColumn) => {
+          const item = matched.itemsIncluded.find(
+            (i: any) =>
+              (i.material || '').trim().toLowerCase() === (col.code || '').trim().toLowerCase() ||
+              (i.description || '').trim().toLowerCase() === (col.name || '').trim().toLowerCase()
+          );
+          if (item && Number(item.quantity) > 0) {
+            newBenchmarks[col.id] = Number(item.quantity);
+            if (col.code) newBenchmarks[col.code] = Number(item.quantity);
+          }
+        });
+        setItemBenchmarks(newBenchmarks);
+      } else {
+        setItemBenchmarks({});
+      }
       setRecentlyLoadedToken(Date.now());
       showToast(`✨ Loaded exact source data from Request: ${matched.dspRefNumber || matched.subject}`);
       return;
@@ -574,12 +705,14 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       }));
       setColumns(newCols);
 
-      // SECURITY & BENCHMARK: Set EPSS Base Benchmark to EXACTLY what MOH sent for this region/total
+      // SECURITY & BENCHMARK: Set EPSS Base Benchmark to EXACTLY the DSP quantity for each item
       const newBenchmarks: Record<string, number> = {};
       newCols.forEach(col => {
         const item = matched.itemsIncluded.find((i: any) => i.material === col.code);
-        newBenchmarks[col.id] = item?.quantity || 10;
-        newBenchmarks[col.code] = item?.quantity || 10;
+        if (item && Number(item.quantity) > 0) {
+          newBenchmarks[col.id] = Number(item.quantity);
+          newBenchmarks[col.code] = Number(item.quantity);
+        }
       });
       setItemBenchmarks(newBenchmarks);
 
@@ -798,6 +931,46 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     );
   }, [autoPopulateCandidateFacilities, autoPopulateFacilitySearch]);
 
+  const masterFacilityByKey = useMemo(() => {
+    const map = new Map<string, HealthFacilityRecord>();
+    masterHfItems.forEach(hf => {
+      map.set(getMasterFacilityKey(hf), hf);
+    });
+    return map;
+  }, [masterHfItems]);
+
+  const selectedAutoFacilitiesList = useMemo(() => {
+    return selectedAutoFacilityIds
+      .map(id => masterFacilityByKey.get(id))
+      .filter((hf): hf is HealthFacilityRecord => Boolean(hf));
+  }, [selectedAutoFacilityIds, masterFacilityByKey]);
+
+  const displayedDropdownFacilities = useMemo(() => {
+    if (autoFacilityDropdownTab === 'selected') {
+      const q = autoPopulateFacilitySearch.trim().toLowerCase();
+      if (!q) return selectedAutoFacilitiesList;
+      return selectedAutoFacilitiesList.filter(h =>
+        (h.customerDescription || '').toLowerCase().includes(q) ||
+        (h.customer || '').toLowerCase().includes(q) ||
+        (h.region || '').toLowerCase().includes(q) ||
+        (h.zoneDescription || h.zoneCode || '').toLowerCase().includes(q) ||
+        (h.woredaDescription || h.woreda || '').toLowerCase().includes(q)
+      );
+    }
+    return filteredAutoPopulateFacilities;
+  }, [autoFacilityDropdownTab, autoPopulateFacilitySearch, selectedAutoFacilitiesList, filteredAutoPopulateFacilities]);
+
+  useEffect(() => {
+    if (!isAutoFacilityDropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (autoFacilityDropdownRef.current && !autoFacilityDropdownRef.current.contains(e.target as Node)) {
+        setIsAutoFacilityDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isAutoFacilityDropdownOpen]);
+
   // Column totals
   const columnTotals = useMemo(() => {
     const totals: Record<string, number> = {};
@@ -817,12 +990,12 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     columns.forEach(col => {
       const total = columnTotals[col.id] || 0;
       const base = getItemBenchmarkLimit(col);
-      if (total > base) {
+      if (base !== null && total > base) {
         list.push({ col, total, base, excess: total - base });
       }
     });
     return list;
-  }, [columns, columnTotals, itemBenchmarks]);
+  }, [columns, columnTotals, itemBenchmarks, derivedDspBenchmarks]);
 
   // Auto Rebalance / Trim handler to meet EPSS Base Benchmarks
   const handleAutoTrimToBaseBenchmark = () => {
@@ -831,7 +1004,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       columns.forEach(col => {
         const base = getItemBenchmarkLimit(col);
         const total = columnTotals[col.id] || 0;
-        if (total > base && rows.length > 0) {
+        if (base !== null && total > base && rows.length > 0) {
           const currentVal = newQ[col.id] || 0;
           if (currentVal > 0) {
             const ratio = base / total;
@@ -867,7 +1040,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     if (targetCol) {
       const colBase = getItemBenchmarkLimit(targetCol);
       const newTotal = updatedRows.reduce((sum, r) => sum + (Number(r.quantities[colId]) || 0), 0);
-      if (newTotal > colBase) {
+      if (colBase !== null && newTotal > colBase) {
         triggerBenchmarkAlarmSound();
         showToast(`🚨 ALARM: Total for "${targetCol.name}" (${newTotal}) EXCEEDS EPSS Base Benchmark (${colBase}) by +${newTotal - colBase} units!`);
       }
@@ -894,7 +1067,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     const newRows: RegionBreakdownRow[] = matchedFacilities.map((hf, idx) => {
       const rowQuantities: Record<string, number> = {};
       columns.forEach(col => {
-        rowQuantities[col.id] = 1;
+        rowQuantities[col.id] = 0;
       });
 
       const facilityNameOnly = resolveFacilityNameOnly(hf.customerDescription, undefined, `Health Facility ${idx + 1}`);
@@ -1003,7 +1176,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
 
       const rowQuantities: Record<string, number> = {};
       columns.forEach(col => {
-        rowQuantities[col.id] = existingMatch?.quantities?.[col.id] ?? 1;
+        rowQuantities[col.id] = existingMatch?.quantities?.[col.id] ?? 0;
       });
 
       const regionLabel = hf.region || selectedAutoRegions[0] || 'Oromia';
@@ -1158,7 +1331,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       quantities: {}
     };
     columns.forEach(col => {
-      newRow.quantities[col.id] = 1;
+      newRow.quantities[col.id] = 0;
     });
     const updated = [...rows, newRow];
     setRows(updated);
@@ -2051,85 +2224,211 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
               )}
             </div>
 
-            {/* Step 2: Specific Facilities Search & Filter */}
+            {/* Step 2: Specific Facilities Dropdown Filter */}
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-slate-700">
                   2. Pick Specific Facilities ({filteredAutoPopulateFacilities.length} available — optional, or populate all from selected regions):
                 </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={autoPopulateFacilitySearch}
-                    onChange={(e) => setAutoPopulateFacilitySearch(e.target.value)}
-                    placeholder="Filter facilities by name, zone, ID..."
-                    className="bg-white border border-emerald-300 rounded-lg px-3 py-1 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 w-64 shadow-2xs"
-                  />
+                {selectedAutoFacilityIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAutoFacilityIds([])}
+                    className="text-[10px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer"
+                  >
+                    Clear Specific Facilities ({selectedAutoFacilityIds.length})
+                  </button>
+                )}
+              </div>
+
+              <div ref={autoFacilityDropdownRef} className="relative space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAutoFacilityDropdownOpen(prev => !prev)}
+                    className="bg-white border border-emerald-300 hover:border-emerald-400 rounded-lg px-3 py-1.5 text-xs font-bold text-emerald-900 focus:outline-none focus:border-emerald-500 shadow-2xs cursor-pointer flex items-center justify-between gap-3 min-w-[280px] sm:min-w-[340px]"
+                  >
+                    <span className="truncate">
+                      {selectedAutoFacilityIds.length > 0
+                        ? `✓ ${selectedAutoFacilityIds.length} Specific Facilit${selectedAutoFacilityIds.length === 1 ? 'y' : 'ies'} Selected`
+                        : '+ Select Specific Facilities Drop-Down Filter...'}
+                    </span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] font-mono bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded">
+                        {selectedAutoFacilityIds.length > 0 ? `${selectedAutoFacilityIds.length} sel` : `${filteredAutoPopulateFacilities.length} avail`}
+                      </span>
+                      <ChevronDown className={`w-3.5 h-3.5 text-emerald-700 transition-transform ${isAutoFacilityDropdownOpen ? 'rotate-180' : ''}`} />
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={handleSelectAllMatchingAutoFacilities}
                     disabled={filteredAutoPopulateFacilities.length === 0}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 disabled:opacity-40 text-emerald-900 font-bold text-[10px] uppercase transition cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-[11px] uppercase transition cursor-pointer shadow-2xs"
                   >
-                    Select All ({filteredAutoPopulateFacilities.length})
+                    ✓ Select All ({filteredAutoPopulateFacilities.length})
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleDeselectAllMatchingAutoFacilities}
-                    disabled={selectedAutoFacilityIds.length === 0}
-                    className="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 disabled:opacity-40 text-slate-700 font-bold text-[10px] uppercase transition cursor-pointer"
-                  >
-                    Uncheck Matching
-                  </button>
-                </div>
-              </div>
 
-              {selectedAutoFacilityIds.length > 0 && (
-                <div className="flex items-center justify-between bg-emerald-100/70 border border-emerald-300 rounded-lg px-3 py-1 text-xs font-bold text-emerald-950">
-                  <span>{selectedAutoFacilityIds.length} specific facilities selected</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAutoFacilityIds([])}
-                    className="text-rose-700 hover:text-rose-900 text-[11px] underline cursor-pointer"
-                  >
-                    Clear Specific Facilities
-                  </button>
+                  {selectedAutoFacilityIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAutoFacilityDropdownTab('selected');
+                        setIsAutoFacilityDropdownOpen(true);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 font-bold text-[11px] transition cursor-pointer shadow-2xs"
+                    >
+                      View Selected ({selectedAutoFacilityIds.length})
+                    </button>
+                  )}
                 </div>
-              )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 max-h-48 overflow-y-auto p-1.5 bg-white rounded-lg border border-emerald-200 shadow-2xs">
-                {filteredAutoPopulateFacilities.length === 0 ? (
-                  <div className="col-span-full py-5 text-center text-xs text-slate-400 italic">
-                    No facilities found in HF Master List for the current filter.
-                  </div>
-                ) : (
-                  filteredAutoPopulateFacilities.map((hf, idx) => {
-                    const facKey = getMasterFacilityKey(hf);
-                    const isChecked = selectedAutoFacilityIds.includes(facKey);
-                    return (
-                      <label
-                        key={`${facKey}-${idx}`}
-                        className={`flex items-start gap-2 p-2 rounded-lg border text-[11px] cursor-pointer transition ${
-                          isChecked
-                            ? 'bg-emerald-100/90 border-emerald-400 text-emerald-950 font-bold shadow-2xs'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
+                {isAutoFacilityDropdownOpen && (
+                  <div className="bg-white border border-emerald-300 rounded-xl shadow-lg p-2.5 space-y-2 z-30">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                      <div className="relative flex-1 min-w-[200px]">
+                        <Search size={13} className="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                         <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleToggleAutoFacility(facKey)}
-                          className="w-3.5 h-3.5 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
+                          type="text"
+                          value={autoPopulateFacilitySearch}
+                          onChange={(e) => setAutoPopulateFacilitySearch(e.target.value)}
+                          placeholder="Filter facilities by name, region, zone, ID..."
+                          className="w-full bg-slate-50 border border-emerald-200 rounded-lg pl-8 pr-3 py-1 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500"
                         />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate font-semibold">{hf.customerDescription || hf.customer || 'Health Facility'}</div>
-                          <div className="text-[10px] font-mono text-slate-500 truncate">
-                            {hf.region} • {hf.zoneDescription || hf.zoneCode || '-'} • {hf.customer || '-'}
-                          </div>
+                      </div>
+
+                      <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[10px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setAutoFacilityDropdownTab('all')}
+                          className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                            autoFacilityDropdownTab === 'all'
+                              ? 'bg-white text-emerald-900 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          All ({filteredAutoPopulateFacilities.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAutoFacilityDropdownTab('selected')}
+                          className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                            autoFacilityDropdownTab === 'selected'
+                              ? 'bg-emerald-600 text-white shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Selected ({selectedAutoFacilityIds.length})
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleDeselectAllMatchingAutoFacilities}
+                          disabled={selectedAutoFacilityIds.length === 0}
+                          className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 font-bold text-[10px] uppercase transition cursor-pointer"
+                        >
+                          Uncheck Matching
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsAutoFacilityDropdownOpen(false)}
+                          className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase transition cursor-pointer"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                      {displayedDropdownFacilities.length === 0 ? (
+                        <div className="py-5 text-center text-xs text-slate-400 italic">
+                          {autoFacilityDropdownTab === 'selected'
+                            ? 'No specific facilities selected yet.'
+                            : 'No facilities found in HF Master List for the current filter.'}
                         </div>
-                      </label>
-                    );
-                  })
+                      ) : (
+                        <>
+                          {displayedDropdownFacilities.slice(0, 200).map((hf, idx) => {
+                            const facKey = getMasterFacilityKey(hf);
+                            const isChecked = selectedAutoFacilityIds.includes(facKey);
+                            return (
+                              <label
+                                key={`${facKey}-${idx}`}
+                                className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs cursor-pointer transition rounded-md ${
+                                  isChecked
+                                    ? 'bg-emerald-50 text-emerald-950 font-bold'
+                                    : 'text-slate-700 hover:bg-slate-50'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => handleToggleAutoFacility(facKey)}
+                                  className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
+                                />
+                                <span className="truncate flex-1">
+                                  {hf.customerDescription || hf.customer || 'Health Facility'}
+                                </span>
+                                <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                                  {hf.region} • {hf.zoneDescription || hf.zoneCode || '-'} • {hf.customer || '-'}
+                                </span>
+                              </label>
+                            );
+                          })}
+                          {displayedDropdownFacilities.length > 200 && (
+                            <div className="px-2.5 py-2 text-[10px] text-center text-slate-500 bg-slate-50">
+                              Showing first 200 of {displayedDropdownFacilities.length} facilities — use search above to narrow results.
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Selected Facility Tags / Pills */}
+                {selectedAutoFacilitiesList.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 max-h-24 overflow-y-auto pt-0.5">
+                    {selectedAutoFacilitiesList.slice(0, 40).map(hf => {
+                      const facKey = getMasterFacilityKey(hf);
+                      return (
+                        <span
+                          key={`selected-fac-pill-${facKey}`}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs"
+                        >
+                          <span className="truncate max-w-[220px]">
+                            {hf.customerDescription || hf.customer || 'Health Facility'}
+                          </span>
+                          <span className="text-[10px] font-mono bg-white px-1.5 rounded-full text-emerald-800">
+                            {hf.region}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAutoFacility(facKey)}
+                            className="text-emerald-700 hover:text-rose-600 font-black cursor-pointer ml-0.5"
+                            title="Remove facility"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      );
+                    })}
+                    {selectedAutoFacilitiesList.length > 40 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAutoFacilityDropdownTab('selected');
+                          setIsAutoFacilityDropdownOpen(true);
+                        }}
+                        className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer"
+                      >
+                        +{selectedAutoFacilitiesList.length - 40} more selected
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -2239,7 +2538,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                 {matrixTemplateFormat !== 'item' && columns.map(col => {
                   const total = columnTotals[col.id] || 0;
                   const base = getItemBenchmarkLimit(col);
-                  const isOver = total > base;
+                  const isOver = base !== null && total > base;
                   return (
                     <th 
                       key={col.id} 
@@ -2251,9 +2550,9 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                     >
                       <div className="flex items-center justify-between gap-1 mb-1">
                         <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
-                          isOver ? 'bg-rose-600 text-white font-black animate-pulse' : 'bg-amber-200/80 text-amber-900'
+                          isOver ? 'bg-rose-600 text-white font-black animate-pulse' : base !== null ? 'bg-amber-200/80 text-amber-900' : 'text-transparent'
                         }`}>
-                          {isOver ? `🚨 OVER (+${total - base})` : ''}
+                          {isOver && base !== null ? `🚨 OVER (+${total - base})` : base !== null ? `Base: ${base}` : ''}
                         </span>
                         <span className="text-[10px] font-mono text-slate-700 font-bold">{total}</span>
                       </div>
@@ -2565,7 +2864,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                         const qty = row.quantities[col.id];
                         const colTotal = columnTotals[col.id] || 0;
                         const colBase = getItemBenchmarkLimit(col);
-                        const isColOver = colTotal > colBase;
+                        const isColOver = colBase !== null && colTotal > colBase;
                         const hasQty = qty !== undefined && qty > 0;
 
                         return (

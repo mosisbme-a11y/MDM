@@ -1955,6 +1955,8 @@ _Official Dossier Resend Protocol_`;
           showHubColumn={false}
           enableRhbMultiAutoPopulate={true}
           breakdownRequests={rhbScopedRecords}
+          dspSourceRecords={records}
+          dsp22Rows={dsp22Rows}
           allowedTier="rhb-breakdown-management"
           allowedSubStages={['3.2']}
           hierarchyScopeTitle="3. RHB Breakdown Management (3.2 Submit Breakdown to MOH Only)"
@@ -2210,6 +2212,8 @@ _Official Dossier Resend Protocol_`;
               showHubColumn={true}
               isHubMappedInitially={true}
               breakdownRequests={hoMapScopedRecords}
+              dspSourceRecords={records}
+              dsp22Rows={dsp22Rows}
               allowedTier="head-office-dsp"
               allowedSubStages={['1.2', '1.3.1']}
               hierarchyScopeTitle="1. Head Office DSP Management (1.2 & 1.3.1 Only)"

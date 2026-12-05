@@ -951,7 +951,7 @@ Authorized Directorate Desk`;
         date: TODAY_ISO_DATE,
         region: 'Oromia',
         budgetSource: itemsToSend[0]?.budgetSource || 'WB',
-        quantities: Object.fromEntries(generated22Columns.map((c, i) => [c.id, Math.max(1, Math.floor((itemsToSend[i]?.qty || 1) / 2))]))
+        quantities: Object.fromEntries(generated22Columns.map((c) => [c.id, 0]))
       },
       {
         id: 'row-2',
@@ -959,7 +959,7 @@ Authorized Directorate Desk`;
         date: TODAY_ISO_DATE,
         region: 'Amhara',
         budgetSource: itemsToSend[0]?.budgetSource || 'WB',
-        quantities: Object.fromEntries(generated22Columns.map((c, i) => [c.id, Math.max(1, Math.ceil((itemsToSend[i]?.qty || 1) / 2))]))
+        quantities: Object.fromEntries(generated22Columns.map((c) => [c.id, 0]))
       }
     ];
 

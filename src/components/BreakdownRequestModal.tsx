@@ -488,7 +488,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
           ...r,
           quantities: {
             ...r.quantities,
-            [device.id]: r.quantities[device.id] ?? 10
+            [device.id]: r.quantities[device.id] ?? 0
           }
         })));
         return [...prev, device];
@@ -524,8 +524,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
     const newRows: RegionAllocationRow[] = selectedRegionsFilter.map((regName, idx) => {
       const initialQty: Record<string, number> = {};
       selectedDevices.forEach(d => {
-        const itemVal = d.unrestrictedStock || 50;
-        initialQty[d.id] = Math.max(1, Math.floor(itemVal / selectedRegionsFilter.length));
+        initialQty[d.id] = 0;
       });
       return {
         id: `row-sel-${idx}-${Date.now()}`,
@@ -595,30 +594,6 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
         }
       };
     }));
-  };
-
-  // Quick Distribute Available Inventory across added Regions
-  const handleAutoDistributeStock = () => {
-    if (regionRows.length === 0 || selectedDevices.length === 0) return;
-    
-    setRegionRows(prevRows => {
-      const rowCount = prevRows.length;
-      return prevRows.map(row => {
-        const updatedQty: Record<string, number> = {};
-        selectedDevices.forEach(dev => {
-          const totalStock = dev.unrestrictedStock || 100;
-          const share = Math.floor(totalStock / rowCount);
-          updatedQty[dev.id] = share > 0 ? share : 10;
-        });
-        return {
-          ...row,
-          quantities: updatedQty
-        };
-      });
-    });
-
-    setNotification(`Auto-distributed stock across ${regionRows.length} regional breakdown rows!`);
-    setTimeout(() => setNotification(null), 3500);
   };
 
   // Filtered Region Rows based on Dynamic Multi-Region Selection & Text Search Input
@@ -2099,15 +2074,6 @@ TRANSMISSION METRICS:
                     >
                       <Building2 className="w-3.5 h-3.5 text-indigo-500" />
                       <span>Populate Matrix for Selected Regions ({selectedRegionsFilter.length})</span>
-                    </button>
-
-                    <button
-                      onClick={handleAutoDistributeStock}
-                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-teal-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                      title="Auto-split available inventory across active region rows"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-teal-500" />
-                      <span>Auto-Distribute Quantities</span>
                     </button>
 
                     <button
