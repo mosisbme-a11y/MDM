@@ -895,9 +895,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                 <tr className="border-b border-slate-300 bg-[#0B1527] text-white">
                   <th className="p-2.5 border-r border-slate-700 text-center w-10 font-mono">S/N</th>
                   <th className="p-2.5 border-r border-slate-700 min-w-[95px]">Date</th>
-                  <th className="p-2.5 border-r border-slate-700 min-w-[140px]">DSP Ref / Name</th>
-                  <th className="p-2.5 border-r border-slate-700 min-w-[115px]">Official Letter Ref</th>
-                  <th className="p-2.5 border-r border-slate-700 min-w-[155px]">Sender Org / Signatory</th>
                   <th className="p-2.5 border-r border-slate-700 bg-[#fed7aa] text-slate-900 font-bold min-w-[115px]">Region</th>
                   <th className="p-2.5 border-r border-slate-700 bg-[#fed7aa] text-slate-900 font-bold min-w-[120px]">Zone</th>
                   <th className="p-2.5 border-r border-slate-700 bg-[#fef08a] text-slate-900 font-bold min-w-[90px]">Woreda</th>
@@ -931,9 +928,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                 <tr className="border-b-2 border-slate-300 bg-slate-50 text-[10px] font-mono">
                   <th className="p-1.5 border-r border-slate-300"></th>
                   <th className="p-1.5 border-r border-slate-300"></th>
-                  <th className="p-1.5 border-r border-slate-300"></th>
-                  <th className="p-1.5 border-r border-slate-300"></th>
-                  <th className="p-1.5 border-r border-slate-300"></th>
                   <th className="p-1.5 border-r border-slate-300 bg-[#ffedd5]"></th>
                   <th className="p-1.5 border-r border-slate-300 bg-[#ffedd5]"></th>
                   <th className="p-1.5 border-r border-slate-300 bg-[#fef9c3]"></th>
@@ -963,23 +957,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     </td>
                     <td className="p-2 border-r border-slate-200 font-mono text-[11px] text-slate-600 whitespace-nowrap">
                       {row.submissionDate}
-                    </td>
-                    <td className="p-2 border-r border-slate-200">
-                      <div className="font-mono font-bold text-[11px] text-indigo-700">{row.dspRefNumber}</div>
-                      <div className="text-[10px] text-slate-500 truncate max-w-[150px]" title={row.dspName}>
-                        {row.dspName}
-                      </div>
-                    </td>
-                    <td className="p-2 border-r border-slate-200 font-mono text-[11px] text-slate-700">
-                      {row.officialLetterRef}
-                    </td>
-                    <td className="p-2 border-r border-slate-200">
-                      <div className="text-[11px] font-bold text-slate-800 truncate max-w-[160px]" title={row.senderOrg}>
-                        {row.senderOrg}
-                      </div>
-                      <div className="text-[10px] text-slate-500 truncate max-w-[160px]">
-                        {row.signatory}
-                      </div>
                     </td>
                     <td className="p-2 border-r border-slate-200 font-bold text-slate-900">{row.region}</td>
                     <td className="p-2 border-r border-slate-200 text-slate-700">{row.zone}</td>
@@ -1022,7 +999,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
 
               <tfoot>
                 <tr className="bg-slate-100 border-t-2 border-slate-300 font-black text-slate-900">
-                  <td colSpan={hasAnyHub ? 11 : 10} className="p-3 border-r border-slate-300 text-right uppercase tracking-wider text-[11px]">
+                  <td colSpan={hasAnyHub ? 8 : 7} className="p-3 border-r border-slate-300 text-right uppercase tracking-wider text-[11px]">
                     Consolidated Total ({filteredFacilityRows.length} Health Facilities)
                   </td>
                   {unifiedColumns.map((col) => (
