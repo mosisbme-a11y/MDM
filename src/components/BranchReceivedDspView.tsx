@@ -83,6 +83,14 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedHubFilter, setSelectedHubFilter] = useState('all');
   const [distributionStatusFilter, setDistributionStatusFilter] = useState<'all' | 'Delivered' | 'Partial' | 'Pending'>('all');
+  const [inspectingQuantityModal, setInspectingQuantityModal] = useState<{
+    type: 'dspAllocated' | 'receiving' | 'dspDistributed' | 'remain';
+    title: string;
+    hub: string;
+    materialCode: string;
+    materialDescription: string;
+    records: any[];
+  } | null>(null);
 
   useEffect(() => {
     if (branchRecords.length > 0 && !branchRecords.some(r => r.id === selectedDossierId)) {
@@ -1324,10 +1332,10 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                     <th className="py-2 px-3 border border-slate-900 min-w-[85px]">Hub</th>
                     <th className="py-2 px-3 border border-slate-900 min-w-[120px]">Material Code</th>
                     <th className="py-2 px-3 border border-slate-900 min-w-[210px]">Material Description</th>
-                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[145px]">DSP Allocated Quantity</th>
-                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[130px]">Receiving Quantity</th>
-                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[115px]">DSP Quantity</th>
-                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[125px]">Remain quantity</th>
+                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[145px]">Allocated Qty</th>
+                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[130px]">Receiving Qty</th>
+                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[115px]">DSP Qty</th>
+                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[125px]">Remain Qty</th>
                     <th className="py-2 px-3 border border-slate-900 min-w-[135px]">WBS Element</th>
                     <th className="py-2 px-3 border border-slate-900 min-w-[100px]">Package</th>
                     <th className="py-2 px-3 border border-slate-900 text-center min-w-[105px]">Status</th>
@@ -1340,16 +1348,91 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                       <td className="py-2 px-3 border border-slate-900 font-mono font-bold text-slate-950">{row.hub}</td>
                       <td className="py-2 px-3 border border-slate-900 font-mono font-bold text-slate-900">{row.materialCode}</td>
                       <td className="py-2 px-3 border border-slate-900 font-medium text-slate-900">{row.materialDescription}</td>
-                      <td className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-slate-950">
+                      <td
+                        onClick={() => {
+                          const matchingAllocs = allocations.filter(a => {
+                            const hc = (a.hubCode || 'AA01').toUpperCase();
+                            return hc === row.hub;
+                          }).filter(a => Object.entries(a.quantities).some(([cid, q]) => {
+                            const col = columns.find(c => c.id === cid);
+                            const mCode = (col?.code || col?.name || cid).toUpperCase();
+                            return mCode === row.materialCode.toUpperCase() && Number(q) > 0;
+                          }));
+                          setInspectingQuantityModal({
+                            type: 'dspAllocated',
+                            title: `DSP Hub Breakdown Source Data: ${row.hub} - ${row.materialDescription}`,
+                            hub: row.hub,
+                            materialCode: row.materialCode,
+                            materialDescription: row.materialDescription,
+                            records: matchingAllocs
+                          });
+                        }}
+                        className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-slate-950 cursor-pointer hover:bg-amber-100 transition"
+                        title="Click to view DSP Hub Breakdown source allocations"
+                      >
                         {formatNumber(row.dspAllocatedQuantity)}
                       </td>
-                      <td className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-cyan-700">
+                      <td
+                        onClick={() => {
+                          const matchingReceiving = receivingRecords.filter(rec => {
+                            const rPlant = (rec.plant || '').toUpperCase();
+                            const rMat = (rec.material || '').toUpperCase();
+                            return rPlant === row.hub && (rMat === row.materialCode.toUpperCase() || rec.materialDescription?.toLowerCase().includes(row.materialDescription.toLowerCase()));
+                          });
+                          setInspectingQuantityModal({
+                            type: 'receiving',
+                            title: `Receiving Source Records: ${row.hub} - ${row.materialDescription}`,
+                            hub: row.hub,
+                            materialCode: row.materialCode,
+                            materialDescription: row.materialDescription,
+                            records: matchingReceiving
+                          });
+                        }}
+                        className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-cyan-700 cursor-pointer hover:bg-cyan-50 transition"
+                        title="Click to view receiving source records"
+                      >
                         {formatNumber(row.receivingQuantity)}
                       </td>
-                      <td className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-emerald-700">
+                      <td
+                        onClick={() => {
+                          const matchingDist = distributionRecords.filter(dist => {
+                            const dPlant = (dist.plant || '').toUpperCase();
+                            const dMat = (dist.materialCode || '').toUpperCase();
+                            return dPlant === row.hub && (dMat === row.materialCode.toUpperCase() || dist.materialDescr?.toLowerCase().includes(row.materialDescription.toLowerCase()));
+                          });
+                          setInspectingQuantityModal({
+                            type: 'dspDistributed',
+                            title: `Hubs Distribution Status (Transfer from Hub to HF): ${row.hub} - ${row.materialDescription}`,
+                            hub: row.hub,
+                            materialCode: row.materialCode,
+                            materialDescription: row.materialDescription,
+                            records: matchingDist
+                          });
+                        }}
+                        className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-emerald-700 cursor-pointer hover:bg-emerald-50 transition"
+                        title="Click to view list of Health Facilities (Transfer from Hub to HF)"
+                      >
                         {formatNumber(row.dspQuantity)}
                       </td>
-                      <td className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-amber-800">
+                      <td
+                        onClick={() => {
+                          const matchingStock = multipleStockItems.filter(s => {
+                            const sPlant = (s.plant || '').toUpperCase();
+                            const sMat = (s.material || '').toUpperCase();
+                            return (sPlant === row.hub || !s.plant) && (sMat === row.materialCode.toUpperCase() || s.materialDescription?.toLowerCase().includes(row.materialDescription.toLowerCase()));
+                          });
+                          setInspectingQuantityModal({
+                            type: 'remain',
+                            title: `Multiple Stock Source Data (Remain Quantity): ${row.hub} - ${row.materialDescription}`,
+                            hub: row.hub,
+                            materialCode: row.materialCode,
+                            materialDescription: row.materialDescription,
+                            records: matchingStock
+                          });
+                        }}
+                        className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-amber-800 cursor-pointer hover:bg-amber-50 transition"
+                        title="Click to view Multiple Stock source data for Remain Quantity"
+                      >
                         {formatNumber(row.remainQuantity)}
                       </td>
                       <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800">{row.wbsElement}</td>
@@ -1399,6 +1482,144 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                   </tfoot>
                 )}
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {inspectingQuantityModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-300 rounded-2xl w-full max-w-4xl max-h-[85vh] overflow-hidden shadow-2xl flex flex-col animate-in fade-in zoom-in-95">
+            <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">
+                  Source Data Inspector ({inspectingQuantityModal.type.toUpperCase()})
+                </span>
+                <h3 className="text-sm font-bold text-white mt-0.5">{inspectingQuantityModal.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectingQuantityModal(null)}
+                className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto flex-1 space-y-3 bg-slate-50">
+              {inspectingQuantityModal.records.length === 0 ? (
+                <div className="py-12 text-center text-slate-500 font-sans text-xs">
+                  <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto mb-2" />
+                  <p className="font-bold text-slate-800">No source data records found matching this Hub & Material filter.</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Hub: {inspectingQuantityModal.hub} • Material: {inspectingQuantityModal.materialCode}</p>
+                </div>
+              ) : (
+                <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
+                          <th className="py-2.5 px-3">#</th>
+                          {inspectingQuantityModal.type === 'dspAllocated' && (
+                            <>
+                              <th className="py-2.5 px-3">Health Facility</th>
+                              <th className="py-2.5 px-3">Region / Zone</th>
+                              <th className="py-2.5 px-3">Package</th>
+                              <th className="py-2.5 px-3 text-right">Allocated Qty</th>
+                            </>
+                          )}
+                          {inspectingQuantityModal.type === 'receiving' && (
+                            <>
+                              <th className="py-2.5 px-3">Purchase Order</th>
+                              <th className="py-2.5 px-3">Posting Date</th>
+                              <th className="py-2.5 px-3">Batch</th>
+                              <th className="py-2.5 px-3 text-right">Quantity</th>
+                              <th className="py-2.5 px-3 text-right">Valuation (ETB)</th>
+                            </>
+                          )}
+                          {inspectingQuantityModal.type === 'dspDistributed' && (
+                            <>
+                              <th className="py-2.5 px-3">Health Facility (Destination)</th>
+                              <th className="py-2.5 px-3">Document Date</th>
+                              <th className="py-2.5 px-3">Reference / Order</th>
+                              <th className="py-2.5 px-3 text-right">Dispatched Qty</th>
+                              <th className="py-2.5 px-3 text-right">Net Value</th>
+                            </>
+                          )}
+                          {inspectingQuantityModal.type === 'remain' && (
+                            <>
+                              <th className="py-2.5 px-3">Batch</th>
+                              <th className="py-2.5 px-3">Storage Loc</th>
+                              <th className="py-2.5 px-3">WBS Element</th>
+                              <th className="py-2.5 px-3 text-right">Stock Qty</th>
+                              <th className="py-2.5 px-3 text-right">Valuation</th>
+                            </>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                        {inspectingQuantityModal.records.map((rec, rIdx) => (
+                          <tr key={rIdx} className="hover:bg-slate-50">
+                            <td className="py-2 px-3 text-slate-400">{rIdx + 1}</td>
+                            {inspectingQuantityModal.type === 'dspAllocated' && (
+                              <>
+                                <td className="py-2 px-3 font-semibold text-slate-900 font-sans">{rec.healthFacility}</td>
+                                <td className="py-2 px-3 text-slate-600 font-sans">{rec.region} / {rec.zone}</td>
+                                <td className="py-2 px-3 text-slate-600">{rec.packages || '-'}</td>
+                                <td className="py-2 px-3 text-right font-bold text-amber-900">
+                                  {formatNumber(Object.values(rec.quantities || {}).reduce((sum: number, val: unknown) => sum + (Number(val) || 0), 0))}
+                                </td>
+                              </>
+                            )}
+                            {inspectingQuantityModal.type === 'receiving' && (
+                              <>
+                                <td className="py-2 px-3 font-bold text-teal-700">{rec.purchaseOrder}</td>
+                                <td className="py-2 px-3 text-slate-700">{rec.postingDate || rec.entryDate || '-'}</td>
+                                <td className="py-2 px-3 text-slate-600">{rec.batch || '-'}</td>
+                                <td className="py-2 px-3 text-right font-bold text-cyan-700">{formatNumber(rec.quantity)}</td>
+                                <td className="py-2 px-3 text-right font-bold text-emerald-600">{Number(rec.amtInLocCur || 0).toLocaleString()} ETB</td>
+                              </>
+                            )}
+                            {inspectingQuantityModal.type === 'dspDistributed' && (
+                              <>
+                                <td className="py-2 px-3 font-bold text-slate-900 font-sans">
+                                  {rec.customerDescription || rec.customer || rec.healthFacility || 'Health Facility'}
+                                </td>
+                                <td className="py-2 px-3 text-slate-700">{rec.documentDate || rec.date || '-'}</td>
+                                <td className="py-2 px-3 text-slate-600 font-mono">{rec.salesOrder || rec.deliveryNumber || '-'}</td>
+                                <td className="py-2 px-3 text-right font-bold text-emerald-700">{formatNumber(rec.quantity || rec.qty)}</td>
+                                <td className="py-2 px-3 text-right font-bold text-emerald-600">{Number(rec.netValue || rec.totalAmount || 0).toLocaleString()} ETB</td>
+                              </>
+                            )}
+                            {inspectingQuantityModal.type === 'remain' && (
+                              <>
+                                <td className="py-2 px-3 font-bold text-slate-900">{rec.batch || '-'}</td>
+                                <td className="py-2 px-3 text-slate-600">{rec.storageLocation || '-'}</td>
+                                <td className="py-2 px-3 text-slate-600">{rec.wbsElement || '-'}</td>
+                                <td className="py-2 px-3 text-right font-bold text-amber-800">{formatNumber(rec.qty || rec.quantity || rec.currentValueOfUnrestrictedStock || 0)}</td>
+                                <td className="py-2 px-3 text-right font-bold text-emerald-600">{Number(rec.totalAmount || rec.unitPrice || 0).toLocaleString()} ETB</td>
+                              </>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3 bg-white border-t border-slate-200 flex items-center justify-between text-xs">
+              <span className="text-slate-500 font-mono">
+                Showing {inspectingQuantityModal.records.length} source records
+              </span>
+              <button
+                type="button"
+                onClick={() => setInspectingQuantityModal(null)}
+                className="px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl transition cursor-pointer"
+              >
+                Close Inspector
+              </button>
             </div>
           </div>
         </div>
