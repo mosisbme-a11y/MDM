@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  ShoppingBag,
   Send,
   FileText,
   Building2,
@@ -1334,20 +1333,7 @@ _Official Dossier Resend Protocol_`;
   return (
     <div className="space-y-4">
       {/* Top Workflow Header */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-amber-50 text-amber-600 rounded-xl border border-amber-100">
-            <ShoppingBag className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-black text-slate-900 uppercase tracking-wider">
-                DSP Management & Institutional Distribution Workflow
-              </h2>
-            </div>
-          </div>
-        </div>
-
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-end gap-4">
         <div className="flex flex-wrap items-center gap-2">
           {currentStage === 'moh-to-epss' && (
             <button
@@ -1755,13 +1741,6 @@ _Official Dossier Resend Protocol_`;
           }
           onSelectSubTab?.(sub.subTab);
         }}
-        showSavedDrafts={currentStage === 'moh-osp-management' || currentStage === 'rhb-breakdown-management'}
-        savedDraftsCount={records.filter((r) => {
-          const isDraft = (r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft';
-          if (!isDraft) return false;
-          return isDossierInTier(r, currentStage as DspHierarchyTierId);
-        }).length}
-        onOpenSavedDrafts={() => setIsSavedDraftsManagerOpen(true)}
       />
 
 
@@ -2037,6 +2016,12 @@ _Official Dossier Resend Protocol_`;
           }}
           title="DSP Submitted Region to MOH - Health Facility Breakdown Matrix"
           subtitle=""
+          savedDraftsCount={records.filter((r) => {
+            const isDraft = (r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft';
+            if (!isDraft) return false;
+            return isDossierInTier(r, 'rhb-breakdown-management');
+          }).length}
+          onOpenSavedDrafts={() => setIsSavedDraftsManagerOpen(true)}
         />
       ) : (currentStage === 'rhb-to-moh' || currentStage === 'rhb-breakdown-management' || currentSubStep === '3.2' || currentSubTab === 'dsp-rhb-3-2') && stage3ViewMode === 'ledger' ? (
         <RegionalSubmittedDataView records={records} onSelectSubTab={onSelectSubTab} />
@@ -2353,6 +2338,12 @@ _Official Dossier Resend Protocol_`;
           }
           onSelectSubTab={onSelectSubTab}
           onTriggerCloudSync={onTriggerCloudSync}
+          savedDraftsCount={records.filter((r) => {
+            const isDraft = (r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft';
+            if (!isDraft) return false;
+            return isDossierInTier(r, 'moh-osp-management');
+          }).length}
+          onOpenSavedDrafts={() => setIsSavedDraftsManagerOpen(true)}
         />
       ) : (currentSubStep === '2.3' || currentSubTab === 'dsp-moh-2-3') ? (
         <RegionalSubmittedDataView records={records} onSelectSubTab={onSelectSubTab} />
@@ -2583,7 +2574,7 @@ _Official Dossier Resend Protocol_`;
                 <option value="Dispatched to Plants">Dispatched to Plants</option>
               </select>
 
-              {currentStage === 'all' ? (
+              {currentStage === 'all' && (
                 <select
                   value={stageFilter}
                   onChange={(e) => setStageFilter(e.target.value)}
@@ -2594,10 +2585,6 @@ _Official Dossier Resend Protocol_`;
                     <option key={s.id} value={s.stageKey}>{s.label}</option>
                   ))}
                 </select>
-              ) : (
-                <span className="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700">
-                  Isolated: {activeStageObj.label} Only
-                </span>
               )}
             </div>
           </div>

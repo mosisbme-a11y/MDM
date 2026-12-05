@@ -36,7 +36,8 @@ import {
   Maximize2,
   Minimize2,
   ArrowLeft,
-  UserCheck
+  UserCheck,
+  Archive
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { DspWorkflowRecord, EpssSubTab, MultipleStockRecord } from '../types';
@@ -98,6 +99,8 @@ interface Props {
       payload?: any;
     }
   ) => void;
+  onOpenSavedDrafts?: () => void;
+  savedDraftsCount?: number;
 }
 
 export const DspBreakdownMohToRhbView: React.FC<Props> = ({
@@ -109,7 +112,9 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   initialRows = [],
   dspReceivedEpssRows,
   dspReceivedMohRows,
-  onTriggerCloudSync
+  onTriggerCloudSync,
+  onOpenSavedDrafts,
+  savedDraftsCount = 0
 }) => {
   // 1. Columns (Materials) - STRICTLY user-imported or saved columns from EPSS transmittal
   const [columns, setColumns] = useState<MatrixColumn[]>(() => {
@@ -1095,6 +1100,22 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
               <PackagePlus className="w-3.5 h-3.5" />
               <span>Import Columns ({columns.length})</span>
             </button>
+
+            {onOpenSavedDrafts && (
+              <button
+                type="button"
+                onClick={onOpenSavedDrafts}
+                className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border border-amber-200 shadow-2xs"
+              >
+                <Archive className="w-3.5 h-3.5 text-amber-600" />
+                <span>Saved Drafts</span>
+                {savedDraftsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold leading-none">
+                    {savedDraftsCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             {/* Download Excel */}
             <button

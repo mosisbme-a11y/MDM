@@ -36,7 +36,8 @@ import {
   VolumeX,
   Map as MapIcon,
   RefreshCw,
-  Printer
+  Printer,
+  Archive
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { formatNumber, formatCurrency } from '../utils/formatters';
@@ -238,6 +239,8 @@ interface RegionBreakdownMatrixTableProps {
   allowedTier?: DspHierarchyTierId;
   allowedSubStages?: string[];
   hierarchyScopeTitle?: string;
+  onOpenSavedDrafts?: () => void;
+  savedDraftsCount?: number;
 }
 
 export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProps> = ({
@@ -257,7 +260,9 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   onTransmitRecord,
   allowedTier,
   allowedSubStages,
-  hierarchyScopeTitle
+  hierarchyScopeTitle,
+  onOpenSavedDrafts,
+  savedDraftsCount = 0
 }) => {
   const scopedBreakdownRequests = useMemo(() => {
     return (breakdownRequests || []).filter((r: DspWorkflowRecord) => {
@@ -1608,6 +1613,22 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                   </button>
                 )}
               </div>
+            )}
+
+            {onOpenSavedDrafts && (
+              <button
+                type="button"
+                onClick={onOpenSavedDrafts}
+                className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-amber-200 shadow-2xs"
+              >
+                <Archive className="w-3.5 h-3.5 text-amber-600" />
+                <span>Saved Drafts</span>
+                {savedDraftsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold leading-none">
+                    {savedDraftsCount}
+                  </span>
+                )}
+              </button>
             )}
 
             <button

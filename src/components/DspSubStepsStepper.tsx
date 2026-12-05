@@ -196,13 +196,9 @@ export const DspSubStepsStepper: React.FC<DspSubStepsStepperProps> = ({
         backgroundSize: '14px 14px'
       }}
     >
-      {/* Top Strip: Stage Sub-Steps Heading + Optional Saved Drafts */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <span className="text-[11px] font-black text-slate-600 uppercase tracking-widest">
-          {stageLabel} Sub-Steps
-        </span>
-
-        {showSavedDrafts && onOpenSavedDrafts && (
+      {/* Top Strip: Optional Saved Drafts */}
+      {showSavedDrafts && onOpenSavedDrafts && (
+        <div className="flex items-center justify-end gap-3 flex-wrap">
           <button
             type="button"
             onClick={onOpenSavedDrafts}
@@ -216,8 +212,8 @@ export const DspSubStepsStepper: React.FC<DspSubStepsStepperProps> = ({
               </span>
             )}
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Connected Workflow Cards Row */}
       <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
