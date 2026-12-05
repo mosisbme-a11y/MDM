@@ -39,7 +39,8 @@ import {
   ArrowUp,
   ArrowDown,
   PieChart,
-  BarChart3
+  BarChart3,
+  Layers
 } from 'lucide-react';
 import { MultipleStockRecord, PlantSummary } from '../types';
 import { downloadCSV, formatCurrency, formatNumber } from '../utils/formatters';
@@ -88,6 +89,9 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlant, setSelectedPlant] = useState('all');
   const [selectedStockType, setSelectedStockType] = useState('all');
+  const [selectedStorageLoc, setSelectedStorageLoc] = useState('all');
+  const [selectedValuationType, setSelectedValuationType] = useState('all');
+  const [selectedMaterialGroup, setSelectedMaterialGroup] = useState('all');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showKpiCards, setShowKpiCards] = useState<boolean>(false);
@@ -293,7 +297,10 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
         (selectedStockType === 'Q' && isItemHp) ||
         item.specialStockType === selectedStockType;
 
-      return matchSearch && matchPlant && matchStockType;
+      const matchStorageLoc = selectedStorageLoc === 'all' || item.storageLocation === selectedStorageLoc;
+      const matchMaterialGroup = selectedMaterialGroup === 'all' || item.materialGroupName === selectedMaterialGroup;
+
+      return matchSearch && matchPlant && matchStockType && matchStorageLoc && matchMaterialGroup;
     });
 
     return [...filtered].sort((a, b) => {
@@ -312,7 +319,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
       }
       return 0;
     });
-  }, [items, searchQuery, selectedPlant, selectedStockType, sortField, sortDirection]);
+  }, [items, searchQuery, selectedPlant, selectedStockType, selectedStorageLoc, selectedMaterialGroup, sortField, sortDirection]);
 
   // Analytics: Total Value & Unique Line Items by RDF & HP
   const totalStockValue = useMemo(() => {
@@ -379,6 +386,18 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
   const uniqueStockTypes = useMemo(() => {
     const set = new Set<string>();
     items.forEach(i => { if (i.specialStockType) set.add(i.specialStockType); });
+    return Array.from(set).sort();
+  }, [items]);
+
+  const uniqueStorageLocations = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach(i => { if (i.storageLocation) set.add(i.storageLocation); });
+    return Array.from(set).sort();
+  }, [items]);
+
+  const uniqueMaterialGroups = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach(i => { if (i.materialGroupName) set.add(i.materialGroupName); });
     return Array.from(set).sort();
   }, [items]);
 
@@ -598,19 +617,37 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
               </select>
             </div>
 
-            {/* Stock Type Filter */}
-            {uniqueStockTypes.length > 0 && (
+            {/* Storage Location Filter */}
+            {uniqueStorageLocations.length > 0 && (
               <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-none px-3 py-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500" />
-                <span className="text-xs font-bold text-slate-700">Stock Type:</span>
+                <Warehouse className="w-3.5 h-3.5 text-slate-500" />
+                <span className="text-xs font-bold text-slate-700">Storage Loc:</span>
                 <select
-                  value={selectedStockType}
-                  onChange={(e) => setSelectedStockType(e.target.value)}
+                  value={selectedStorageLoc}
+                  onChange={(e) => setSelectedStorageLoc(e.target.value)}
                   className="bg-transparent text-xs font-bold text-indigo-700 focus:outline-none cursor-pointer"
                 >
-                  <option value="all">All Types</option>
-                  {uniqueStockTypes.map((t) => (
-                    <option key={t} value={t}>{t}</option>
+                  <option value="all">All Locations</option>
+                  {uniqueStorageLocations.map((loc) => (
+                    <option key={loc} value={loc}>{loc}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Material Group Filter */}
+            {uniqueMaterialGroups.length > 0 && (
+              <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-none px-3 py-1.5">
+                <Layers className="w-3.5 h-3.5 text-slate-500" />
+                <span className="text-xs font-bold text-slate-700">Material Group:</span>
+                <select
+                  value={selectedMaterialGroup}
+                  onChange={(e) => setSelectedMaterialGroup(e.target.value)}
+                  className="bg-transparent text-xs font-bold text-indigo-700 focus:outline-none cursor-pointer"
+                >
+                  <option value="all">All Groups</option>
+                  {uniqueMaterialGroups.map((grp) => (
+                    <option key={grp} value={grp}>{grp}</option>
                   ))}
                 </select>
               </div>
@@ -637,10 +674,16 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
               {showKpiCards ? 'Hide Summary Cards' : 'Show Summary Cards'}
             </button>
 
-            {(searchQuery || selectedPlant !== 'all' || selectedStockType !== 'all') && (
+            {(searchQuery || selectedPlant !== 'all' || selectedStockType !== 'all' || selectedStorageLoc !== 'all' || selectedMaterialGroup !== 'all') && (
               <button
                 type="button"
-                onClick={() => { setSelectedPlant('all'); setSelectedStockType('all'); setSearchQuery(''); }}
+                onClick={() => {
+                  setSelectedPlant('all');
+                  setSelectedStockType('all');
+                  setSelectedStorageLoc('all');
+                  setSelectedMaterialGroup('all');
+                  setSearchQuery('');
+                }}
                 className="px-2.5 py-1.5 rounded-none bg-white border border-slate-300 text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-bold transition cursor-pointer shadow-2xs"
                 title="Reset all search filters"
               >

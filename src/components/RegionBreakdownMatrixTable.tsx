@@ -1974,43 +1974,84 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
               </div>
             </div>
 
-            {/* Step 1: Multi-Select Regions (Pick 1, 2, or more in one) */}
+            {/* Step 1: Dropdown Filter for Regions */}
             <div className="space-y-1.5">
-              <div className="text-[11px] font-bold text-slate-700">
-                1. Pick Regions (Check 2 or more regions to combine them in one):
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-slate-700">
+                  1. Pick Regions (Select one or more regions from drop-down):
+                </span>
+                {selectedAutoRegions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAutoRegions([])}
+                    className="text-[10px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer"
+                  >
+                    Clear Regions
+                  </button>
+                )}
               </div>
-              <div className="flex flex-col gap-1 max-h-52 overflow-y-auto p-1.5 bg-white rounded-lg border border-emerald-200">
-                {uniqueRegions.map(reg => {
-                  const isChecked = selectedAutoRegions.some(r => r.toLowerCase() === reg.toLowerCase());
-                  const count = regionFacilityCounts[reg] || 0;
-                  return (
-                    <label
-                      key={`auto-reg-${reg}`}
-                      className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] cursor-pointer transition ${
-                        isChecked
-                          ? 'bg-emerald-100 border-emerald-400 text-emerald-950 font-bold'
-                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  onChange={(e) => {
+                    const reg = e.target.value;
+                    if (reg && !selectedAutoRegions.includes(reg)) {
+                      setSelectedAutoRegions([...selectedAutoRegions, reg]);
+                    }
+                    e.target.value = '';
+                  }}
+                  defaultValue=""
+                  className="bg-white border border-emerald-300 rounded-lg px-3 py-1.5 text-xs font-bold text-emerald-900 focus:outline-none focus:border-emerald-500 shadow-2xs cursor-pointer"
+                >
+                  <option value="" disabled>+ Add Region Drop-Down Filter...</option>
+                  {uniqueRegions.map(reg => {
+                    const isSelected = selectedAutoRegions.some(r => r.toLowerCase() === reg.toLowerCase());
+                    if (isSelected) return null;
+                    const count = regionFacilityCounts[reg] || 0;
+                    return (
+                      <option key={`drop-reg-${reg}`} value={reg}>
+                        {reg} ({count} facilities)
+                      </option>
+                    );
+                  })}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={handleSelectAllAutoRegions}
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] uppercase transition cursor-pointer shadow-2xs"
+                >
+                  ✓ Select All Regions
+                </button>
+              </div>
+
+              {/* Selected Region Tags / Pills */}
+              {selectedAutoRegions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  {selectedAutoRegions.map(reg => (
+                    <span
+                      key={`selected-pill-${reg}`}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs"
                     >
-                      <span className="flex items-center gap-1.5 truncate">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleToggleAutoRegion(reg)}
-                          className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
-                        />
-                        <span className="truncate">{reg}</span>
+                      <span>{reg}</span>
+                      <span className="text-[10px] font-mono bg-white px-1.5 py-0.2 rounded-full text-emerald-800">
+                        {regionFacilityCounts[reg] || 0}
                       </span>
-                      <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${count > 0 ? 'bg-white/80 text-emerald-800 font-bold' : 'text-slate-400'}`}>
-                        {count}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleAutoRegion(reg)}
+                        className="text-emerald-700 hover:text-rose-600 font-black cursor-pointer ml-0.5"
+                        title="Remove region"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Step 2: Multi-Select Specific Facilities */}
+            {/* Step 2: Specific Facilities Search & Filter */}
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-slate-700">
@@ -2022,13 +2063,13 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                     value={autoPopulateFacilitySearch}
                     onChange={(e) => setAutoPopulateFacilitySearch(e.target.value)}
                     placeholder="Filter facilities by name, zone, ID..."
-                    className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 w-52"
+                    className="bg-white border border-emerald-300 rounded-lg px-3 py-1 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 w-64 shadow-2xs"
                   />
                   <button
                     type="button"
                     onClick={handleSelectAllMatchingAutoFacilities}
                     disabled={filteredAutoPopulateFacilities.length === 0}
-                    className="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 disabled:opacity-40 text-emerald-900 font-bold text-[10px] uppercase transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 disabled:opacity-40 text-emerald-900 font-bold text-[10px] uppercase transition cursor-pointer"
                   >
                     Select All ({filteredAutoPopulateFacilities.length})
                   </button>
@@ -2036,14 +2077,27 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                     type="button"
                     onClick={handleDeselectAllMatchingAutoFacilities}
                     disabled={selectedAutoFacilityIds.length === 0}
-                    className="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 disabled:opacity-40 text-slate-700 font-bold text-[10px] uppercase transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 disabled:opacity-40 text-slate-700 font-bold text-[10px] uppercase transition cursor-pointer"
                   >
                     Uncheck Matching
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 max-h-48 overflow-y-auto p-1.5 bg-white rounded-lg border border-emerald-200">
+              {selectedAutoFacilityIds.length > 0 && (
+                <div className="flex items-center justify-between bg-emerald-100/70 border border-emerald-300 rounded-lg px-3 py-1 text-xs font-bold text-emerald-950">
+                  <span>{selectedAutoFacilityIds.length} specific facilities selected</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAutoFacilityIds([])}
+                    className="text-rose-700 hover:text-rose-900 text-[11px] underline cursor-pointer"
+                  >
+                    Clear Specific Facilities
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 max-h-48 overflow-y-auto p-1.5 bg-white rounded-lg border border-emerald-200 shadow-2xs">
                 {filteredAutoPopulateFacilities.length === 0 ? (
                   <div className="col-span-full py-5 text-center text-xs text-slate-400 italic">
                     No facilities found in HF Master List for the current filter.
@@ -2057,7 +2111,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                         key={`${facKey}-${idx}`}
                         className={`flex items-start gap-2 p-2 rounded-lg border text-[11px] cursor-pointer transition ${
                           isChecked
-                            ? 'bg-emerald-100/90 border-emerald-400 text-emerald-950 font-bold'
+                            ? 'bg-emerald-100/90 border-emerald-400 text-emerald-950 font-bold shadow-2xs'
                             : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                         }`}
                       >
