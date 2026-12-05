@@ -38,6 +38,17 @@ interface Stage6EpssBranchDispatchViewProps {
   ) => void;
 }
 
+const formatHub = (name?: string, code?: string) => {
+  const n = (name || '').trim();
+  const c = (code || '').trim();
+  if (!n) return c || '-';
+  if (!c) return n;
+  if (n.toLowerCase() === c.toLowerCase() || n.includes(c) || c.includes(n)) {
+    return n.length >= c.length ? n : c;
+  }
+  return `${n} (${c})`;
+};
+
 export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchViewProps> = ({
   records,
   setRecords,
@@ -342,7 +353,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
       item.zone,
       item.woreda,
       item.healthFacility,
-      `${item.hubName} (${item.hubCode})`,
+      formatHub(item.hubName, item.hubCode),
       item.packages,
       ...equipmentColumns.map((c: any) => item.quantities[c.id] || 0),
       item.totalQty
@@ -678,7 +689,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                     <td className="py-2 px-3 border border-slate-300 text-slate-700 font-mono text-[11px]">{item.woreda}</td>
                     <td className="py-2 px-3 border border-slate-300 font-semibold text-slate-900">{item.healthFacility}</td>
                     <td className="py-2 px-3 border border-slate-300 bg-amber-50/30 font-bold text-slate-800">
-                      {item.hubName} ({item.hubCode})
+                      {formatHub(item.hubName, item.hubCode)}
                     </td>
                     <td className="py-2 px-3 border border-slate-300 bg-[#eff6ff] text-slate-800 font-semibold text-center">{item.packages}</td>
 

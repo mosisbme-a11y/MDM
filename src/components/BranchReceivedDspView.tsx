@@ -60,6 +60,17 @@ interface BranchAllocationRow {
   totalQty: number;
 }
 
+const formatHub = (name?: string, code?: string) => {
+  const n = (name || '').trim();
+  const c = (code || '').trim();
+  if (!n) return c || '-';
+  if (!c) return n;
+  if (n.toLowerCase() === c.toLowerCase() || n.includes(c) || c.includes(n)) {
+    return n.length >= c.length ? n : c;
+  }
+  return `${n} (${c})`;
+};
+
 export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
   records,
   setRecords,
@@ -671,7 +682,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
         a.zone,
         a.woreda,
         a.healthFacility,
-        `${a.hubName} (${a.hubCode})`,
+        formatHub(a.hubName, a.hubCode),
         a.packages,
         ...columns.map(c => Number(a.quantities[c.id]) || 0),
         a.totalQty
@@ -1119,7 +1130,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                     <td className="py-2 px-3 border border-slate-300 font-mono text-[11px]">{row.woreda}</td>
                     <td className="py-2 px-3 border border-slate-300 font-bold text-slate-900">{row.healthFacility}</td>
                     <td className="py-2 px-3 border border-slate-300 font-bold text-amber-900 bg-amber-50/40">
-                      {row.hubName} ({row.hubCode})
+                      {formatHub(row.hubName, row.hubCode)}
                     </td>
                     <td className="py-2 px-3 border border-slate-300 text-center font-semibold bg-[#eff6ff]">{row.packages}</td>
                     {columns.map(col => (
