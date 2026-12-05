@@ -31,68 +31,7 @@ export const DSP_REQUEST_TEMPLATE_COLUMNS = [
 
 export const TODAY_ISO_DATE = new Date().toISOString().slice(0, 10);
 
-export const DEFAULT_SAMPLE_HP_STOCK_ITEMS = [
-  {
-    id: 'hp-stock-1',
-    material: '401-BEDP-001',
-    materialDescription: 'Bed - Patient, ICU Electric',
-    plant: 'HO01',
-    unrestrictedStock: 44,
-    currentValueOfUnrestrictedStock: 2500000,
-    inventoryValuationType: 'Siemens Healthineers',
-    wbsElement: 'SDG-ME-23-001-011',
-    budgetSource: 'Global Fund',
-    specialStockType: 'Q'
-  },
-  {
-    id: 'hp-stock-2',
-    material: '403-CEGP-002',
-    materialDescription: 'Centrifuge - General Laboratory',
-    plant: 'HO01',
-    unrestrictedStock: 113,
-    currentValueOfUnrestrictedStock: 4500000,
-    inventoryValuationType: 'Eppendorf',
-    wbsElement: 'SDG-ME-23-001-011',
-    budgetSource: 'MOH Treasury',
-    specialStockType: 'Q'
-  },
-  {
-    id: 'hp-stock-3',
-    material: '402-CPAM-003',
-    materialDescription: 'CPAP Machine with Humidifier',
-    plant: 'HO01',
-    unrestrictedStock: 44,
-    currentValueOfUnrestrictedStock: 1800000,
-    inventoryValuationType: 'ResMed',
-    wbsElement: 'SDG-ME-23-001-011',
-    budgetSource: 'World Bank',
-    specialStockType: 'Q'
-  },
-  {
-    id: 'hp-stock-4',
-    material: '401-CODE-004',
-    materialDescription: 'Couch - Examination / Delivery',
-    plant: 'HO01',
-    unrestrictedStock: 206,
-    currentValueOfUnrestrictedStock: 3100000,
-    inventoryValuationType: 'Standard Medical',
-    wbsElement: 'SDG-ME-23-001-011',
-    budgetSource: 'SDG Fund',
-    specialStockType: 'Q'
-  },
-  {
-    id: 'hp-stock-5',
-    material: '402-CYOX-005',
-    materialDescription: 'Cylinder - Oxygen, 40L Medical',
-    plant: 'HO01',
-    unrestrictedStock: 120,
-    currentValueOfUnrestrictedStock: 960000,
-    inventoryValuationType: 'Local Med',
-    wbsElement: 'SDG-ME-23-001-011',
-    budgetSource: 'MOH Treasury',
-    specialStockType: 'Q'
-  }
-];
+export const DEFAULT_SAMPLE_HP_STOCK_ITEMS: any[] = [];
 
 // Strictly pure user uploaded records only (No default/sample data)
 export const DEFAULT_DSP_REQUEST_TEMPLATE_ROWS: DspRequestTemplateRow[] = [];
@@ -107,17 +46,14 @@ export function isProgramHpStockItem(item: any): boolean {
 }
 
 /**
- * Builds DSP Request template rows from active Multiple Stock, filtering strictly to Special Stock 'Q' items
- * and sorting them alphabetically by material description, auto-filling Request Date and DSP Request To 'MOH'.
+ * Builds DSP Request template rows strictly from active Multiple Stock (Special Stock 'Q' items),
+ * with no fallback/sample data when stock is empty.
  */
 export function buildDspTemplateRowsFromStock(stockItems: any[], todayStr?: string): DspRequestTemplateRow[] {
+  if (!stockItems || stockItems.length === 0) return [];
   const dateVal = todayStr || TODAY_ISO_DATE;
-  let sourceList = stockItems && stockItems.length > 0 ? stockItems : DEFAULT_SAMPLE_HP_STOCK_ITEMS;
-  let hpItems = (sourceList || []).filter(isProgramHpStockItem);
-
-  if (hpItems.length === 0 && (!stockItems || stockItems.length === 0)) {
-    hpItems = DEFAULT_SAMPLE_HP_STOCK_ITEMS.filter(isProgramHpStockItem);
-  }
+  const hpItems = stockItems.filter(isProgramHpStockItem);
+  if (hpItems.length === 0) return [];
 
   // Sort alphabetically by material description or material code
   const sortedItems = [...hpItems].sort((a, b) => {
@@ -165,7 +101,7 @@ export function generateDspRequestExcelBlob(rows: DspRequestTemplateRow[]): { bl
       'WBS Element': r.wbsElement,
       'Budget Source': r.budgetSource,
       'Request Date': r.requestDate || TODAY_ISO_DATE,
-      'DSP request to': r.dspRequestTo || 'MOH'
+      'DSP request to': r.dspRequestTo || ''
     };
   });
 
@@ -231,7 +167,7 @@ export function downloadDspRequestCSV(rows: DspRequestTemplateRow[], fileName = 
       escapeCsv(r.wbsElement),
       escapeCsv(r.budgetSource),
       escapeCsv(r.requestDate || TODAY_ISO_DATE),
-      escapeCsv(r.dspRequestTo || 'MOH')
+      escapeCsv(r.dspRequestTo || '')
     ].join(',');
   });
 

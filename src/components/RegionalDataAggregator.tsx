@@ -321,8 +321,8 @@ export const RegionalDataAggregator: React.FC<Props> = ({
                <div>
                   <h2 className="text-xl font-black uppercase tracking-tight">Breakdown Aggregation by RHB</h2>
                   <p className="text-xs text-indigo-200/80 font-medium">
-                    {selectedRegions.length === 0 ? 'All 15 Regions' : `${selectedRegions.length} Selected Regions`} • 
-                    {selectedFacilities.length === 0 ? 'All Registered Facilities' : `${selectedFacilities.length} Selected Facilities`}
+                    {selectedRegions.length === 0 ? `${uniqueRegions.length} Regions` : `${selectedRegions.length} Selected Regions`} •{' '}
+                    {selectedFacilities.length === 0 ? `${hfListItems.length} Facilities` : `${selectedFacilities.length} Selected Facilities`}
                   </p>
                </div>
             </div>
@@ -489,7 +489,7 @@ export const RegionalDataAggregator: React.FC<Props> = ({
                     {(() => {
                         const totalRegions = uniqueRegions.length;
                         const regionsWithData = new Set(regionalData.map(r => r.region)).size;
-                        return Math.round((regionsWithData / totalRegions) * 100) + '%';
+                        return totalRegions > 0 ? Math.round((regionsWithData / totalRegions) * 100) + '%' : '0%';
                     })()}
                 </div>
              </div>

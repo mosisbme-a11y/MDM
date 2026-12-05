@@ -83,85 +83,15 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
   onOpenDspRequestModal,
   onSelectSubTab
 }) => {
-  // Filter multipleStockItems to Program (HP) items, falling back to sample items if empty
+  // Filter multipleStockItems strictly to Program (HP) items (no sample/fallback items)
   const programHpStockItems = useMemo(() => {
-    const list = multipleStockItems && multipleStockItems.length > 0 ? multipleStockItems : DEFAULT_SAMPLE_HP_STOCK_ITEMS;
-    return (list || []).filter(isProgramHpStockItem);
+    return (multipleStockItems || []).filter(isProgramHpStockItem);
   }, [multipleStockItems]);
 
   // Track if live linked to Multiple Stock
   const [isLinkedToStock, setIsLinkedToStock] = useState<boolean>(true);
 
-  // Exact transmitted EPSS items matching user screenshots
-  const EXACT_TRANSMITTED_EPSS_ITEMS: DspRequestTemplateRow[] = [
-    {
-      id: 'tx-def-1',
-      srNo: 1,
-      material: '404-VENM-TUIF',
-      materialDescription: 'MV S.P - Turbine inlet filter, VG70',
-      qty: 1,
-      totalAmount: 5951.95,
-      valuationTypeDesc: '50258_ZMD',
-      wbsElement: 'SDG-ME-23-001-011',
-      budgetSource: 'WB',
-      requestDate: TODAY_ISO_DATE,
-      dspRequestTo: 'MOH'
-    },
-    {
-      id: 'tx-def-2',
-      srNo: 2,
-      material: '404-VENM-SPSB',
-      materialDescription: 'MV S.P - Switch power supply board, VG70',
-      qty: 1,
-      totalAmount: 59528.98,
-      valuationTypeDesc: '50258_ZMD',
-      wbsElement: 'SDG-ME-23-001-011',
-      budgetSource: 'WB',
-      requestDate: TODAY_ISO_DATE,
-      dspRequestTo: 'MOH'
-    },
-    {
-      id: 'tx-def-3',
-      srNo: 3,
-      material: '404-VENM-SAVA-01',
-      materialDescription: 'MV S.P - Safety valve, VG70',
-      qty: 2,
-      totalAmount: 112000.00,
-      valuationTypeDesc: '50258_ZMD',
-      wbsElement: 'SDG-ME-23-001-011',
-      budgetSource: 'WB',
-      requestDate: TODAY_ISO_DATE,
-      dspRequestTo: 'MOH'
-    },
-    {
-      id: 'tx-def-4',
-      srNo: 4,
-      material: '404-VENM-PCAP',
-      materialDescription: 'MV S.P - Patient Circuit, VG70',
-      qty: 10,
-      totalAmount: 320000.00,
-      valuationTypeDesc: '50258_ZMD',
-      wbsElement: 'SDG-ME-23-001-011',
-      budgetSource: 'WB',
-      requestDate: TODAY_ISO_DATE,
-      dspRequestTo: 'MOH'
-    },
-    {
-      id: 'tx-def-5',
-      srNo: 5,
-      material: '404-VENM-OXSE-01',
-      materialDescription: 'MV S.P - Oxygen sensor, VG70',
-      qty: 26,
-      totalAmount: 485000.00,
-      valuationTypeDesc: '50258_ZMD',
-      wbsElement: 'SDG-ME-23-001-011',
-      budgetSource: 'WB',
-      requestDate: TODAY_ISO_DATE,
-      dspRequestTo: 'MOH'
-    }
-  ];
-
-  // Load saved template rows from localStorage or default to exact transmitted EPSS items
+  // Load saved template rows from localStorage or existing 1.1 dossier only (no fallback rows)
   const [templateRows, setTemplateRows] = useState<DspRequestTemplateRow[]>(() => {
     try {
       const saved = localStorage.getItem('epss_dsp_request_moh_rows');
@@ -185,27 +115,19 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
           srNo: idx + 1,
           material: it.material || it.materialCode || '',
           materialDescription: it.description || it.materialDescription || '',
-          qty: Number(it.quantity || it.qty || 1),
-          totalAmount: Number(it.totalAmount || 50000),
-          valuationTypeDesc: it.valuationTypeDesc || '50258_ZMD',
-          wbsElement: it.wbsElement || 'SDG-ME-23-001-011',
-          budgetSource: it.budgetSource || 'WB',
-          requestDate: it.requestDate || TODAY_ISO_DATE,
-          dspRequestTo: 'MOH'
+          qty: Number(it.quantity ?? it.qty ?? 0),
+          totalAmount: Number(it.totalAmount ?? 0),
+          valuationTypeDesc: it.valuationTypeDesc || '',
+          wbsElement: it.wbsElement || '',
+          budgetSource: it.budgetSource || '',
+          requestDate: it.requestDate || r.dateSubmitted || TODAY_ISO_DATE,
+          dspRequestTo: it.dspRequestTo || ''
         }));
       }
     }
 
-    return EXACT_TRANSMITTED_EPSS_ITEMS;
+    return [];
   });
-
-  const handleLoadExactTransmittedFromEpss = () => {
-    setTemplateRows(EXACT_TRANSMITTED_EPSS_ITEMS);
-    try {
-      localStorage.setItem('epss_dsp_request_moh_rows', JSON.stringify(EXACT_TRANSMITTED_EPSS_ITEMS));
-    } catch {}
-    showToast('✓ Loaded exact transmitted equipment items from EPSS into DSP Request to MOH Template');
-  };
 
   // UI States
   const [searchQuery, setSearchQuery] = useState('');
@@ -222,14 +144,14 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
   const [isStockImportModalOpen, setIsStockImportModalOpen] = useState(false);
 
   // Email state
-  const [emailTo, setEmailTo] = useState('pmd@moh.gov.et');
-  const [emailCc, setEmailCc] = useState('epss-med-equip@epss.gov.et');
+  const [emailTo, setEmailTo] = useState('');
+  const [emailCc, setEmailCc] = useState('');
   const [emailSubject, setEmailSubject] = useState(`Official DSP Request: EPSS to MOH - Priority Program (HP) Equipment Allocation [${TODAY_ISO_DATE}]`);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [emailSuccess, setEmailSuccess] = useState(false);
 
   // WhatsApp state
-  const [waPhone, setWaPhone] = useState('+251911234567');
+  const [waPhone, setWaPhone] = useState('');
   const [waCopied, setWaCopied] = useState(false);
 
   // Covering Letter Attachment State
@@ -239,10 +161,10 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
   // Stock Import Search State
   const [stockSearchQuery, setStockSearchQuery] = useState('');
   const [selectedStockIds, setSelectedStockIds] = useState<string[]>([]);
-  const [stockDefaultBudget, setStockDefaultBudget] = useState('WB');
+  const [stockDefaultBudget, setStockDefaultBudget] = useState('');
   const [manualSignatoryName, setManualSignatoryName] = useState('');
   const [manualSignatoryRole, setManualSignatoryRole] = useState('');
-  const [manualOrganization, setManualOrganization] = useState('EPSS');
+  const [manualOrganization, setManualOrganization] = useState('');
 
   // Notification Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -387,17 +309,17 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
     showToast('✓ All confirmation criteria marked as verified');
   };
 
-  // New Row Form State with auto-filled date and MOH
+  // New Row Form State
   const [newRowData, setNewRowData] = useState<Omit<DspRequestTemplateRow, 'id' | 'srNo'>>({
     material: '',
     materialDescription: '',
-    qty: 1,
+    qty: 0,
     totalAmount: 0,
-    valuationTypeDesc: 'Siemens Healthineers',
-    wbsElement: 'SDG-ME-23-001-011',
-    budgetSource: 'WB',
+    valuationTypeDesc: '',
+    wbsElement: '',
+    budgetSource: '',
     requestDate: TODAY_ISO_DATE,
-    dspRequestTo: 'MOH'
+    dspRequestTo: ''
   });
 
   // Save to localStorage whenever rows change
@@ -432,8 +354,8 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
     const sourceList = multipleStockItems && multipleStockItems.length > 0 ? multipleStockItems : [];
     sourceList.forEach(item => {
       if (!isProgramHpStockItem(item)) return;
-      const plant = item.plant || 'HO01';
-      const mat = item.material || item.materialDescription || 'Material';
+      const plant = item.plant || '';
+      const mat = item.material || item.materialDescription || '';
       const qty = Number(item.unrestrictedStock || (item as any).qty || 0);
 
       materialSet.add(mat);
@@ -507,7 +429,7 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
     setEditFormData({ 
       ...row,
       requestDate: row.requestDate || TODAY_ISO_DATE,
-      dspRequestTo: row.dspRequestTo || 'MOH'
+      dspRequestTo: row.dspRequestTo || ''
     });
   };
 
@@ -525,7 +447,7 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
           qty: Number(editFormData.qty) || r.qty,
           totalAmount: Number(editFormData.totalAmount) || r.totalAmount,
           requestDate: editFormData.requestDate || TODAY_ISO_DATE,
-          dspRequestTo: editFormData.dspRequestTo || 'MOH'
+          dspRequestTo: editFormData.dspRequestTo || ''
         } as DspRequestTemplateRow;
       }
       return r;
@@ -554,13 +476,13 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
       id: `dsp-row-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       srNo: templateRows.length + 1,
       requestDate: TODAY_ISO_DATE,
-      dspRequestTo: 'MOH'
+      dspRequestTo: row.dspRequestTo || ''
     };
     setTemplateRows(prev => [...prev, newRow]);
     showToast('Row duplicated');
   };
 
-  // Add New Row Submit (auto-fills Request Date and DSP request to)
+  // Add New Row Submit
   const handleAddNewRow = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRowData.material || !newRowData.materialDescription) {
@@ -571,23 +493,23 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
       ...newRowData,
       id: `dsp-row-${Date.now()}`,
       srNo: templateRows.length + 1,
-      qty: Number(newRowData.qty) || 1,
+      qty: Number(newRowData.qty) || 0,
       totalAmount: Number(newRowData.totalAmount) || 0,
       requestDate: newRowData.requestDate || TODAY_ISO_DATE,
-      dspRequestTo: 'MOH'
+      dspRequestTo: newRowData.dspRequestTo || ''
     };
     setTemplateRows(prev => [...prev, newRow]);
     setIsAddModalOpen(false);
     setNewRowData({
       material: '',
       materialDescription: '',
-      qty: 1,
+      qty: 0,
       totalAmount: 0,
-      valuationTypeDesc: 'Siemens Healthineers',
-      wbsElement: 'SDG-ME-23-001-011',
-      budgetSource: 'WB',
+      valuationTypeDesc: '',
+      wbsElement: '',
+      budgetSource: '',
       requestDate: TODAY_ISO_DATE,
-      dspRequestTo: 'MOH'
+      dspRequestTo: ''
     });
     showToast('✓ New Program (HP) material added to DSP Request');
   };
@@ -836,7 +758,7 @@ Authorized Directorate Desk`;
         'WBS Element': r.wbsElement,
         'Budget Source': r.budgetSource,
         'Request Date': r.requestDate || TODAY_ISO_DATE,
-        'DSP request to': r.dspRequestTo || 'MOH'
+        'DSP request to': r.dspRequestTo || ''
       };
     };
 
@@ -849,13 +771,13 @@ Authorized Directorate Desk`;
       materialDescription: r.materialDescription,
       quantity: r.qty,
       qty: r.qty,
-      plant: 'AA01 Central',
-      allocatedFacility: 'MOH Allocation Quota',
+      plant: '',
+      allocatedFacility: '',
       valuationTypeDesc: r.valuationTypeDesc,
       wbsElement: r.wbsElement,
       budgetSource: r.budgetSource,
       requestDate: r.requestDate || TODAY_ISO_DATE,
-      dspRequestTo: r.dspRequestTo || 'MOH',
+      dspRequestTo: r.dspRequestTo || '',
       totalAmount: r.totalAmount,
       rawRowData: exactRows[idx]
     }));
@@ -882,19 +804,19 @@ Authorized Directorate Desk`;
       totalDevices: itemsToSend.length,
       totalQuantity: sentTotals.totalQty,
       totalValuationETB: sentTotals.totalValuation,
-      targetedRegions: ['Oromia', 'Amhara', 'Sidama', 'Somali'],
-      targetedFacilitiesCount: 14,
+      targetedRegions: [],
+      targetedFacilitiesCount: 0,
       officialLetterRef: officialLetterRef,
       signatory: manualSignatoryName,
       signatoryRole: manualSignatoryRole,
       dspName: dspName,
       authorizedPerson: manualSignatoryName,
       role: manualSignatoryRole,
-      organization: manualOrganization.trim() || 'EPSS',
+      organization: manualOrganization.trim(),
       pdfFile: uploadedLetterFile ? { name: uploadedLetterFile.name, blob: uploadedLetterFile } : undefined,
       exactColumns,
       exactRows,
-      itemsIncluded: exactItemsIncluded.map(it => ({ ...it, allocatedFacility: 'Regional Allocation Quota' })),
+      itemsIncluded: exactItemsIncluded,
       notes: `DSP Name: ${dspName}. Stored with exact ${exactColumns.length}-column schema. Transmitted ${itemsToSend.length} Program HP items.${uploadedLetterFile ? ` Attached Official Covering Letter: ${uploadedLetterFile.name}` : ''}`
     };
 
@@ -914,15 +836,15 @@ Authorized Directorate Desk`;
       totalDevices: itemsToSend.length,
       totalQuantity: sentTotals.totalQty,
       totalValuationETB: sentTotals.totalValuation,
-      targetedRegions: ['Oromia', 'Amhara', 'Sidama', 'Somali'],
-      targetedFacilitiesCount: 14,
+      targetedRegions: [],
+      targetedFacilitiesCount: 0,
       officialLetterRef: officialLetterRef,
       signatory: manualSignatoryName,
       signatoryRole: manualSignatoryRole,
       dspName: dspName,
       authorizedPerson: manualSignatoryName,
       role: manualSignatoryRole,
-      organization: manualOrganization.trim() || 'EPSS',
+      organization: manualOrganization.trim(),
       pdfFile: uploadedLetterFile ? { name: uploadedLetterFile.name, blob: uploadedLetterFile } : undefined,
       exactColumns,
       exactRows,
@@ -944,24 +866,7 @@ Authorized Directorate Desk`;
       materialCode: item.material,
       description: item.materialDescription
     }));
-    const default22Rows = [
-      {
-        id: 'row-1',
-        sn: 1,
-        date: TODAY_ISO_DATE,
-        region: 'Oromia',
-        budgetSource: itemsToSend[0]?.budgetSource || 'WB',
-        quantities: Object.fromEntries(generated22Columns.map((c) => [c.id, 0]))
-      },
-      {
-        id: 'row-2',
-        sn: 2,
-        date: TODAY_ISO_DATE,
-        region: 'Amhara',
-        budgetSource: itemsToSend[0]?.budgetSource || 'WB',
-        quantities: Object.fromEntries(generated22Columns.map((c) => [c.id, 0]))
-      }
-    ];
+    const default22Rows: any[] = [];
 
     try {
       localStorage.setItem('epss_dsp_received_epss_rows', JSON.stringify(itemsToSend));
@@ -982,7 +887,7 @@ Authorized Directorate Desk`;
         dspReceivedEpssRecord: receivedRecord21,
         dsp22Columns: generated22Columns,
         dsp22Rows: default22Rows,
-        updatedBy: manualSignatoryName || 'EPSS HO Transmittal',
+        updatedBy: manualSignatoryName.trim(),
         updateKind: `Transmit DSP Request to MOH (${itemsToSend.length} Items)`
       });
     } catch (e) {
@@ -1116,17 +1021,6 @@ Authorized Directorate Desk`;
             >
               <Send className={`w-3.5 h-3.5 ${selectedRowIds.length === 0 ? 'text-slate-400' : 'text-amber-400'}`} />
               <span className="uppercase">Send to MOH</span>
-            </button>
-
-            {/* Load Exact Transmitted from EPSS */}
-            <button
-              type="button"
-              onClick={handleLoadExactTransmittedFromEpss}
-              className="hidden"
-              title="Load exact transmitted equipment items from EPSS into DSP Request template"
-            >
-              <Sparkles className="w-3 h-3 text-slate-950" />
-              <span className="uppercase">Exact Transmitted</span>
             </button>
 
             {/* Sync from Multiple Stock (Program HP) */}
@@ -1465,7 +1359,7 @@ Authorized Directorate Desk`;
                         <td className="p-1 border-r border-black">
                           <input
                             type="text"
-                            value={editFormData.dspRequestTo ?? 'MOH'}
+                            value={editFormData.dspRequestTo ?? ''}
                             onChange={(e) => setEditFormData(prev => ({ ...prev, dspRequestTo: e.target.value }))}
                             className="w-full px-1.5 py-1 bg-white border border-slate-400 rounded text-xs text-center font-bold"
                           />
@@ -1563,7 +1457,7 @@ Authorized Directorate Desk`;
 
                       {/* 10. DSP request to */}
                       <td className="py-2 px-3 text-center border-r border-black font-bold text-slate-950">
-                        {row.dspRequestTo || 'MOH'}
+                        {row.dspRequestTo || ''}
                       </td>
 
                       {/* Actions */}
@@ -1813,7 +1707,7 @@ Authorized Directorate Desk`;
                   type="text"
                   value={waPhone}
                   onChange={(e) => setWaPhone(e.target.value)}
-                  placeholder="+251911234567"
+                  placeholder="Enter WhatsApp phone number"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold focus:outline-none focus:border-emerald-500"
                 />
               </div>
@@ -2108,7 +2002,7 @@ Authorized Directorate Desk`;
                                 <td className="p-2 border-r border-emerald-100 font-mono text-slate-600 text-[9px]">{r.wbsElement}</td>
                                 <td className="p-2 border-r border-emerald-100 text-center text-slate-800 font-bold text-[9px]">{r.budgetSource}</td>
                                 <td className="p-2 border-r border-emerald-100 text-center font-mono text-slate-600 text-[9px]">{r.requestDate || TODAY_ISO_DATE}</td>
-                                <td className="p-2 text-center text-emerald-800 font-black text-[9px]">{r.dspRequestTo || 'MOH'}</td>
+                                <td className="p-2 text-center text-emerald-800 font-black text-[9px]">{r.dspRequestTo || ''}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -2495,7 +2389,7 @@ Authorized Directorate Desk`;
                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Authorized Person Name *</label>
                         <input 
                           type="text"
-                          placeholder="e.g. Dr. Solomon Abebe"
+                          placeholder="Authorized person name"
                           value={manualSignatoryName}
                           onChange={(e) => setManualSignatoryName(e.target.value)}
                           className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
@@ -2505,7 +2399,7 @@ Authorized Directorate Desk`;
                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Official Role / Title *</label>
                         <input 
                           type="text"
-                          placeholder="e.g. Director General"
+                          placeholder="Official role or title"
                           value={manualSignatoryRole}
                           onChange={(e) => setManualSignatoryRole(e.target.value)}
                           className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
@@ -2516,7 +2410,7 @@ Authorized Directorate Desk`;
                         <div className="flex items-center gap-1.5">
                           <input 
                             type="text"
-                            placeholder="e.g. EPSS"
+                            placeholder="Organization"
                             value={manualOrganization}
                             onChange={(e) => {
                               const val = e.target.value;
@@ -2617,7 +2511,7 @@ Authorized Directorate Desk`;
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 403-XRRD-0101"
+                    placeholder="Enter material code"
                     value={newRowData.material}
                     onChange={(e) => setNewRowData(prev => ({ ...prev, material: e.target.value }))}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold focus:outline-none focus:border-amber-500"
@@ -2629,7 +2523,7 @@ Authorized Directorate Desk`;
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Siemens Healthineers"
+                    placeholder="Enter valuation type description"
                     value={newRowData.valuationTypeDesc}
                     onChange={(e) => setNewRowData(prev => ({ ...prev, valuationTypeDesc: e.target.value }))}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-amber-500"
@@ -2644,7 +2538,7 @@ Authorized Directorate Desk`;
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Anesthesia machine - with Patient mon"
+                  placeholder="Enter material description"
                   value={newRowData.materialDescription}
                   onChange={(e) => setNewRowData(prev => ({ ...prev, materialDescription: e.target.value }))}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-amber-500"
@@ -2721,11 +2615,11 @@ Authorized Directorate Desk`;
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    DSP Request To (Auto MOH)
+                    DSP Request To
                   </label>
                   <input
                     type="text"
-                    value={newRowData.dspRequestTo || 'MOH'}
+                    value={newRowData.dspRequestTo || ''}
                     onChange={(e) => setNewRowData(prev => ({ ...prev, dspRequestTo: e.target.value }))}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold focus:outline-none focus:border-amber-500"
                   />

@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import {
   DspRequestTemplateRow,
-  TODAY_ISO_DATE,
   downloadDspRequestTemplateExcel
 } from '../data/defaultDspRequestTemplateData';
 
@@ -88,15 +87,15 @@ export const DspRequestTemplateUploadModal: React.FC<DspRequestTemplateUploadMod
         mappedRows.push({
           id: `uploaded-row-${idx}-${Date.now()}`,
           srNo: Number(rawSn) || idx + 1,
-          material: material || String(cleanRawRow[detectedHeaders[1]] ?? cleanRawRow[detectedHeaders[0]] ?? `MAT-${1000 + idx}`).trim(),
+          material: material || String(cleanRawRow[detectedHeaders[1]] ?? cleanRawRow[detectedHeaders[0]] ?? '').trim(),
           materialDescription: materialDescription || String(cleanRawRow[detectedHeaders[2]] ?? '').trim(),
           qty,
           totalAmount,
           valuationTypeDesc,
           wbsElement,
           budgetSource,
-          requestDate: requestDate || TODAY_ISO_DATE,
-          dspRequestTo: dspRequestTo || 'MOH',
+          requestDate,
+          dspRequestTo,
           rawColumns: detectedHeaders.length > 0 ? detectedHeaders : undefined,
           rawRowData: detectedHeaders.length > 0 ? cleanRawRow : undefined
         });
@@ -169,17 +168,13 @@ export const DspRequestTemplateUploadModal: React.FC<DspRequestTemplateUploadMod
       uploadMode === 'replace'
         ? parsedUploadRows.map((r, idx) => ({
             ...r,
-            srNo: r.srNo || idx + 1,
-            requestDate: r.requestDate || TODAY_ISO_DATE,
-            dspRequestTo: r.dspRequestTo || 'MOH'
+            srNo: r.srNo || idx + 1
           }))
         : [
             ...existing,
             ...parsedUploadRows.map((r, idx) => ({
               ...r,
-              srNo: r.srNo || existing.length + idx + 1,
-              requestDate: r.requestDate || TODAY_ISO_DATE,
-              dspRequestTo: r.dspRequestTo || 'MOH'
+              srNo: r.srNo || existing.length + idx + 1
             }))
           ];
 

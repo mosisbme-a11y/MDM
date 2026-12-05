@@ -41,7 +41,7 @@ interface Stage6EpssBranchDispatchViewProps {
 const formatHub = (name?: string, code?: string) => {
   const n = (name || '').trim();
   const c = (code || '').trim();
-  if (!n) return c || '-';
+  if (!n) return c || '';
   if (!c) return n;
   if (n.toLowerCase() === c.toLowerCase() || n.includes(c) || c.includes(n)) {
     return n.length >= c.length ? n : c;
@@ -89,7 +89,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
   const [isSendToBranchModalOpen, setIsSendToBranchModalOpen] = useState(false);
   const [authorizedPerson, setAuthorizedPerson] = useState('');
   const [role, setRole] = useState('');
-  const [organization, setOrganization] = useState('EPSS Branch');
+  const [organization, setOrganization] = useState('');
   const [customDspName, setCustomDspName] = useState('');
   const [officialLetterRef, setOfficialLetterRef] = useState('');
   const [dispatchNotes, setDispatchNotes] = useState('');
@@ -130,8 +130,8 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
       currentDossier?.stage4MatrixData?.rows ||
       [];
     return sourceRows.map((r: any, idx: number) => {
-      const code = r.hub || r.hubCode || r.plant || 'AA01';
-      const match = getHubByCode(code) || EPSS_HUBS_REGISTRY[0];
+      const code = r.hub || r.hubCode || r.plant || '';
+      const match = code ? getHubByCode(code) : undefined;
       const quantities = r.quantities || {};
       const totalQty = Object.values(quantities).reduce(
         (acc: number, val: any) => acc + (Number(val) || 0),
@@ -139,16 +139,16 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
       ) as number;
       return {
         id: r.id || `alloc-s6-${idx}`,
-        date: r.date || currentDossier?.dateSubmitted || new Date().toISOString().split('T')[0],
-        healthFacility: r.healthFacility || r.customerDescription || 'Health Facility',
-        region: r.region || 'Unspecified',
-        zone: r.zone || '-',
-        woreda: r.woreda || '-',
-        packages: r.packages || 'MCH',
-        hubCode: match.code,
-        hubName: match.name,
+        date: r.date || currentDossier?.dateSubmitted || '',
+        healthFacility: r.healthFacility || r.customerDescription || '',
+        region: r.region || '',
+        zone: r.zone || '',
+        woreda: r.woreda || '',
+        packages: r.packages || '',
+        hubCode: match?.code || code,
+        hubName: match?.name || '',
         matchMethod: 'exact-master' as const,
-        matchConfidence: 100,
+        matchConfidence: match ? 100 : 0,
         quantities,
         totalQty
       };
@@ -225,7 +225,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
     const totalUnits = totalFilteredUnits;
     const refNum = `EPSS/BR-DSP/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`;
     const baseDspName = canonicalDspName || customDspName.trim() || currentDossier.dspName || currentDossier.dspRefNumber;
-    const cleanLetterRef = officialLetterRef.trim() || `EPSS/HO-BR/${Date.now().toString().slice(-4)}`;
+    const cleanLetterRef = officialLetterRef.trim();
     const cleanNotes = dispatchNotes.trim();
 
     const branchRecord: DspWorkflowRecord = {
@@ -264,7 +264,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
       })),
       facilityMatrixData: {
         date: today,
-        region: regionsSet.length === 1 ? regionsSet[0] : 'All Regions',
+        region: regionsSet.length === 1 ? regionsSet[0] : '',
         columns: equipmentColumns.map((c: any) => ({ id: c.id, name: c.name, code: c.code })),
         rows: filteredAllocations.map((a: any, idx: number) => ({
           id: a.id || `br-row-${idx}`,
@@ -372,22 +372,22 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
   };
 
   const handleDispatchEmail = () => {
-    const dspTitle = customDspName.trim() || currentDossier?.dspName || currentDossier?.dspRefNumber || 'DSP Breakdown';
+    const dspTitle = customDspName.trim() || currentDossier?.dspName || currentDossier?.dspRefNumber || '';
     const subject = `Send to Branch: ${dspTitle} (${filteredAllocations.length} Health Facilities)`;
     const authLine = authorizedPerson.trim() ? `\nAuthorized Person: ${authorizedPerson.trim()}` : '';
     const roleLine = role.trim() ? `\nRole: ${role.trim()}` : '';
     const orgLine = organization.trim() ? `\nOrganization: ${organization.trim()}` : '';
     const letterLine = officialLetterRef.trim() ? `\nOfficial Letter Ref: ${officialLetterRef.trim()}` : '';
-    const body = `Dear EPSS Regional Branch Management,\n\nPlease find the official Hub-Mapped Equipment Breakdown Matrix dispatched to Branch.\n\nDSP Name: ${dspTitle}${letterLine}\nTotal Facilities: ${filteredAllocations.length}\nTotal Units: ${totalFilteredUnits.toLocaleString()}${authLine}${roleLine}${orgLine}\n\n${organization.trim() || 'EPSS Head Office Logistics'}`;
+    const body = `Dear EPSS Regional Branch Management,\n\nPlease find the official Hub-Mapped Equipment Breakdown Matrix dispatched to Branch.\n\nDSP Name: ${dspTitle}${letterLine}\nTotal Facilities: ${filteredAllocations.length}\nTotal Units: ${totalFilteredUnits.toLocaleString()}${authLine}${roleLine}${orgLine}${organization.trim() ? `\n\n${organization.trim()}` : ''}`;
     const link = document.createElement('a');
-    link.href = `mailto:branches@epss.gov.et?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    link.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     link.click();
     setNotification({ type: 'success', message: 'Opened email client for branch dispatch!' });
     setTimeout(() => setNotification(null), 3000);
   };
 
   const handleDispatchWhatsApp = () => {
-    const dspTitle = customDspName.trim() || currentDossier?.dspName || currentDossier?.dspRefNumber || 'DSP Breakdown';
+    const dspTitle = customDspName.trim() || currentDossier?.dspName || currentDossier?.dspRefNumber || '';
     const authParts = [
       authorizedPerson.trim() ? `• *Authorized Person:* ${authorizedPerson.trim()}` : '',
       role.trim() ? `• *Role:* ${role.trim()}` : '',
@@ -727,8 +727,12 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                   <td className="py-3 px-3 uppercase tracking-wider font-mono text-[11px]" colSpan={4}>
                     TOTAL ({filteredAllocations.length} Facilities)
                   </td>
-                  <td className="py-3 px-3 font-mono text-[11px] text-amber-300">EPSS Hub Mapped</td>
-                  <td className="py-3 px-3 text-center text-slate-300 font-semibold bg-slate-800">All Packages</td>
+                  <td className="py-3 px-3 font-mono text-[11px] text-amber-300">
+                    {hubsSet.length > 0 ? `${hubsSet.length} Hub${hubsSet.length === 1 ? '' : 's'}` : ''}
+                  </td>
+                  <td className="py-3 px-3 text-center text-slate-300 font-semibold bg-slate-800">
+                    {Array.from(new Set(filteredAllocations.map((a: any) => a.packages).filter(Boolean))).join(', ')}
+                  </td>
 
                   {equipmentColumns.map((col: any) => {
                     const colTotal = filteredAllocations.reduce((sum: number, a: any) => sum + (Number(a.quantities[col.id]) || 0), 0);

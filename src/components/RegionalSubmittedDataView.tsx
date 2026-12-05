@@ -51,7 +51,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
     if (!selectedDossier) return;
     const subject = encodeURIComponent(`[RESEND] Official RHB Breakdown Dossier #${selectedDossier.dspRefNumber} - MOH Logistics Desk`);
     const body = encodeURIComponent(`Dear EPSS & MOH Logistics Desk,\n\nResending official Regional Health Bureau Health Facility Breakdown Dossier:\n- Ref No: ${selectedDossier.dspRefNumber}\n- Subject: ${selectedDossier.dspName || selectedDossier.subject}\n- Sender: ${selectedDossier.senderOrg}\n- Signatory: ${selectedDossier.signatory} (${selectedDossier.signatoryRole})\n- Total Facilities: ${filteredSelectedRows.length}\n- Total Units: ${selectedGrandTotal}\n- Date Submitted: ${selectedDossier.dateSubmitted}\n\nBest regards,\n${selectedDossier.senderOrg}`);
-    window.location.href = `mailto:hubs-dispatch@epss.gov.et,moh-dsp@moh.gov.et?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
     showToast(`✓ Opened email client to resend dossier #${selectedDossier.dspRefNumber} to MOH & Hub Desk.`);
   };
 
@@ -106,12 +106,12 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
         {
           id: `${selectedDossier.id}-summary`,
           date: selectedDossier.dateSubmitted,
-          region: selectedDossier.targetedRegions?.[0] || 'Regional',
-          zone: '-',
-          woreda: '-',
+          region: selectedDossier.targetedRegions?.[0] || '',
+          zone: '',
+          woreda: '',
           hub: selectedDossier.itemsIncluded[0]?.plant || '',
-          healthFacility: `${selectedDossier.targetedRegions?.[0] || 'Regional'} Consolidated Allocation`,
-          packages: 'MCH',
+          healthFacility: '',
+          packages: selectedDossier.itemsIncluded[0]?.budgetSource || '',
           quantities: qObj
         }
       ];
@@ -174,7 +174,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
         row.zone,
         row.woreda,
         row.healthFacility,
-        row.packages || 'MCH',
+        row.packages || '',
         ...selectedColumns.map(c => Number(row.quantities?.[c.id]) || 0),
         rTotal
       ];
@@ -283,7 +283,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
                 {regionalRecords.map((record, idx) => {
                   const isSelected = selectedDossier?.id === record.id && viewMode === 'single';
                   const isChecked = checkedDossierIds.includes(record.id);
-                  const regionName = record.targetedRegions?.join(', ') || record.senderOrg || 'Regional';
+                  const regionName = record.targetedRegions?.join(', ') || record.senderOrg || '';
                   return (
                     <tr 
                       key={record.id}
@@ -302,7 +302,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
                         {record.dspName || record.subject || record.dspRefNumber}
                       </td>
                       <td className="p-2.5 border-r border-slate-200 text-slate-800">
-                        {record.signatory || record.senderOrg || 'RHB Coordinator'}
+                        {record.signatory || record.senderOrg || ''}
                       </td>
                       <td className="p-2.5 border-r border-slate-200 text-center">
                         <button
@@ -512,12 +512,12 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
                         {fac.date || selectedDossier.facilityMatrixData?.date || selectedDossier.dateSubmitted}
                       </td>
                       <td className="p-2.5 border border-slate-200 font-bold text-slate-800">{fac.region}</td>
-                      <td className="p-2.5 border border-slate-200 text-slate-600">{fac.zone || '-'}</td>
-                      <td className="p-2.5 border border-slate-200 text-slate-600">{fac.woreda || '-'}</td>
+                      <td className="p-2.5 border border-slate-200 text-slate-600">{fac.zone || ''}</td>
+                      <td className="p-2.5 border border-slate-200 text-slate-600">{fac.woreda || ''}</td>
                       <td className="p-2.5 border border-slate-200 font-black text-slate-900">{fac.healthFacility}</td>
                       <td className="p-2.5 border border-slate-200 text-center bg-[#eff6ff]/60">
                         <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 font-bold text-[10px]">
-                          {fac.packages || 'MCH'}
+                          {fac.packages || ''}
                         </span>
                       </td>
                       {selectedColumns.map(col => (

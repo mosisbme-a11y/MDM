@@ -171,8 +171,8 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       region: r.region,
       zone: r.zone,
       woreda: r.woreda,
-      healthFacility: r.healthFacility || r.customerDescription || 'Health Facility',
-      packages: r.packages || 'MCH',
+      healthFacility: r.healthFacility || r.customerDescription || '',
+      packages: r.packages || '',
       quantities: { ...r.quantities }
     }));
 
@@ -241,19 +241,19 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       i + 1,
       rs.region,
       rs.latestDate,
-      rs.dspRefs.join('; ') || '-',
-      rs.dspNames.join('; ') || '-',
-      rs.officialLetterRefs.join('; ') || '-',
-      rs.senderOrgs.join('; ') || '-',
-      rs.signatories.join('; ') || '-',
+      rs.dspRefs.join('; ') || '',
+      rs.dspNames.join('; ') || '',
+      rs.officialLetterRefs.join('; ') || '',
+      rs.senderOrgs.join('; ') || '',
+      rs.signatories.join('; ') || '',
       `${rs.zones.length} (${rs.zones.join(', ')})`,
       `${rs.woredas.length} (${rs.woredas.join(', ')})`,
       rs.facilityCount,
-      rs.packages.join(', ') || '-',
-      ...(hasAnyHub ? [rs.hubs.join(', ') || '-'] : []),
+      rs.packages.join(', ') || '',
+      ...(hasAnyHub ? [rs.hubs.join(', ') || ''] : []),
       ...unifiedColumns.map((c) => rs.columnTotals[c.id] || 0),
       rs.totalUnits,
-      rs.statuses.join('; ') || 'Submitted & Pending'
+      rs.statuses.join('; ') || ''
     ]);
     const sumTotalRow = [
       '',
@@ -371,7 +371,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
     const names = Array.from(
       new Set(regionSummaries.flatMap((rs) => rs.dspNames).filter((n) => n && n !== '-'))
     );
-    return names.length > 0 ? names.join(', ') : 'Aggregated RHB Breakdown';
+    return names.length > 0 ? names.join(', ') : '';
   }, [records, regionSummaries]);
 
   const handleSendToBranch = () => {
@@ -398,13 +398,13 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       targetedRegions: regionsList,
       dateSubmitted: today,
       officialLetterRef: `MOH/BR/${Date.now().toString().slice(-4)}`,
-      signatory: 'MOH Aggregation Desk',
-      signatoryRole: 'Medical Equipment Coordinator',
+      signatory: submissions[0]?.signatory || '',
+      signatoryRole: submissions[0]?.signatoryRole || '',
       itemsIncluded: unifiedColumns.map((c) => ({
         material: c.code,
         description: c.name,
         quantity: facilityRows.reduce((acc, row) => acc + (Number(row.quantities[c.id]) || 0), 0),
-        plant: facilityRows[0]?.hub || 'National Hub'
+        plant: facilityRows[0]?.hub || ''
       })),
       facilityMatrixData: {
         date: latestDate || today,
@@ -475,7 +475,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       `Stage: 4. Branches DSP Management • 4.1 Dispatched Dossier\n` +
       `Dossier: ${dspTitle}\n` +
       `Ref Number: ${dossier.dspRefNumber}\n` +
-      `Official Letter: ${dossier.officialLetterRef || 'N/A'}\n` +
+      `Official Letter: ${dossier.officialLetterRef || ''}\n` +
       `Dispatch Date: ${dossier.dateSubmitted}\n` +
       `Total Units: ${formatNumber(dossier.totalQuantity)}\n` +
       `Target Facilities: ${dossier.targetedFacilitiesCount} Health Facilities\n` +
@@ -497,7 +497,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       `*OFFICIAL DOSSIER RESEND (EPSS BRANCH DISPATCH)*\n\n` +
       `• *Dossier:* ${dspTitle}\n` +
       `• *Ref:* ${dossier.dspRefNumber}\n` +
-      `• *Letter:* ${dossier.officialLetterRef || 'N/A'}\n` +
+      `• *Letter:* ${dossier.officialLetterRef || ''}\n` +
       `• *Date:* ${dossier.dateSubmitted}\n` +
       `• *Units:* ${formatNumber(dossier.totalQuantity)}\n` +
       `• *Facilities:* ${dossier.targetedFacilitiesCount} HFs\n` +
@@ -745,21 +745,21 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     </td>
                     <td className="p-2.5 border-r border-slate-200">
                       <div className="font-mono font-bold text-[11px] text-indigo-700">
-                        {rs.dspRefs.join(', ') || '-'}
+                        {rs.dspRefs.join(', ') || ''}
                       </div>
                       <div className="text-[10px] text-slate-500 line-clamp-1" title={rs.dspNames.join(', ')}>
-                        {rs.dspNames.join(', ') || '-'}
+                        {rs.dspNames.join(', ') || ''}
                       </div>
                     </td>
                     <td className="p-2.5 border-r border-slate-200 font-mono text-[11px] text-slate-700">
-                      {rs.officialLetterRefs.join(', ') || '-'}
+                      {rs.officialLetterRefs.join(', ') || ''}
                     </td>
                     <td className="p-2.5 border-r border-slate-200">
-                      <div className="font-bold text-slate-800 text-[11px]">{rs.senderOrgs.join(', ') || '-'}</div>
+                      <div className="font-bold text-slate-800 text-[11px]">{rs.senderOrgs.join(', ') || ''}</div>
                       <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
                         <UserCheck className="w-3 h-3 text-emerald-600 shrink-0" />
                         <span className="truncate max-w-[160px]" title={rs.signatories.join(', ')}>
-                          {rs.signatories.join(', ') || '-'}
+                          {rs.signatories.join(', ') || ''}
                         </span>
                       </div>
                     </td>
@@ -796,7 +796,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     </td>
                     {hasAnyHub && (
                       <td className="p-2.5 border-r border-slate-200 text-center bg-yellow-50/40 font-mono font-bold text-amber-900">
-                        {rs.hubs.join(', ') || '-'}
+                        {rs.hubs.join(', ') || ''}
                       </td>
                     )}
                     {unifiedColumns.map((col) => {
@@ -817,7 +817,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     </td>
                     <td className="p-2.5 border-r border-slate-200">
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 whitespace-nowrap">
-                        {rs.statuses[0] || 'Submitted to MOH'}
+                        {rs.statuses[0] || ''}
                       </span>
                     </td>
                     <td className="p-2.5 text-center">
@@ -969,7 +969,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     </td>
                     {hasAnyHub && (
                       <td className="p-2 border-r border-slate-200 text-center bg-yellow-50 font-mono font-bold text-amber-900">
-                        {row.hub || '-'}
+                        {row.hub || ''}
                       </td>
                     )}
                     {unifiedColumns.map((col) => {
@@ -1048,7 +1048,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     <div className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />
                       <span>
-                        Submitted: <strong>{rec.dateSubmitted}</strong> • Letter: <strong>{rec.officialLetterRef || '-'}</strong>
+                        Submitted: <strong>{rec.dateSubmitted}</strong> • Letter: <strong>{rec.officialLetterRef || ''}</strong>
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -1120,16 +1120,16 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                       {idx + 1}
                     </td>
                     <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                      {rec.dateSubmitted || '-'}
+                      {rec.dateSubmitted || ''}
                     </td>
                     <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                       {rec.dspName || rec.subject || rec.dspRefNumber}
                     </td>
                     <td className="py-2 px-3 border border-slate-900 text-slate-900 font-medium">
-                      {rec.authorizedPerson || rec.signatory || '-'}
+                      {rec.authorizedPerson || rec.signatory || ''}
                     </td>
                     <td className="py-2 px-3 border border-slate-900 text-slate-800">
-                      {rec.role || rec.signatoryRole || '-'}
+                      {rec.role || rec.signatoryRole || ''}
                     </td>
                     <td className="py-2 px-3 border border-slate-900">
                       <button

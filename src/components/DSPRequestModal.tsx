@@ -73,7 +73,7 @@ export const DSPRequestModal: React.FC<DSPRequestModalProps> = ({ isOpen, onClos
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [customSubject, setCustomSubject] = useState('');
   const [customBody, setCustomBody] = useState('');
-  const [fromEmail, setFromEmail] = useState('mosisbme@gmail.com');
+  const [fromEmail, setFromEmail] = useState('');
   const [ccEmail, setCcEmail] = useState('');
   const [sendSuccess, setSendSuccess] = useState(false);
   const [waSendSuccess, setWaSendSuccess] = useState(false);
@@ -219,7 +219,7 @@ export const DSPRequestModal: React.FC<DSPRequestModalProps> = ({ isOpen, onClos
   };
 
   const handleBulkPasteCodes = () => {
-    const input = window.prompt('Paste material codes separated by commas or newlines (e.g. 403-XRRD-0101, 403-XRRB-0101N):');
+    const input = window.prompt('Paste material codes separated by commas or newlines:');
     if (!input || !input.trim()) return;
     const codes = input.split(/[\n,]+/).map(c => c.trim().toLowerCase()).filter(Boolean);
     const matched = items.filter(i => codes.includes(i.material.toLowerCase()));
@@ -355,7 +355,7 @@ export const DSPRequestModal: React.FC<DSPRequestModalProps> = ({ isOpen, onClos
     const totalValuation = selectedItems.reduce((acc, i) => acc + i.currentValueOfUnrestrictedStock, 0);
 
     const itemLines = selectedItems.map((item, idx) => 
-      `${idx + 1}. *${item.material}* — ${item.materialDescription}\n   • Qty: ${formatNumber(item.unrestrictedStock)} | Value: ${formatCurrency(item.currentValueOfUnrestrictedStock)}\n   • Budget Source: ${budgetSources[item.id] || 'N/A'}`
+      `${idx + 1}. *${item.material}* — ${item.materialDescription}\n   • Qty: ${formatNumber(item.unrestrictedStock)} | Value: ${formatCurrency(item.currentValueOfUnrestrictedStock)}${budgetSources[item.id] ? `\n   • Budget Source: ${budgetSources[item.id]}` : ''}`
     ).join('\n\n');
 
     let attachmentsList = `1. 📊 *${excelPayload.fileName}* (${excelPayload.formattedSize})`;
@@ -372,7 +372,7 @@ export const DSPRequestModal: React.FC<DSPRequestModalProps> = ({ isOpen, onClos
 
 *Date:* ${currentDate}
 *Target:* Ministry of Health (MOH)
-*Recipient Desk:* ${officialPhone || '+251911234567'}
+*Recipient Desk:* ${officialPhone}
 *Special Stock Type:* Q (High-Priority Allocation)
 
 *SUMMARY OF REQUESTED ITEMS (${selectedItems.length}):*
@@ -605,9 +605,9 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
     }
     setConfirmationFocus(focus);
     const targetLabel = focus === 'whatsapp' 
-      ? `WhatsApp Desk (${officialPhone || '+251911234567'})` 
+      ? `WhatsApp Desk${officialPhone ? ` (${officialPhone})` : ''}` 
       : focus === 'gmail' 
-      ? `MOH Official Email (${officialEmail || 'moh-official@example.gov.et'})` 
+      ? `MOH Official Email${officialEmail ? ` (${officialEmail})` : ''}` 
       : 'Ministry of Health (MOH)';
 
     const formattedRows = selectedItems.map((item, idx) => ({
@@ -616,9 +616,9 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
       'Item Description': item.materialDescription,
       'Qty Requested': formatNumber(item.unrestrictedStock),
       'Total Amount (ETB)': formatCurrency(item.currentValueOfUnrestrictedStock),
-      'Valuation Type': item.inventoryValuationType || 'Standard',
-      'WBS Element': item.wbsElement || 'N/A',
-      'Budget Source': budgetSources[item.id] || 'N/A',
+      'Valuation Type': item.inventoryValuationType || '',
+      'WBS Element': item.wbsElement || '',
+      'Budget Source': budgetSources[item.id] || '',
       'Request Date': currentDate,
       'DSP Target': targetLabel
     }));
@@ -937,7 +937,7 @@ TRANSMISSION METRICS:
       : `Official DSP Allocation Request: MOH to EPSS - ${currentDate} (${selectedItems.length} Items)`);
 
     const itemSummaries = selectedItems.map((item, idx) => 
-      `${idx + 1}. Material: ${item.material} | Description: ${item.materialDescription} | Qty: ${formatNumber(item.unrestrictedStock)} | Value: ${formatCurrency(item.currentValueOfUnrestrictedStock)} | Budget: ${budgetSources[item.id] || 'N/A'}`
+      `${idx + 1}. Material: ${item.material} | Description: ${item.materialDescription} | Qty: ${formatNumber(item.unrestrictedStock)} | Value: ${formatCurrency(item.currentValueOfUnrestrictedStock)} | Budget: ${budgetSources[item.id] || ''}`
     ).join('\n');
 
     const emailBody = customBody || '';
@@ -1156,10 +1156,10 @@ TRANSMISSION METRICS:
           zipName: zipData?.fileName,
           zipBlob: zipData?.blob,
           date: currentDate,
-          recipient: officialEmail || 'Ministry of Health (PMD Directorate)',
-          subject: emailSubject || 'DSP Official Transmittal to MOH',
-          sender: fromEmail || 'EPSS HO Directorate',
-          body: emailBody || 'Direct MOH Portal System Transmittal',
+          recipient: officialEmail,
+          subject: emailSubject,
+          sender: fromEmail,
+          body: emailBody,
           dspName: dspName.trim() || undefined,
           signatory: manualSignatoryName,
           signatoryRole: manualSignatoryRole,
@@ -1229,7 +1229,7 @@ TRANSMISSION METRICS:
         excelName: finalExcelFile.name,
         excelCapacity: `${excelPayload.formattedSize} (${excelPayload.sizeBytes.toLocaleString()} bytes)`,
         excelBytes: excelPayload.sizeBytes,
-        letterName: finalLetterFile?.name || 'N/A',
+        letterName: finalLetterFile?.name || '',
         letterCapacity: finalLetterFile ? `${letterPayload?.formattedSize} (${letterPayload?.sizeBytes.toLocaleString()} bytes)` : 'Not Attached',
         letterBytes: letterPayload?.sizeBytes || 0,
         totalCapacity: `${totalPackageCapacity.formatted} (${totalPackageCapacity.bytes.toLocaleString()} bytes)`,
@@ -1590,7 +1590,7 @@ TRANSMISSION METRICS:
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">DSP Name</label>
                     <input 
                       type="text"
-                      placeholder="e.g. MCH Support 2026"
+                      placeholder="Enter DSP project name..."
                       value={dspName}
                       onChange={(e) => setDspName(e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
@@ -1600,7 +1600,7 @@ TRANSMISSION METRICS:
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Authorized Person Name</label>
                     <input 
                       type="text"
-                      placeholder="e.g. Dr. Solomon Abebe"
+                      placeholder="Enter authorized person name..."
                       value={manualSignatoryName}
                       onChange={(e) => setManualSignatoryName(e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
@@ -1610,7 +1610,7 @@ TRANSMISSION METRICS:
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Official Role / Title</label>
                     <input 
                       type="text"
-                      placeholder="e.g. Director General"
+                      placeholder="Enter official role or title..."
                       value={manualSignatoryRole}
                       onChange={(e) => setManualSignatoryRole(e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
@@ -1971,7 +1971,7 @@ TRANSMISSION METRICS:
                   className="border-none bg-transparent p-0 text-xs w-48 text-slate-900 font-bold focus:ring-0 outline-none"
                   value={officialEmail}
                   onChange={(e) => setOfficialEmail(e.target.value)}
-                  placeholder="moh-official@example.gov.et"
+                  placeholder="Enter recipient email..."
                 />
               </div>
               <div className="flex items-center gap-2.5 bg-white border border-slate-200 px-3 py-1.5 rounded-2xl shadow-sm">
@@ -1981,7 +1981,7 @@ TRANSMISSION METRICS:
                   className="border-none bg-transparent p-0 text-xs w-32 text-slate-900 font-bold focus:ring-0 outline-none"
                   value={officialPhone}
                   onChange={(e) => setOfficialPhone(e.target.value)}
-                  placeholder="+251911234567"
+                  placeholder="Enter WhatsApp number..."
                 />
               </div>
             </div>
@@ -2177,7 +2177,7 @@ TRANSMISSION METRICS:
                     type="text"
                     value={officialPhone}
                     onChange={(e) => setOfficialPhone(e.target.value)}
-                    placeholder="+251911234567"
+                    placeholder="Enter phone number..."
                     className="border border-slate-300 rounded-lg px-2 py-0.5 text-xs bg-white font-mono font-bold text-slate-900 focus:ring-2 focus:ring-slate-950 outline-none w-32"
                   />
                 </div>
@@ -2471,9 +2471,9 @@ TRANSMISSION METRICS:
                             <td className="py-1.5 px-2.5 border-r border-black font-semibold">{item.materialDescription}</td>
                             <td className="py-1.5 px-2.5 border-r border-black text-right font-mono font-bold">{formatNumber(item.unrestrictedStock)}</td>
                             <td className="py-1.5 px-2.5 border-r border-black text-right font-mono font-bold">{formatCurrency(item.currentValueOfUnrestrictedStock)}</td>
-                            <td className="py-1.5 px-2.5 border-r border-black">{item.inventoryValuationType || 'Siemens Healthineers'}</td>
-                            <td className="py-1.5 px-2.5 border-r border-black font-mono text-[11px]">{item.wbsElement || 'SDG-ME-23-001-011'}</td>
-                            <td className="py-1.5 px-2.5 border-r border-black text-center font-bold">{budgetSources[item.id] || 'WB'}</td>
+                            <td className="py-1.5 px-2.5 border-r border-black">{item.inventoryValuationType || ''}</td>
+                            <td className="py-1.5 px-2.5 border-r border-black font-mono text-[11px]">{item.wbsElement || ''}</td>
+                            <td className="py-1.5 px-2.5 border-r border-black text-center font-bold">{budgetSources[item.id] || ''}</td>
                             <td className="py-1.5 px-2.5 border-r border-black text-center font-mono text-[11px]">{currentDate}</td>
                             <td className="py-1.5 px-2.5 text-center font-bold">MOH</td>
                           </tr>

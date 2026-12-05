@@ -36,14 +36,14 @@ export const DossierFacilityMatrixDetailsTable: React.FC<DossierFacilityMatrixDe
   const [selectedRegionFilter, setSelectedRegionFilter] = useState('all');
 
   // Normalize columns and rows safely from data
-  const matrixDate = data?.date || record.dateSubmitted || new Date().toISOString().split('T')[0];
+  const matrixDate = data?.date || record.dateSubmitted || '';
 
   const columns = useMemo<{ id: string; name: string; code: string }[]>(() => {
     if (!data?.columns || !Array.isArray(data.columns)) return [];
     return data.columns.map((c: any) => ({
       id: String(c.id),
-      name: String(c.name || 'Equipment Item'),
-      code: String(c.code || 'SAP-CODE')
+      name: String(c.name || ''),
+      code: String(c.code || '')
     }));
   }, [data]);
 
@@ -52,12 +52,12 @@ export const DossierFacilityMatrixDetailsTable: React.FC<DossierFacilityMatrixDe
     return data.rows.map((r: any, idx: number) => ({
       id: r.id || `hf-row-${idx}`,
       date: r.date || matrixDate,
-      region: r.region || 'Unspecified',
-      zone: r.zone || '-',
-      woreda: r.woreda || '-',
-      healthFacility: r.healthFacility || r.customerDescription || 'Health Facility',
+      region: r.region || '',
+      zone: r.zone || '',
+      woreda: r.woreda || '',
+      healthFacility: r.healthFacility || r.customerDescription || '',
       customerDescription: r.customerDescription || '',
-      packages: r.packages || 'WB',
+      packages: r.packages || '',
       quantities: r.quantities || {}
     }));
   }, [data, matrixDate]);

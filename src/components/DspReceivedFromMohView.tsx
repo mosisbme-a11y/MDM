@@ -8,7 +8,6 @@ import {
   FileSpreadsheet,
   Layers,
   Calendar,
-  Sparkles,
   Clock,
   ShieldCheck,
   FolderArchive,
@@ -28,8 +27,7 @@ import { formatCurrency, formatNumber } from '../utils/formatters';
 import {
   DspRequestTemplateRow,
   DSP_REQUEST_TEMPLATE_COLUMNS,
-  TODAY_ISO_DATE,
-  buildDspTemplateRowsFromStock
+  TODAY_ISO_DATE
 } from '../data/defaultDspRequestTemplateData';
 import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
 
@@ -70,7 +68,6 @@ interface MatrixRowView {
 export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
   records,
   setRecords,
-  multipleStockItems = [],
   subStageTarget = '1.2',
   onSelectSubTab,
   onProceedToMapHf,
@@ -152,7 +149,7 @@ export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
           wbsElement: it.wbsElement ?? '',
           budgetSource: it.budgetSource ?? '',
           requestDate: it.requestDate || activeRecord.dateSubmitted || TODAY_ISO_DATE,
-          dspRequestTo: it.dspRequestTo ?? 'MOH',
+          dspRequestTo: it.dspRequestTo ?? '',
           rawColumns: cols,
           rawRowData: activeRecord.exactRows?.[idx] || it.rawRowData
         }));
@@ -169,7 +166,7 @@ export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
           wbsElement: String(row['WBS Element'] ?? ''),
           budgetSource: String(row['Budget Source'] ?? ''),
           requestDate: String(row['Request Date'] ?? activeRecord.dateSubmitted ?? TODAY_ISO_DATE),
-          dspRequestTo: String(row['DSP request to'] ?? 'MOH'),
+          dspRequestTo: String(row['DSP request to'] ?? ''),
           rawColumns: cols,
           rawRowData: row
         }));
@@ -214,11 +211,11 @@ export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
       rows: (source.rows || []).map((r: any, idx: number) => ({
         id: r.id || `moh-hf-row-${idx}`,
         date: r.date || source.date || activeRecord.dateSubmitted || TODAY_ISO_DATE,
-        region: r.region || 'Unspecified',
-        zone: r.zone || '-',
-        woreda: r.woreda || '-',
-        healthFacility: r.healthFacility || r.customerDescription || 'Health Facility',
-        packages: r.packages || 'MCH',
+        region: r.region || '',
+        zone: r.zone || '',
+        woreda: r.woreda || '',
+        healthFacility: r.healthFacility || r.customerDescription || '',
+        packages: r.packages || '',
         quantities: r.quantities || {}
       }))
     };
@@ -318,7 +315,7 @@ export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
       : (dossier.itemsIncluded || [])
           .map(
             (it: any, i: number) =>
-              `${i + 1}. [${it.material}] ${it.description} — Qty: ${it.quantity} | Valuation: ${it.valuationTypeDesc || 'Standard'} | WBS: ${it.wbsElement || '-'} | Budget: ${it.budgetSource || 'WB'} | Total: ${formatCurrency(it.totalAmount || 0)}`
+              `${i + 1}. [${it.material}] ${it.description} — Qty: ${it.quantity} | Valuation: ${it.valuationTypeDesc || ''} | WBS: ${it.wbsElement || ''} | Budget: ${it.budgetSource || ''} | Total: ${formatCurrency(it.totalAmount || 0)}`
           )
           .join('\n');
 
@@ -328,7 +325,7 @@ OFFICIAL DOSSIER RECORD
 ================================================================================
 DSP Reference Number: ${dossier.dspRefNumber}
 DSP Dossier Name: ${dossier.dspName || dossier.subject}
-Official Letter Ref: ${dossier.officialLetterRef || '-'}
+Official Letter Ref: ${dossier.officialLetterRef || ''}
 Submission Date: ${dossier.dateSubmitted || TODAY_ISO_DATE}
 Sender Organization: ${dossier.senderOrg}
 Recipient Organization: ${dossier.recipientOrg}
@@ -339,12 +336,12 @@ SUMMARY METRICS:
 - Total Equipment Types: ${dossier.totalDevices || (dossier.itemsIncluded?.length || 0)}
 - Total Allocation Quantity: ${formatNumber(dossier.totalQuantity || 0)} Units
 - Targeted Facilities: ${dossier.targetedFacilitiesCount || mohMatrixData.rows.length} Facilities
-- Targeted Regions: ${(dossier.targetedRegions || []).join(', ') || 'National'}
+- Targeted Regions: ${(dossier.targetedRegions || []).join(', ')}
 
 TRANSMITTED DATA PAYLOAD:
 ${linesText || 'No line items.'}
 
-Note: ${dossier.notes || 'Official transmitted dossier.'}`;
+Note: ${dossier.notes || ''}`;
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -371,8 +368,8 @@ Note: ${dossier.notes || 'Official transmitted dossier.'}`;
       dateTransmitted: TODAY_ISO_DATE,
       senderOrg: 'Ministry of Health (PMD Directorate)',
       recipientOrg: 'EPSS Head Office (Medical Equipment Directorate)',
-      signatory: activeRecord?.signatory || 'MOH Authorized Officer',
-      signatoryRole: activeRecord?.signatoryRole || 'PMD Directorate',
+      signatory: activeRecord?.signatory || '',
+      signatoryRole: activeRecord?.signatoryRole || '',
       subject: `Official Covering Letter: ${file.name}`,
       totalDevices: mohMatrixData.columns.length,
       totalQuantity: matrix12GrandTotal,
@@ -407,102 +404,6 @@ Attachment: ${folder.letterFileName}`;
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     showToast(`✓ Downloaded ${folder.letterFileName || 'Official Letter'}`);
-  };
-
-  // ---------------------------------------------------------------------------
-  // Simulate 1.1 -> 2.1 (ONLY in 2.1 view, preserving existing dossiers)
-  // ---------------------------------------------------------------------------
-  const handleQuickTransmitCurrentFrom11 = () => {
-    const allStockHp = buildDspTemplateRowsFromStock(multipleStockItems, TODAY_ISO_DATE);
-    const sourceRows = allStockHp.slice(0, 5);
-    if (sourceRows.length === 0) {
-      showToast('No stock items available in Program HP stock.');
-      return;
-    }
-
-    const refNum = `EPSS/MD-DSP/${new Date().getFullYear()}/${String(Math.floor(100 + Math.random() * 900))}`;
-    const dspNameValue = `DSP ${new Date().getFullYear()} - National Medical Equipment Request`;
-
-    const nowTs = Date.now();
-    const nowIso = new Date(nowTs).toISOString();
-    const exactColumns = [...DSP_REQUEST_TEMPLATE_COLUMNS];
-    const exactRows = sourceRows.map((r, idx) => ({
-      'S/N': r.srNo || idx + 1,
-      'Material': r.material,
-      'Material Description': r.materialDescription,
-      'Qty': r.qty,
-      'Total Amount': r.totalAmount,
-      'Valuation Type Desc': r.valuationTypeDesc,
-      'WBS Element': r.wbsElement,
-      'Budget Source': r.budgetSource,
-      'Request Date': r.requestDate,
-      'DSP request to': r.dspRequestTo || 'MOH'
-    }));
-
-    const newRecord11: DspWorkflowRecord = {
-      id: `dsp-dossier-${nowTs}`,
-      dspRefNumber: refNum,
-      dspName: dspNameValue,
-      stage: 'head-office-dsp',
-      subStage: '1.1',
-      stageTitle: 'Head Office DSP Management',
-      senderOrg: 'EPSS Head Office (Medical Equipment Directorate)',
-      recipientOrg: 'Ministry of Health (PMD Directorate)',
-      subject: `DSP [${dspNameValue}]: Request to MOH (${sourceRows.length} Materials)`,
-      status: 'Submitted & Pending',
-      dateSubmitted: TODAY_ISO_DATE,
-      createdAt: nowIso,
-      totalDevices: sourceRows.length,
-      totalQuantity: sourceRows.reduce((acc, r) => acc + (r.qty || 0), 0),
-      totalValuationETB: sourceRows.reduce((acc, r) => acc + (r.totalAmount || 0), 0),
-      targetedRegions: ['National'],
-      targetedFacilitiesCount: 0,
-      officialLetterRef: `EPSS/LET/${new Date().getFullYear()}/${String(Math.floor(1000 + Math.random() * 9000))}`,
-      signatory: 'EPSS HO Directorate',
-      signatoryRole: 'Directorate Technical Lead',
-      exactColumns,
-      exactRows,
-      itemsIncluded: sourceRows.map((r, idx) => ({
-        srNo: r.srNo || idx + 1,
-        material: r.material,
-        description: r.materialDescription,
-        materialDescription: r.materialDescription,
-        quantity: r.qty,
-        qty: r.qty,
-        plant: 'HO01 Central',
-        valuationTypeDesc: r.valuationTypeDesc,
-        wbsElement: r.wbsElement,
-        budgetSource: r.budgetSource,
-        requestDate: r.requestDate,
-        dspRequestTo: r.dspRequestTo,
-        totalAmount: r.totalAmount,
-        rawRowData: exactRows[idx]
-      })),
-      notes: 'Transmitted via 10-Column Standard EPSS-to-MOH DSP Request Template.'
-    };
-
-    const newRecord21: DspWorkflowRecord = {
-      ...newRecord11,
-      id: `dsp-moh-received-21-${nowTs}`,
-      stage: 'moh-osp-management',
-      subStage: '2.1',
-      stageTitle: 'MOH DSP Management',
-      subject: `DSP [${dspNameValue}]: Received from EPSS (${sourceRows.length} Items)`
-    };
-
-    setRecords(prev => [newRecord11, newRecord21, ...prev]);
-    setSelectedDossierId(newRecord21.id);
-
-    onTriggerCloudSync?.(
-      `DSP Request ${refNum} stored in 1.1 & 2.1 (EPSS -> MOH)`,
-      {
-        type: 'CREATE',
-        title: `DSP Received from EPSS: ${refNum}`,
-        payload: newRecord21
-      }
-    );
-
-    showToast(`✓ Stored exact ${sourceRows.length} EPSS->MOH items as "${dspNameValue}"!`);
   };
 
   // Clear current subStage records strictly within target tier
@@ -540,7 +441,7 @@ Attachment: ${folder.letterFileName}`;
           'WBS Element': r.wbsElement,
           'Budget Source': r.budgetSource,
           'Request Date': r.requestDate || TODAY_ISO_DATE,
-          'DSP request to': r.dspRequestTo ?? 'MOH'
+          'DSP request to': r.dspRequestTo ?? ''
         };
       });
 
@@ -648,7 +549,7 @@ Attachment: ${folder.letterFileName}`;
           esc(r.wbsElement),
           esc(r.budgetSource),
           esc(r.requestDate || TODAY_ISO_DATE),
-          esc(r.dspRequestTo ?? 'MOH')
+          esc(r.dspRequestTo ?? '')
         ].join(',');
       });
       const csvContent = [headers, ...lines].join('\n');
@@ -834,17 +735,6 @@ Attachment: ${folder.letterFileName}`;
 
             {showArchiveMatrix && (
               <div className="p-4 border-t border-slate-200 space-y-4">
-                <div className="flex items-center justify-end pb-1">
-                  <button
-                    type="button"
-                    onClick={handleQuickTransmitCurrentFrom11}
-                    className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[10px] uppercase flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Simulate Received DSP (1.1 ➔ 2.1)</span>
-                  </button>
-                </div>
-
                 {receivedRecords.length === 0 ? (
                   <div className="p-10 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-3">
                     <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto">
@@ -888,16 +778,16 @@ Attachment: ${folder.letterFileName}`;
                                 {idx + 1}
                               </td>
                               <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono text-slate-800">
-                                {rec.dateSubmitted || '-'}
+                                {rec.dateSubmitted || ''}
                               </td>
                               <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                                 {rec.dspName || rec.subject || rec.dspRefNumber}
                               </td>
                               <td className="py-2 px-3 border border-slate-900 text-slate-900">
-                                {rec.authorizedPerson || rec.signatory || 'Authorized Person'}
+                                {rec.authorizedPerson || rec.signatory || ''}
                               </td>
                               <td className="py-2 px-3 border border-slate-900 text-slate-800">
-                                {rec.role || rec.signatoryRole || 'Technical Lead'}
+                                {rec.role || rec.signatoryRole || ''}
                               </td>
                               <td className="py-2 px-3 border border-slate-900">
                                 <button
@@ -1297,16 +1187,16 @@ Attachment: ${folder.letterFileName}`;
                             {idx + 1}
                           </td>
                           <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                            {rec.dateSubmitted || '-'}
+                            {rec.dateSubmitted || ''}
                           </td>
                           <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                             {rec.dspName || rec.subject || rec.dspRefNumber}
                           </td>
                           <td className="py-2 px-3 border border-slate-900 text-slate-900">
-                            {rec.authorizedPerson || rec.signatory || '-'}
+                            {rec.authorizedPerson || rec.signatory || ''}
                           </td>
                           <td className="py-2 px-3 border border-slate-900 text-slate-800">
-                            {rec.role || rec.signatoryRole || '-'}
+                            {rec.role || rec.signatoryRole || ''}
                           </td>
                           <td className="py-2 px-3 border border-slate-900">
                             <button

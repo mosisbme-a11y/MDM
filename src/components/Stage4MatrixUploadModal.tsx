@@ -67,20 +67,20 @@ export const Stage4MatrixUploadModal: React.FC<Stage4MatrixUploadModalProps> = (
         if (regionIdx >= 0 || facIdx >= 0) {
           row1.forEach((name, colIdx) => {
             if (knownMetaIndices.has(colIdx)) return;
-            const code = row2[colIdx] || `403-MAT-010${colIdx}`;
+            const code = row2[colIdx] || '';
             if (name || code) {
               const id = `col-${colIdx}-${Date.now()}`;
-              newCols.push({ id, name: name || `Equipment ${colIdx}`, code });
+              newCols.push({ id, name, code });
               colIdxToId.set(colIdx, id);
             }
           });
         } else {
           for (let colIdx = 5; colIdx < row1.length; colIdx++) {
             const name = row1[colIdx] || '';
-            const code = row2[colIdx] || `403-MAT-010${colIdx}`;
+            const code = row2[colIdx] || '';
             if (name || code) {
               const id = `col-${colIdx}-${Date.now()}`;
-              newCols.push({ id, name: name || `Equipment ${colIdx - 4}`, code });
+              newCols.push({ id, name, code });
               colIdxToId.set(colIdx, id);
             }
           }
@@ -91,7 +91,6 @@ export const Stage4MatrixUploadModal: React.FC<Stage4MatrixUploadModalProps> = (
           return;
         }
 
-        const today = new Date().toISOString().split('T')[0];
         const parsedRows: Stage4Row[] = [];
 
         for (let rowIdx = 2; rowIdx < data.length; rowIdx++) {
@@ -102,8 +101,8 @@ export const Stage4MatrixUploadModal: React.FC<Stage4MatrixUploadModalProps> = (
           const zone = zoneIdx >= 0 ? String(row[zoneIdx] || '').trim() : String(row[1] || '').trim();
           const woreda = woredaIdx >= 0 ? String(row[woredaIdx] || '').trim() : String(row[2] || '').trim();
           const facility = facIdx >= 0 ? String(row[facIdx] || '').trim() : String(row[3] || '').trim();
-          const pkg = (pkgIdx >= 0 ? String(row[pkgIdx] || '').trim() : String(row[4] || '').trim()) || 'MCH';
-          const rowDate = dateIdx >= 0 ? String(row[dateIdx] || '').trim() : today;
+          const pkg = pkgIdx >= 0 ? String(row[pkgIdx] || '').trim() : String(row[4] || '').trim();
+          const rowDate = dateIdx >= 0 ? String(row[dateIdx] || '').trim() : '';
 
           if (reg.toLowerCase().includes('total') || facility.toLowerCase().includes('total')) continue;
           if (!facility && !reg && !zone) continue;
@@ -121,11 +120,11 @@ export const Stage4MatrixUploadModal: React.FC<Stage4MatrixUploadModalProps> = (
 
           parsedRows.push({
             id: `s4-import-${rowIdx}-${Date.now()}`,
-            date: rowDate || today,
-            region: reg || 'Oromia',
-            zone: zone || 'Addis ketema',
-            woreda: woreda || '01',
-            healthFacility: facility || `Health Center ${rowIdx - 1}`,
+            date: rowDate,
+            region: reg,
+            zone,
+            woreda,
+            healthFacility: facility,
             packages: pkg,
             quantities
           });
@@ -137,8 +136,8 @@ export const Stage4MatrixUploadModal: React.FC<Stage4MatrixUploadModalProps> = (
         }
 
         onUploadMatrix({
-          date: parsedRows[0].date || today,
-          region: parsedRows[0].region || 'All Regions',
+          date: parsedRows[0].date || '',
+          region: parsedRows[0].region || '',
           columns: newCols,
           rows: parsedRows
         });

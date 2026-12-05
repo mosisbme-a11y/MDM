@@ -139,28 +139,10 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
             code: it.material
           }));
 
-    let rows: RegionBreakdownRow[] = [];
-    if (selectedDossier.facilityMatrixData?.rows && selectedDossier.facilityMatrixData.rows.length > 0) {
-      rows = selectedDossier.facilityMatrixData.rows;
-    } else if (selectedDossier.targetedRegions && selectedDossier.targetedRegions.length > 0) {
-      rows = selectedDossier.targetedRegions.map((reg, rIdx) => {
-        const qObj: Record<string, number> = {};
-        cols.forEach((col) => {
-          qObj[col.id] = 0;
-        });
-        return {
-          id: `fallback-reg-${rIdx}`,
-          date: selectedDossier.dateSubmitted,
-          region: reg,
-          zone: '',
-          woreda: '',
-          hub: '',
-          healthFacility: `${reg} Regional Health Bureau`,
-          packages: selectedDossier.itemsIncluded?.[0]?.budgetSource || 'WB',
-          quantities: qObj
-        };
-      });
-    }
+    const rows: RegionBreakdownRow[] =
+      selectedDossier.facilityMatrixData?.rows && selectedDossier.facilityMatrixData.rows.length > 0
+        ? selectedDossier.facilityMatrixData.rows
+        : [];
 
     const visibleRows =
       selectedRegion === 'all'
@@ -195,7 +177,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     selectedDossier?.targetedRegions?.forEach(reg => {
       if (reg) set.add(reg);
     });
-    return set.size > 0 ? Array.from(set) : ALL_REGIONS;
+    return Array.from(set);
   }, [matrixRows, selectedDossier]);
 
   // Primary Action: Break Item for Facility (Stage 3.2) using exact regional quota for the chosen region
@@ -212,7 +194,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     const regionName =
       selectedRegion && selectedRegion !== 'all'
         ? selectedRegion
-        : dossier.facilityMatrixData?.rows?.[0]?.region || dossier.targetedRegions?.[0] || 'Oromia';
+        : dossier.facilityMatrixData?.rows?.[0]?.region || dossier.targetedRegions?.[0] || '';
 
     // Exact quota row for this region from MOH's 2.2 Regional Quota Matrix
     const regionRow = dossier.facilityMatrixData?.rows?.find(
@@ -225,15 +207,16 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
       }
       const dossierItem =
         dossier.itemsIncluded?.find(i => i.material === col.code) || dossier.itemsIncluded?.[idx];
-      const regCount = Math.max(1, dossier.targetedRegions?.length || 1);
-      return dossierItem ? Math.max(1, Math.round(dossierItem.quantity / regCount)) : 0;
+      return dossierItem ? Number(dossierItem.quantity) || 0 : 0;
     };
 
-    const regionFacilities = hfListItems.filter(
-      h =>
-        h.region?.toLowerCase() === regionName.toLowerCase() ||
-        (h.deliveringPlantDescr && h.deliveringPlantDescr.toLowerCase().includes(regionName.toLowerCase()))
-    );
+    const regionFacilities = regionName
+      ? hfListItems.filter(
+          h =>
+            h.region?.toLowerCase() === regionName.toLowerCase() ||
+            (h.deliveringPlantDescr && h.deliveringPlantDescr.toLowerCase().includes(regionName.toLowerCase()))
+        )
+      : [];
 
     let facilityRows: RegionBreakdownRow[] = [];
 
@@ -248,40 +231,13 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
           id: `row-hf-${hf.id || fIdx}-${Date.now()}`,
           date: new Date().toISOString().split('T')[0],
           region: hf.region || regionName,
-          zone: hf.zoneDescription || hf.zoneCode || 'Zone 1',
-          woreda: hf.woredaDescription || hf.woreda || 'Woreda 01',
-          healthFacility: hf.customerDescription || hf.customer || `Facility ${fIdx + 1}`,
+          zone: hf.zoneDescription || hf.zoneCode || '',
+          woreda: hf.woredaDescription || hf.woreda || '',
+          healthFacility: hf.customerDescription || hf.customer || '',
           customerDescription: hf.customerDescription || hf.customer,
           customerId: hf.customer,
           hub: hf.deliveringPlant || '',
-          packages: regionRow?.packages || 'MCH',
-          quantities: qObj
-        };
-      });
-    } else {
-      const standardFacilityNames = [
-        `${regionName} Referral Hospital`,
-        `${regionName} Comprehensive Specialized Hospital`,
-        `${regionName} General Hospital`,
-        `${regionName} District Hospital`,
-        `${regionName} Model Health Center`
-      ];
-
-      facilityRows = standardFacilityNames.map((name, fIdx) => {
-        const qObj: Record<string, number> = {};
-        cols.forEach((col) => {
-          qObj[col.id] = 0;
-        });
-        return {
-          id: `row-std-${fIdx}-${Date.now()}`,
-          date: new Date().toISOString().split('T')[0],
-          region: regionName,
-          zone: `${regionName} Central Zone`,
-          woreda: `Woreda 0${fIdx + 1}`,
-          healthFacility: name,
-          customerDescription: name,
-          hub: '',
-          packages: regionRow?.packages || 'MCH',
+          packages: regionRow?.packages || '',
           quantities: qObj
         };
       });
@@ -296,20 +252,20 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
 
     const updatedRecord: DspWorkflowRecord = {
       ...dossier,
-      id: `dsp-rhb-draft-${dossier.id}-${regionName.replace(/\s+/g, '-')}`,
+      id: `dsp-rhb-draft-${dossier.id}-${(regionName || 'selected').replace(/\s+/g, '-')}`,
       stage: 'rhb-breakdown-management',
       subStage: '3.2',
       stageTitle: '3.2 Submit Breakdown to MOH',
       status: 'Draft',
       facilityMatrixData,
-      targetedRegions: [regionName],
+      targetedRegions: regionName ? [regionName] : [],
       targetedFacilitiesCount: facilityRows.length,
       totalQuantity: cols.reduce((s, c, cIdx) => s + getRegionalQuotaForColumn(c, cIdx), 0),
       itemsIncluded: cols.map((c, cIdx) => ({
         material: c.code,
         description: c.name,
         quantity: getRegionalQuotaForColumn(c, cIdx),
-        plant: 'AA01 Central'
+        plant: regionRow?.hub || ''
       }))
     };
 
@@ -353,8 +309,8 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
       ['Dispatch Date:', dossier.dateSubmitted],
       ['Sender:', dossier.senderOrg],
       ['Recipient:', dossier.recipientOrg],
-      ['Authorized Signatory:', `${dossier.signatory} (${dossier.signatoryRole || 'Official'})`],
-      ['Targeted Regions:', dossier.targetedRegions?.join(', ') || 'All Regions'],
+      ['Authorized Signatory:', `${dossier.signatory || ''}${dossier.signatoryRole ? ` (${dossier.signatoryRole})` : ''}`],
+      ['Targeted Regions:', dossier.targetedRegions?.join(', ') || ''],
       ['Total Equipment Columns:', matrixColumns.length],
       ['Total Units Allocated:', displayedTotalUnits],
       ['Notes:', dossier.notes || '']
@@ -382,7 +338,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
       return [
         row.date || dossier.facilityMatrixData?.date || dossier.dateSubmitted,
         row.region,
-        row.packages || 'WB',
+        row.packages || '',
         ...matrixColumns.map(c => Number(row.quantities?.[c.id]) || 0),
         rTotal
       ];
@@ -410,7 +366,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   const handleResendDossierEmail = (dossier: DspWorkflowRecord) => {
     handleExportDossierExcel(dossier);
     const dspTitle = dossier.dspName || dossier.subject;
-    const targetScope = dossier.targetedRegions?.join(', ') || 'Regional Health Bureaus';
+    const targetScope = dossier.targetedRegions?.join(', ') || '';
     const subject = encodeURIComponent(`[RESEND DOSSIER] MOH to RHB Regional Breakdown: ${dspTitle} [Ref: ${dossier.dspRefNumber}]`);
     const body = encodeURIComponent(
       `Dear Regional Health Bureau Logistics Leadership,\n\n` +
@@ -419,12 +375,12 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
       `Stage: 3. RHB Breakdown Management • 3.1 Received from MOH\n` +
       `Dossier: ${dspTitle}\n` +
       `Reference: ${dossier.dspRefNumber}\n` +
-      `Official Letter: ${dossier.officialLetterRef || 'N/A'}\n` +
+      `Official Letter: ${dossier.officialLetterRef || ''}\n` +
       `Dispatch Date: ${dossier.dateSubmitted}\n` +
-      `Sender: ${dossier.senderOrg || 'Ministry of Health (PMD Directorate)'}\n` +
+      `Sender: ${dossier.senderOrg || ''}\n` +
       `Target Regions: ${targetScope}\n` +
       `Total Equipment Units: ${formatNumber(displayedTotalUnits)}\n` +
-      `Authorized Signatory: ${dossier.signatory} (${dossier.signatoryRole || 'Lead'})\n\n` +
+      `Authorized Signatory: ${dossier.signatory || ''}${dossier.signatoryRole ? ` (${dossier.signatoryRole})` : ''}\n\n` +
       `Please proceed to complete the Health Facility Matrix allocation in Stage 3.2.\n\n` +
       `Best regards,\nMinistry of Health (MOH) Ethiopia`
     );
@@ -437,19 +393,19 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   const handleResendDossierWhatsApp = (dossier: DspWorkflowRecord) => {
     handleExportDossierExcel(dossier);
     const dspTitle = dossier.dspName || dossier.subject;
-    const targetScope = dossier.targetedRegions?.join(', ') || 'Regional Health Bureaus';
+    const targetScope = dossier.targetedRegions?.join(', ') || '';
     const text = encodeURIComponent(
       `*FEDERAL DEMOCRATIC REPUBLIC OF ETHIOPIA*\n` +
       `*MINISTRY OF HEALTH (MOH) — PMD DIRECTORATE*\n` +
       `*OFFICIAL DOSSIER RESEND: MOH TO RHB BREAKDOWN*\n\n` +
       `• *Dossier:* ${dspTitle}\n` +
       `• *Reference:* ${dossier.dspRefNumber}\n` +
-      `• *Official Letter:* ${dossier.officialLetterRef || 'N/A'}\n` +
+      `• *Official Letter:* ${dossier.officialLetterRef || ''}\n` +
       `• *Date:* ${dossier.dateSubmitted}\n` +
-      `• *Sender:* ${dossier.senderOrg || 'MOH'}\n` +
+      `• *Sender:* ${dossier.senderOrg || ''}\n` +
       `• *Target Regions:* ${targetScope}\n` +
       `• *Total Units:* ${formatNumber(displayedTotalUnits)}\n` +
-      `• *Signatory:* ${dossier.signatory} (${dossier.signatoryRole || 'Lead'})\n\n` +
+      `• *Signatory:* ${dossier.signatory || ''}${dossier.signatoryRole ? ` (${dossier.signatoryRole})` : ''}\n\n` +
       `_Protocol: Official Institutional Resend via WhatsApp_`
     );
     const link = document.createElement('a');
@@ -675,16 +631,16 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                           {idx + 1}
                         </td>
                         <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                          {dossier.dateSubmitted || '-'}
+                          {dossier.dateSubmitted || ''}
                         </td>
                         <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                           {dossier.dspName || dossier.subject || dossier.dspRefNumber}
                         </td>
                         <td className="py-2 px-3 border border-slate-900 text-slate-900">
-                          {dossier.authorizedPerson || dossier.signatory || dossier.senderOrg || 'MOH Coordinator'}
+                          {dossier.authorizedPerson || dossier.signatory || dossier.senderOrg || ''}
                         </td>
                         <td className="py-2 px-3 border border-slate-900 text-slate-800">
-                          {dossier.role || dossier.signatoryRole || 'Coordinator'}
+                          {dossier.role || dossier.signatoryRole || ''}
                         </td>
                         <td className="py-2 px-3 border border-slate-900">
                           <button
@@ -793,7 +749,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                         Sender Organization
                       </span>
                       <span className="font-bold text-slate-900 line-clamp-1">
-                        {selectedDossier.senderOrg || 'Ministry of Health (PMD)'}
+                        {selectedDossier.senderOrg || ''}
                       </span>
                     </div>
                     <div className="p-2.5 bg-white rounded-xl border border-slate-200">
@@ -801,7 +757,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                         Authorized Signatory
                       </span>
                       <span className="font-bold text-slate-900 line-clamp-1">
-                        {selectedDossier.signatory} ({selectedDossier.signatoryRole || 'Lead'})
+                        {selectedDossier.signatory || ''}{selectedDossier.signatoryRole ? ` (${selectedDossier.signatoryRole})` : ''}
                       </span>
                     </div>
                     <div className="p-2.5 bg-white rounded-xl border border-slate-200">
@@ -809,7 +765,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                         Targeted Regions
                       </span>
                       <span className="font-bold text-slate-900 line-clamp-1">
-                        {matrixRows.map(r => r.region).join(', ') || selectedDossier.targetedRegions?.join(', ') || 'All Regions'}
+                        {matrixRows.map(r => r.region).filter(Boolean).join(', ') || selectedDossier.targetedRegions?.join(', ') || ''}
                       </span>
                     </div>
                     <div className="p-2.5 bg-white rounded-xl border border-slate-200">
@@ -915,7 +871,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                                     {row.region}
                                   </td>
                                   <td className="p-2.5 border-r border-slate-200 font-mono font-bold text-center bg-[#dbeafe]/40 text-blue-900">
-                                    {row.packages || 'WB'}
+                                    {row.packages || ''}
                                   </td>
                                   {matrixColumns.map(col => (
                                     <td
@@ -939,7 +895,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                               Total Regional Quota ({filteredMatrixRows.length} Region{filteredMatrixRows.length === 1 ? '' : 's'}):
                             </td>
                             <td className="p-2.5 border-r border-slate-700 text-center font-mono text-[10px] text-cyan-300">
-                              {Array.from(new Set(filteredMatrixRows.map(r => r.packages || 'WB'))).join(', ') || 'WB'}
+                              {Array.from(new Set(filteredMatrixRows.map(r => r.packages).filter(Boolean))).join(', ')}
                             </td>
                             {matrixColumns.map(col => (
                               <td

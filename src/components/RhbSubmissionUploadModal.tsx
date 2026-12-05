@@ -39,7 +39,7 @@ export const RhbSubmissionUploadModal: React.FC<RhbSubmissionUploadModalProps> =
         }
 
         let headerRowIdx = 0;
-        let detectedDate = new Date().toISOString().split('T')[0];
+        let detectedDate = '';
 
         for (let i = 0; i < Math.min(6, raw.length); i++) {
           const row = raw[i] || [];
@@ -88,7 +88,7 @@ export const RhbSubmissionUploadModal: React.FC<RhbSubmissionUploadModalProps> =
           if (!colName || lower === 's/n' || lower === 'sn' || lower === 'total' || lower === 'row total' || lower === 'status') {
             return;
           }
-          const code = (hasTwoTierCodes ? nextRow[idx] : '') || `403-MAT-${idx}`;
+          const code = hasTwoTierCodes ? (nextRow[idx] || '') : '';
           const colId = `rhb-imp-${Date.now()}-${idx}`;
           importedColumns.push({ id: colId, name: colName, code });
           colIdxToId.set(idx, colId);
@@ -111,14 +111,14 @@ export const RhbSubmissionUploadModal: React.FC<RhbSubmissionUploadModalProps> =
 
           parsedRows.push({
             id: `rhb-row-${Date.now()}-${r}`,
-            region: regVal || 'Unspecified',
-            zone: zoneIdx >= 0 ? String(row[zoneIdx] || '').trim() || '-' : '-',
-            woreda: woredaIdx >= 0 ? String(row[woredaIdx] || '').trim() || '-' : '-',
+            region: regVal,
+            zone: zoneIdx >= 0 ? String(row[zoneIdx] || '').trim() : '',
+            woreda: woredaIdx >= 0 ? String(row[woredaIdx] || '').trim() : '',
             hub: hubIdx >= 0 ? String(row[hubIdx] || '').trim() : '',
-            healthFacility: facVal || `Health Facility ${r}`,
-            customerDescription: facVal || `Health Facility ${r}`,
+            healthFacility: facVal,
+            customerDescription: facVal,
             customerId: custIdIdx >= 0 ? String(row[custIdIdx] || '').trim() || undefined : undefined,
-            packages: pkgIdx >= 0 ? String(row[pkgIdx] || '').trim() || 'MCH' : 'MCH',
+            packages: pkgIdx >= 0 ? String(row[pkgIdx] || '').trim() : '',
             quantities
           });
         }
@@ -128,7 +128,7 @@ export const RhbSubmissionUploadModal: React.FC<RhbSubmissionUploadModalProps> =
           return;
         }
 
-        const primaryRegion = parsedRows[0].region || 'Regional';
+        const primaryRegion = parsedRows[0].region || '';
         const rowDate = dateIdx >= 0 && raw[dataStartIdx]?.[dateIdx] ? String(raw[dataStartIdx][dateIdx]).trim() : detectedDate;
         const totalUnits = parsedRows.reduce(
           (sum, row) => sum + Object.values(row.quantities).reduce((s, v) => s + (Number(v) || 0), 0),
@@ -141,25 +141,25 @@ export const RhbSubmissionUploadModal: React.FC<RhbSubmissionUploadModalProps> =
           stage: 'rhb-to-moh',
           subStage: '3.2',
           stageTitle: '3.2 Submit Breakdown to MOH',
-          senderOrg: `${primaryRegion} Regional Health Bureau`,
+          senderOrg: primaryRegion ? `${primaryRegion} Regional Health Bureau` : '',
           recipientOrg: 'Ministry of Health (PMD Directorate)',
-          dspName: resolveCanonicalEpssDspName(existingRecords) || `${primaryRegion} RHB Submitted Breakdown`,
-          subject: `${primaryRegion} RHB Facility Breakdown Submitted to MOH (${file.name})`,
+          dspName: resolveCanonicalEpssDspName(existingRecords) || '',
+          subject: file.name,
           status: 'Submitted & Pending',
           dateSubmitted: rowDate,
           totalDevices: importedColumns.length,
           totalQuantity: totalUnits,
-          totalValuationETB: totalUnits * 250000,
+          totalValuationETB: 0,
           targetedRegions: Array.from(new Set(parsedRows.map((r) => r.region).filter(Boolean))),
           targetedFacilitiesCount: parsedRows.length,
-          officialLetterRef: `RHB/${primaryRegion.slice(0, 3).toUpperCase()}/${Date.now().toString().slice(-4)}`,
-          signatory: 'Regional Health Bureau Upload',
-          signatoryRole: 'RHB Medical Equipment Coordinator',
+          officialLetterRef: '',
+          signatory: '',
+          signatoryRole: '',
           itemsIncluded: importedColumns.map((c) => ({
             material: c.code,
             description: c.name,
             quantity: parsedRows.reduce((acc, row) => acc + (Number(row.quantities[c.id]) || 0), 0),
-            plant: parsedRows[0].hub || `${primaryRegion} Hub`
+            plant: parsedRows[0].hub || ''
           })),
           facilityMatrixData: {
             date: rowDate,

@@ -41,9 +41,7 @@ interface WorkflowStep {
 export const EpssMohWorkflowSection: React.FC<EpssMohWorkflowSectionProps> = ({ items = [], language = 'en' }) => {
   const [activeStep, setActiveStep] = useState<number>(1);
   const [showLog, setShowLog] = useState<boolean>(true);
-  const [simulationLog, setSimulationLog] = useState<Array<{ time: string; msg: string; type: string }>>([
-    { time: '10:39:03 AM', msg: 'System initialized. Central EPSS stockpile waiting for data breakdown request...', type: 'info' }
-  ]);
+  const [simulationLog, setSimulationLog] = useState<Array<{ time: string; msg: string; type: string }>>([]);
 
   // Dynamic calculations based on current dataset items
   const totalUnits = useMemo(() => items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0), [items]);
@@ -70,7 +68,7 @@ export const EpssMohWorkflowSection: React.FC<EpssMohWorkflowSectionProps> = ({ 
       receiver: 'Regional Health Bureaus (RHB)',
       status: activeStep > 2 ? 'completed' : activeStep === 2 ? 'active' : 'pending',
       description: 'MOH reviews the DSP and broadcasts a regional breakdown request to all 11 RHBs for facility-level mapping.',
-      details: `Ref: MOH/PMD-DSP/2026/102. Regions requested to submit breakdown within 3 working days.`,
+      details: 'MOH reviews the DSP and broadcasts a regional breakdown request to RHBs for facility-level mapping.',
       badge: 'Step 2: Regional Breakdown',
       icon: FileCheck
     },
@@ -128,19 +126,19 @@ export const EpssMohWorkflowSection: React.FC<EpssMohWorkflowSectionProps> = ({ 
 
       switch (next) {
         case 2:
-          logMsg = `MOH processed SOH request. Official Authorization Letter (MOH/MDD/2026/089) dispatched to both EPSS and RHBs.`;
+          logMsg = 'MOH processed SOH request and dispatched breakdown instructions to EPSS and RHBs.';
           break;
         case 3:
-          logMsg = `RHBs parsed instructions. Multi-batch splits dispatched to primary regional hospitals.`;
+          logMsg = 'RHBs parsed instructions for regional health facilities.';
           break;
         case 4:
-          logMsg = `Hospitals submitted site readiness reports back to RHB: Ward clean, power grids calibrated, bio-meds prepared.`;
+          logMsg = 'Hospitals submitted facility readiness updates to RHB.';
           break;
         case 5:
-          logMsg = `RHB compiled technical audit logs and dispatched response reports to both EPSS and MOH simultaneously!`;
+          logMsg = 'RHB compiled technical audit logs and dispatched responses to EPSS and MOH.';
           break;
         case 6:
-          logMsg = `MOH dashboard locked national metrics. Live SOH tracking active across all 19 EPSS branches.`;
+          logMsg = 'MOH dashboard updated with active branch tracking.';
           break;
       }
 
@@ -151,9 +149,7 @@ export const EpssMohWorkflowSection: React.FC<EpssMohWorkflowSectionProps> = ({ 
 
   const handleResetWorkflow = () => {
     setActiveStep(1);
-    setSimulationLog([
-      { time: new Date().toLocaleTimeString(), msg: 'Workflow reset. EPSS base waiting to generate SOH breakdown requests...', type: 'info' }
-    ]);
+    setSimulationLog([]);
   };
 
   return (
@@ -284,23 +280,29 @@ export const EpssMohWorkflowSection: React.FC<EpssMohWorkflowSectionProps> = ({ 
 
             {/* Audit Feed List */}
             <div className="space-y-3 overflow-y-auto max-h-[320px] pr-1 scrollbar-thin scrollbar-thumb-slate-850">
-              {simulationLog.map((log, index) => (
-                <div key={index} className="p-3 bg-slate-900 border border-slate-850 rounded-xl space-y-1.5 text-left">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[9px] font-bold text-slate-500 font-mono">
-                      {log.time}
-                    </span>
-                    <span className={`text-[8px] font-bold font-mono uppercase px-1 py-0.2 rounded ${
-                      log.type === 'success' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/15' : 'bg-slate-800 text-slate-400'
-                    }`}>
-                      {log.type}
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-medium text-slate-200 leading-relaxed font-mono">
-                    {log.msg}
-                  </p>
+              {simulationLog.length === 0 ? (
+                <div className="p-4 bg-slate-900/70 border border-slate-800 rounded-xl text-center text-[11px] text-slate-400">
+                  No communication events recorded yet.
                 </div>
-              ))}
+              ) : (
+                simulationLog.map((log, index) => (
+                  <div key={index} className="p-3 bg-slate-900 border border-slate-850 rounded-xl space-y-1.5 text-left">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[9px] font-bold text-slate-500 font-mono">
+                        {log.time}
+                      </span>
+                      <span className={`text-[8px] font-bold font-mono uppercase px-1 py-0.2 rounded ${
+                        log.type === 'success' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/15' : 'bg-slate-800 text-slate-400'
+                      }`}>
+                        {log.type}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-medium text-slate-200 leading-relaxed font-mono">
+                      {log.msg}
+                    </p>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 

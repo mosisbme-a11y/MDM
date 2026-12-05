@@ -177,7 +177,7 @@ export const SavedDraftsManagerModal: React.FC<SavedDraftsManagerModalProps> = (
                     <div className="flex items-center gap-4 pt-1 text-[11px] text-slate-500 font-medium">
                       <span>Items Included: <strong className="text-slate-800">{draft.itemsIncluded?.length || draft.totalDevices}</strong></span>
                       <span>Total Qty: <strong className="text-slate-800">{formatNumber(draft.totalQuantity)} Units</strong></span>
-                      <span>Regions: <strong className="text-slate-800">{draft.targetedRegions?.join(', ') || 'All Regions'}</strong></span>
+                      <span>Regions: <strong className="text-slate-800">{draft.targetedRegions?.join(', ') || ''}</strong></span>
                     </div>
                   </div>
 
@@ -321,10 +321,10 @@ export const SavedDraftsManagerModal: React.FC<SavedDraftsManagerModalProps> = (
                     type="button"
                     onClick={() => {
                       const newItem = {
-                        material: `MAT-${Math.floor(100000 + Math.random() * 900000)}`,
-                        description: 'New Medical Equipment Item',
-                        quantity: 1,
-                        plant: 'HO01'
+                        material: '',
+                        description: '',
+                        quantity: 0,
+                        plant: ''
                       };
                       setEditingRecord({
                         ...editingRecord,
@@ -389,7 +389,7 @@ export const SavedDraftsManagerModal: React.FC<SavedDraftsManagerModalProps> = (
                               <td className="p-3">
                                 <input 
                                   type="text"
-                                  value={item.plant || 'HO01'}
+                                  value={item.plant || ''}
                                   onChange={(e) => {
                                     const updated = [...editingRecord.itemsIncluded];
                                     updated[idx].plant = e.target.value;

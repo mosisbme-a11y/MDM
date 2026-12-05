@@ -87,7 +87,7 @@ function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[])
   // Helper to extract embedded item code e.g. "Anesthesia machine (403-XRRD-0101)" or "Bed [CODE: 401-WICU-0101]"
   const extractCodeAndName = (rawText: string, fallbackCode?: string): { name: string; code: string } => {
     const text = (rawText || '').trim();
-    if (!text) return { name: 'Item', code: fallbackCode || 'CODE-01' };
+    if (!text) return { name: '', code: fallbackCode || '' };
 
     const bracketMatch = text.match(/[\(\[](?:code:\s*)?([A-Z0-9]{3,}(?:-[A-Z0-9]+)+)[\)\]]/i);
     if (bracketMatch) {
@@ -236,13 +236,13 @@ function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[])
 
     if (adminHeaderRowIdx > 0 && cellPrevRow && cellPrevRow !== 'List of Packeges') {
       itemName = cellPrevRow;
-      itemCode = cellAdminRow || `40${equipmentCols.length + 1}-MAT`;
+      itemCode = cellAdminRow || '';
     } else if (cellAdminRow) {
-      const parsed = extractCodeAndName(cellAdminRow, `40${equipmentCols.length + 1}-MAT`);
+      const parsed = extractCodeAndName(cellAdminRow, '');
       itemName = parsed.name;
       itemCode = parsed.code;
     } else if (cellPrevRow && cellPrevRow !== 'List of Packeges') {
-      const parsed = extractCodeAndName(cellPrevRow, `40${equipmentCols.length + 1}-MAT`);
+      const parsed = extractCodeAndName(cellPrevRow, '');
       itemName = parsed.name;
       itemCode = parsed.code;
     }
@@ -250,18 +250,10 @@ function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[])
     if (itemName || itemCode) {
       equipmentCols.push({
         colIdx: c,
-        name: itemName || itemCode || `Item ${equipmentCols.length + 1}`,
-        code: itemCode || `40${equipmentCols.length + 1}-MAT`
+        name: itemName || itemCode || '',
+        code: itemCode || ''
       });
     }
-  }
-
-  if (equipmentCols.length === 0) {
-    equipmentCols.push({
-      colIdx: maxRowLength > adminColIndices.length ? adminColIndices.length : maxRowLength,
-      name: 'Allocation Quantity',
-      code: 'QTY'
-    });
   }
 
   // 4. Data Rows Starting Point
@@ -296,7 +288,7 @@ function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[])
     const exactZone = zoneIdx >= 0 ? String(rowData[zoneIdx] ?? '').trim() : '';
     const exactWoreda = woredaIdx >= 0 ? String(rowData[woredaIdx] ?? '').trim() : '';
     const exactRegion = regionIdx >= 0 ? String(rowData[regionIdx] ?? '').trim() : '';
-    const exactPkg = packagesIdx >= 0 ? String(rowData[packagesIdx] ?? 'MCH').trim() : 'MCH';
+    const exactPkg = packagesIdx >= 0 ? String(rowData[packagesIdx] ?? '').trim() : '';
     const exactHub = hubIdx >= 0 ? String(rowData[hubIdx] ?? '').trim() : '';
 
     // Map facility to Hub based on exact uploaded information
@@ -310,7 +302,7 @@ function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[])
 
     const hubSymbol = (exactHub && exactHub.toUpperCase() !== 'HO01' && !exactHub.toUpperCase().includes('HEAD'))
       ? exactHub.toUpperCase()
-      : ((mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD')) ? mapping.hubCode : 'AA01');
+      : ((mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD')) ? mapping.hubCode : '');
 
     // Extract quantities for each column
     const quantities: Record<string, number> = {};
@@ -321,12 +313,12 @@ function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[])
 
     finalRows.push({
       id: `row-up-${r}-${Date.now()}`,
-      region: exactRegion || mapping.region || 'Oromia',
+      region: exactRegion || mapping.region || '',
       zone: exactZone, // 100% EXACT NAME WHAT USER UPLOADS ONLY - NEVER OVERWRITTEN!
       woreda: exactWoreda, // 100% EXACT NAME WHAT USER UPLOADS ONLY - NEVER OVERWRITTEN!
       healthFacility: exactHFName, // 100% EXACT NAME WHAT USER UPLOADS ONLY - NEVER OVERWRITTEN!
       customerDescription: exactHFName, // 100% EXACT NAME WHAT USER UPLOADS ONLY - NEVER OVERWRITTEN!
-      packages: exactPkg || 'MCH',
+      packages: exactPkg,
       hub: hubSymbol,
       quantities
     });
@@ -353,10 +345,11 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
   const [isHubTransmitModalOpen, setIsHubTransmitModalOpen] = useState(false);
   const [isHubEmailModalOpen, setIsHubEmailModalOpen] = useState(false);
   const [isHubWhatsAppModalOpen, setIsHubWhatsAppModalOpen] = useState(false);
-  const [transmittalRef, setTransmittalRef] = useState(`EPSS/HUB-DISPATCH/2026/${Math.floor(1000 + Math.random() * 9000)}`);
-  const [signatoryName, setSignatoryName] = useState('Dr. Kassahun M.');
-  const [signatoryRole, setSignatoryRole] = useState('EPSS Medical Devices Directorate Director');
-  const [signatoryOrg, setSignatoryOrg] = useState('EPSS Head Office - Distribution Directorate');
+  const [transmittalRef, setTransmittalRef] = useState('');
+  const [signatoryName, setSignatoryName] = useState('');
+  const [signatoryRole, setSignatoryRole] = useState('');
+  const [signatoryOrg, setSignatoryOrg] = useState('');
+  const [hubRecipientEmails, setHubRecipientEmails] = useState('');
   const [selectedHubTarget, setSelectedHubTarget] = useState<'all' | string>('all');
   const [uploadFeedback, setUploadFeedback] = useState<{ message: string, type: 'success' | 'error' | 'info' } | null>(null);
 
@@ -373,13 +366,14 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
     const map: Record<string, { hubCode: string; name: string; region: string; facilitiesCount: number; unitsCount: number; manager?: string }> = {};
     
     currentRows.forEach(row => {
-      const hubCode = row.hub || 'AA01';
+      const hubCode = (row.hub || '').trim();
+      if (!hubCode) return;
       if (!map[hubCode]) {
         const hubInfo = EPSS_HUBS_REGISTRY.find(h => h.code === hubCode);
         map[hubCode] = {
           hubCode,
           name: hubInfo?.name || hubCode,
-          region: hubInfo?.region || row.region || 'Regional Hub',
+          region: hubInfo?.region || row.region || '',
           facilitiesCount: 0,
           unitsCount: 0,
           manager: hubInfo?.manager
@@ -442,7 +436,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
         // Pure Hub symbol (e.g. AA01, AD01, DI01) - excluding HO01
         const hubSymbol = (mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD'))
           ? mapping.hubCode
-          : 'AA01';
+          : '';
 
         const stripId = (v?: string) =>
           (v || '').replace(/\s*\[ID:\s*[^\]]*\]/gi, '').replace(/\s*\(ID:\s*[^)]*\)/gi, '').replace(/\s+#\d+\b/g, '').trim();
@@ -456,7 +450,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
           ? rawDesc
           : !isIdOnly(masterDesc)
           ? masterDesc
-          : rawHf || rawDesc || 'Health Facility';
+          : rawHf || rawDesc || '';
 
         return {
           ...row,
@@ -471,7 +465,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
       
       setMatrixData({
         date: matrixData?.date || new Date().toISOString().split('T')[0],
-        region: matrixData?.region || 'Mapped Matrix',
+        region: matrixData?.region || '',
         columns: baseCols, // PRESERVE 100% EXACT ITEM COLUMNS AND CODES
         rows: updatedRows
       });
@@ -489,7 +483,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
           );
           const hubSymbol = (mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD'))
             ? mapping.hubCode
-            : 'AA01';
+            : '';
           return {
             ...hf,
             zoneDescription: hf.zoneDescription || '',
@@ -511,7 +505,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
   const handleClearAllData = () => {
     setMatrixData({
       date: new Date().toISOString().split('T')[0],
-      region: 'Cleared Workspace',
+      region: '',
       columns: DEFAULT_STAGE_3_COLUMNS,
       rows: []
     });
@@ -544,7 +538,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
       'Facility Name': hf.customerDescription,
       'Current Region': hf.region || '',
       'Status': 'Missing Mapping',
-      'Last Uploaded': hf.uploadedAt || 'N/A'
+      'Last Uploaded': hf.uploadedAt || ''
     }));
     
     downloadCSV(`Mismatched_Mappings_${new Date().toISOString().split('T')[0]}.csv`, exportData);
@@ -558,8 +552,8 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
     }
     const currentDateStr = new Date().toISOString().split('T')[0];
     const exportRows = currentRows.map((r, idx) => {
-      const hubCode = r.hub || 'AA01';
-      const hubInfo = EPSS_HUBS_REGISTRY.find(h => h.code === hubCode);
+      const hubCode = r.hub || '';
+      const hubInfo = hubCode ? EPSS_HUBS_REGISTRY.find(h => h.code === hubCode) : undefined;
       const totalUnits = currentCols.reduce((sum, c) => sum + (Number(r.quantities[c.id]) || 0), 0);
       return {
         'S/N': idx + 1,
@@ -567,7 +561,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
         'Zone': r.zone || '',
         'Woreda': r.woreda || '',
         'Health Facility Name': r.healthFacility || r.customerDescription || '',
-        'Package': r.packages || 'MCH',
+        'Package': r.packages || '',
         'Delivering Hub Code': hubCode,
         'Delivering Hub Name': hubInfo?.name || hubCode,
         'Hub Regional Area': hubInfo?.region || r.region || '',
@@ -635,8 +629,8 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
           r.zone,
           r.woreda,
           r.healthFacility || r.customerDescription,
-          r.packages || 'MCH',
-          ...(isHubMapped ? [r.hub || 'AA01'] : []),
+          r.packages || '',
+          ...(isHubMapped ? [r.hub || ''] : []),
           ...activeCols.map(c => {
             const val = r.quantities[c.id];
             return val === undefined || val === null ? 0 : val;
@@ -674,10 +668,10 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
           'Zone': row.zone,
           'Woreda': row.woreda,
           'Name of health facility': row.healthFacility || row.customerDescription,
-          'List of Packages': row.packages || 'MCH'
+          'List of Packages': row.packages || ''
         };
         if (isHubMapped) {
-          entry['HUB'] = row.hub || 'AA01';
+          entry['HUB'] = row.hub || '';
         }
         activeCols.forEach(col => {
           entry[col.name] = row.quantities[col.id] !== undefined ? row.quantities[col.id] : 0;
@@ -691,24 +685,17 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
   };
 
   const handleDownloadItemAggregationTemplate = (format: 'xlsx' | 'csv' = 'xlsx') => {
-    const headersRow1 = [
-      'Hub',
-      'Anesthesia machine - with Patient mon', 'Bed - Patient, Fowler, Adult',
-      'Bowel - With Stand, Stainless Steel.', 'Cold box', 'Couch - Delivery', 'Couch - Examination'
-    ];
-    const headersRow2 = [
-      '',
-      '403-XRRD-0101', '403-XRRD-0101', '403-XRRB-0101N', '403-XRRD-0101-001', '401-WICU-0101N', '401-WICU-0101N'
-    ];
+    const headersRow1 = ['Hub', ...currentCols.map(c => c.name)];
+    const headersRow2 = ['', ...currentCols.map(c => c.code)];
 
-    const hubRows = [
-      ['AA01', 6, 6, 2, 2, 2, 2],
-      ['AD01', 2, 2, 2, 2, 2, 2],
-      ['DI01', 2, 2, 2, 2, 2, 2],
-      ['BD01', 2, 2, 2, 2, 2, 2],
-      ['HW01', 2, 2, 2, 2, 2, 2],
-      ['DD01', 2, 2, 2, 2, 2, 2]
-    ];
+    const hubRows = hubAllocations.map(h => [
+      h.hubCode,
+      ...currentCols.map(c =>
+        currentRows
+          .filter(r => r.hub === h.hubCode)
+          .reduce((s, r) => s + (Number(r.quantities[c.id]) || 0), 0)
+      )
+    ]);
 
     if (format === 'csv') {
       const csvData = [
@@ -738,7 +725,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = [
       { wch: 14 },
-      { wch: 32 }, { wch: 24 }, { wch: 24 }, { wch: 20 }, { wch: 20 }, { wch: 20 }
+      ...currentCols.map(() => ({ wch: 24 }))
     ];
 
     const wb = XLSX.utils.book_new();
@@ -750,35 +737,21 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
   const handleDownloadExactTemplate = (format: 'xlsx' | 'csv' = 'xlsx') => {
     const headersRow1 = [
       '', '', '', '', 'List of Packeges',
-      'Anesthesia machine - with Patient mon', 'Bed - Patient, Fowler, Adult',
-      'Bowel - With Stand, Stainless Steel.', 'Cold box', 'Couch - Delivery', 'Couch - Examination'
+      ...currentCols.map(c => c.name)
     ];
     const headersRow2 = [
       'Region', 'Zone', 'Woreda', 'Name of health facility', '',
-      '403-XRRD-0101', '403-XRRD-0101', '403-XRRB-0101N', '403-XRRD-0101-001', '401-WICU-0101N', '401-WICU-0101N'
+      ...currentCols.map(c => c.code)
     ];
 
-    let facilityRows: any[][] = [];
-
-    if (hfListItems && hfListItems.length > 0) {
-      facilityRows = hfListItems.map(hf => [
-        hf.region || 'Oromia',
-        hf.zoneDescription || hf.zoneCode || 'East Shewa',
-        hf.woredaDescription || hf.woreda || 'Woreda 01',
-        hf.customerDescription || hf.customer,
-        'MCH',
-        2, 2, 2, 2, 2, 2
-      ]);
-    } else {
-      facilityRows = [
-        ['Addis Ababa', 'Addis Ketema', 'Woreda 01', 'Tikur Anbessa Specialized Hospital', 'MCH', 2, 2, 2, 2, 2, 2],
-        ['Oromia', 'East Shewa', 'Woreda 01', 'Adama Hospital Medical College', 'MCH', 2, 2, 2, 2, 2, 2],
-        ['Dire Dawa', 'Dire Dawa Administration', 'Woreda 01', 'Dire Dawa Dil Chora Hospital', 'MCH', 2, 2, 2, 2, 2, 2],
-        ['Amhara', 'West Gojjam', 'Bahir Dar', 'Felege Hiwot Comprehensive Specialized Hospital', 'MCH', 2, 2, 2, 2, 2, 2],
-        ['Tigray', 'Mekelle', 'Mekelle', 'Ayder Comprehensive Specialized Hospital', 'MCH', 2, 2, 2, 2, 2, 2],
-        ['Sidama', 'Hawassa', 'Hawassa', 'Hawassa University Comprehensive Specialized Hospital', 'MCH', 2, 2, 2, 2, 2, 2]
-      ];
-    }
+    const facilityRows: any[][] = (hfListItems || []).map(hf => [
+      hf.region || '',
+      hf.zoneDescription || hf.zoneCode || '',
+      hf.woredaDescription || hf.woreda || '',
+      hf.customerDescription || hf.customer || '',
+      '',
+      ...currentCols.map(() => 0)
+    ]);
 
     if (format === 'csv') {
       const csvData = [
@@ -808,7 +781,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = [
       { wch: 16 }, { wch: 18 }, { wch: 14 }, { wch: 42 }, { wch: 12 },
-      { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 20 }, { wch: 20 }, { wch: 20 }
+      ...currentCols.map(() => ({ wch: 22 }))
     ];
 
     const wb = XLSX.utils.book_new();
@@ -1071,7 +1044,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                       </div>
                       <div>
                         <div className="font-bold text-white group-hover:text-emerald-300">1. Direct System Transmittal</div>
-                        <div className="text-[10px] text-slate-400">Digital dispatch manifest to {uniqueHubsCount || 20} Hubs/Branches</div>
+                        <div className="text-[10px] text-slate-400">Digital dispatch manifest to {uniqueHubsCount} Hubs/Branches</div>
                       </div>
                     </button>
 
@@ -1088,7 +1061,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                       </div>
                       <div>
                         <div className="font-bold text-white group-hover:text-cyan-300">2. Send via Email to Hub Managers</div>
-                        <div className="text-[10px] text-slate-400">Targeting hubs-dispatch@epss.gov.et & branches</div>
+                        <div className="text-[10px] text-slate-400">Compose email to hub managers &amp; branches</div>
                       </div>
                     </button>
 
@@ -1253,6 +1226,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                       type="text"
                       value={transmittalRef}
                       onChange={(e) => setTransmittalRef(e.target.value)}
+                      placeholder="Enter transmittal ref"
                       className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
                     />
                   </div>
@@ -1262,6 +1236,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                       type="text"
                       value={signatoryName}
                       onChange={(e) => setSignatoryName(e.target.value)}
+                      placeholder="Enter authorized dispatcher"
                       className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
                     />
                   </div>
@@ -1271,6 +1246,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                       type="text"
                       value={signatoryRole}
                       onChange={(e) => setSignatoryRole(e.target.value)}
+                      placeholder="Enter official role"
                       className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
                     />
                   </div>
@@ -1308,7 +1284,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                 className="px-6 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 text-xs"
               >
                 <Send className="w-4 h-4" />
-                <span>Confirm & Dispatch to {uniqueHubsCount || 20} Hubs/Branches</span>
+                <span>Confirm &amp; Dispatch to {uniqueHubsCount} Hubs/Branches</span>
               </button>
             </div>
           </div>
@@ -1342,9 +1318,10 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700">To (Hub Distribution Logistics Desk)</label>
                 <input
                   type="text"
-                  readOnly
-                  value="hubs-dispatch@epss.gov.et, aa01@epss.gov.et, ad01@epss.gov.et, bd01@epss.gov.et, di01@epss.gov.et, hw01@epss.gov.et"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-[11px] text-slate-800"
+                  value={hubRecipientEmails}
+                  onChange={(e) => setHubRecipientEmails(e.target.value)}
+                  placeholder="Enter hub recipient email addresses..."
+                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono text-[11px] text-slate-800 focus:border-cyan-500 outline-none"
                 />
               </div>
 
@@ -1401,7 +1378,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                   handleDownloadMappedData('xlsx');
                   const subject = encodeURIComponent(`Official EPSS Health Facility Allocation Matrix for Regional Hubs & Branches`);
                   const body = encodeURIComponent(`Dear EPSS Hub & Branch Logistics Teams,\n\nPlease find attached the official Health Facility Breakdown & Allocation Matrix for regional warehouse dispatch and facility delivery.\nTotal Facilities: ${currentRows.length}\nTotal Equipment Units: ${totalAllocatedUnits}\nDate: ${new Date().toISOString().split('T')[0]}\n\nBest regards,\nEPSS Medical Device Directorate`);
-                  window.location.href = `mailto:hubs-dispatch@epss.gov.et?subject=${subject}&body=${body}`;
+                  window.location.href = `mailto:${encodeURIComponent(hubRecipientEmails.trim())}?subject=${subject}&body=${body}`;
                   setUploadFeedback({
                     message: '📧 Opened email client targeting EPSS Hub Managers & downloaded matrix Excel file.',
                     type: 'success'
@@ -1550,7 +1527,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
               </button>
             </div>
 
-            {/* Visual Table Preview Matching Screenshot _9598E1A0-64C7-499C-AB8E-E07C5E3430AB__68d203a0.png or {94FE6776-C928-45B7-9B5E-5EABF286140A}.png */}
+            {/* Dynamic Visual Table Preview */}
             {activeTemplateTab === 'item-agg' ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-700">
@@ -1559,58 +1536,52 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                 </div>
 
                 <div className="border border-slate-300 rounded-xl overflow-x-auto shadow-inner bg-slate-50 max-h-80">
-                  <table className="w-full text-left text-xs border-collapse font-sans min-w-[700px]">
+                  <table className="w-full text-left text-xs border-collapse font-sans min-w-[500px]">
                     <thead>
                       {/* Header Row 1 */}
                       <tr className="border-b border-slate-300">
-                        <th className="p-2.5 bg-yellow-300 text-slate-950 font-black border-r border-slate-300 min-w-[90px]">⬡</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Anesthesia machine - with Patient mon</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Bed - Patient, Fowler, Adult</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Bowel - With Stand, Stainless Steel.</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Cold box</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Couch - Delivery</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold">Couch - Examination</th>
+                        <th className="p-2.5 bg-yellow-300 text-slate-950 font-black border-r border-slate-300 min-w-[90px]">Hub</th>
+                        {currentCols.map((col, idx) => (
+                          <th key={col.id || idx} className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300 last:border-r-0">
+                            {col.name}
+                          </th>
+                        ))}
                       </tr>
 
                       {/* Header Row 2 (Material Codes) */}
                       <tr className="border-b border-slate-300 bg-white font-mono text-[11px] text-slate-700">
-                        <td className="p-2 border-r border-slate-300 bg-yellow-100 font-bold text-yellow-950">⬡</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">403-XRRB-0101N</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101-001</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">401-WICU-0101N</td>
-                        <td className="p-2 font-bold">401-WICU-0101N</td>
+                        <td className="p-2 border-r border-slate-300 bg-yellow-100 font-bold text-yellow-950">Code</td>
+                        {currentCols.map((col, idx) => (
+                          <td key={`code-${col.id || idx}`} className="p-2 border-r border-slate-300 last:border-r-0 font-bold">
+                            {col.code}
+                          </td>
+                        ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 bg-white font-mono text-xs">
-                      <tr>
-                        <td className="p-2 border-r border-slate-200 font-black bg-yellow-300 text-slate-950">AA01</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">6</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">6</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 text-right font-bold pr-6">2</td>
-                      </tr>
-                      <tr>
-                        <td className="p-2 border-r border-slate-200 font-black bg-yellow-300 text-slate-950">AD01</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 text-right font-bold pr-6">2</td>
-                      </tr>
-                      <tr>
-                        <td className="p-2 border-r border-slate-200 font-black bg-yellow-300 text-slate-950">DI01</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 border-r border-slate-200 text-right font-bold pr-6">2</td>
-                        <td className="p-2 text-right font-bold pr-6">2</td>
-                      </tr>
+                      {hubAllocations.length === 0 ? (
+                        <tr>
+                          <td colSpan={Math.max(2, currentCols.length + 1)} className="p-4 text-center text-slate-400 font-sans">
+                            No mapped Hub allocations available yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        hubAllocations.map((hub) => (
+                          <tr key={hub.hubCode}>
+                            <td className="p-2 border-r border-slate-200 font-black bg-yellow-300 text-slate-950">{hub.hubCode}</td>
+                            {currentCols.map((col) => {
+                              const qty = currentRows
+                                .filter(r => r.hub === hub.hubCode)
+                                .reduce((s, r) => s + (Number(r.quantities[col.id]) || 0), 0);
+                              return (
+                                <td key={`${hub.hubCode}-${col.id}`} className="p-2 border-r border-slate-200 last:border-r-0 text-right font-bold pr-6">
+                                  {qty}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -1619,11 +1590,11 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                   <span>Health Facility Allocation Layout:</span>
-                  <span className="text-[11px] font-mono text-slate-500">6 Equipment Columns & 6 Location Attributes</span>
+                  <span className="text-[11px] font-mono text-slate-500">{currentCols.length} Equipment Columns &amp; Location Attributes</span>
                 </div>
 
                 <div className="border border-slate-300 rounded-xl overflow-x-auto shadow-inner bg-slate-50 max-h-80">
-                  <table className="w-full text-left text-xs border-collapse font-sans min-w-[900px]">
+                  <table className="w-full text-left text-xs border-collapse font-sans min-w-[700px]">
                     <thead>
                       {/* Header Row 1 */}
                       <tr className="border-b border-slate-300">
@@ -1633,12 +1604,11 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                         <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold italic border-r border-slate-300">Name of health facility</th>
                         <th className="p-2.5 bg-[#dbeafe] text-slate-900 font-semibold italic border-r border-slate-300 text-center">List of Packeges</th>
                         <th className="p-2.5 bg-[#ffff00] text-slate-950 font-black italic border-r border-slate-300 text-center uppercase tracking-wider">Plant</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Anesthesia machine - with Patient mon</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Bed - Patient, Fowler, Adult</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Bowel - With Stand, Stainless Steel.</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Cold box</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300">Couch - Delivery</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold">Couch - Examination</th>
+                        {currentCols.map((col, idx) => (
+                          <th key={col.id || idx} className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300 last:border-r-0">
+                            {col.name}
+                          </th>
+                        ))}
                       </tr>
 
                       {/* Header Row 2 (Material Codes) */}
@@ -1649,57 +1619,37 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                         <td className="p-2 border-r border-slate-300 bg-[#fed7aa] italic font-semibold text-slate-900">Name of health facility</td>
                         <td className="p-2 border-r border-slate-300 bg-[#dbeafe] italic text-slate-900 text-[10px] text-center font-semibold">List of Packeges</td>
                         <td className="p-2 border-r border-slate-300 bg-[#ffff00] font-black text-slate-950 text-center text-xs">Plant</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">403-XRRB-0101N</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101-001</td>
-                        <td className="p-2 border-r border-slate-300 font-bold">401-WICU-0101N</td>
-                        <td className="p-2 font-bold">401-WICU-0101N</td>
+                        {currentCols.map((col, idx) => (
+                          <td key={`h2-${col.id || idx}`} className="p-2 border-r border-slate-300 last:border-r-0 font-bold">
+                            {col.code}
+                          </td>
+                        ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 bg-white font-mono text-xs">
-                      <tr>
-                        <td className="p-2 border-r border-slate-200">Addis Ababa</td>
-                        <td className="p-2 border-r border-slate-200">Addis Ketema</td>
-                        <td className="p-2 border-r border-slate-200">Woreda 01</td>
-                        <td className="p-2 border-r border-slate-200 font-sans font-medium">Tikur Anbessa Specialized Hospital</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-sans">MCH</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-black bg-[#ffff00] text-slate-950">AA01</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 text-center font-bold">2</td>
-                      </tr>
-                      <tr>
-                        <td className="p-2 border-r border-slate-200">Oromia</td>
-                        <td className="p-2 border-r border-slate-200">East Shewa</td>
-                        <td className="p-2 border-r border-slate-200">Woreda 01</td>
-                        <td className="p-2 border-r border-slate-200 font-sans font-medium">Adama Hospital Medical College #40002328</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-sans">MCH</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-black bg-[#ffff00] text-slate-950">AD01</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 text-center font-bold">2</td>
-                      </tr>
-                      <tr>
-                        <td className="p-2 border-r border-slate-200">Dire Dawa</td>
-                        <td className="p-2 border-r border-slate-200">Dire Dawa Administration</td>
-                        <td className="p-2 border-r border-slate-200">Woreda 01</td>
-                        <td className="p-2 border-r border-slate-200 font-sans font-medium">Dire Dawa Dil Chora Hospital #40002962</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-sans">MCH</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-black bg-[#ffff00] text-slate-950">DI01</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 border-r border-slate-200 text-center font-bold">2</td>
-                        <td className="p-2 text-center font-bold">2</td>
-                      </tr>
+                      {currentRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={Math.max(6, 6 + currentCols.length)} className="p-4 text-center text-slate-400 font-sans">
+                            No facility allocation rows loaded yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        currentRows.slice(0, 10).map((row) => (
+                          <tr key={row.id}>
+                            <td className="p-2 border-r border-slate-200">{row.region}</td>
+                            <td className="p-2 border-r border-slate-200">{row.zone}</td>
+                            <td className="p-2 border-r border-slate-200">{row.woreda}</td>
+                            <td className="p-2 border-r border-slate-200 font-sans font-medium">{row.healthFacility || row.customerDescription}</td>
+                            <td className="p-2 border-r border-slate-200 text-center font-sans">{row.packages}</td>
+                            <td className="p-2 border-r border-slate-200 text-center font-black bg-[#ffff00] text-slate-950">{row.hub}</td>
+                            {currentCols.map((col) => (
+                              <td key={`${row.id}-${col.id}`} className="p-2 border-r border-slate-200 last:border-r-0 text-center font-bold">
+                                {Number(row.quantities[col.id]) || 0}
+                              </td>
+                            ))}
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>

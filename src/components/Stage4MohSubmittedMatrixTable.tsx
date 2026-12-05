@@ -27,6 +27,7 @@ import * as XLSX from 'xlsx';
 import { formatNumber } from '../utils/formatters';
 import { HealthFacilityRecord } from '../types';
 import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
+import { MASTER_EQUIPMENT_CATALOG } from './RegionBreakdownMatrixTable';
 
 export interface Stage4Column {
   id: string;
@@ -55,10 +56,10 @@ export interface Stage4MatrixData {
 
 export function lookupHubFromHfMasterData(
   facilityName: string,
-  regionName: string,
+  _regionName: string,
   hfList: HealthFacilityRecord[] = []
 ): string {
-  if (!facilityName) return 'AA01';
+  if (!facilityName) return '';
   const cleanFac = facilityName.trim().toLowerCase();
 
   if (hfList && hfList.length > 0) {
@@ -75,20 +76,7 @@ export function lookupHubFromHfMasterData(
     }
   }
 
-  // Regional defaults if not found in master data
-  const reg = (regionName || '').toLowerCase();
-  if (reg.includes('addis')) return 'AA01';
-  if (reg.includes('oromia')) return 'AD01';
-  if (reg.includes('amhara')) return 'BD01';
-  if (reg.includes('tigray')) return 'ME01';
-  if (reg.includes('somali')) return 'JI01';
-  if (reg.includes('sidama') || reg.includes('south') || reg.includes('snnpr')) return 'HA01';
-  if (reg.includes('afar')) return 'AS01';
-  if (reg.includes('dire') || reg.includes('harar')) return 'DR01';
-  if (reg.includes('benishangul')) return 'AS01';
-  if (reg.includes('gambella') || reg.includes('gambela')) return 'GB01';
-
-  return 'AA01';
+  return '';
 }
 
 export const DEFAULT_STAGE_4_COLUMNS: Stage4Column[] = [];
@@ -148,8 +136,8 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   // Transmittal Modal State
   const [isTransmitModalOpen, setIsTransmitModalOpen] = useState(false);
   const [signatoryName, setSignatoryName] = useState('');
-  const [signatoryRole, setSignatoryRole] = useState('PMD Director');
-  const [signatoryOrg, setSignatoryOrg] = useState('MOH');
+  const [signatoryRole, setSignatoryRole] = useState('');
+  const [signatoryOrg, setSignatoryOrg] = useState('');
   const [dspProjectTitle, setDspProjectTitle] = useState(() =>
     resolveCanonicalEpssDspName(dossiers, dossiers.find(d => d.id === selectedDossierId) || dossiers[0] || null)
   );
@@ -166,7 +154,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
       }))
     );
     const targetCol = columns.find(c => c.id === colId);
-    setToastMessage(`✓ Applied ${valToApply} units of "${targetCol?.name || 'Equipment'}" across all ${rows.length} facility rows!`);
+    setToastMessage(`✓ Applied ${valToApply} units of "${targetCol?.name || ''}" across all ${rows.length} facility rows!`);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
@@ -179,8 +167,9 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   const handleSelectItemOneByOne = (val: string) => {
     if (!val) return;
     const [code, name] = val.split(':::');
-    const itemCode = code || '403-MAT-0101';
-    const itemName = name || 'Medical Device Item';
+    const itemCode = code || '';
+    const itemName = name || '';
+    if (!itemCode && !itemName) return;
 
     const exists = columns.some(c => c.code === itemCode || c.name.toLowerCase() === itemName.toLowerCase());
     if (exists) {
@@ -199,7 +188,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
 
     const updatedRows = rows.map(r => ({
       ...r,
-      quantities: { ...r.quantities, [newCol.id]: 2 }
+      quantities: { ...r.quantities, [newCol.id]: 0 }
     }));
     setRows(updatedRows);
     notifyChange(updatedCols, updatedRows);
@@ -221,24 +210,24 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   };
 
   const handleDownloadItemAggregationTemplate = (format: 'xlsx' | 'csv' = 'xlsx') => {
-    const headersRow1 = [
-      'Hub',
-      'Anesthesia machine - with Patient mon', 'Bed - Patient, Fowler, Adult',
-      'Bowel - With Stand, Stainless Steel.', 'Cold box', 'Couch - Delivery', 'Couch - Examination'
-    ];
-    const headersRow2 = [
-      '',
-      '403-XRRD-0101', '403-XRRD-0101', '403-XRRB-0101N', '403-XRRD-0101-001', '401-WICU-0101N', '401-WICU-0101N'
-    ];
+    const headersRow1 = ['Hub', ...columns.map(c => c.name)];
+    const headersRow2 = ['', ...columns.map(c => c.code)];
 
-    const hubRows = [
-      ['AA01', 6, 6, 2, 2, 2, 2],
-      ['AD01', 2, 2, 2, 2, 2, 2],
-      ['DI01', 2, 2, 2, 2, 2, 2],
-      ['BD01', 2, 2, 2, 2, 2, 2],
-      ['HW01', 2, 2, 2, 2, 2, 2],
-      ['DD01', 2, 2, 2, 2, 2, 2]
-    ];
+    const hubMap = new Map<string, Record<string, number>>();
+    rows.forEach(r => {
+      const h = (r.plant || '').trim();
+      if (!h) return;
+      if (!hubMap.has(h)) hubMap.set(h, {});
+      const rec = hubMap.get(h)!;
+      columns.forEach(c => {
+        rec[c.id] = (rec[c.id] || 0) + (Number(r.quantities[c.id]) || 0);
+      });
+    });
+
+    const hubRows = Array.from(hubMap.entries()).map(([hub, qMap]) => [
+      hub,
+      ...columns.map(c => qMap[c.id] ?? 0)
+    ]);
 
     if (format === 'csv') {
       const csvData = [
@@ -268,7 +257,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = [
       { wch: 14 },
-      { wch: 32 }, { wch: 24 }, { wch: 24 }, { wch: 20 }, { wch: 20 }, { wch: 20 }
+      ...columns.map(() => ({ wch: 24 }))
     ];
 
     const wb = XLSX.utils.book_new();
@@ -287,16 +276,16 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
       ...columns.map(c => c.code)
     ];
 
-    const sampleRows = rows.slice(0, 5).map(r => [
+    const exportRows = rows.map(r => [
       r.date || internalDate, r.region, r.zone, r.woreda, r.healthFacility, r.packages,
-      ...columns.map(c => r.quantities[c.id] || 2)
+      ...columns.map(c => r.quantities[c.id] ?? 0)
     ]);
 
     if (format === 'csv') {
       const csvData = [
         headersRow1,
         headersRow2,
-        ...sampleRows
+        ...exportRows
       ].map(r => r.map(c => `"${c}"`).join(',')).join('\n');
 
       const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
@@ -314,7 +303,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
     const aoa = [
       headersRow1,
       headersRow2,
-      ...sampleRows
+      ...exportRows
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -333,7 +322,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
     if (onUpdateData) {
       onUpdateData({
         date: internalDate,
-        region: selectedRegionFilter === 'all' ? 'All' : selectedRegionFilter,
+        region: selectedRegionFilter === 'all' ? '' : selectedRegionFilter,
         columns: updatedCols,
         rows: updatedRows
       });
@@ -446,11 +435,11 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   const handleAddRow = () => {
     const newRow: Stage4Row = {
       id: `s4-row-${Date.now()}`,
-      region: selectedRegionFilter !== 'all' ? selectedRegionFilter : (rows[0]?.region || 'Oromia'),
-      zone: uniqueZones[0] || 'Zone 1',
-      woreda: '01',
-      healthFacility: `Health Center ${rows.length + 1}`,
-      packages: 'MCH',
+      region: selectedRegionFilter !== 'all' ? selectedRegionFilter : '',
+      zone: '',
+      woreda: '',
+      healthFacility: '',
+      packages: '',
       quantities: {}
     };
     columns.forEach(col => {
@@ -459,7 +448,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
     const updated = [...rows, newRow];
     setRows(updated);
     notifyChange(columns, updated);
-    showToast(`✓ Added row for ${newRow.healthFacility}`);
+    showToast('✓ Added blank facility row');
   };
 
   // Delete Row
@@ -476,7 +465,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   // Add Column
   const handleAddColumn = () => {
     if (!newColumnName.trim()) return;
-    const colCode = newColumnCode.trim() || `403-MAT-010${columns.length + 1}`;
+    const colCode = newColumnCode.trim();
     const newCol: Stage4Column = {
       id: `col-${Date.now()}`,
       name: newColumnName.trim(),
@@ -610,17 +599,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
       ...columns.map(c => c.code)
     ];
 
-    const sampleRow = [
-      internalDate,
-      'Oromia',
-      'Addis ketema',
-      '01',
-      'Sample Health Facility',
-      'MCH',
-      ...columns.map(() => 2)
-    ];
-
-    const aoa = [headerRow1, headerRow2, sampleRow];
+    const aoa = [headerRow1, headerRow2];
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = [
       { wch: 13 },
@@ -761,31 +740,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                 className="flex-1 bg-white border border-purple-300 text-slate-900 rounded-lg px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
               >
                 <option value="" disabled>⚡ -- Pick Equipment Item One by One from Catalog --</option>
-                {[
-                  { name: 'Anesthesia machine - with Patient mon', code: '403-XRRD-0101' },
-                  { name: 'Bed - Patient, Fowler, Adult', code: '403-XRRD-0101' },
-                  { name: 'Bowel - With Stand, Stainless Steel.', code: '403-XRRB-0101N' },
-                  { name: 'Cold box', code: '403-XRRD-0101-001' },
-                  { name: 'Couch - Delivery', code: '401-WICU-0101N' },
-                  { name: 'Couch - Examination', code: '401-WICU-0101N' },
-                  { name: 'Oxygen Concentrator 10L', code: '401-OXY-0101' },
-                  { name: 'Patient Monitor Multi-parameter', code: '401-MON-0102' },
-                  { name: 'Infusion Pump Volumetric', code: '402-PUMP-0103' },
-                  { name: 'Syringe Pump Micro-infusion', code: '402-PUMP-0104' },
-                  { name: 'Ultrasound Scanner Digital Color Doppler', code: '403-US-0104' },
-                  { name: 'X-Ray Mobile Digital System 300mA', code: '403-XRAY-0105' },
-                  { name: 'Defibrillator Biphasic with Monitor', code: '401-DEF-0106' },
-                  { name: 'ECG Machine 12-Channel Automatic', code: '401-ECG-0107' },
-                  { name: 'Phototherapy Unit Neonatal Overhead', code: '401-PHOTO-0108' },
-                  { name: 'Infant Incubator Intensive Care', code: '401-INC-0109' },
-                  { name: 'Suction Machine Electric Dual Bottle', code: '402-SUC-0110' },
-                  { name: 'Autoclave Steam Sterilizer 50L', code: '404-AUTO-0111' },
-                  { name: 'Operating Table Hydraulic Universal', code: '403-OT-0112' },
-                  { name: 'Surgical Shadowless Light Ceiling', code: '403-LIGHT-0113' },
-                  { name: 'Pulse Oximeter Fingertip/Handheld', code: '401-OX-0114' },
-                  { name: 'Centrifuge Benchtop Clinical 24-Tube', code: '405-CENT-0115' },
-                  { name: 'Microscope Binocular Laboratory', code: '405-MIC-0116' }
-                ].map((item, idx) => (
+                {MASTER_EQUIPMENT_CATALOG.map((item, idx) => (
                   <option key={`${item.code}-${idx}`} value={`${item.code}:::${item.name}`}>
                     {item.name} ({item.code})
                   </option>
@@ -814,31 +769,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-1.5 bg-white rounded-lg border border-slate-200">
-                {[
-                  { name: 'Anesthesia machine - with Patient mon', code: '403-XRRD-0101' },
-                  { name: 'Bed - Patient, Fowler, Adult', code: '403-XRRD-0101' },
-                  { name: 'Bowel - With Stand, Stainless Steel.', code: '403-XRRB-0101N' },
-                  { name: 'Cold box', code: '403-XRRD-0101-001' },
-                  { name: 'Couch - Delivery', code: '401-WICU-0101N' },
-                  { name: 'Couch - Examination', code: '401-WICU-0101N' },
-                  { name: 'Oxygen Concentrator 10L', code: '401-OXY-0101' },
-                  { name: 'Patient Monitor Multi-parameter', code: '401-MON-0102' },
-                  { name: 'Infusion Pump Volumetric', code: '402-PUMP-0103' },
-                  { name: 'Syringe Pump Micro-infusion', code: '402-PUMP-0104' },
-                  { name: 'Ultrasound Scanner Digital Color Doppler', code: '403-US-0104' },
-                  { name: 'X-Ray Mobile Digital System 300mA', code: '403-XRAY-0105' },
-                  { name: 'Defibrillator Biphasic with Monitor', code: '401-DEF-0106' },
-                  { name: 'ECG Machine 12-Channel Automatic', code: '401-ECG-0107' },
-                  { name: 'Phototherapy Unit Neonatal Overhead', code: '401-PHOTO-0108' },
-                  { name: 'Infant Incubator Intensive Care', code: '401-INC-0109' },
-                  { name: 'Suction Machine Electric Dual Bottle', code: '402-SUC-0110' },
-                  { name: 'Autoclave Steam Sterilizer 50L', code: '404-AUTO-0111' },
-                  { name: 'Operating Table Hydraulic Universal', code: '403-OT-0112' },
-                  { name: 'Surgical Shadowless Light Ceiling', code: '403-LIGHT-0113' },
-                  { name: 'Pulse Oximeter Fingertip/Handheld', code: '401-OX-0114' },
-                  { name: 'Centrifuge Benchtop Clinical 24-Tube', code: '405-CENT-0115' },
-                  { name: 'Microscope Binocular Laboratory', code: '405-MIC-0116' }
-                ].map((catItem, idx) => {
+                {MASTER_EQUIPMENT_CATALOG.map((catItem, idx) => {
                   const isSelected = columns.some(c => c.code === catItem.code || c.name.toLowerCase() === catItem.name.toLowerCase());
                   return (
                     <label
@@ -924,7 +855,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                             {col.name}
                           </td>
                           <td className="py-2 px-3 text-purple-800 font-bold">
-                            {col.code || 'N/A'}
+                            {col.code || ''}
                           </td>
                           <td className="py-2 px-3 text-center font-sans">
                             <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">
@@ -951,14 +882,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                                 title={`Apply specified quantity to all ${rows.length} facility rows`}
                               >
                                 Apply All
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleBatchApplyQtyToAllRows(col.id, 2)}
-                                className="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono font-bold text-[10px] border border-slate-200 cursor-pointer"
-                                title="Set 2 units to all rows"
-                              >
-                                Set 2
                               </button>
                             </div>
                           </td>
@@ -1124,6 +1047,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                           onChange={(e) => handleRowFieldChange(row.id, 'region', e.target.value)}
                           className="w-full bg-transparent border-0 border-b border-transparent hover:border-slate-300 focus:border-purple-500 focus:bg-white px-1 py-0.5 rounded text-xs cursor-pointer"
                         >
+                          <option value="">-- Select Region --</option>
                           {uniqueRegions.map(reg => <option key={reg} value={reg}>{reg}</option>)}
                         </select>
                       ) : (
@@ -1139,6 +1063,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                           onChange={(e) => handleRowFieldChange(row.id, 'zone', e.target.value)}
                           className="w-full bg-transparent border-0 border-b border-transparent hover:border-slate-300 focus:border-purple-500 focus:bg-white px-1 py-0.5 rounded text-xs cursor-pointer"
                         >
+                          <option value="">-- Select Zone --</option>
                           {uniqueZones.map(zone => <option key={zone} value={zone}>{zone}</option>)}
                         </select>
                       ) : (
@@ -1154,7 +1079,8 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                           onChange={(e) => handleRowFieldChange(row.id, 'woreda', e.target.value)}
                           className="w-full text-center bg-transparent border-0 border-b border-transparent hover:border-slate-300 focus:border-purple-500 focus:bg-white px-1 py-0.5 rounded text-xs font-mono cursor-pointer"
                         >
-                          {Array.from(new Set(rows.map(r => r.woreda))).sort().map(woreda => <option key={woreda} value={woreda}>{woreda}</option>)}
+                          <option value="">-- Select Woreda --</option>
+                          {Array.from(new Set(rows.map(r => r.woreda).filter(Boolean))).sort().map(woreda => <option key={woreda} value={woreda}>{woreda}</option>)}
                         </select>
                       ) : (
                         <span>{row.woreda}</span>
@@ -1170,6 +1096,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                             onChange={(e) => handleRowFieldChange(row.id, 'healthFacility', e.target.value)}
                             className="w-full bg-transparent border-0 border-b border-transparent hover:border-slate-300 focus:border-purple-500 focus:bg-white px-1 py-0.5 rounded text-xs font-medium text-slate-900 cursor-pointer"
                           >
+                            <option value="">-- Select Health Facility --</option>
                             {!hfListItems.some(hf => hf.customerDescription === row.healthFacility) && row.healthFacility && (
                               <option value={row.healthFacility}>{row.healthFacility}</option>
                             )}
@@ -1330,51 +1257,36 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                       <thead>
                         <tr className="bg-amber-100 border-b border-slate-300 font-bold text-xs text-slate-800">
                           <th className="p-2 border-r border-slate-300 bg-yellow-300 text-yellow-950 font-black">Hub</th>
-                          <th className="p-2 border-r border-slate-300">Anesthesia machine - with Patient mon</th>
-                          <th className="p-2 border-r border-slate-300">Bed - Patient, Fowler, Adult</th>
-                          <th className="p-2 border-r border-slate-300">Bowel - With Stand, Stainless Steel.</th>
-                          <th className="p-2 border-r border-slate-300">Cold box</th>
-                          <th className="p-2 border-r border-slate-300">Couch - Delivery</th>
-                          <th className="p-2">Couch - Examination</th>
+                          {columns.map(c => (
+                            <th key={`tpl-agg-h1-${c.id}`} className="p-2 border-r border-slate-300">{c.name}</th>
+                          ))}
                         </tr>
                         <tr className="bg-amber-50 border-b border-slate-300 font-mono text-[11px] text-slate-700">
                           <td className="p-2 border-r border-slate-300 bg-yellow-200 font-bold">Hub</td>
-                          <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101</td>
-                          <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101</td>
-                          <td className="p-2 border-r border-slate-300 font-bold">403-XRRB-0101N</td>
-                          <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101-001</td>
-                          <td className="p-2 border-r border-slate-300 font-bold">401-WICU-0101N</td>
-                          <td className="p-2 font-bold">401-WICU-0101N</td>
+                          {columns.map(c => (
+                            <td key={`tpl-agg-h2-${c.id}`} className="p-2 border-r border-slate-300 font-bold">{c.code}</td>
+                          ))}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 bg-white font-mono text-xs">
-                        <tr>
-                          <td className="p-2 border-r border-slate-200 font-bold bg-yellow-200 text-yellow-950">AA01</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">6</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">6</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 text-right font-bold">2</td>
-                        </tr>
-                        <tr>
-                          <td className="p-2 border-r border-slate-200 font-bold bg-yellow-200 text-yellow-950">AD01</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 text-right font-bold">2</td>
-                        </tr>
-                        <tr>
-                          <td className="p-2 border-r border-slate-200 font-bold bg-yellow-200 text-yellow-950">DI01</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 text-right font-bold">2</td>
-                        </tr>
+                        {rows.length === 0 ? (
+                          <tr>
+                            <td colSpan={columns.length + 1} className="p-4 text-center text-slate-400 italic font-sans">
+                              No matrix rows loaded yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          rows.slice(0, 5).map((r, rIdx) => (
+                            <tr key={`tpl-agg-r-${r.id || rIdx}`}>
+                              <td className="p-2 border-r border-slate-200 font-bold bg-yellow-200 text-yellow-950">{r.plant || ''}</td>
+                              {columns.map(c => (
+                                <td key={`tpl-agg-c-${r.id}-${c.id}`} className="p-2 border-r border-slate-200 text-right font-bold">
+                                  {r.quantities[c.id] ?? 0}
+                                </td>
+                              ))}
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -1395,8 +1307,9 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                           <th className="p-2 border-r border-slate-300">Woreda</th>
                           <th className="p-2 border-r border-slate-300">Name of health facility</th>
                           <th className="p-2 border-r border-slate-300 bg-purple-200/60 text-purple-950 font-bold">List of Packeges</th>
-                          <th className="p-2 border-r border-slate-300">Anesthesia machine</th>
-                          <th className="p-2 border-r border-slate-300">Bed - Patient, Fowler</th>
+                          {columns.map(c => (
+                            <th key={`tpl-hf-h1-${c.id}`} className="p-2 border-r border-slate-300">{c.name}</th>
+                          ))}
                         </tr>
                         <tr className="bg-purple-50 border-b border-slate-300 font-mono text-[11px] text-slate-700">
                           <td className="p-2 border-r border-slate-300"></td>
@@ -1405,21 +1318,35 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                           <td className="p-2 border-r border-slate-300"></td>
                           <td className="p-2 border-r border-slate-300"></td>
                           <td className="p-2 border-r border-slate-300 bg-purple-100 italic text-purple-800 text-[10px] text-center">List of Packeges</td>
-                          <td className="p-2 border-r border-slate-300 font-bold">403-XRRD-0101</td>
-                          <td className="p-2 font-bold">403-XRRD-0101</td>
+                          {columns.map(c => (
+                            <td key={`tpl-hf-h2-${c.id}`} className="p-2 border-r border-slate-300 font-bold">{c.code}</td>
+                          ))}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 bg-white font-mono text-xs">
-                        <tr>
-                          <td className="p-2 border-r border-slate-200">2026-11-09</td>
-                          <td className="p-2 border-r border-slate-200">Somali</td>
-                          <td className="p-2 border-r border-slate-200">Afder</td>
-                          <td className="p-2 border-r border-slate-200">Raso</td>
-                          <td className="p-2 border-r border-slate-200 font-sans font-medium">Raso PHCU(Magalo-kansahHP)</td>
-                          <td className="p-2 border-r border-slate-200 text-center font-sans">MCH</td>
-                          <td className="p-2 border-r border-slate-200 text-right font-bold">2</td>
-                          <td className="p-2 text-right font-bold">2</td>
-                        </tr>
+                        {rows.length === 0 ? (
+                          <tr>
+                            <td colSpan={columns.length + 6} className="p-4 text-center text-slate-400 italic font-sans">
+                              No facility rows loaded yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          rows.slice(0, 5).map((r, rIdx) => (
+                            <tr key={`tpl-hf-r-${r.id || rIdx}`}>
+                              <td className="p-2 border-r border-slate-200">{r.date || internalDate}</td>
+                              <td className="p-2 border-r border-slate-200">{r.region}</td>
+                              <td className="p-2 border-r border-slate-200">{r.zone}</td>
+                              <td className="p-2 border-r border-slate-200">{r.woreda}</td>
+                              <td className="p-2 border-r border-slate-200 font-sans font-medium">{r.healthFacility}</td>
+                              <td className="p-2 border-r border-slate-200 text-center font-sans">{r.packages}</td>
+                              {columns.map(c => (
+                                <td key={`tpl-hf-c-${r.id}-${c.id}`} className="p-2 border-r border-slate-200 text-right font-bold">
+                                  {r.quantities[c.id] ?? 0}
+                                </td>
+                              ))}
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -1519,7 +1446,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                 <div className="flex items-center justify-between text-slate-500 font-black uppercase text-[10px] tracking-widest border-b border-slate-200 pb-2">
                   <span>Matrix Payload Summary</span>
                   <span className="text-amber-600">
-                    {Array.from(new Set(rows.map(r => r.region).filter(Boolean))).join(', ') || 'All Regions'}
+                    {Array.from(new Set(rows.map(r => r.region).filter(Boolean))).join(', ')}
                   </span>
                 </div>
 
@@ -1790,13 +1717,13 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                     const activeDossier = dossiers.find(d => d.id === selectedDossierId);
                     onTransmitEPSS({
                       signatory: signatoryName.trim(),
-                      role: signatoryRole.trim() || 'PMD Director',
+                      role: signatoryRole.trim(),
                       organization: signatoryOrg,
-                      dspName: dspProjectTitle.trim() || activeDossier?.dspName || 'MOH to EPSS Health Facility Matrix',
+                      dspName: dspProjectTitle.trim() || activeDossier?.dspName || '',
                       date: internalDate,
                       matrixData: {
                         date: internalDate,
-                        region: selectedRegionFilter === 'all' ? 'All Regions' : selectedRegionFilter,
+                        region: selectedRegionFilter === 'all' ? '' : selectedRegionFilter,
                         columns: columns.map(c => ({ ...c })),
                         rows: cleanRows
                       }

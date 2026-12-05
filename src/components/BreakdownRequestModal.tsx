@@ -177,7 +177,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
   // Coordinates & Settings
   const [officialEmail, setOfficialEmail] = useState('');
   const [officialPhone, setOfficialPhone] = useState('');
-  const [fromEmail, setFromEmail] = useState('mosisbme@gmail.com');
+  const [fromEmail, setFromEmail] = useState('');
   const [ccEmail, setCcEmail] = useState('');
   const [customSubject, setCustomSubject] = useState('');
   const [customBody, setCustomBody] = useState('');
@@ -193,7 +193,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
   const [isCustomColModalOpen, setIsCustomColModalOpen] = useState(false);
   const [customColName, setCustomColName] = useState('');
   const [customColCode, setCustomColCode] = useState('');
-  const [customColQty, setCustomColQty] = useState(25);
+  const [customColQty, setCustomColQty] = useState(0);
 
   // Dispatch Receipt Dialog State
   const [dispatchReceipt, setDispatchReceipt] = useState<{
@@ -248,21 +248,21 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
 
         const unitVal = match && match.unrestrictedStock > 0 
           ? (match.currentValueOfUnrestrictedStock / match.unrestrictedStock) 
-          : 450000;
+          : 0;
 
         return {
           id: match?.id || `transmitted-${item.material}-${idx}`,
           material: item.material,
           materialDescription: item.description,
-          plant: item.plant || match?.plant || 'AA01 (Central)',
-          storageLocation: match?.storageLocation || 'SL01 (Main)',
-          specialStockType: match?.specialStockType || 'Q',
+          plant: item.plant || match?.plant || '',
+          storageLocation: match?.storageLocation || '',
+          specialStockType: match?.specialStockType || '',
           unrestrictedStock: item.quantity,
           stockInQualityInspection: match?.stockInQualityInspection || 0,
           blockedStock: match?.blockedStock || 0,
           currentValueOfUnrestrictedStock: item.quantity * unitVal,
-          inventoryValuationType: match?.inventoryValuationType || 'Standard Valuation',
-          materialGroupName: match?.materialGroupName || 'Medical Equipment & Devices',
+          inventoryValuationType: match?.inventoryValuationType || '',
+          materialGroupName: match?.materialGroupName || '',
           valueOfBlockedStock: 0,
           valueOfStockInQualityInspection: 0,
           wbsElement: match?.wbsElement || '',
@@ -271,8 +271,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
       });
     }
 
-    // Fallback to items if no active source dossier items
-    return items.slice(0, 6);
+    return [];
   }, [activeSourceDossier, items]);
 
   // Specific items to show in the EPSS to MOH Source Data view (Tab 1)
@@ -285,17 +284,17 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
     if (!customColName.trim()) return;
     const newDev: MultipleStockRecord = {
       id: `col-cust-${Date.now()}`,
-      material: customColCode.trim() || `403-REQ-${Math.floor(100 + Math.random() * 900)}`,
+      material: customColCode.trim(),
       materialDescription: customColName.trim(),
-      plant: 'AA01 (Central)',
-      storageLocation: 'Central Store',
-      specialStockType: 'Q',
-      unrestrictedStock: Number(customColQty) || 25,
+      plant: '',
+      storageLocation: '',
+      specialStockType: '',
+      unrestrictedStock: Number(customColQty) || 0,
       stockInQualityInspection: 0,
       blockedStock: 0,
-      currentValueOfUnrestrictedStock: (Number(customColQty) || 25) * 500000,
-      inventoryValuationType: 'Standard Valuation',
-      materialGroupName: 'Medical Equipment & Devices',
+      currentValueOfUnrestrictedStock: 0,
+      inventoryValuationType: '',
+      materialGroupName: '',
       valueOfBlockedStock: 0,
       valueOfStockInQualityInspection: 0,
       wbsElement: ''
@@ -306,14 +305,15 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
       ...r,
       quantities: {
         ...r.quantities,
-        [newDev.id]: Math.max(1, Math.floor((Number(customColQty) || 25) / Math.max(1, rows.length)))
+        [newDev.id]: 0
       }
     })));
 
     setCustomColName('');
     setCustomColCode('');
+    setCustomColQty(0);
     setIsCustomColModalOpen(false);
-    setNotification(`✓ Added new equipment column: ${newDev.materialDescription} (${newDev.material})`);
+    setNotification(`✓ Added new equipment column: ${newDev.materialDescription}${newDev.material ? ` (${newDev.material})` : ''}`);
     setTimeout(() => setNotification(null), 3000);
   };
 
@@ -329,27 +329,14 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
           const newQty = { ...r.quantities };
           activeTransmittedItems.forEach(dev => {
             if (newQty[dev.id] === undefined) {
-              newQty[dev.id] = Math.max(1, Math.floor((dev.unrestrictedStock || 30) / rows.length));
+              newQty[dev.id] = 0;
             }
           });
           return { ...r, quantities: newQty };
         });
       }
 
-      const initialRegions = ['Oromia', 'Amhara', 'Sidama', 'Somali', 'Tigray'];
-      return initialRegions.map((reg, idx) => {
-        const qtyObj: Record<string, number> = {};
-        activeTransmittedItems.forEach(dev => {
-          qtyObj[dev.id] = Math.max(1, Math.floor((dev.unrestrictedStock || 30) / initialRegions.length));
-        });
-        return {
-          id: `row-init-${idx}-${Date.now()}`,
-          date: currentDate,
-          region: reg,
-          budgetSource: '',
-          quantities: qtyObj
-        };
-      });
+      return [];
     });
 
     setActiveTab('matrix-editor');
@@ -380,30 +367,9 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
         setSelectedSourceDossierId(epssToMohRecords[0].id);
       }
 
-      setRegionRows(prev => {
-        if (prev.length > 0) return prev;
-        const initialRegions = ['Oromia', 'Amhara', 'Sidama', 'Somali', 'Tigray'];
-        const devPool = activeTransmittedItems.length > 0 ? activeTransmittedItems : items.slice(0, 6);
-        return initialRegions.map((reg, idx) => {
-          const qtyObj: Record<string, number> = {};
-          devPool.forEach(d => {
-            qtyObj[d.id] = Math.max(1, Math.floor((d.unrestrictedStock || 30) / initialRegions.length));
-          });
-          return {
-            id: `row-init-${idx}`,
-            date: currentDate,
-            region: reg,
-            budgetSource: '',
-            quantities: qtyObj
-          };
-        });
-      });
-      
       const loaded = loadGmailTemplates();
       if (loaded.officialEmail) setOfficialEmail(loaded.officialEmail);
       if (loaded.ccEmail) setCcEmail(loaded.ccEmail);
-      const savedPhone = null; // localStorage removal
-      if (savedPhone) setOfficialPhone(savedPhone || '+251911234567');
     } else {
       setDispatchReceipt(null);
       setWhatsAppModalOpen(false);
@@ -425,26 +391,13 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
             const newQuantities = { ...row.quantities };
             activeTransmittedItems.forEach(dev => {
               if (newQuantities[dev.id] === undefined) {
-                newQuantities[dev.id] = Math.max(1, Math.floor((dev.unrestrictedStock || 30) / prevRows.length));
+                newQuantities[dev.id] = 0;
               }
             });
             return { ...row, quantities: newQuantities };
           });
         }
-        const initialRegions = ['Oromia', 'Amhara', 'Sidama', 'Somali', 'Tigray'];
-        return initialRegions.map((reg, idx) => {
-          const qtyObj: Record<string, number> = {};
-          activeTransmittedItems.forEach(d => {
-            qtyObj[d.id] = Math.max(1, Math.floor((d.unrestrictedStock || 30) / initialRegions.length));
-          });
-          return {
-            id: `row-init-${idx}`,
-            date: currentDate,
-            region: reg,
-            budgetSource: '',
-            quantities: qtyObj
-          };
-        });
+        return [];
       });
     }
   }, [isOpen, activeTransmittedItems, currentDate]);
@@ -501,7 +454,6 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
     setSelectedRegionsFilter(prev => {
       const exists = prev.some(r => r.toLowerCase() === regionName.toLowerCase());
       if (exists) {
-        if (prev.length <= 1) return prev; // Keep at least one
         return prev.filter(r => r.toLowerCase() !== regionName.toLowerCase());
       } else {
         return [...prev, regionName];
@@ -514,7 +466,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
   };
 
   const handleDeselectAllRegionsFilter = () => {
-    setSelectedRegionsFilter([DEFAULT_ETHIOPIAN_REGIONS[0]]);
+    setSelectedRegionsFilter([]);
   };
 
   // Pre-populate matrix rows for active selected regions
@@ -657,7 +609,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
 
     selectedDevices.forEach(dev => {
       headerRow1.push(dev.materialDescription);
-      headerRow2.push(dev.material || 'N/A');
+      headerRow2.push(dev.material || '');
     });
 
     const dataRows = filteredRegionRows.map(row => {
@@ -738,8 +690,8 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
       doc.setFontSize(9);
       doc.setFont('helvetica', 'normal');
       doc.text(`Date: ${currentDate}`, 14, 41);
-      doc.text(`Target Scope: ${[...new Set(filteredRegionRows.map(r => r.region))].join(', ')}`, 14, 46);
-      doc.text(`Source EPSS Reference: ${activeSourceDossier?.dspRefNumber || 'EPSS/MD-DSP/2026/042'}`, 14, 51);
+      doc.text(`Target Scope: ${[...new Set(filteredRegionRows.map(r => r.region))].filter(Boolean).join(', ')}`, 14, 46);
+      doc.text(`Source EPSS Reference: ${activeSourceDossier?.dspRefNumber || ''}`, 14, 51);
 
       doc.setFillColor(241, 245, 249);
       doc.rect(14, 58, 269, 14, 'F');
@@ -758,7 +710,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
       selectedDevices.forEach((dev) => {
         doc.text(dev.materialDescription.substring(0, 16), startX, 63);
         doc.setFont('helvetica', 'normal');
-        doc.text(dev.material || 'N/A', startX, 68);
+        doc.text(dev.material || '', startX, 68);
         doc.setFont('helvetica', 'bold');
         startX += colWidth;
       });
@@ -787,7 +739,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
       doc.setFont('helvetica', 'bold');
       doc.text('Authorized Signatory:', 14, currentY + 12);
       doc.setFont('helvetica', 'normal');
-      doc.text('Sister Meseret Zerihun — MOH Lead Executive Officer', 14, currentY + 17);
+      doc.text(currentUser?.name || '', 14, currentY + 17);
       doc.text('Status: Endorsed & Dispatched via Immutable Binary Stream Protocol', 14, currentY + 22);
 
       const pdfBlob = doc.output('blob');
@@ -818,7 +770,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
 
   // Formatted WhatsApp message body matching active filtered regions
   const whatsAppMessageText = useMemo(() => {
-    const regionNames = [...new Set(filteredRegionRows.map(r => r.region))].join(', ') || 'All Regions';
+    const regionNames = [...new Set(filteredRegionRows.map(r => r.region))].filter(Boolean).join(', ');
 
     const deviceLines = selectedDevices.map((dev, idx) => 
       `${idx + 1}. *${dev.materialDescription}* (${dev.material})\n   • Total Units Allocated: ${filteredRegionRows.reduce((acc, r) => acc + (r.quantities[dev.id] || 0), 0)}`
@@ -833,10 +785,10 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
     return `*MINISTRY OF HEALTH (MOH) — ETHIOPIA*
 *OFFICIAL REGIONAL MEDICAL EQUIPMENT BREAKDOWN REQUEST*
 
-*Source EPSS Dossier Ref:* ${activeSourceDossier?.dspRefNumber || 'EPSS/MD-DSP/2026/042'}
+*Source EPSS Dossier Ref:* ${activeSourceDossier?.dspRefNumber || ''}
 *Date:* ${currentDate}
 *Target Regions (${matrixSummary.regionsCount}):* ${regionNames}
-*Recipient Desk:* ${officialPhone || '+251911234567'}
+*Recipient Desk:* ${officialPhone}
 *Total Allocation Units:* ${formatNumber(matrixSummary.totalUnits)}
 *Total Valuation:* ${formatCurrency(matrixSummary.totalValuation)}
 
@@ -853,7 +805,7 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
   useEffect(() => {
     if (selectedDevices.length > 0 && !customSubject) {
       const loaded = loadGmailTemplates();
-      const regionNames = [...new Set(filteredRegionRows.map(r => r.region))].join(', ') || 'Regions';
+      const regionNames = [...new Set(filteredRegionRows.map(r => r.region))].filter(Boolean).join(', ');
       
       const vars = {
         date: currentDate,
@@ -863,7 +815,7 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
         hasLetter: !!letterPayload
       };
 
-      const formattedSubject = `Official Breakdown Request MOH to Region - ${regionNames} (${currentDate}) [Ref: ${activeSourceDossier?.dspRefNumber || 'EPSS-DSP'}]`;
+      const formattedSubject = `Official Breakdown Request MOH to Region${regionNames ? ` - ${regionNames}` : ''} (${currentDate})${activeSourceDossier?.dspRefNumber ? ` [Ref: ${activeSourceDossier.dspRefNumber}]` : ''}`;
       const formattedBody = formatGmailBody(loaded.customBody, vars);
 
       setCustomSubject(formattedSubject);
@@ -890,15 +842,15 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
 REGIONAL BREAKDOWN ALLOCATION TRANSMISSION MANIFEST
 ================================================================================
 Submission Date: ${currentDate}
-Source EPSS-to-MOH Ref: ${activeSourceDossier?.dspRefNumber || 'EPSS/MD-DSP/2026/042'}
-Recipient: Regional Health Bureaus (${[...new Set(filteredRegionRows.map(r => r.region))].join(', ')})
+Source EPSS-to-MOH Ref: ${activeSourceDossier?.dspRefNumber || ''}
+Recipient: Regional Health Bureaus (${[...new Set(filteredRegionRows.map(r => r.region))].filter(Boolean).join(', ')})
 Submitting Office: MOH Pharmaceuticals & Medical Devices LEO
-Official Reference: MOH/LEOP/BRK-REG/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}
+Official Reference: ${activeSourceDossier?.officialLetterRef || ''}
 
 ARCHIVED BUNDLE CONTENTS:
 1. [Excel Matrix] ${excelPayload.fileName} [${excelPayload.formattedSize}]
    - Two-level column format: Date, Region, Budget Source, followed by Equipment Descriptions and Material Codes.
-2. [Covering Request Letter] ${letterPayload ? `${letterPayload.fileName} [${letterPayload.formattedSize}]` : 'N/A'}
+2. [Covering Request Letter] ${letterPayload ? `${letterPayload.fileName} [${letterPayload.formattedSize}]` : ''}
 
 TRANSMISSION METRICS:
 • Target Regions Included: ${matrixSummary.regionsCount}
@@ -992,18 +944,20 @@ TRANSMISSION METRICS:
         date: currentDate,
         totalQuantity: matrixSummary.totalUnits,
         totalValuationETB: matrixSummary.totalValuation,
-        targetedRegions: targetRegs.length > 0 ? targetRegs : ['Oromia', 'Amhara', 'Sidama'],
+        targetedRegions: targetRegs,
         targetedFacilitiesCount: filteredRegionRows.length,
-        officialLetterRef: activeSourceDossier?.officialLetterRef || `MOH/LET/${Date.now().toString().slice(-4)}`,
-        signatory: 'Dr. Dereje (MOH State Minister)',
-        signatoryRole: 'State Minister of Health',
+        officialLetterRef: activeSourceDossier?.officialLetterRef || '',
+        signatory: currentUser?.name || '',
+        signatoryRole: currentUser?.role || '',
         itemsIncluded: selectedDevices.map(d => ({
           material: d.material,
           description: d.materialDescription,
-          quantity: filteredRegionRows.reduce((sum, r) => sum + (r.quantities[d.id] || 0), 0) || d.unrestrictedStock,
-          plant: d.plant || 'EPSS Central'
+          quantity: filteredRegionRows.reduce((sum, r) => sum + (r.quantities[d.id] || 0), 0),
+          plant: d.plant || ''
         })),
-        notes: `Stage 2 Breakdown allocation dossier directly transmitted based on Medical Device Request ${activeSourceDossier?.dspRefNumber || 'EPSS-DSP'}.`,
+        notes: activeSourceDossier?.dspRefNumber
+          ? `Stage 2 Breakdown allocation dossier directly transmitted based on Medical Device Request ${activeSourceDossier.dspRefNumber}.`
+          : 'Stage 2 Breakdown allocation dossier directly transmitted.',
         excelFile: { name: finalExcelFile.name, blob: finalExcelBlob },
         pdfFile: finalLetterFile && finalLetterBlob ? { name: finalLetterFile.name, blob: finalLetterBlob } : undefined,
         zipFile: zipData ? { name: zipData.fileName, blob: zipData.blob } : undefined
@@ -1022,7 +976,7 @@ TRANSMISSION METRICS:
           zipName: zipData?.fileName,
           zipBlob: zipData?.blob,
           date: currentDate,
-          recipient: officialEmail || 'Regional Health Bureaus',
+          recipient: officialEmail,
           subject: emailSubject,
           sender: fromEmail,
           body: emailBody
@@ -1092,18 +1046,20 @@ TRANSMISSION METRICS:
         date: currentDate,
         totalQuantity: matrixSummary.totalUnits,
         totalValuationETB: matrixSummary.totalValuation,
-        targetedRegions: targetRegs.length > 0 ? targetRegs : ['Oromia', 'Amhara', 'Sidama'],
+        targetedRegions: targetRegs,
         targetedFacilitiesCount: filteredRegionRows.length,
-        officialLetterRef: activeSourceDossier?.officialLetterRef || `MOH/LET/${Date.now().toString().slice(-4)}`,
-        signatory: 'Dr. Dereje (MOH State Minister)',
-        signatoryRole: 'State Minister of Health',
+        officialLetterRef: activeSourceDossier?.officialLetterRef || '',
+        signatory: currentUser?.name || '',
+        signatoryRole: currentUser?.role || '',
         itemsIncluded: selectedDevices.map(d => ({
           material: d.material,
           description: d.materialDescription,
-          quantity: filteredRegionRows.reduce((sum, r) => sum + (r.quantities[d.id] || 0), 0) || d.unrestrictedStock,
-          plant: d.plant || 'EPSS Central'
+          quantity: filteredRegionRows.reduce((sum, r) => sum + (r.quantities[d.id] || 0), 0),
+          plant: d.plant || ''
         })),
-        notes: `Stage 2 Breakdown allocation dossier transmitted via Email based on Medical Device Request ${activeSourceDossier?.dspRefNumber || 'EPSS-DSP'}.`,
+        notes: activeSourceDossier?.dspRefNumber
+          ? `Stage 2 Breakdown allocation dossier transmitted via Email based on Medical Device Request ${activeSourceDossier.dspRefNumber}.`
+          : 'Stage 2 Breakdown allocation dossier transmitted via Email.',
         excelFile: { name: finalExcelFile.name, blob: finalExcelBlob },
         pdfFile: finalLetterFile && finalLetterBlob ? { name: finalLetterFile.name, blob: finalLetterBlob } : undefined,
         zipFile: zipData ? { name: zipData.fileName, blob: zipData.blob } : undefined
@@ -1142,22 +1098,22 @@ TRANSMISSION METRICS:
 
       const targetRegs = [...new Set(filteredRegionRows.map(r => r.region))].filter(Boolean);
       const submissionRecord = {
-        subject: customSubject || `Official Regional Medical Equipment Breakdown Request (Based on ${activeSourceDossier?.dspRefNumber || 'EPSS-DSP'})`,
+        subject: customSubject || `Official Regional Medical Equipment Breakdown Request${activeSourceDossier?.dspRefNumber ? ` (Based on ${activeSourceDossier.dspRefNumber})` : ''}`,
         date: currentDate,
         totalQuantity: matrixSummary.totalUnits,
         totalValuationETB: matrixSummary.totalValuation,
-        targetedRegions: targetRegs.length > 0 ? targetRegs : ['Oromia', 'Amhara', 'Sidama'],
+        targetedRegions: targetRegs,
         targetedFacilitiesCount: filteredRegionRows.length,
-        officialLetterRef: activeSourceDossier?.officialLetterRef || `MOH/LET/${Date.now().toString().slice(-4)}`,
-        signatory: 'Dr. Dereje (MOH State Minister)',
-        signatoryRole: 'State Minister of Health',
+        officialLetterRef: activeSourceDossier?.officialLetterRef || '',
+        signatory: currentUser?.name || '',
+        signatoryRole: currentUser?.role || '',
         itemsIncluded: selectedDevices.map(d => ({
           material: d.material,
           description: d.materialDescription,
-          quantity: filteredRegionRows.reduce((sum, r) => sum + (r.quantities[d.id] || 0), 0) || d.unrestrictedStock,
-          plant: d.plant || 'EPSS Central'
+          quantity: filteredRegionRows.reduce((sum, r) => sum + (r.quantities[d.id] || 0), 0),
+          plant: d.plant || ''
         })),
-        notes: `Stage 2 Breakdown allocation dossier transmitted via WhatsApp to ${officialPhone} based on Medical Device Request ${activeSourceDossier?.dspRefNumber || 'EPSS-DSP'}.`,
+        notes: `Stage 2 Breakdown allocation dossier transmitted via WhatsApp to ${officialPhone}${activeSourceDossier?.dspRefNumber ? ` based on Medical Device Request ${activeSourceDossier.dspRefNumber}` : ''}.`,
         excelFile: { name: finalExcelFile.name, blob: finalExcelBlob },
         pdfFile: finalLetterFile && finalLetterBlob ? { name: finalLetterFile.name, blob: finalLetterBlob } : undefined,
         zipFile: zipData ? { name: zipData.fileName, blob: zipData.blob } : undefined
@@ -1178,7 +1134,7 @@ TRANSMISSION METRICS:
           date: currentDate,
           recipient: officialPhone,
           subject: 'WhatsApp Regional Breakdown Dispatch',
-          sender: 'Authorized User',
+          sender: currentUser?.name || '',
           body: whatsAppMessageText
         });
       }
@@ -1196,7 +1152,7 @@ TRANSMISSION METRICS:
       excelName: finalExcelFile.name,
       excelCapacity: excelPayload.formattedSize,
       excelBytes: excelPayload.sizeBytes,
-      letterName: finalLetterFile?.name || 'N/A',
+      letterName: finalLetterFile?.name || '',
       letterCapacity: letterPayload?.formattedSize || 'Not Attached',
       letterBytes: letterPayload?.sizeBytes || 0,
       totalCapacity: totalPackageCapacity.formatted,
@@ -1352,11 +1308,11 @@ TRANSMISSION METRICS:
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
                   <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm">
                     <span className="text-slate-500 block text-[9px] font-sans font-bold uppercase tracking-tight">SOURCE DOSSIER REF</span>
-                    <span className="font-bold text-amber-600">{activeSourceDossier?.dspRefNumber || 'EPSS/MD-DSP/2026/042'}</span>
+                    <span className="font-bold text-amber-600">{activeSourceDossier?.dspRefNumber || ''}</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm">
                     <span className="text-slate-500 block text-[9px] font-sans font-bold uppercase tracking-tight">OFFICIAL LETTER REF</span>
-                    <span className="font-bold text-cyan-600">{activeSourceDossier?.officialLetterRef || 'MOH/MED/892/2026'}</span>
+                    <span className="font-bold text-cyan-600">{activeSourceDossier?.officialLetterRef || ''}</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm">
                     <span className="text-slate-500 block text-[9px] font-sans font-bold uppercase tracking-tight">TARGET REGIONS</span>
@@ -1666,7 +1622,7 @@ TRANSMISSION METRICS:
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 shadow-sm">
                         <span className="text-slate-500 block text-[9px] font-bold uppercase tracking-tight">STATUS & ELAPSED TIME</span>
                         <div className="flex items-center gap-1 mt-0.5">
-                          <span className="font-bold text-slate-900 text-xs truncate">{activeSourceDossier.status || 'Submitted'}</span>
+                          <span className="font-bold text-slate-900 text-xs truncate">{activeSourceDossier.status || ''}</span>
                           {(() => {
                             const parseDate = (dStr: string) => {
                               try {
@@ -1768,7 +1724,7 @@ TRANSMISSION METRICS:
                                   <td className="py-2 px-3 border-r border-slate-100 font-bold text-amber-700">{item.material}</td>
                                   <td className="py-2 px-3 border-r border-slate-100 font-sans font-semibold text-slate-900">{item.materialDescription}</td>
                                   <td className="py-2 px-3 border-r border-slate-100 text-slate-500">{item.plant}</td>
-                                  <td className="py-2 px-3 border-r border-slate-100 text-teal-700 font-bold">{item.specialStockType || 'Q'}</td>
+                                  <td className="py-2 px-3 border-r border-slate-100 text-teal-700 font-bold">{item.specialStockType || ''}</td>
                                   <td className="py-2 px-3 border-r border-slate-100 text-center font-black text-cyan-700">{formatNumber(item.unrestrictedStock)}</td>
                                   <td className="py-2 px-3 border-r border-slate-100 text-right font-black text-emerald-700">{formatCurrency(item.currentValueOfUnrestrictedStock)}</td>
                                   <td className="py-2 px-3 border-r border-slate-100 text-slate-500">{item.wbsElement || ''}</td>
@@ -1792,14 +1748,14 @@ TRANSMISSION METRICS:
                                             </h5>
                                           </div>
                                           <span className="text-[10px] font-bold font-mono bg-teal-50 text-teal-700 px-2 py-0.5 rounded border border-teal-200">
-                                            Plant: {item.plant} | Storage Location: {item.storageLocation || 'Central WH'}
+                                            Plant: {item.plant} | Storage Location: {item.storageLocation || ''}
                                           </span>
                                         </div>
 
                                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
                                           <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                                             <span className="text-[10px] uppercase font-bold text-slate-400 block font-sans">Valuation Type</span>
-                                            <span className="font-bold text-slate-800">{item.inventoryValuationType || 'Moving Average (V)'}</span>
+                                            <span className="font-bold text-slate-800">{item.inventoryValuationType || ''}</span>
                                           </div>
                                           <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                                             <span className="text-[10px] uppercase font-bold text-slate-400 block font-sans">WBS Element</span>
@@ -2033,7 +1989,7 @@ TRANSMISSION METRICS:
                                 <td className="py-2 px-3 border-r border-slate-100 font-bold text-amber-700">{item.material}</td>
                                 <td className="py-2 px-3 border-r border-slate-100 font-sans font-semibold text-slate-900">{item.materialDescription}</td>
                                 <td className="py-2 px-3 border-r border-slate-100 text-slate-500">{item.plant}</td>
-                                <td className="py-2 px-3 border-r border-slate-100 text-center font-bold text-teal-700">{item.specialStockType || 'Q'}</td>
+                                <td className="py-2 px-3 border-r border-slate-100 text-center font-bold text-teal-700">{item.specialStockType || ''}</td>
                                 <td className="py-2 px-3 border-r border-slate-100 text-center font-black text-cyan-700">{formatNumber(item.unrestrictedStock)}</td>
                                 <td className="py-2 px-3 border-r border-slate-100 text-right text-slate-500">{formatCurrency(unitPrice)}</td>
                                 <td className="py-2 px-3 border-r border-slate-100 text-right font-black text-emerald-700">{formatCurrency(item.currentValueOfUnrestrictedStock)}</td>
@@ -2182,7 +2138,7 @@ TRANSMISSION METRICS:
                         <th className="py-2 px-3 border-r border-slate-200 text-amber-600 font-bold">Funding Program</th>
                         {selectedDevices.map((dev) => (
                           <th key={dev.id} className="py-2 px-3 border-r border-slate-200 text-slate-500 font-bold">
-                            {dev.material || 'N/A'}
+                            {dev.material || ''}
                           </th>
                         ))}
                         <th className="py-2 px-2 text-center"></th>
@@ -2251,6 +2207,7 @@ TRANSMISSION METRICS:
                                   onChange={(e) => handleUpdateRowField(row.id, 'budgetSource', e.target.value)}
                                   className="bg-white border border-amber-200 text-amber-900 font-black rounded-lg px-2.5 py-1 text-xs w-full focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer shadow-2xs"
                                 >
+                                  <option value="">-- Select Budget Source --</option>
                                   {DEFAULT_BUDGET_SOURCES.map(bs => (
                                     <option key={bs} value={bs}>{bs}</option>
                                   ))}
@@ -2652,7 +2609,7 @@ TRANSMISSION METRICS:
                   type="text"
                   value={customColName}
                   onChange={(e) => setCustomColName(e.target.value)}
-                  placeholder="e.g. Ultrasound Machine, ICU Ventilator, Anesthesia machine"
+                  placeholder="Enter equipment description..."
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-bold"
                 />
               </div>
@@ -2665,7 +2622,7 @@ TRANSMISSION METRICS:
                   type="text"
                   value={customColCode}
                   onChange={(e) => setCustomColCode(e.target.value)}
-                  placeholder="e.g. 403-XRRD-0101 or MAT-100234"
+                  placeholder="Enter material code..."
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:border-teal-500"
                 />
               </div>
@@ -2676,9 +2633,9 @@ TRANSMISSION METRICS:
                 </label>
                 <input
                   type="number"
-                  min="1"
+                  min="0"
                   value={customColQty}
-                  onChange={(e) => setCustomColQty(parseInt(e.target.value) || 1)}
+                  onChange={(e) => setCustomColQty(parseInt(e.target.value) || 0)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:border-teal-500"
                 />
               </div>

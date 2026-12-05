@@ -63,7 +63,7 @@ interface BranchAllocationRow {
 const formatHub = (name?: string, code?: string) => {
   const n = (name || '').trim();
   const c = (code || '').trim();
-  if (!n) return c || '-';
+  if (!n) return c || '';
   if (!c) return n;
   if (n.toLowerCase() === c.toLowerCase() || n.includes(c) || c.includes(n)) {
     return n.length >= c.length ? n : c;
@@ -123,22 +123,22 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
   // Branch Institutional Profile state
   const [branchAuthPerson, setBranchAuthPerson] = useState('');
   const [branchRole, setBranchRole] = useState('');
-  const [branchOrganization, setBranchOrganization] = useState('EPSS Branch');
+  const [branchOrganization, setBranchOrganization] = useState('');
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeDossier) {
       setBranchAuthPerson(activeDossier.authorizedPerson || activeDossier.signatory || '');
       setBranchRole(activeDossier.role || activeDossier.signatoryRole || '');
-      const rawOrg = (activeDossier.organization || activeDossier.senderOrg || 'EPSS Branch').trim();
+      const rawOrg = (activeDossier.organization || activeDossier.senderOrg || '').trim();
       const upperOrg = rawOrg.toUpperCase();
-      setBranchOrganization(upperOrg === 'RHB' || upperOrg === 'MOH' ? 'EPSS Branch' : rawOrg);
+      setBranchOrganization(upperOrg === 'RHB' || upperOrg === 'MOH' ? '' : rawOrg);
     }
   }, [activeDossier?.id]);
 
   const handleSaveBranchProfile = () => {
     if (!activeDossier || !setRecords) return;
-    const cleanOrg = branchOrganization.trim() || 'EPSS Branch';
+    const cleanOrg = branchOrganization.trim();
     if (cleanOrg.toUpperCase() === 'RHB' || cleanOrg.toUpperCase() === 'MOH') {
       setProfileNotice('RHB and MOH Organizations are inactive in Branch Management.');
       setTimeout(() => setProfileNotice(null), 3000);
@@ -186,14 +186,14 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
     if (activeDossier?.hubAggregationData?.allocations?.length) {
       return activeDossier.hubAggregationData.allocations.map((a: any, idx: number) => ({
         id: a.id || `br-alloc-${idx}`,
-        date: activeDossier.dateSubmitted,
-        region: a.region || 'Unspecified',
-        zone: a.zone || '-',
-        woreda: a.woreda || '-',
-        healthFacility: a.healthFacility,
-        packages: a.packages || 'MCH',
-        hubCode: a.hubCode || 'AA01',
-        hubName: a.hubName || getHubByCode(a.hubCode)?.name || a.hubCode || 'AA01',
+        date: activeDossier.dateSubmitted || '',
+        region: a.region || '',
+        zone: a.zone || '',
+        woreda: a.woreda || '',
+        healthFacility: a.healthFacility || '',
+        packages: a.packages || '',
+        hubCode: a.hubCode || '',
+        hubName: a.hubName || (a.hubCode ? getHubByCode(a.hubCode)?.name || a.hubCode : ''),
         quantities: a.quantities || {},
         totalQty: Number(a.totalQty) || 0
       }));
@@ -205,18 +205,18 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
       [];
 
     return rows.map((r: any, idx: number) => {
-      const hubCode = r.hub || r.plant || 'AA01';
-      const hubInfo = getHubByCode(hubCode);
+      const hubCode = r.hub || r.plant || '';
+      const hubInfo = hubCode ? getHubByCode(hubCode) : undefined;
       const quantities: Record<string, number> = r.quantities || {};
       const totalQty = columns.reduce((s, c) => s + (Number(quantities[c.id]) || 0), 0);
       return {
         id: r.id || `br-row-${idx}`,
         date: r.date || activeDossier?.dateSubmitted || '',
-        region: r.region || 'Unspecified',
-        zone: r.zone || '-',
-        woreda: r.woreda || '-',
-        healthFacility: r.healthFacility || r.customerDescription || 'Health Facility',
-        packages: r.packages || 'MCH',
+        region: r.region || '',
+        zone: r.zone || '',
+        woreda: r.woreda || '',
+        healthFacility: r.healthFacility || r.customerDescription || '',
+        packages: r.packages || '',
         hubCode,
         hubName: hubInfo?.name || hubCode,
         quantities,
@@ -316,8 +316,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
           const facSet = new Set<string>();
           if (a.healthFacility && a.healthFacility.trim()) facSet.add(a.healthFacility.trim().toLowerCase());
           grouped.set(matKey, {
-            materialCode: col.code || '-',
-            materialDescription: col.name || '-',
+            materialCode: col.code || '',
+            materialDescription: col.name || '',
             quantity: qty,
             packages: pkgSet,
             hubCodes: hubSet,
@@ -327,11 +327,11 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
       });
     });
 
-    // Fallback: if no matrix columns/allocations exist, derive from activeDossier.itemsIncluded
+    // Derive from activeDossier.itemsIncluded if no matrix columns/allocations exist
     if (grouped.size === 0 && activeDossier.itemsIncluded?.length) {
-      activeDossier.itemsIncluded.forEach((it, idx) => {
-        const matCode = (it.material || `ITEM-${idx + 1}`).trim();
-        const matKey = matCode.toUpperCase();
+      activeDossier.itemsIncluded.forEach((it) => {
+        const matCode = (it.material || '').trim();
+        const matKey = (matCode || it.description || it.materialDescription || '').toUpperCase();
         const qty = Number(it.quantity ?? it.qty) || 0;
         if (qty <= 0 && !it.description) return;
         const hubSet = new Set<string>();
@@ -345,7 +345,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
         } else {
           grouped.set(matKey, {
             materialCode: matCode,
-            materialDescription: it.description || it.materialDescription || '-',
+            materialDescription: it.description || it.materialDescription || '',
             quantity: qty,
             packages: new Set<string>(),
             hubCodes: hubSet,
@@ -386,8 +386,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
             ? 'Partial'
             : 'Pending';
 
-      const wbsElement = wbsByMaterial.get(matUpper) || '-';
-      const packageLabel = row.packages.size > 0 ? Array.from(row.packages).join(', ') : '-';
+      const wbsElement = wbsByMaterial.get(matUpper) || '';
+      const packageLabel = row.packages.size > 0 ? Array.from(row.packages).join(', ') : '';
 
       return {
         id: `cmp-${idx}-${row.materialCode}`,
@@ -486,7 +486,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
     >();
 
     hubAllocations.forEach(a => {
-      const hubCode = (a.hubCode || 'AA01').trim().toUpperCase();
+      const hubCode = (a.hubCode || '').trim().toUpperCase();
+      if (!hubCode) return;
       columns.forEach(col => {
         const qty = Number(a.quantities[col.id]) || 0;
         if (qty <= 0) return;
@@ -504,8 +505,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
           if (a.packages && a.packages.trim()) pkgSet.add(a.packages.trim());
           grouped.set(groupKey, {
             hub: hubCode,
-            materialCode: col.code || '-',
-            materialDescription: col.name || '-',
+            materialCode: col.code || '',
+            materialDescription: col.name || '',
             dspAllocatedQuantity: qty,
             packages: pkgSet
           });
@@ -513,17 +514,17 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
       });
     });
 
-    // Fallback when dossier has itemsIncluded without matrix allocations
+    // Derive when dossier has itemsIncluded without matrix allocations
     if (grouped.size === 0 && activeDossier.itemsIncluded?.length) {
-      activeDossier.itemsIncluded.forEach((it, idx) => {
-        const matCode = (it.material || `ITEM-${idx + 1}`).trim();
-        const matKey = matCode.toUpperCase();
+      activeDossier.itemsIncluded.forEach((it) => {
+        const matCode = (it.material || '').trim();
+        const matKey = (matCode || it.description || it.materialDescription || '').toUpperCase();
         const qty = Number(it.quantity ?? it.qty) || 0;
         if (qty <= 0 && !it.description) return;
 
         const plants = it.plant
           ? it.plant.split(',').map(p => p.trim().toUpperCase()).filter(Boolean)
-          : ['AA01'];
+          : [];
         plants.forEach(hubCode => {
           if (selectedHubFilter !== 'all' && hubCode !== selectedHubFilter.toUpperCase()) return;
           const groupKey = `${hubCode}::${matKey}`;
@@ -534,7 +535,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
             grouped.set(groupKey, {
               hub: hubCode,
               materialCode: matCode,
-              materialDescription: it.description || it.materialDescription || '-',
+              materialDescription: it.description || it.materialDescription || '',
               dspAllocatedQuantity: qty,
               packages: new Set<string>()
             });
@@ -600,9 +601,9 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
         const wbsElement =
           wbsByHubAndMaterial.get(`${hubUpper}::${matUpper}`) ||
           wbsByMaterial.get(matUpper) ||
-          '-';
+          '';
         const packageLabel =
-          entry.packages.size > 0 ? Array.from(entry.packages).join(', ') : '-';
+          entry.packages.size > 0 ? Array.from(entry.packages).join(', ') : '';
 
         return {
           id: `dist-stat-${idx}-${hubUpper}-${matUpper}`,
@@ -914,7 +915,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
             </label>
             <input
               type="text"
-              placeholder="EPSS Branch..."
+              placeholder="Enter Organization..."
               value={branchOrganization}
               onChange={(e) => {
                 const v = e.target.value;
@@ -978,16 +979,16 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                       {idx + 1}
                     </td>
                     <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                      {r.dateSubmitted || '-'}
+                      {r.dateSubmitted || ''}
                     </td>
                     <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                       {resolveCanonicalEpssDspName(records, r) || r.dspName || r.subject || r.dspRefNumber}
                     </td>
                     <td className="py-2 px-3 border border-slate-900 text-slate-900 font-medium">
-                      {r.authorizedPerson || r.signatory || '-'}
+                      {r.authorizedPerson || r.signatory || ''}
                     </td>
                     <td className="py-2 px-3 border border-slate-900 text-slate-800">
-                      {r.role || r.signatoryRole || '-'}
+                      {r.role || r.signatoryRole || ''}
                     </td>
                     <td className="py-2 px-3 border border-slate-900">
                       <button
@@ -1362,7 +1363,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                       <td
                         onClick={() => {
                           const matchingAllocs = allocations.filter(a => {
-                            const hc = (a.hubCode || 'AA01').toUpperCase();
+                            const hc = (a.hubCode || '').toUpperCase();
                             return hc === row.hub;
                           }).filter(a => Object.entries(a.quantities).some(([cid, q]) => {
                             const col = columns.find(c => c.id === cid);
@@ -1576,7 +1577,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                               <>
                                 <td className="py-2 px-3 font-semibold text-slate-900 font-sans">{rec.healthFacility}</td>
                                 <td className="py-2 px-3 text-slate-600 font-sans">{rec.region} / {rec.zone}</td>
-                                <td className="py-2 px-3 text-slate-600">{rec.packages || '-'}</td>
+                                <td className="py-2 px-3 text-slate-600">{rec.packages || ''}</td>
                                 <td className="py-2 px-3 text-right font-bold text-amber-900">
                                   {formatNumber(Object.values(rec.quantities || {}).reduce((sum: number, val: unknown) => sum + (Number(val) || 0), 0))}
                                 </td>
@@ -1585,8 +1586,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                             {inspectingQuantityModal.type === 'receiving' && (
                               <>
                                 <td className="py-2 px-3 font-bold text-teal-700">{rec.purchaseOrder}</td>
-                                <td className="py-2 px-3 text-slate-700">{rec.postingDate || rec.entryDate || '-'}</td>
-                                <td className="py-2 px-3 text-slate-600">{rec.batch || '-'}</td>
+                                <td className="py-2 px-3 text-slate-700">{rec.postingDate || rec.entryDate || ''}</td>
+                                <td className="py-2 px-3 text-slate-600">{rec.batch || ''}</td>
                                 <td className="py-2 px-3 text-right font-bold text-cyan-700">{formatNumber(rec.quantity)}</td>
                                 <td className="py-2 px-3 text-right font-bold text-emerald-600">{Number(rec.amtInLocCur || 0).toLocaleString()} ETB</td>
                               </>
@@ -1594,19 +1595,19 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                             {inspectingQuantityModal.type === 'dspDistributed' && (
                               <>
                                 <td className="py-2 px-3 font-bold text-slate-900 font-sans">
-                                  {rec.customerDescription || rec.customer || rec.healthFacility || 'Health Facility'}
+                                  {rec.customerDescription || rec.customer || rec.healthFacility || ''}
                                 </td>
-                                <td className="py-2 px-3 text-slate-700">{rec.documentDate || rec.date || '-'}</td>
-                                <td className="py-2 px-3 text-slate-600 font-mono">{rec.salesOrder || rec.deliveryNumber || '-'}</td>
+                                <td className="py-2 px-3 text-slate-700">{rec.documentDate || rec.date || ''}</td>
+                                <td className="py-2 px-3 text-slate-600 font-mono">{rec.salesOrder || rec.deliveryNumber || ''}</td>
                                 <td className="py-2 px-3 text-right font-bold text-emerald-700">{formatNumber(rec.quantity || rec.qty)}</td>
                                 <td className="py-2 px-3 text-right font-bold text-emerald-600">{Number(rec.netValue || rec.totalAmount || 0).toLocaleString()} ETB</td>
                               </>
                             )}
                             {inspectingQuantityModal.type === 'remain' && (
                               <>
-                                <td className="py-2 px-3 font-bold text-slate-900">{rec.batch || '-'}</td>
-                                <td className="py-2 px-3 text-slate-600">{rec.storageLocation || '-'}</td>
-                                <td className="py-2 px-3 text-slate-600">{rec.wbsElement || '-'}</td>
+                                <td className="py-2 px-3 font-bold text-slate-900">{rec.batch || ''}</td>
+                                <td className="py-2 px-3 text-slate-600">{rec.storageLocation || ''}</td>
+                                <td className="py-2 px-3 text-slate-600">{rec.wbsElement || ''}</td>
                                 <td className="py-2 px-3 text-right font-bold text-amber-800">{formatNumber(rec.qty || rec.quantity || rec.currentValueOfUnrestrictedStock || 0)}</td>
                                 <td className="py-2 px-3 text-right font-bold text-emerald-600">{Number(rec.totalAmount || rec.unitPrice || 0).toLocaleString()} ETB</td>
                               </>

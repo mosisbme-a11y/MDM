@@ -99,8 +99,8 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
   const recordColMap = new Map<string, string>(); // `${recordId}:::${origColId}` -> unifiedColId
 
   const ensureColumn = (name: string, code: string, preferredId?: string): string => {
-    const cleanName = (name || '').trim() || 'Medical Equipment';
-    const cleanCode = (code || '').trim() || 'N/A';
+    const cleanName = (name || '').trim();
+    const cleanCode = (code || '').trim();
     const key = normalizeEquipmentKey(cleanName, cleanCode);
 
     const existingId = keyToUnifiedColId.get(key);
@@ -183,29 +183,28 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
 
         facilityRows.push({
           id: `${rec.id}::${row.id || rIdx}`,
-          region: (row.region || rec.facilityMatrixData?.region || rec.targetedRegions?.[0] || 'Unspecified').trim(),
-          zone: (row.zone || '').trim() || '-',
-          woreda: (row.woreda || '').trim() || '-',
+          region: (row.region || rec.facilityMatrixData?.region || rec.targetedRegions?.[0] || '').trim(),
+          zone: (row.zone || '').trim(),
+          woreda: (row.woreda || '').trim(),
           hub: hubVal,
-          healthFacility: (row.healthFacility || row.customerDescription || 'Health Facility').trim(),
-          customerDescription: (row.customerDescription || row.healthFacility || 'Health Facility').trim(),
+          healthFacility: (row.healthFacility || row.customerDescription || '').trim(),
+          customerDescription: (row.customerDescription || row.healthFacility || '').trim(),
           customerId: row.customerId,
-          packages: (row.packages || 'MCH').trim(),
+          packages: (row.packages || '').trim(),
           quantities: mappedQuantities,
           sourceRecordId: rec.id,
           dspRefNumber: rec.dspRefNumber,
           dspName,
-          officialLetterRef: rec.officialLetterRef || '-',
-          submissionDate: submissionDate || '-',
-          senderOrg: rec.senderOrg || '-',
-          signatory: rec.signatory || '-',
-          signatoryRole: rec.signatoryRole || '-',
-          status: rec.status || 'Submitted & Pending',
+          officialLetterRef: rec.officialLetterRef || '',
+          submissionDate: submissionDate || '',
+          senderOrg: rec.senderOrg || '',
+          signatory: rec.signatory || '',
+          signatoryRole: rec.signatoryRole || '',
+          status: rec.status || '',
           rowTotal,
         });
       });
     } else if (rec.itemsIncluded && rec.itemsIncluded.length > 0) {
-      // Fallback row if an RHB submitted itemsIncluded without facility rows
       const mappedQuantities: Record<string, number> = {};
       let rowTotal = 0;
       rec.itemsIncluded.forEach((item, idx) => {
@@ -217,26 +216,26 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
         }
       });
 
-      const regionName = rec.targetedRegions?.[0] || rec.senderOrg.replace(/regional health bureau/i, '').trim() || 'Unspecified';
+      const regionName = rec.targetedRegions?.[0] || (rec.senderOrg || '').replace(/regional health bureau/i, '').trim() || '';
       facilityRows.push({
         id: `${rec.id}::summary-row`,
         region: regionName,
-        zone: 'Regional Level',
-        woreda: '-',
+        zone: '',
+        woreda: '',
         hub: rec.itemsIncluded[0]?.plant || '',
-        healthFacility: `${regionName} Regional Consolidated Allocation`,
-        customerDescription: `${regionName} Regional Consolidated Allocation`,
-        packages: 'All Packages',
+        healthFacility: '',
+        customerDescription: '',
+        packages: '',
         quantities: mappedQuantities,
         sourceRecordId: rec.id,
         dspRefNumber: rec.dspRefNumber,
         dspName,
-        officialLetterRef: rec.officialLetterRef || '-',
-        submissionDate: submissionDate || '-',
-        senderOrg: rec.senderOrg || '-',
-        signatory: rec.signatory || '-',
-        signatoryRole: rec.signatoryRole || '-',
-        status: rec.status || 'Submitted & Pending',
+        officialLetterRef: rec.officialLetterRef || '',
+        submissionDate: submissionDate || '',
+        senderOrg: rec.senderOrg || '',
+        signatory: rec.signatory || '',
+        signatoryRole: rec.signatoryRole || '',
+        status: rec.status || '',
         rowTotal,
       });
     }
@@ -266,7 +265,7 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
   >();
 
   facilityRows.forEach((row) => {
-    const regionKey = row.region || 'Unspecified';
+    const regionKey = row.region || '';
     let entry = regionMap.get(regionKey);
     if (!entry) {
       entry = {
@@ -326,7 +325,7 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
       dspRefs: Array.from(entry.dspRefs),
       dspNames: Array.from(entry.dspNames),
       officialLetterRefs: Array.from(entry.officialLetterRefs),
-      latestDate: entry.latestDate || latestDate || new Date().toISOString().split('T')[0],
+      latestDate: entry.latestDate || latestDate || '',
       senderOrgs: Array.from(entry.senderOrgs),
       signatories: Array.from(entry.signatories),
       zones: Array.from(entry.zones),
@@ -356,6 +355,6 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
     columnTotals,
     grandTotalUnits,
     hasAnyHub,
-    latestDate: latestDate || new Date().toISOString().split('T')[0],
+    latestDate: latestDate || '',
   };
 }

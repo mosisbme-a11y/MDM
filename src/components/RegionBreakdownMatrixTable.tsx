@@ -100,7 +100,7 @@ const resolveFacilityNameOnly = (
   if (!isIdOnly(c1)) return c1;
   if (!isIdOnly(c2)) return c2;
   if (!isIdOnly(c3)) return c3;
-  return c1 || c2 || c3 || 'Health Facility';
+  return c1 || c2 || c3 || '';
 };
 
 export const ALL_ETHIOPIAN_REGIONS = [
@@ -123,74 +123,9 @@ export const ALL_ETHIOPIAN_REGIONS = [
   'Tigray'
 ];
 
-export const DEFAULT_STAGE_3_COLUMNS: RegionBreakdownColumn[] = [
-  { id: 'col-default-1', name: 'Anesthesia machine - with Patient mon', code: '403-XRRD-0101' },
-  { id: 'col-default-2', name: 'Bed - Patient, Fowler, Adult', code: '403-XRRD-0101' },
-  { id: 'col-default-3', name: 'Bowel - With Stand, Stainless Steel.', code: '403-XRRB-0101N' },
-  { id: 'col-default-4', name: 'Cold box', code: '403-XRRD-0101-001' },
-  { id: 'col-default-5', name: 'Couch - Delivery', code: '401-WICU-0101N' },
-  { id: 'col-default-6', name: 'Couch - Examination', code: '401-WICU-0101N' }
-];
+export const DEFAULT_STAGE_3_COLUMNS: RegionBreakdownColumn[] = [];
 
-export const DEFAULT_STAGE_3_ROWS: RegionBreakdownRow[] = [
-  {
-    id: 'row-default-1',
-    region: 'Addis Ababa',
-    zone: 'Addis Ketema',
-    woreda: 'Woreda 01',
-    healthFacility: 'Tikur Anbessa Specialized Hospital',
-    customerDescription: 'Tikur Anbessa Specialized Hospital',
-    packages: 'MCH',
-    hub: 'AA01',
-    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
-  },
-  {
-    id: 'row-default-2',
-    region: 'Oromia',
-    zone: 'East Shewa',
-    woreda: 'Adama Town Woreda 01',
-    healthFacility: 'Adama Hospital Medical College',
-    customerDescription: 'Adama Hospital Medical College',
-    customerId: '40002328',
-    packages: 'MCH',
-    hub: 'AD01',
-    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
-  },
-  {
-    id: 'row-default-3',
-    region: 'Dire Dawa',
-    zone: 'Dire Dawa Administration',
-    woreda: 'Woreda 01',
-    healthFacility: 'Dire Dawa Dil Chora Hospital',
-    customerDescription: 'Dire Dawa Dil Chora Hospital',
-    customerId: '40002962',
-    packages: 'MCH',
-    hub: 'DD01',
-    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
-  },
-  {
-    id: 'row-default-4',
-    region: 'Oromia',
-    zone: 'Addis ketema',
-    woreda: '1',
-    healthFacility: 'Abeshige Woreda Health Office',
-    customerDescription: 'Abeshige Woreda Health Office',
-    packages: 'MCH',
-    hub: 'AD01',
-    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
-  },
-  {
-    id: 'row-default-5',
-    region: 'Oromia',
-    zone: 'Addis ketema',
-    woreda: '1',
-    healthFacility: 'Addis Hiwot Health Center',
-    customerDescription: 'Addis Hiwot Health Center',
-    packages: 'OR',
-    hub: 'AD01',
-    quantities: { 'col-default-1': 0, 'col-default-2': 0, 'col-default-3': 0, 'col-default-4': 0, 'col-default-5': 0, 'col-default-6': 0 }
-  }
-];
+export const DEFAULT_STAGE_3_ROWS: RegionBreakdownRow[] = [];
 
 export const MASTER_EQUIPMENT_CATALOG = [
   { name: 'Anesthesia machine - with Patient mon', code: '403-XRRD-0101' },
@@ -357,7 +292,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       );
       const hubSymbol = (mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD'))
         ? mapping.hubCode
-        : (row.hub && row.hub !== 'HO01' ? row.hub : 'AA01');
+        : (row.hub && row.hub !== 'HO01' ? row.hub : '');
       const cleanFacilityName = resolveFacilityNameOnly(
         row.healthFacility,
         row.customerDescription,
@@ -380,16 +315,14 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const [dspProjectName, setDspProjectName] = useState<string>(() =>
     resolveCanonicalEpssDspName(breakdownRequests || [])
   );
-  const [emailTo, setEmailTo] = useState('moh.pmd@moh.gov.et');
-  const [emailCc, setEmailCc] = useState('epss.directorate@epss.gov.et');
-  const [emailSubject, setEmailSubject] = useState(`Official Regional Health Facility Breakdown Matrix - ${internalDate}`);
-  const [waPhone, setWaPhone] = useState('+251911234567');
+  const [emailTo, setEmailTo] = useState('');
+  const [emailCc, setEmailCc] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [waPhone, setWaPhone] = useState('');
   const [waCopied, setWaCopied] = useState(false);
   const [manualSignatoryName, setManualSignatoryName] = useState('');
   const [manualSignatoryRole, setManualSignatoryRole] = useState('');
-  const [manualSignatoryOrg, setManualSignatoryOrg] = useState(
-    allowedTier === 'head-office-dsp' ? 'EPSS' : 'RHB'
-  );
+  const [manualSignatoryOrg, setManualSignatoryOrg] = useState('');
   const [transmittalDestination, setTransmittalDestination] = useState<'EPSS' | 'MOH'>('EPSS');
 
   const [selectedRequestId, setSelectedRequestId] = useState<string>(selectedBreakdownRequestId || '');
@@ -592,8 +525,9 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const handleSelectItemOneByOne = (val: string) => {
     if (!val) return;
     const [code, name] = val.split(':::');
-    const itemCode = code || '403-MAT-0101';
-    const itemName = name || 'Medical Device Item';
+    const itemCode = code || '';
+    const itemName = name || '';
+    if (!itemCode && !itemName) return;
 
     const exists = columns.some(c => c.code === itemCode || c.name.toLowerCase() === itemName.toLowerCase());
     if (exists) {
@@ -716,21 +650,22 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       });
       setItemBenchmarks(newBenchmarks);
 
-      const reg = matched.targetedRegions?.[0] || matched.senderOrg || 'Oromia';
+      const reg = matched.targetedRegions?.[0] || matched.senderOrg || '';
       const initialRows: RegionBreakdownRow[] = matched.itemsIncluded.map((item: any, idx: number) => {
         const qtyObj: Record<string, number> = {};
         newCols.forEach((c) => {
-          qtyObj[c.id] = c.code === item.material ? item.quantity : 0;
+          qtyObj[c.id] = 0;
         });
 
         return {
           id: `row-req-${idx}-${Date.now()}`,
           region: reg,
-          zone: item.plant || 'Zone 1',
-          woreda: '1',
-          healthFacility: item.allocatedFacility || `${reg} Health Center ${idx + 1}`,
-          customerDescription: item.allocatedFacility || `${reg} Health Center ${idx + 1}`,
-          packages: 'MCH',
+          zone: item.plant || '',
+          woreda: '',
+          hub: '',
+          healthFacility: item.allocatedFacility || '',
+          customerDescription: item.allocatedFacility || '',
+          packages: '',
           quantities: qtyObj
         };
       });
@@ -744,7 +679,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
 
   const handleAddEquipmentColumn = () => {
     if (!newColumnName.trim()) return;
-    const colCode = newColumnCode.trim() || `40${columns.length + 1}-CODE`;
+    const colCode = newColumnCode.trim();
     const newCol: RegionBreakdownColumn = {
       id: `col-custom-${Date.now()}`,
       name: newColumnName.trim(),
@@ -802,7 +737,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     if (onUpdateData) {
       onUpdateData({
         date: newDate,
-        region: selectedRegionFilter !== 'all' ? selectedRegionFilter : (newRows[0]?.region || 'Oromia'),
+        region: selectedRegionFilter !== 'all' ? selectedRegionFilter : (newRows[0]?.region || ''),
         columns: newCols,
         rows: newRows
       });
@@ -1070,16 +1005,16 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
         rowQuantities[col.id] = 0;
       });
 
-      const facilityNameOnly = resolveFacilityNameOnly(hf.customerDescription, undefined, `Health Facility ${idx + 1}`);
+      const facilityNameOnly = resolveFacilityNameOnly(hf.customerDescription, undefined, '');
       return {
         id: `row-auto-${targetRegion.toLowerCase().replace(/\s+/g, '-')}-${idx}-${Date.now()}`,
         region: hf.region || targetRegion,
-        zone: hf.zoneDescription || hf.zoneCode || 'Zone 1',
-        woreda: hf.woredaDescription || hf.woreda || '1',
-        hub: hf.deliveringPlant || 'General Regional Hub',
+        zone: hf.zoneDescription || hf.zoneCode || '',
+        woreda: hf.woredaDescription || hf.woreda || '',
+        hub: hf.deliveringPlant || '',
         healthFacility: facilityNameOnly,
         customerDescription: facilityNameOnly,
-        packages: idx % 2 === 0 ? 'MCH' : 'OR',
+        packages: '',
         quantities: rowQuantities
       };
     });
@@ -1179,17 +1114,17 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
         rowQuantities[col.id] = existingMatch?.quantities?.[col.id] ?? 0;
       });
 
-      const regionLabel = hf.region || selectedAutoRegions[0] || 'Oromia';
-      const facilityNameOnly = resolveFacilityNameOnly(hf.customerDescription, undefined, `Health Facility ${idx + 1}`);
+      const regionLabel = hf.region || selectedAutoRegions[0] || '';
+      const facilityNameOnly = resolveFacilityNameOnly(hf.customerDescription, undefined, '');
       return {
         id: `row-auto-multi-${regionLabel.toLowerCase().replace(/\s+/g, '-')}-${idx}-${stamp}`,
         region: regionLabel,
-        zone: hf.zoneDescription || hf.zoneCode || 'Zone 1',
-        woreda: hf.woredaDescription || hf.woreda || '1',
-        hub: hf.deliveringPlant || 'General Regional Hub',
+        zone: hf.zoneDescription || hf.zoneCode || '',
+        woreda: hf.woredaDescription || hf.woreda || '',
+        hub: hf.deliveringPlant || '',
         healthFacility: facilityNameOnly,
         customerDescription: facilityNameOnly,
-        packages: existingMatch?.packages || (idx % 2 === 0 ? 'MCH' : 'OR'),
+        packages: existingMatch?.packages || '',
         quantities: rowQuantities
       };
     });
@@ -1232,18 +1167,18 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
             if (firstHf.region) {
               updatedRow.region = firstHf.region;
             }
-            const facilityNameOnly = resolveFacilityNameOnly(firstHf.customerDescription, undefined, 'Health Facility');
+            const facilityNameOnly = resolveFacilityNameOnly(firstHf.customerDescription, undefined, '');
             updatedRow.customerDescription = facilityNameOnly;
             updatedRow.healthFacility = facilityNameOnly;
             updatedRow.zone = firstHf.zoneDescription || firstHf.zoneCode || '';
             updatedRow.woreda = firstHf.woredaDescription || firstHf.woreda || '';
-            updatedRow.hub = (firstHf.deliveringPlant && firstHf.deliveringPlant !== 'HO01') ? firstHf.deliveringPlant : 'AA01';
+            updatedRow.hub = (firstHf.deliveringPlant && firstHf.deliveringPlant !== 'HO01') ? firstHf.deliveringPlant : '';
           } else {
             updatedRow.customerDescription = '';
             updatedRow.healthFacility = '';
             updatedRow.zone = '';
             updatedRow.woreda = '';
-            updatedRow.hub = 'AA01';
+            updatedRow.hub = '';
           }
         }
 
@@ -1269,7 +1204,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
             updatedRow.zone = matchedHf.zoneDescription || matchedHf.zoneCode || r.zone;
             updatedRow.woreda = matchedHf.woredaDescription || matchedHf.woreda || r.woreda;
             const dp = matchedHf.deliveringPlant;
-            updatedRow.hub = (dp && dp !== 'HO01') ? dp : (r.hub && r.hub !== 'HO01' ? r.hub : 'AA01');
+            updatedRow.hub = (dp && dp !== 'HO01') ? dp : (r.hub && r.hub !== 'HO01' ? r.hub : '');
           } else {
             const cleanValue = stripFacilityIdSuffix(value);
             updatedRow.customerDescription = cleanValue;
@@ -1298,7 +1233,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
             updatedRow.zone = matchedHf.zoneDescription || matchedHf.zoneCode || r.zone;
             updatedRow.woreda = matchedHf.woredaDescription || matchedHf.woreda || r.woreda;
             const dp = matchedHf.deliveringPlant;
-            updatedRow.hub = (dp && dp !== 'HO01') ? dp : (r.hub && r.hub !== 'HO01' ? r.hub : 'AA01');
+            updatedRow.hub = (dp && dp !== 'HO01') ? dp : (r.hub && r.hub !== 'HO01' ? r.hub : '');
           } else {
             const cleanValue = stripFacilityIdSuffix(value);
             updatedRow.healthFacility = cleanValue;
@@ -1316,18 +1251,18 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   // Add new row
   const handleAddRow = () => {
     setIsEditingMode(true);
-    const defaultReg = selectedRegionFilter !== 'all' ? selectedRegionFilter : (rows[0]?.region || 'Oromia');
-    const facilitiesInReg = masterHfItems.filter(h => isRegionMatch(h.region, defaultReg));
-    const firstFacility = facilitiesInReg[0] || masterHfItems[0];
+    const defaultReg = selectedRegionFilter !== 'all' ? selectedRegionFilter : '';
+    const facilitiesInReg = defaultReg ? masterHfItems.filter(h => isRegionMatch(h.region, defaultReg)) : [];
+    const firstFacility = facilitiesInReg[0];
 
     const newRow: RegionBreakdownRow = {
       id: `row-${Date.now()}`,
       region: defaultReg,
-      zone: firstFacility?.zoneDescription || firstFacility?.zoneCode || uniqueZones[0] || 'Zone 1',
-      woreda: firstFacility?.woredaDescription || firstFacility?.woreda || '1',
-      hub: firstFacility?.deliveringPlant || 'General Regional Hub',
-      healthFacility: resolveFacilityNameOnly(firstFacility?.customerDescription, undefined, 'New Health Center'),
-      packages: 'MCH',
+      zone: firstFacility?.zoneDescription || firstFacility?.zoneCode || '',
+      woreda: firstFacility?.woredaDescription || firstFacility?.woreda || '',
+      hub: firstFacility?.deliveringPlant || '',
+      healthFacility: resolveFacilityNameOnly(firstFacility?.customerDescription, undefined, ''),
+      packages: '',
       quantities: {}
     };
     columns.forEach(col => {
@@ -1336,7 +1271,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     const updated = [...rows, newRow];
     setRows(updated);
     notifyChange(internalDate, columns, updated);
-    showToast(`✓ Added new facility row (${newRow.healthFacility}) for ${defaultReg}`);
+    showToast('✓ Added blank facility row');
   };
 
   // Quick Add Equipment Column
@@ -1350,7 +1285,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       name = input.trim();
     }
     if (!code) {
-      code = `40${columns.length + 1}-CODE`;
+      code = '';
     }
 
     const newCol: RegionBreakdownColumn = {
@@ -1397,7 +1332,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       // Calculate Hub Aggregations
       const hubAgg: Record<string, Record<string, number>> = {};
       filteredRows.forEach(r => {
-        const hubCode = (r.hub && r.hub !== 'HO01') ? r.hub : 'AA01';
+        const hubCode = (r.hub && r.hub !== 'HO01') ? r.hub : '-';
         if (!hubAgg[hubCode]) hubAgg[hubCode] = {};
         columns.forEach(c => {
           hubAgg[hubCode][c.id] = (hubAgg[hubCode][c.id] || 0) + (Number(r.quantities[c.id]) || 0);
@@ -1440,8 +1375,8 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
           r.zone,
           r.woreda,
           resolveFacilityNameOnly(r.healthFacility, r.customerDescription),
-          r.packages || 'MCH',
-          ...(activeHubMapped ? [r.hub || 'AA01'] : []),
+          r.packages || '',
+          ...(activeHubMapped ? [r.hub || ''] : []),
           ...columns.map(c => {
             const val = r.quantities[c.id];
             return val === 0 ? '' : (val ?? '');
@@ -1479,7 +1414,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
           r.zone,
           r.woreda,
           resolveFacilityNameOnly(r.customerDescription, r.healthFacility),
-          r.packages || 'MCH',
+          r.packages || '',
           ...columns.map(c => {
             const val = r.quantities[c.id];
             return val === 0 ? '' : (val ?? '');
@@ -1558,8 +1493,8 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       esc(r.zone),
       esc(r.woreda),
       esc(resolveFacilityNameOnly(r.healthFacility, r.customerDescription)),
-      esc(r.packages || 'MCH'),
-      ...(effectiveShowHubColumn && isHubMapped ? [esc(r.hub || 'AA01')] : []),
+      esc(r.packages || ''),
+      ...(effectiveShowHubColumn && isHubMapped ? [esc(r.hub || '')] : []),
       ...columns.map(c => Number(r.quantities[c.id]) || 0)
     ].join(','));
 
@@ -1585,53 +1520,33 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const handleDownloadTemplate = () => {
     const fmt = matrixTemplateFormat;
     const aoa: any[][] = fmt === 'item' ? [
-      [
-        '⬡',
-        'Anesthesia machine - with Patient mon', 'Bed - Patient, Fowler, Adult', 'Bowel - With Stand, Stainless Steel.', 'Cold box', 'Couch - Delivery', 'Couch - Examination'
-      ],
-      [
-        '⬡',
-        '403-XRRD-0101', '403-XRRD-0101', '403-XRRB-0101N', '403-XRRD-0101-001', '401-WICU-0101N', '401-WICU-0101N'
-      ],
-      ['AA01', 6, 6, 2, 2, 2, 2],
-      ['AD01', 2, 2, 2, 2, 2, 2],
-      ['DI01', 2, 2, 2, 2, 2, 2],
-      ['BD01', 2, 2, 2, 2, 2, 2],
-      ['HW01', 2, 2, 2, 2, 2, 2],
-      ['DD01', 2, 2, 2, 2, 2, 2]
+      ['Hub', ...columns.map(c => c.name)],
+      ['', ...columns.map(c => c.code)]
     ] : fmt === 'submit-breakdown-to-moh' ? [
       [
         'Region', 'Zone', 'Woreda', 'Name of health facility', 'List of Packages',
-        'Anesthesia machine - with Patient mon', 'Bed - Patient, Fowler, Adult', 'Bowel - With Stand, Stainless Steel.', 'Cold box', 'Couch - Delivery', 'Couch - Examination'
+        ...columns.map(c => c.name)
       ],
       [
         '', '', '', '', 'List of Packages',
-        '403-XRRD-0101', '403-XRRD-0101', '403-XRRB-0101N', '403-XRRD-0101-001', '401-WICU-0101N', '401-WICU-0101N'
-      ],
-      ['Oromia', 'Gurage', 'Abeshige', 'Abeshige Woreda Health Office', 'MCH', 2, 3, 3, 2, 2, 2],
-      ['Oromia', 'East Shewa', 'Adama', 'Addis Hiwot Health Center', 'MCH', 2, 3, 3, 2, 2, 2],
-      ['Oromia', 'East Shewa', 'Adama', 'Adama Health Center', 'MCH', 2, 1, 1, 2, 2, 2],
-      ['Oromia', 'East Shewa', 'Adama', 'Addis Hiwot Health Center', 'MCH', 2, '', '', 2, 2, 2],
-      ['Afar', 'Kilbati', 'Abala', 'Abala Primary Hospital', 'MCH', 2, 3, 3, 2, 2, 2]
+        ...columns.map(c => c.code)
+      ]
     ] : [
       [
         'Region', 'Zone', 'Woreda', 'Name of health facility', 'List of Packages', 'HUB',
-        'Anesthesia machine - with Patient mon', 'Bed - Patient, Fowler, Adult', 'Bowel - With Stand, Stainless Steel.', 'Cold box', 'Couch - Delivery', 'Couch - Examination'
+        ...columns.map(c => c.name)
       ],
       [
         '', '', '', '', 'List of Packages', '',
-        '403-XRRD-0101', '403-XRRD-0101', '403-XRRB-0101N', '403-XRRD-0101-001', '401-WICU-0101N', '401-WICU-0101N'
-      ],
-      ['Addis Ababa', 'Addis Ketema', 'Woreda 01', 'Tikur Anbessa Specialized Hospital', 'MCH', 'AA01', 2, 2, 2, 2, 2, 2],
-      ['Oromia', 'East Shewa', 'Adama Town Woreda 01', 'Adama Hospital Medical College', 'MCH', 'AD01', 2, 2, 2, 2, 2, 2],
-      ['Dire Dawa', 'Dire Dawa Administration', 'Woreda 01', 'Dire Dawa Dil Chora Hospital', 'MCH', 'DD01', 2, 2, 2, 2, 2, 2]
+        ...columns.map(c => c.code)
+      ]
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = fmt === 'item' ? [
-      { wch: 14 }, { wch: 32 }, { wch: 24 }, { wch: 24 }, { wch: 20 }, { wch: 20 }, { wch: 20 }
+      { wch: 14 }, ...columns.map(() => ({ wch: 22 }))
     ] : [
-      { wch: 14 }, { wch: 16 }, { wch: 10 }, { wch: 32 }, { wch: 18 }, { wch: 14 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 22 }
+      { wch: 14 }, { wch: 16 }, { wch: 10 }, { wch: 32 }, { wch: 18 }, { wch: 14 }, ...columns.map(() => ({ wch: 22 }))
     ];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Template');
@@ -1771,7 +1686,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                           customerDescription: cleanFacilityName,
                           hub: hasValidHub
                             ? row.hub
-                            : (mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD')) ? mapping.hubCode : 'AA01'
+                            : (mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD')) ? mapping.hubCode : ''
                         };
                       });
                       setRows(mappedRows);
@@ -1859,10 +1774,6 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                     type="button"
                     onClick={() => {
                       setIsSubmitDropdownOpen(false);
-                      if (activeHubMapped) {
-                        setEmailTo('hubs-dispatch@epss.gov.et, aa01@epss.gov.et, ad01@epss.gov.et, bd01@epss.gov.et, di01@epss.gov.et');
-                        setEmailSubject(`Official EPSS Health Facility Allocation Matrix for Regional Hubs & Branches - ${internalDate}`);
-                      }
                       setIsEmailModalOpen(true);
                     }}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left transition cursor-pointer text-xs group"
@@ -1875,7 +1786,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                         {activeHubMapped ? '2. Send via Email to Hub Managers' : '2. Send via Email'}
                       </div>
                       <div className="text-[10px] text-slate-400">
-                        {activeHubMapped ? 'Targeting hubs-dispatch@epss.gov.et & branches' : 'Targeting moh.pmd@moh.gov.et'}
+                        {activeHubMapped ? 'Dispatch to EPSS Hub Managers & Branches' : 'Dispatch via email client'}
                       </div>
                     </div>
                   </button>
@@ -2370,10 +2281,10 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                                   className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
                                 />
                                 <span className="truncate flex-1">
-                                  {hf.customerDescription || hf.customer || 'Health Facility'}
+                                  {hf.customerDescription || hf.customer || ''}
                                 </span>
                                 <span className="text-[10px] font-mono text-slate-500 shrink-0">
-                                  {hf.region} • {hf.zoneDescription || hf.zoneCode || '-'} • {hf.customer || '-'}
+                                  {[hf.region, hf.zoneDescription || hf.zoneCode, hf.customer].filter(Boolean).join(' • ')}
                                 </span>
                               </label>
                             );
@@ -2400,7 +2311,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs"
                         >
                           <span className="truncate max-w-[220px]">
-                            {hf.customerDescription || hf.customer || 'Health Facility'}
+                            {hf.customerDescription || hf.customer || ''}
                           </span>
                           <span className="text-[10px] font-mono bg-white px-1.5 rounded-full text-emerald-800">
                             {hf.region}
@@ -2670,7 +2581,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                   const activeCustDesc = resolveFacilityNameOnly(
                     row.healthFacility,
                     row.customerDescription,
-                    matchedHf?.customerDescription || 'Health Facility'
+                    matchedHf?.customerDescription || ''
                   );
                   const isRecentlyLoaded = recentlyLoadedToken && Date.now() - recentlyLoadedToken < 30000;
 
@@ -2700,6 +2611,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                             className="w-full p-1.5 border border-amber-300 rounded-lg text-xs font-bold bg-amber-50 text-amber-950 cursor-pointer shadow-2xs focus:ring-1 focus:ring-amber-400"
                             title="Selecting a region automatically populates Customer Description & Facility Name from HF Master List"
                           >
+                            <option value="">-- Select Region --</option>
                             {uniqueRegions.map(reg => (
                               <option key={reg} value={reg}>{reg}</option>
                             ))}
@@ -2729,6 +2641,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                               className="w-full p-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-medium cursor-pointer"
                               title={`Select Zone strictly within ${row.region}`}
                             >
+                              <option value="">-- Select Zone --</option>
                               {row.zone && !regionZones.includes(row.zone) && (
                                 <option value={row.zone}>{row.zone}</option>
                               )}
@@ -2760,6 +2673,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                               className="w-full p-1.5 border border-slate-200 rounded-lg text-xs font-mono text-center bg-white text-slate-900 cursor-pointer"
                               title={`Select Woreda strictly within ${row.region}`}
                             >
+                              <option value="">-- Select Woreda --</option>
                               {row.woreda && !regionWoredas.includes(row.woreda) && (
                                 <option value={row.woreda}>{row.woreda}</option>
                               )}
@@ -2791,6 +2705,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                               className="w-full p-1.5 border border-amber-300 rounded-lg text-xs font-bold bg-white focus:border-amber-500 text-slate-900 cursor-pointer shadow-2xs transition"
                               title={`Select Health Facility Name strictly for ${row.region} from HF Master List`}
                             >
+                              <option value="">-- Select Health Facility --</option>
                               {activeCustDesc && !facilitiesInRegion.some(h => resolveFacilityNameOnly(h.customerDescription, h.customer) === activeCustDesc) && (
                                 <option value={activeCustDesc}>{activeCustDesc}</option>
                               )}
@@ -2840,6 +2755,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                             onChange={(e) => handleRowFieldChange(row.id, 'packages', e.target.value)}
                             className="p-1 border border-slate-200 rounded text-xs font-mono font-bold"
                           >
+                            <option value="">-- Select --</option>
                             <option value="MCH">MCH</option>
                             <option value="OR">OR</option>
                             <option value="ICU">ICU</option>
@@ -2855,7 +2771,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                       {/* 6. HUB Column (Auto-inserted when Map HF to Hub is clicked) */}
                       {effectiveShowHubColumn && isHubMapped && (
                         <td className="p-2.5 text-center font-mono font-black border-r border-slate-200 bg-amber-100/70 text-amber-950 min-w-[90px]">
-                          {row.hub || 'AA01'}
+                          {row.hub || ''}
                         </td>
                       )}
 
@@ -3100,7 +3016,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                                   {col.name}
                                 </td>
                                 <td className="py-2 px-3 text-amber-800 font-bold">
-                                  {col.code || 'N/A'}
+                                  {col.code || ''}
                                 </td>
                                 <td className="py-2 px-3 text-center font-sans">
                                   <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px] border border-indigo-200">
@@ -3243,12 +3159,12 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                     alert('Please fill in Authorized Person and Role before transmitting.');
                     return;
                   }
-                  const cleanDspName = resolveCanonicalEpssDspName(breakdownRequests || scopedBreakdownRequests, scopedBreakdownRequests.find(r => r.id === selectedRequestId)) || dspProjectName || `DSP [${selectedRegionFilter === 'all' ? 'Multi-Region' : selectedRegionFilter} Allocation]`;
+                  const cleanDspName = resolveCanonicalEpssDspName(breakdownRequests || scopedBreakdownRequests, scopedBreakdownRequests.find(r => r.id === selectedRequestId)) || dspProjectName || '';
                   const year = new Date().getFullYear();
                   const randNum = Math.floor(100 + Math.random() * 900);
                   const brkRef = `RHB/MOH-BRK/${year}/${randNum}`;
                   const targetOrg = 'Ministry of Health (PMD Directorate)';
-                  const cleanOrg = manualSignatoryOrg.trim() || (allowedTier === 'head-office-dsp' ? 'EPSS' : 'RHB');
+                  const cleanOrg = manualSignatoryOrg.trim();
 
                   const rhbRecord: DspWorkflowRecord = {
                     id: `dsp-rhb-moh-${Date.now()}`,
@@ -3260,13 +3176,15 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                     organization: cleanOrg,
                     recipientOrg: targetOrg,
                     dspName: cleanDspName,
-                    subject: `DSP [${cleanDspName}]: Regional Health Facility Breakdown Transmitted to MOH (${filteredRows.length} Facilities)`,
+                    subject: cleanDspName
+                      ? `DSP [${cleanDspName}]: Regional Health Facility Breakdown Transmitted to MOH (${filteredRows.length} Facilities)`
+                      : `Regional Health Facility Breakdown Transmitted to MOH (${filteredRows.length} Facilities)`,
                     status: 'Submitted & Pending',
                     dateSubmitted: internalDate || new Date().toISOString().split('T')[0],
                     approvedDate: internalDate || new Date().toISOString().split('T')[0],
                     totalDevices: columns.length,
                     totalQuantity: grandTotalUnits,
-                    totalValuationETB: grandTotalUnits * 250000,
+                    totalValuationETB: 0,
                     targetedRegions: selectedRegionFilter === 'all'
                       ? Array.from(new Set(filteredRows.map(r => r.region).filter(Boolean)))
                       : [selectedRegionFilter],
@@ -3286,9 +3204,9 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                       material: c.code,
                       description: c.name,
                       quantity: filteredRows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0),
-                      plant: filteredRows[0]?.hub || 'Addis Central'
+                      plant: filteredRows[0]?.hub || ''
                     })),
-                    notes: `Official Health Facility Breakdown Matrix submitted by ${manualSignatoryName} (${manualSignatoryRole}, ${manualSignatoryOrg || 'RHB'}) to Ministry of Health (PMD Directorate). Stored in 2.3 Breakdown Received from RHB & 2.4 Breakdown Aggregation by RHB.`
+                    notes: `Official Health Facility Breakdown Matrix submitted by ${manualSignatoryName} (${manualSignatoryRole}${cleanOrg ? `, ${cleanOrg}` : ''}) to Ministry of Health (PMD Directorate). Stored in 2.3 Breakdown Received from RHB & 2.4 Breakdown Aggregation by RHB.`
                   };
 
                   onTransmitRecord?.(rhbRecord);
@@ -3296,7 +3214,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                   try {
                     pushCentralMasterData({
                       dspReceivedMohRows: filteredRows,
-                      updatedBy: `${manualSignatoryOrg || 'RHB'} - ${manualSignatoryName}`,
+                      updatedBy: cleanOrg ? `${cleanOrg} - ${manualSignatoryName}` : manualSignatoryName,
                       updateKind: `Transmit Region Breakdown Matrix to MOH (${filteredRows.length} Facilities, ${grandTotalUnits} Units)`
                     });
                   } catch (e) {
@@ -3453,7 +3371,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                   type="text"
                   value={waPhone}
                   onChange={(e) => setWaPhone(e.target.value)}
-                  placeholder="+251911234567"
+                  placeholder="Enter WhatsApp phone number"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold focus:outline-none focus:border-emerald-500 text-slate-900"
                 />
               </div>
@@ -3618,7 +3536,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                             {idx + 1}
                           </td>
                           <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                            {rec.dateSubmitted || '-'}
+                            {rec.dateSubmitted || ''}
                           </td>
                           <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                             {dspInfo.dspName}

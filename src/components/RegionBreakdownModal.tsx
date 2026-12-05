@@ -9,10 +9,7 @@ import {
   Clipboard, 
   FileText, 
   Building2, 
-  Send,
-  Layers,
-  Sparkles,
-  RefreshCw
+  Send
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { 
@@ -48,13 +45,13 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
   const [rows, setRows] = useState<RegionBreakdownRow[]>(initialData?.rows || DEFAULT_STAGE_3_ROWS);
 
   // Metadata form
-  const [regionName, setRegionName] = useState(rows[0]?.region || 'Oromia');
-  const [refNumber, setRefNumber] = useState(`RHB/${(rows[0]?.region || 'OR').slice(0, 2).toUpperCase()}-DSP/2026/${Math.floor(100 + Math.random() * 900)}`);
-  const [officialLetterRef, setOfficialLetterRef] = useState(`RHB/LET/${Date.now().toString().slice(-4)}`);
-  const [subject, setSubject] = useState(`Official Regional Health Facility Equipment Allocation Breakdown - ${rows[0]?.region || 'Oromia'} Region`);
-  const [signatory, setSignatory] = useState('Dr. Mengistu (Regional Health Bureau Head)');
-  const [signatoryRole, setSignatoryRole] = useState('Head of Regional Health Bureau');
-  const [notes, setNotes] = useState('Regional facility breakdown matrix finalized in accordance with MOH quota allocations.');
+  const [regionName, setRegionName] = useState(rows[0]?.region || '');
+  const [refNumber, setRefNumber] = useState('');
+  const [officialLetterRef, setOfficialLetterRef] = useState('');
+  const [subject, setSubject] = useState('');
+  const [signatory, setSignatory] = useState('');
+  const [signatoryRole, setSignatoryRole] = useState('');
+  const [notes, setNotes] = useState('');
 
   // Paste parsing state
   const [pastedText, setPastedText] = useState('');
@@ -119,7 +116,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
       for (let c = colStart; c < headerRow1.length; c++) {
         const colName = headerRow1[c]?.trim();
         if (colName) {
-          const colCode = (headerRow2 && headerRow2[c]?.trim()) || `ITEM-0${c - colStart + 1}`;
+          const colCode = (headerRow2 && headerRow2[c]?.trim()) || '';
           parsedColumns.push({
             id: `col-parsed-${c}`,
             name: colName,
@@ -139,11 +136,11 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
         const rowData = lines[r];
         if (!rowData || rowData.length === 0 || !rowData.some(cell => cell.trim())) continue;
 
-        const reg = rowData[0]?.trim() || regionName;
-        const zone = rowData[1]?.trim() || 'Zone';
-        const woreda = rowData[2]?.trim() || '1';
-        const facility = rowData[3]?.trim() || 'Health Center';
-        const pkg = rowData[4]?.trim() || 'MCH';
+        const reg = rowData[0]?.trim() || regionName || '';
+        const zone = rowData[1]?.trim() || '';
+        const woreda = rowData[2]?.trim() || '';
+        const facility = rowData[3]?.trim() || '';
+        const pkg = rowData[4]?.trim() || '';
 
         const quantities: Record<string, number> = {};
         parsedColumns.forEach((col, idx) => {
@@ -156,7 +153,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
           region: reg,
           zone,
           woreda,
-          hub: 'General Regional Hub',
+          hub: '',
           healthFacility: facility,
           packages: pkg,
           quantities
@@ -230,15 +227,15 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
       stage: 'rhb-to-moh',
       subStage: '3.2',
       stageTitle: '3. DSP Submitted RHB to MOH',
-      senderOrg: `${regionName} Regional Health Bureau`,
+      senderOrg: regionName ? `${regionName} Regional Health Bureau` : '',
       recipientOrg: 'Ministry of Health (PMD Directorate)',
       subject,
       status: 'Submitted & Pending',
       dateSubmitted: date,
       totalDevices: columns.length,
       totalQuantity: totalQty,
-      totalValuationETB: totalQty * 250000, // Estimated value
-      targetedRegions: [regionName],
+      totalValuationETB: 0,
+      targetedRegions: regionName ? [regionName] : [],
       targetedFacilitiesCount: rows.length,
       officialLetterRef,
       signatory,
@@ -249,7 +246,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
           material: c.code,
           description: c.name,
           quantity: colTotal,
-          plant: `${regionName} Hub`
+          plant: ''
         };
       }),
       notes,
@@ -374,14 +371,6 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
                   <div>
                     <h4 className="text-xs font-bold text-slate-900">Paste Table Rows from Excel / Google Sheets</h4>
                   </div>
-                  <button
-                    onClick={() => {
-                      setPastedText(`Region\tZone\tWoreda\tName of health facility\tList of Packeges\tAnesthesia machine - with Patient mon\tBed - Patient, Fowler, Adult\tBowel - With Stand, Stainless Steel.\tCold box\tCouch - Delivery\tCouch - Examination\n\t\t\t\t\t403-XRRD-0101\t403-XRRD-0101\t403-XRRB-0101N\t403-XRRD-0101-001\t401-WICU-0101N\t401-WICU-0101N\nOromia\tAddis ketema\t1\tAbeshige Woreda Health Office\tMCH\t2\t3\t3\t2\t2\t2\nOromia\tAddis ketema\t1\tAddis Hiwot Health Center\tOR\t2\t3\t3\t2\t2\t2\nOromia\tAddis ketema\t1\tAdama Health Center\tICU\t2\t1\t1\t2\t2\t2\nOromia\tkirkose\t3\tAddis Hiwot Health Center\tMCH\t2\t\t\t2\t2\t2\nOromia\tkirkose\t3\tAbala Primary Hospital\tOR\t2\t3\t3\t2\t2\t2`);
-                    }}
-                    className="text-[11px] text-amber-600 hover:text-amber-700 font-bold cursor-pointer"
-                  >
-                    Paste Sample
-                  </button>
                 </div>
 
                 <textarea
@@ -432,6 +421,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
                       onChange={(e) => setRegionName(e.target.value)}
                       className="w-full p-2 border border-slate-300 rounded-lg text-xs"
                     >
+                      <option value="">-- Select Region --</option>
                       <option value="Oromia">Oromia</option>
                       <option value="Amhara">Amhara</option>
                       <option value="Sidama">Sidama</option>

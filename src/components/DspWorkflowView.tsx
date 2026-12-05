@@ -175,7 +175,7 @@ export function computeDateCount(
       turnaroundDays: computedDays,
       label: `${computedDays} Day${computedDays === 1 ? '' : 's'} Turnaround`,
       sublabel: actionDate ? `Action on ${actionDate}` : 'Action Completed',
-      statusText: actionType || 'Endorsed & Approved',
+      statusText: actionType || '',
       badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
       isActionTaken: true,
       actionDate: actionDate || dateSubmitted,
@@ -469,7 +469,7 @@ const ALL_ETHIOPIAN_REGIONS = [
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [agingFilter, setAgingFilter] = useState<'all' | 'pending' | 'overdue' | 'completed'>('all');
-  const [selectedRegionsFilter, setSelectedRegionsFilter] = useState<string[]>([...ALL_ETHIOPIAN_REGIONS]);
+  const [selectedRegionsFilter, setSelectedRegionsFilter] = useState<string[]>([]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isBreakdownModalOpen, setIsBreakdownModalOpen] = useState(false);
   const [isRegionBreakdownModalOpen, setIsRegionBreakdownModalOpen] = useState(false);
@@ -490,9 +490,9 @@ const ALL_ETHIOPIAN_REGIONS = [
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
   const [actionDecision, setActionDecision] = useState<'Endorsed & Approved' | 'Proceed to Stage 2 Breakdown' | 'Under MOH Technical Review' | 'Revision Requested'>('Endorsed & Approved');
   const [actionFormDate, setActionFormDate] = useState(new Date().toISOString().split('T')[0]);
-  const [actionFormOfficer, setActionFormOfficer] = useState('Dr. Bethlehem (MOH PMD Directorate)');
+  const [actionFormOfficer, setActionFormOfficer] = useState('');
   const [actionFormLetterRef, setActionFormLetterRef] = useState('');
-  const [actionFormNotes, setActionFormNotes] = useState('DSP allocation quota endorsed and validated as per national priority distribution guidelines.');
+  const [actionFormNotes, setActionFormNotes] = useState('');
   const [actionFormRegions, setActionFormRegions] = useState<string[]>([]);
   const [actionFeedbackToast, setActionFeedbackToast] = useState<string | null>(null);
 
@@ -506,11 +506,11 @@ const ALL_ETHIOPIAN_REGIONS = [
 
   const handleResendDossierEmail = (rec: DspWorkflowRecord) => {
     const hInfo = getDspHierarchyInfo(rec);
-    const dspTitle = rec.dspName || rec.subject?.match(/DSP \[(.*?)\]/)?.[1] || rec.subject || 'Medical Equipment Allocation Dossier';
-    const stageHeader = hInfo.badgeText || rec.stageTitle || 'DSP Workflow Dossier';
+    const dspTitle = rec.dspName || rec.subject?.match(/DSP \[(.*?)\]/)?.[1] || rec.subject || '';
+    const stageHeader = hInfo.badgeText || rec.stageTitle || '';
     const targetScope = rec.targetedRegions && rec.targetedRegions.length > 0 
       ? rec.targetedRegions.join(', ') 
-      : (rec.recipientOrg || 'Designated Stakeholders / Regional Health Bureaus');
+      : (rec.recipientOrg || '');
 
     const subject = `[OFFICIAL DOSSIER RESEND] ${stageHeader} - ${dspTitle} [Ref: ${rec.dspRefNumber}]`;
 
@@ -518,11 +518,11 @@ const ALL_ETHIOPIAN_REGIONS = [
     let itemsText = '';
     if (rec.itemsIncluded && rec.itemsIncluded.length > 0) {
       itemsText = rec.itemsIncluded
-        .map((it, idx) => `${idx + 1}. ${it.description || it.material} (${it.material || 'N/A'}) — ${Number(it.quantity || 0).toLocaleString()} Units`)
+        .map((it, idx) => `${idx + 1}. ${it.description || it.material} (${it.material || ''}) — ${Number(it.quantity || 0).toLocaleString()} Units`)
         .join('\n');
     } else if (rec.facilityMatrixData?.columns && rec.facilityMatrixData.columns.length > 0) {
       itemsText = rec.facilityMatrixData.columns
-        .map((c: any, idx: number) => `${idx + 1}. ${c.header || c.name || c.description || 'Equipment Item'}`)
+        .map((c: any, idx: number) => `${idx + 1}. ${c.header || c.name || c.description || ''}`)
         .join('\n');
     } else {
       itemsText = 'See attached official allocation breakdown matrix.';
@@ -539,24 +539,20 @@ const ALL_ETHIOPIAN_REGIONS = [
       `Dossier Project: ${dspTitle}\n\n` +
       `Dossier Summary:\n` +
       `- Reference Number: ${rec.dspRefNumber}\n` +
-      `- Official Letter: ${rec.officialLetterRef || 'N/A'}\n` +
+      `- Official Letter: ${rec.officialLetterRef || ''}\n` +
       `- Transmission Date: ${rec.dateSubmitted}\n` +
-      `- Originating Entity: ${rec.senderOrg || 'Ministry of Health (MOH)'}\n` +
+      `- Originating Entity: ${rec.senderOrg || ''}\n` +
       `- Recipient Entity: ${rec.recipientOrg || targetScope}\n` +
       `- Targeted Scope: ${targetScope}${facilityLine}\n` +
       `- Total Allocated Units: ${Number(rec.totalQuantity || 0).toLocaleString()} Units${valuationLine}\n` +
-      `- Status: ${rec.status || 'Active'}\n\n` +
+      `- Status: ${rec.status || ''}\n\n` +
       `Allocated Medical Equipment / Line Items:\n` +
       `${itemsText}\n\n` +
       (rec.notes ? `Official Notes & Remarks:\n${rec.notes}\n\n` : '') +
-      `Authorized Signatory: ${rec.signatory || 'Authorized Officer'} (${rec.signatoryRole || 'Official Lead'})\n\n` +
+      `Authorized Signatory: ${rec.signatory || ''} (${rec.signatoryRole || ''})\n\n` +
       `Notice: This transmission serves as an official resend of the verified medical equipment distribution dossier record.`;
 
-    const recipientEmail = rec.recipientOrg?.toLowerCase().includes('rhb') || (rec.targetedRegions && rec.targetedRegions.length > 0)
-      ? 'rhb.logistics@moh.gov.et'
-      : (rec.recipientOrg?.toLowerCase().includes('epss') ? 'distribution.epss@epss.gov.et' : 'logistics.moh@moh.gov.et');
-
-    const mailto = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(recipientEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    const mailto = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     window.open(mailto, '_blank');
     setActionFeedbackToast(`✓ Opened Gmail Composer to Resend Dossier ${rec.dspRefNumber}!`);
     setTimeout(() => setActionFeedbackToast(null), 3500);
@@ -564,20 +560,20 @@ const ALL_ETHIOPIAN_REGIONS = [
 
   const handleResendDossierWhatsApp = (rec: DspWorkflowRecord) => {
     const hInfo = getDspHierarchyInfo(rec);
-    const dspTitle = rec.dspName || rec.subject?.match(/DSP \[(.*?)\]/)?.[1] || rec.subject || 'Medical Equipment Allocation Dossier';
-    const stageHeader = hInfo.badgeText || rec.stageTitle || 'DSP WORKFLOW';
+    const dspTitle = rec.dspName || rec.subject?.match(/DSP \[(.*?)\]/)?.[1] || rec.subject || '';
+    const stageHeader = hInfo.badgeText || rec.stageTitle || '';
     const targetScope = rec.targetedRegions && rec.targetedRegions.length > 0 
       ? rec.targetedRegions.join(', ') 
-      : (rec.recipientOrg || 'Designated Stakeholders / Regional Health Bureaus');
+      : (rec.recipientOrg || '');
 
     let itemsText = '';
     if (rec.itemsIncluded && rec.itemsIncluded.length > 0) {
       itemsText = rec.itemsIncluded
-        .map((it, idx) => `• ${it.description || it.material}: ${Number(it.quantity || 0).toLocaleString()} Units`)
+        .map((it) => `• ${it.description || it.material}: ${Number(it.quantity || 0).toLocaleString()} Units`)
         .join('\n');
     } else if (rec.facilityMatrixData?.columns && rec.facilityMatrixData.columns.length > 0) {
       itemsText = rec.facilityMatrixData.columns
-        .map((c: any) => `• ${c.header || c.name || 'Equipment Item'}`)
+        .map((c: any) => `• ${c.header || c.name || ''}`)
         .join('\n');
     } else {
       itemsText = '• Detailed allocation breakdown attached.';
@@ -593,23 +589,23 @@ const ALL_ETHIOPIAN_REGIONS = [
 
 *Dossier:* ${dspTitle}
 *Reference:* ${rec.dspRefNumber}
-*Official Letter:* ${rec.officialLetterRef || 'N/A'}
+*Official Letter:* ${rec.officialLetterRef || ''}
 *Transmission Date:* ${rec.dateSubmitted}
-*Originating Entity:* ${rec.senderOrg || 'Ministry of Health (MOH)'}
+*Originating Entity:* ${rec.senderOrg || ''}
 *Recipient Entity:* ${rec.recipientOrg || targetScope}
 *Target Scope:* ${targetScope}${facilityLine}
 *Total Allocated Units:* ${Number(rec.totalQuantity || 0).toLocaleString()} Units${valuationLine}
-*Status:* ${rec.status || 'Active'}
+*Status:* ${rec.status || ''}
 
 *ALLOCATED EQUIPMENT LIST:*
 ${itemsText}
 
-*Authorized Signatory:* ${rec.signatory || 'Authorized Officer'} (${rec.signatoryRole || 'Official Lead'})
+*Authorized Signatory:* ${rec.signatory || ''} (${rec.signatoryRole || ''})
 _Official Dossier Resend Protocol_`;
 
     setQuickWhatsAppModal({
       record: rec,
-      phone: '+251911234567',
+      phone: '',
       messageText: message,
       copied: false
     });
@@ -622,7 +618,7 @@ _Official Dossier Resend Protocol_`;
     setActionTargetRecord(rec);
     setActionDecision((rec.actionType as any) || 'Endorsed & Approved');
     setActionFormDate(rec.actionTakenDate || new Date().toISOString().split('T')[0]);
-    setActionFormOfficer(rec.actionTakenBy || 'Officer');
+    setActionFormOfficer(rec.actionTakenBy || '');
     setActionFormLetterRef(rec.actionLetterRef || '');
     setActionFormNotes(rec.actionNotes || '');
     setActionFormRegions(rec.targetedRegions || []);
@@ -702,11 +698,7 @@ _Official Dossier Resend Protocol_`;
         ...targetRecord,
         totalDevices: newItems.length,
         totalQuantity: newItems.reduce((sum, it) => sum + (it.quantity || 0), 0),
-        totalValuationETB: newItems.reduce((sum, it) => {
-           // Fallback valuation logic if not explicitly stored per item
-           const unitVal = targetRecord.totalValuationETB / (targetRecord.totalQuantity || 1);
-           return sum + ((it as any).totalAmount || (it.quantity * unitVal) || 0);
-        }, 0),
+        totalValuationETB: newItems.reduce((sum, it) => sum + (Number((it as any).totalAmount) || 0), 0),
         itemsIncluded: newItems
       };
 
@@ -726,7 +718,6 @@ _Official Dossier Resend Protocol_`;
     setSelectedRegionsFilter(prev => {
       const exists = prev.some(r => r.toLowerCase() === reg.toLowerCase());
       if (exists) {
-        if (prev.length <= 1) return prev;
         return prev.filter(r => r.toLowerCase() !== reg.toLowerCase());
       } else {
         return [...prev, reg];
@@ -735,7 +726,7 @@ _Official Dossier Resend Protocol_`;
   };
 
   const handleSelectAllRegions = () => setSelectedRegionsFilter([...ALL_ETHIOPIAN_REGIONS]);
-  const handleClearAllRegions = () => setSelectedRegionsFilter([ALL_ETHIOPIAN_REGIONS[0]]);
+  const handleClearAllRegions = () => setSelectedRegionsFilter([]);
 
 
   // Map subTab to stage and subStep
@@ -821,33 +812,33 @@ _Official Dossier Resend Protocol_`;
     const agg = aggregateRhbSubmissionsToMoh(records);
     return {
       date: agg.latestDate,
-      region: agg.regionSummaries.length === 1 ? agg.regionSummaries[0].region : 'All Regions',
+      region: agg.regionSummaries.length === 1 ? agg.regionSummaries[0].region : '',
       columns: agg.unifiedColumns.map((c) => ({ id: c.id, name: c.name, code: c.code })),
       rows: agg.facilityRows.map((r, idx) => ({
         id: `s4-live-${idx}`,
-        date: r.submissionDate !== '-' ? r.submissionDate : agg.latestDate,
+        date: r.submissionDate || agg.latestDate || '',
         region: r.region,
         zone: r.zone,
         woreda: r.woreda,
-        healthFacility: r.healthFacility || r.customerDescription || 'Health Facility',
-        packages: r.packages || 'MCH',
+        healthFacility: r.healthFacility || r.customerDescription || '',
+        packages: r.packages || '',
         quantities: { ...r.quantities }
       }))
     };
   }, [records]);
 
   const convertStage4ToFacilityMatrix = (s4: Stage4MatrixData): RegionBreakdownMatrixData => ({
-    date: s4.date || new Date().toISOString().split('T')[0],
-    region: s4.region || 'all',
+    date: s4.date || '',
+    region: s4.region || '',
     columns: s4.columns.map(c => ({ id: c.id, name: c.name, code: c.code })),
     rows: s4.rows.map((r, idx) => ({
       id: r.id || `mhf-row-${idx}`,
-      date: r.date || s4.date || new Date().toISOString().split('T')[0],
+      date: r.date || s4.date || '',
       region: r.region || '',
       zone: r.zone || '',
       woreda: r.woreda || '',
       healthFacility: r.healthFacility || '',
-      packages: r.packages || 'MCH',
+      packages: r.packages || '',
       hub: r.plant || '',
       quantities: { ...(r.quantities || {}) }
     }))
@@ -867,7 +858,7 @@ _Official Dossier Resend Protocol_`;
 
     const cleanMatrixData: Stage4MatrixData = {
       date: metadata.matrixData.date || metadata.date,
-      region: metadata.matrixData.region || 'All Regions',
+      region: metadata.matrixData.region || '',
       columns: (metadata.matrixData.columns || []).map(c => ({
         id: c.id,
         name: c.name,
@@ -880,7 +871,7 @@ _Official Dossier Resend Protocol_`;
         zone: r.zone || '',
         woreda: r.woreda || '',
         healthFacility: r.healthFacility || '',
-        packages: r.packages || 'MCH',
+        packages: r.packages || '',
         quantities: { ...(r.quantities || {}) }
       }))
     };
@@ -894,13 +885,13 @@ _Official Dossier Resend Protocol_`;
       material: c.code,
       description: c.name,
       quantity: cleanMatrixData.rows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0),
-      plant: 'HO01 Central'
+      plant: ''
     }));
     const convertedFacilityMatrix = convertStage4ToFacilityMatrix(cleanMatrixData);
     const dossierTitle =
       resolveCanonicalEpssDspName(records, selectedRecord) ||
       metadata.dspName ||
-      `MOH to EPSS Health Facility Matrix (${regionsList.join(', ') || 'National'})`;
+      `MOH to EPSS Health Facility Matrix${regionsList.length > 0 ? ` (${regionsList.join(', ')})` : ''}`;
 
     // 1. Incoming dossier in EPSS 1.2 (DSP Received from MOH) with full columns & all rows
     const received12Record: DspWorkflowRecord = {
@@ -1002,8 +993,8 @@ _Official Dossier Resend Protocol_`;
       return convertStage4ToFacilityMatrix(activeStage131Record.stage4MatrixData);
     }
     return {
-      date: new Date().toISOString().split('T')[0],
-      region: 'all',
+      date: '',
+      region: '',
       columns: DEFAULT_STAGE_3_COLUMNS,
       rows: DEFAULT_STAGE_3_ROWS
     };
@@ -1020,7 +1011,7 @@ _Official Dossier Resend Protocol_`;
       if (!isIdOnly(a)) return a;
       if (!isIdOnly(b)) return b;
       if (!isIdOnly(c)) return c;
-      return a || b || c || 'Health Facility';
+      return a || b || c || '';
     };
 
     const newAllocations = updated.rows.map((r, idx) => {
@@ -1036,8 +1027,8 @@ _Official Dossier Resend Protocol_`;
           ? r.hub.trim()
           : match.hubCode && match.hubCode !== 'HO01'
           ? match.hubCode
-          : 'AA01';
-      const hubInfo = getHubByCode(hubCode);
+          : '';
+      const hubInfo = hubCode ? getHubByCode(hubCode) : undefined;
       const quantities = r.quantities || {};
       const totalQty = Object.values(quantities).reduce((acc: number, val: any) => acc + (Number(val) || 0), 0) as number;
       const facilityName = cleanNameOnly(r.healthFacility, r.customerDescription, match.masterFacilityName);
@@ -1045,10 +1036,10 @@ _Official Dossier Resend Protocol_`;
       return {
         id: r.id || `alloc-s5-${idx}`,
         healthFacility: facilityName,
-        region: r.region || match.region || 'Unspecified',
-        zone: r.zone || match.zone || '-',
-        woreda: r.woreda || match.woreda || '-',
-        packages: r.packages || 'MCH',
+        region: r.region || match.region || '',
+        zone: r.zone || match.zone || '',
+        woreda: r.woreda || match.woreda || '',
+        packages: r.packages || '',
         hubCode,
         hubName: hubInfo?.name || match.hubName || hubCode,
         masterCustomerCode: match.masterCustomerCode,
@@ -1066,7 +1057,7 @@ _Official Dossier Resend Protocol_`;
         ...r,
         healthFacility: newAllocations[idx]?.healthFacility || cleanNameOnly(r.healthFacility, r.customerDescription),
         customerDescription: newAllocations[idx]?.healthFacility || cleanNameOnly(r.customerDescription, r.healthFacility),
-        hub: newAllocations[idx]?.hubCode || r.hub || 'AA01'
+        hub: newAllocations[idx]?.hubCode || r.hub || ''
       }))
     };
 
@@ -1112,22 +1103,22 @@ _Official Dossier Resend Protocol_`;
           stageTitle: '1.3.1 Map HF to Hub',
           senderOrg: 'EPSS Head Office (Supply Planning)',
           recipientOrg: 'EPSS Branch Hubs',
-          subject: `Map HF to Hub Allocation (${newAllocations.length} Facilities across ${new Set(newAllocations.map(a => a.hubCode)).size} Plants)`,
+          subject: `Map HF to Hub Allocation (${newAllocations.length} Facilities across ${new Set(newAllocations.map(a => a.hubCode).filter(Boolean)).size} Plants)`,
           status: 'Endorsed & Approved',
           dateSubmitted: normalizedMatrix.date || new Date().toISOString().split('T')[0],
           totalDevices: normalizedMatrix.columns.length,
           totalQuantity: totalQty,
-          totalValuationETB: totalQty * 250000,
+          totalValuationETB: 0,
           targetedRegions: regions,
           targetedFacilitiesCount: normalizedMatrix.rows.length,
-          officialLetterRef: `EPSS/MHF/${new Date().getFullYear()}`,
-          signatory: 'EPSS HO Supply Planner',
-          signatoryRole: 'Logistics Coordinator',
+          officialLetterRef: '',
+          signatory: currentUser?.name || '',
+          signatoryRole: currentUser?.role || '',
           itemsIncluded: normalizedMatrix.columns.map(c => ({
             material: c.code,
             description: c.name,
             quantity: newAllocations.reduce((sum, a) => sum + (Number(a.quantities[c.id]) || 0), 0),
-            plant: 'HO01 Central'
+            plant: ''
           })),
           facilityMatrixData: normalizedMatrix,
           hubAggregationData: {
@@ -1318,8 +1309,8 @@ _Official Dossier Resend Protocol_`;
         'Status': r.status,
         'Submission Date': r.dateSubmitted,
         'Date Count / Turnaround': `${dateInfo.days} Days (${dateInfo.isActionTaken ? 'Action Taken' : 'Pending Action'})`,
-        'Action Taken Date': r.actionTakenDate || r.approvedDate || 'Pending',
-        'Action Taken By': r.actionTakenBy || 'N/A',
+        'Action Taken Date': r.actionTakenDate || r.approvedDate || '',
+        'Action Taken By': r.actionTakenBy || '',
         'Action Decision': r.actionType || r.status,
         'Total Quantity': r.totalQuantity,
         'Valuation (ETB)': r.totalValuationETB,
@@ -1408,8 +1399,8 @@ _Official Dossier Resend Protocol_`;
           const mohReceivedRef = `MOH/PMD-DSP/${year}/${Math.floor(200 + Math.random() * 800)}`;
           const officialLetterRef = `REF-${nowTs.toString().slice(-4)}`;
           const resolvedDspName = metadata.dspName?.trim() || metadata.subject || `DSP Request ${reqDate}`;
-          const resolvedSignatory = metadata.signatory?.trim() || currentUser?.name || 'Authorized User';
-          const resolvedRole = metadata.signatoryRole?.trim() || 'Directorate Technical Lead';
+          const resolvedSignatory = metadata.signatory?.trim() || currentUser?.name || '';
+          const resolvedRole = metadata.signatoryRole?.trim() || currentUser?.role || '';
 
           const exactColumns: string[] = [...DSP_REQUEST_TEMPLATE_COLUMNS];
           const exactRows: Record<string, any>[] = removedItems.map((i, idx) => ({
@@ -1432,7 +1423,7 @@ _Official Dossier Resend Protocol_`;
             materialDescription: i.materialDescription,
             quantity: i.unrestrictedStock,
             qty: i.unrestrictedStock,
-            plant: i.plant || 'AA01 Central',
+            plant: i.plant || '',
             allocatedFacility: 'MOH Allocation Quota',
             totalAmount: i.currentValueOfUnrestrictedStock,
             valuationTypeDesc: i.inventoryValuationType || '',
@@ -1454,7 +1445,7 @@ _Official Dossier Resend Protocol_`;
             subStage: '1.1',
             stageTitle: '1.1 DSP Request to MOH',
             senderOrg: 'EPSS Head Office (Medical Equipment Directorate)',
-            recipientOrg: metadata.recipient || 'Ministry of Health (PMD Directorate)',
+            recipientOrg: metadata.recipient || '',
             subject: metadata.subject || `DSP [${resolvedDspName}]: Request to MOH (${removedItems.length} Materials)`,
             status: 'Submitted & Pending',
             dateSubmitted: reqDate,
@@ -1503,7 +1494,7 @@ _Official Dossier Resend Protocol_`;
               wbsElement: row['WBS Element'] || '',
               budgetSource: row['Budget Source'] || '',
               requestDate: row['Request Date'] || reqDate,
-              dspRequestTo: row['DSP request to'] || 'MOH'
+              dspRequestTo: row['DSP request to'] || ''
             }));
             localStorage.setItem('epss_dsp_received_epss_rows', JSON.stringify(templateRowsSnapshot));
             const cleaned = nextRecords.map(rec => {
@@ -1539,7 +1530,7 @@ _Official Dossier Resend Protocol_`;
               id: `SENT-${Date.now().toString().slice(-5)}`,
               referenceNumber: refNum,
               title: metadata.subject,
-              deviceModel: removedItems.length > 1 ? `${removedItems[0].materialDescription} (+${removedItems.length - 1} items)` : removedItems[0]?.materialDescription || 'Medical Equipment Fleet',
+              deviceModel: removedItems.length > 1 ? `${removedItems[0].materialDescription} (+${removedItems.length - 1} items)` : removedItems[0]?.materialDescription || '',
               type: 'Official EPSS-MOH Dossier (Transmitted)',
               category: 'Official MoH Letters',
               manufacturer: 'EPSS HEAD OFFICE',
@@ -1582,9 +1573,9 @@ _Official Dossier Resend Protocol_`;
             totalValuationETB: 0,
             targetedRegions: Array.from(new Set(data.regionRows.map((r: any) => r.region as string))),
             targetedFacilitiesCount: data.regionRows.length,
-            officialLetterRef: 'PENDING',
-            signatory: 'Authorized User',
-            signatoryRole: 'Technical Lead',
+            officialLetterRef: '',
+            signatory: currentUser?.name || '',
+            signatoryRole: currentUser?.role || '',
             itemsIncluded: data.selectedDevices.map((d: any) => ({
               material: d.material,
               description: d.materialDescription,
@@ -1594,7 +1585,7 @@ _Official Dossier Resend Protocol_`;
             notes: 'Draft breakdown request.',
             facilityMatrixData: {
               date: data.date,
-              region: data.regionRows[0]?.region || 'All',
+              region: data.regionRows[0]?.region || '',
               columns: data.selectedDevices.map((d: any) => ({ id: d.id, name: d.materialDescription, code: d.material })),
               rows: data.regionRows
             }
@@ -1616,20 +1607,20 @@ _Official Dossier Resend Protocol_`;
               stage: 'moh-to-rhb',
               stageTitle: '2. Breakdown Request MOH to Region',
               senderOrg: 'Ministry of Health (PMD Directorate)',
-              recipientOrg: (data.targetedRegions && data.targetedRegions.length > 0) ? `${data.targetedRegions.join(', ')} Regional Health Bureaus` : 'All Regional Health Bureaus',
-              subject: data.subject || 'Medical Device Regional Breakdown & Allocation Quota Request',
+              recipientOrg: (data.targetedRegions && data.targetedRegions.length > 0) ? `${data.targetedRegions.join(', ')} Regional Health Bureaus` : '',
+              subject: data.subject || '',
               status: 'Submitted & Pending',
               dateSubmitted: data.date || new Date().toISOString().split('T')[0],
-              totalDevices: data.itemsIncluded?.length || 1,
+              totalDevices: data.itemsIncluded?.length || 0,
               totalQuantity: data.totalQuantity || 0,
               totalValuationETB: data.totalValuationETB || 0,
               targetedRegions: data.targetedRegions || [],
               targetedFacilitiesCount: data.targetedFacilitiesCount || 0,
-              officialLetterRef: data.officialLetterRef || `MOH/LET/${Date.now().toString().slice(-4)}`,
-              signatory: data.signatory || 'Dr. Dereje (MOH State Minister)',
-              signatoryRole: 'State Minister of Health',
+              officialLetterRef: data.officialLetterRef || '',
+              signatory: data.signatory || currentUser?.name || '',
+              signatoryRole: currentUser?.role || '',
               itemsIncluded: data.itemsIncluded || [],
-              notes: data.notes || 'Stage 2 Breakdown allocation dossier transmitted.',
+              notes: data.notes || '',
               excelFile: data.excelFile,
               pdfFile: data.pdfFile,
               zipFile: data.zipFile
@@ -1665,8 +1656,8 @@ _Official Dossier Resend Protocol_`;
               stage: 'moh-to-rhb',
               stageTitle: '2. Breakdown Request MOH to Region',
               senderOrg: 'Ministry of Health (PMD Directorate)',
-              recipientOrg: metadata.recipient || 'Regional Health Bureaus',
-              subject: metadata.subject || 'Medical Device Regional Breakdown & Allocation Quota Request',
+              recipientOrg: metadata.recipient || '',
+              subject: metadata.subject || '',
               status: 'Submitted & Pending',
               dateSubmitted: metadata.date || new Date().toISOString().split('T')[0],
               totalDevices: removedItems.length,
@@ -1674,9 +1665,9 @@ _Official Dossier Resend Protocol_`;
               totalValuationETB: totalVal,
               targetedRegions: [...new Set(removedItems.map(i => i.plant))].filter(Boolean) as string[],
               targetedFacilitiesCount: 0,
-              officialLetterRef: `MOH/LET/${Date.now().toString().slice(-4)}`,
-              signatory: 'Dr. Dereje (MOH State Minister)',
-              signatoryRole: 'State Minister of Health',
+              officialLetterRef: '',
+              signatory: currentUser?.name || '',
+              signatoryRole: currentUser?.role || '',
               itemsIncluded: removedItems.map(i => ({
                 material: i.material,
                 description: i.materialDescription,
@@ -1783,7 +1774,7 @@ _Official Dossier Resend Protocol_`;
                 onClick={handleSelectAllRegions}
                 className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-amber-700 font-bold transition cursor-pointer border border-slate-200"
               >
-                Select All (15 Regions)
+                Select All ({ALL_ETHIOPIAN_REGIONS.length} Regions)
               </button>
               <button
                 onClick={handleClearAllRegions}
@@ -1944,8 +1935,8 @@ _Official Dossier Resend Protocol_`;
                       canonicalizeSubStage(r.subStage, r.stage) === '3.1') &&
                     r.facilityMatrixData
                 )?.facilityMatrixData) || {
-              date: '2026-10-27',
-              region: 'Oromia',
+              date: '',
+              region: '',
               columns: DEFAULT_STAGE_3_COLUMNS,
               rows: DEFAULT_STAGE_3_ROWS
             }
@@ -1979,14 +1970,14 @@ _Official Dossier Resend Protocol_`;
             setRecords(prev => [newRec, ...prev]);
             setSelectedRecord(newRec);
             onTriggerCloudSync?.(
-              `Submitted ${newRec.targetedRegions?.[0] || 'Regional'} breakdown (${newRec.targetedFacilitiesCount} facilities) to ${newRec.recipientOrg}`,
+              `Submitted ${newRec.targetedRegions?.[0] ? `${newRec.targetedRegions[0]} ` : ''}breakdown (${newRec.targetedFacilitiesCount} facilities) to ${newRec.recipientOrg}`,
               {
                 type: 'CREATE',
                 title: `RHB Breakdown Submitted to ${newRec.recipientOrg}`
               }
             );
             setActionFeedbackToast(
-              `✓ Submitted ${newRec.targetedRegions?.[0] || 'Regional'} breakdown to ${newRec.recipientOrg}. Now visible in 2.3 & 2.4 Aggregation.`
+              `✓ Submitted ${newRec.targetedRegions?.[0] ? `${newRec.targetedRegions[0]} ` : ''}breakdown to ${newRec.recipientOrg}. Now visible in 2.3 & 2.4 Aggregation.`
             );
             setTimeout(() => setActionFeedbackToast(null), 5000);
           }}
@@ -2042,8 +2033,8 @@ _Official Dossier Resend Protocol_`;
                     canonicalizeSubStage(r.subStage, r.stage) === '2.5' &&
                     r.stage4MatrixData
                 )?.stage4MatrixData) || {
-              date: '2026-10-28',
-              region: 'Oromia',
+              date: '',
+              region: '',
               columns: DEFAULT_STAGE_4_COLUMNS,
               rows: DEFAULT_STAGE_4_ROWS
             }
@@ -2378,25 +2369,25 @@ _Official Dossier Resend Protocol_`;
               dspName:
                 resolveCanonicalEpssDspName(records) ||
                 `Consolidated RHB Aggregation (${summary.regions.length} Region${summary.regions.length !== 1 ? 's' : ''})`,
-              subject: `DSP Aggregated RHB Submissions Ready for EPSS (${summary.regions.join(', ') || 'All Regions'} — ${summary.facilityCount} Facilities)`,
+              subject: `DSP Aggregated RHB Submissions Ready for EPSS (${summary.regions.join(', ')}${summary.regions.length > 0 ? ' — ' : ''}${summary.facilityCount} Facilities)`,
               status: 'Submitted & Pending',
               dateSubmitted: summary.latestDate,
               totalDevices: summary.columnCount,
               totalQuantity: summary.totalUnits,
-              totalValuationETB: summary.totalUnits * 250000,
+              totalValuationETB: 0,
               targetedRegions: summary.regions,
               targetedFacilitiesCount: summary.facilityCount,
               officialLetterRef:
                 existingIdx >= 0
                   ? records[existingIdx].officialLetterRef
-                  : `MOH/PMD/AGGR/${new Date().getFullYear()}`,
-              signatory: 'MOH PMD Directorate',
-              signatoryRole: 'PMD Coordinator',
+                  : '',
+              signatory: currentUser?.name || '',
+              signatoryRole: currentUser?.role || '',
               itemsIncluded: matrixData.columns.map((c) => ({
                 material: c.code,
                 description: c.name,
                 quantity: matrixData.rows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0),
-                plant: 'HO01 Central'
+                plant: ''
               })),
               stage4MatrixData: matrixData,
               notes: `Consolidated directly from Sub-step 2.4 RHB Submissions (${summary.regions.length} regions, ${summary.facilityCount} facilities, ${summary.columnCount} equipment columns, ${summary.totalUnits} total units).`
@@ -2516,17 +2507,17 @@ _Official Dossier Resend Protocol_`;
                 dateSubmitted: updated.date || new Date().toISOString().split('T')[0],
                 totalDevices: updated.columns.length,
                 totalQuantity: totalQty,
-                totalValuationETB: totalQty * 250000,
+                totalValuationETB: 0,
                 targetedRegions: Array.from(new Set(updated.rows.map(r => r.region).filter(Boolean))),
                 targetedFacilitiesCount: updated.rows.length,
-                officialLetterRef: `MOH/PMD/AGGR/${new Date().getFullYear()}`,
-                signatory: 'MOH PMD Directorate',
-                signatoryRole: 'PMD Coordinator',
+                officialLetterRef: '',
+                signatory: currentUser?.name || '',
+                signatoryRole: currentUser?.role || '',
                 itemsIncluded: updated.columns.map(c => ({
                   material: c.code,
                   description: c.name,
                   quantity: updated.rows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0),
-                  plant: 'HO01 Central'
+                  plant: ''
                 })),
                 stage4MatrixData: updated
               };
@@ -2631,7 +2622,7 @@ _Official Dossier Resend Protocol_`;
                             'Date': r.dateSubmitted,
                             'DSP Name': dspInfo.dspName,
                             'Authorized person': dspInfo.authorizedPerson,
-                            'Role': r.signatoryRole || dspInfo.role || 'Official Lead',
+                            'Role': r.signatoryRole || dspInfo.role || '',
                             'Status': dspInfo.status,
                             'Reference': r.dspRefNumber
                           };
@@ -2677,7 +2668,7 @@ _Official Dossier Resend Protocol_`;
                                   {idx + 1}
                                 </td>
                                 <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                                  {rec.dateSubmitted || '-'}
+                                  {rec.dateSubmitted || ''}
                                 </td>
                                 <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                                   {dspInfo.dspName}
@@ -2686,7 +2677,7 @@ _Official Dossier Resend Protocol_`;
                                   {dspInfo.authorizedPerson}
                                 </td>
                                 <td className="py-2 px-3 border border-slate-900 text-slate-800">
-                                  {rec.signatoryRole || dspInfo.role || 'Official Lead'}
+                                  {rec.signatoryRole || dspInfo.role || ''}
                                 </td>
                                 <td className="py-2 px-3 border border-slate-900">
                                   <button
@@ -2803,7 +2794,7 @@ _Official Dossier Resend Protocol_`;
                               {idx + 1}
                             </td>
                             <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                              {rec.dateSubmitted || '-'}
+                              {rec.dateSubmitted || ''}
                             </td>
                             <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                               {dspInfo.dspName}
@@ -2926,7 +2917,7 @@ _Official Dossier Resend Protocol_`;
                       <div className="text-xs text-slate-700 font-medium mt-1">
                         {dateInfo.isActionTaken ? (
                           <>
-                            Action Decision: <span className="font-bold text-slate-900">{selectedRecord.actionType || 'Endorsed & Approved'}</span> on <span className="font-mono font-bold text-slate-900">{selectedRecord.actionTakenDate || selectedRecord.dateSubmitted}</span> by <span className="font-semibold text-slate-900">{selectedRecord.actionTakenBy || 'Authorized Officer'}</span>
+                            Action Decision: <span className="font-bold text-slate-900">{selectedRecord.actionType || ''}</span> on <span className="font-mono font-bold text-slate-900">{selectedRecord.actionTakenDate || selectedRecord.dateSubmitted || ''}</span> by <span className="font-semibold text-slate-900">{selectedRecord.actionTakenBy || ''}</span>
                             {selectedRecord.actionNotes && (
                               <div className="text-[11px] text-slate-600 italic mt-0.5">
                                 &ldquo;{selectedRecord.actionNotes}&rdquo;
@@ -2998,8 +2989,8 @@ _Official Dossier Resend Protocol_`;
                                   'Valuation Type Desc': item.valuationTypeDesc ?? '',
                                   'WBS Element': item.wbsElement ?? '',
                                   'Budget Source': item.budgetSource ?? '',
-                                  'Request Date': item.requestDate || selectedRecord.dateSubmitted,
-                                  'DSP request to': item.dspRequestTo ?? 'MOH'
+                                  'Request Date': item.requestDate || selectedRecord.dateSubmitted || '',
+                                  'DSP request to': item.dspRequestTo ?? ''
                                 }));
                             downloadCSV(`dossier-${selectedRecord.dspRefNumber}-exact.csv`, csv);
                           }}
@@ -3079,8 +3070,8 @@ _Official Dossier Resend Protocol_`;
                                   <td className="p-2 border-r border-slate-200 text-slate-700">{item.valuationTypeDesc ?? ''}</td>
                                   <td className="p-2 border-r border-slate-200 font-mono text-slate-800">{item.wbsElement ?? ''}</td>
                                   <td className="p-2 border-r border-slate-200 text-center font-mono font-bold text-indigo-800">{item.budgetSource ?? ''}</td>
-                                  <td className="p-2 border-r border-slate-200 text-center font-mono text-slate-600">{item.requestDate || selectedRecord.dateSubmitted}</td>
-                                  <td className="p-2 border-r border-slate-200 text-center font-semibold text-amber-900">{item.dspRequestTo ?? 'MOH'}</td>
+                                  <td className="p-2 border-r border-slate-200 text-center font-mono text-slate-600">{item.requestDate || selectedRecord.dateSubmitted || ''}</td>
+                                  <td className="p-2 border-r border-slate-200 text-center font-semibold text-amber-900">{item.dspRequestTo ?? ''}</td>
                                   <td className="p-2 text-center">
                                     <button
                                       type="button"
@@ -3140,7 +3131,7 @@ _Official Dossier Resend Protocol_`;
                                 <td className="p-2 border-r border-slate-200 text-center font-mono text-slate-500">{idx + 1}</td>
                                 <td className="p-2 border-r border-slate-200 font-mono text-slate-600">{r.date || fm.date}</td>
                                 <td className="p-2 border-r border-slate-200 font-bold text-slate-900">{r.region}</td>
-                                <td className="p-2 border-r border-slate-200 font-mono text-indigo-800">{r.packages || 'WB'}</td>
+                                <td className="p-2 border-r border-slate-200 font-mono text-indigo-800">{r.packages || ''}</td>
                                 {fm.columns.map(c => (
                                   <td key={c.id} className="p-2 border-r border-slate-200 text-center font-mono font-bold text-slate-800">
                                     {Number(r.quantities[c.id]) || 0}
@@ -3507,7 +3498,7 @@ _Official Dossier Resend Protocol_`;
                       onClick={() => {
                         const subject = `URGENT FOLLOW-UP: DSP Quota Request ${actionTargetRecord.dspRefNumber} (${dateInfo.days} Days Elapsed)`;
                         const body = `Dear MOH Directorate of Pharmaceuticals and Medical Devices,\n\nThis is an official follow-up reminder regarding DSP Allocation Request Ref: ${actionTargetRecord.dspRefNumber} (Official Letter: ${actionTargetRecord.officialLetterRef}), which was transmitted on ${actionTargetRecord.dateSubmitted}.\n\nIt has been ${dateInfo.days} days since transmittal and is currently awaiting your endorsement / action.\n\nSummary:\n- Allocated Units: ${actionTargetRecord.totalQuantity.toLocaleString()} Units\n- Valuation: ${formatCurrency(actionTargetRecord.totalValuationETB)}\n- Scope: ${actionTargetRecord.subject}\n\nPlease take action or endorse the allocation plan.\n\nThank you,\nEPSS Medical Equipment Directorate`;
-                        const mailto = `mailto:${encodeURIComponent(actionTargetRecord.recipientOrg || 'moh@ethiopia.gov.et')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+                        const mailto = `mailto:${encodeURIComponent(actionTargetRecord.recipientOrg || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
                         window.open(mailto, '_blank');
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[10px] font-bold shadow-2xs transition flex items-center gap-1 cursor-pointer shrink-0"
@@ -3676,7 +3667,7 @@ _Official Dossier Resend Protocol_`;
                   type="text"
                   value={actionFormOfficer}
                   onChange={(e) => setActionFormOfficer(e.target.value)}
-                  placeholder="e.g. Dr. Bethlehem (MOH Pharmaceuticals & Medical Devices Director)"
+                  placeholder="Enter authorized action officer / approver"
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -3755,7 +3746,7 @@ _Official Dossier Resend Protocol_`;
                   type="text"
                   value={quickWhatsAppModal.phone}
                   onChange={(e) => setQuickWhatsAppModal({ ...quickWhatsAppModal, phone: e.target.value })}
-                  placeholder="+251911234567"
+                  placeholder="Enter recipient WhatsApp number"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:border-emerald-500"
                 />
               </div>

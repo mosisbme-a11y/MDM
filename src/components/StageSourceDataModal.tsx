@@ -289,6 +289,7 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
                           <th className="p-2.5 border-r border-slate-300 w-12 text-center">#</th>
                           <th className="p-2.5 border-r border-slate-300 min-w-[130px]">Material Code</th>
                           <th className="p-2.5 border-r border-slate-300 min-w-[220px]">Item Description</th>
+                          <th className="p-2.5 border-r border-slate-300 min-w-[160px]">Allocated Facility</th>
                           <th className="p-2.5 text-right min-w-[100px]">Quantity</th>
                         </tr>
                       </thead>
@@ -316,7 +317,7 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
                                   {item.description}
                                 </td>
                                 <td className="p-2.5 border-r border-slate-200 text-cyan-800 font-medium">
-                                  {item.allocatedFacility || 'Regional Hub Allocation'}
+                                  {item.allocatedFacility || ''}
                                 </td>
                                 <td className="p-2.5 text-right font-mono font-black text-cyan-700">
                                   {formatNumber(item.quantity)}

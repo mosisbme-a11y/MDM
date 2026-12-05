@@ -177,12 +177,12 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
   // Modal to add new facility row
   const [isAddFacilityModalOpen, setIsAddFacilityModalOpen] = useState(false);
   const [newFacilityForm, setNewFacilityForm] = useState({
-    region: 'Oromia',
+    region: '',
     zone: '',
     woreda: '',
     healthFacility: '',
-    packages: 'MCH',
-    defaultQty: 2
+    packages: '',
+    defaultQty: 0
   });
 
   // Equipment Columns strictly from the mapped 1.3.1 Map HF to Hub dossier (no fake defaults)
@@ -232,11 +232,11 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
         return {
           id: r.id || `alloc-s5-${idx}`,
-          healthFacility: r.healthFacility || r.customerDescription || 'Health Facility',
-          region: r.region || match.region || 'Unspecified',
-          zone: r.zone || match.zone || '-',
-          woreda: r.woreda || match.woreda || '-',
-          packages: r.packages || 'MCH',
+          healthFacility: r.healthFacility || r.customerDescription || '',
+          region: r.region || match.region || '',
+          zone: r.zone || match.zone || '',
+          woreda: r.woreda || match.woreda || '',
+          packages: r.packages || '',
           hubCode,
           hubName: hubInfo?.name || match.hubName || hubCode,
           masterCustomerCode: match.masterCustomerCode,
@@ -340,9 +340,10 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     }>();
 
     allocations.forEach(alloc => {
-      const hubCode = alloc.hubCode || 'HO01';
+      const hubCode = (alloc.hubCode || '').trim();
+      if (!hubCode) return;
       const hubInfo = getHubByCode(hubCode);
-      const hubName = hubInfo?.name || alloc.hubName || 'EPSS Hub';
+      const hubName = hubInfo?.name || alloc.hubName || hubCode;
 
       equipmentColumns.forEach(col => {
         const qty = Number(alloc.quantities[col.id]) || 0;
@@ -421,13 +422,14 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     }>();
 
     allocations.forEach((item) => {
-      const hubCode = item.hubCode || 'HO01';
+      const hubCode = (item.hubCode || '').trim();
+      if (!hubCode) return;
       const hubInfo = getHubByCode(hubCode) || {
         code: hubCode,
-        name: item.hubName || 'EPSS Hub',
-        region: item.region || 'National',
-        manager: 'Branch Logistics Officer',
-        phone: '+251 11 000 0000'
+        name: item.hubName || hubCode,
+        region: item.region || '',
+        manager: '',
+        phone: ''
       };
 
       if (!hubMap.has(hubCode)) {
@@ -497,9 +499,9 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
       id: `alloc-new-${Date.now()}`,
       healthFacility: newFacilityForm.healthFacility.trim(),
       region: newFacilityForm.region,
-      zone: newFacilityForm.zone.trim() || 'Central',
-      woreda: newFacilityForm.woreda.trim() || '01',
-      packages: newFacilityForm.packages,
+      zone: newFacilityForm.zone.trim(),
+      woreda: newFacilityForm.woreda.trim(),
+      packages: newFacilityForm.packages.trim(),
       hubCode: match.hubCode,
       hubName: match.hubName,
       masterCustomerCode: match.masterCustomerCode,
@@ -525,12 +527,12 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     setRecords(prev => prev.map(r => r.id === currentDossier.id ? updatedDossier : r));
     setIsAddFacilityModalOpen(false);
     setNewFacilityForm({
-      region: 'Oromia',
+      region: '',
       zone: '',
       woreda: '',
       healthFacility: '',
-      packages: 'MCH',
-      defaultQty: 2
+      packages: '',
+      defaultQty: 0
     });
 
     setNotification({
@@ -736,12 +738,12 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
       dateSubmitted: new Date().toISOString().split('T')[0],
       totalDevices: equipmentColumns.length,
       totalQuantity: stats.totalUnits,
-      totalValuationETB: currentDossier.totalValuationETB || 18500000,
+      totalValuationETB: currentDossier.totalValuationETB || 0,
       targetedRegions: uniqueRegions,
       targetedFacilitiesCount: stats.totalFacilities,
-      officialLetterRef: `EPSS/DISP/LET/2026/${Math.floor(1000 + Math.random() * 9000)}`,
-      signatory: 'Dr. Solomon Abebe (EPSS DG)',
-      signatoryRole: 'Director General',
+      officialLetterRef: currentDossier.officialLetterRef || '',
+      signatory: '',
+      signatoryRole: '',
       itemsIncluded: currentDossier.itemsIncluded,
       notes: `Generated from Stage 5 Hub Aggregation & SAP Order Process. Total ${orderProcessItems.length} STO lines mapped to ${hubSummaries.length} EPSS branch plants.`,
       hubAggregationData: {
@@ -898,7 +900,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                     <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
-                      placeholder="Filter Plant (AA01, AD01)..."
+                      placeholder="Filter Plant..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
@@ -1421,6 +1423,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                   onChange={(e) => setNewFacilityForm({ ...newFacilityForm, region: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-amber-500"
                 >
+                  <option value="">-- Select Region --</option>
                   {['Oromia', 'Amhara', 'Sidama', 'Tigray', 'Somali', 'Addis Ababa', 'Afar', 'South Ethiopia', 'Dire Dawa', 'Harari', 'Benishangul-Gumuz', 'Gambella'].map(reg => (
                     <option key={reg} value={reg}>{reg}</option>
                   ))}
@@ -1432,7 +1435,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                   <label className="block font-semibold text-slate-700 mb-1">Zone</label>
                   <input
                     type="text"
-                    placeholder="e.g. East Shewa"
+                    placeholder="Enter zone..."
                     value={newFacilityForm.zone}
                     onChange={(e) => setNewFacilityForm({ ...newFacilityForm, zone: e.target.value })}
                     className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500"
@@ -1442,7 +1445,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                   <label className="block font-semibold text-slate-700 mb-1">Woreda</label>
                   <input
                     type="text"
-                    placeholder="e.g. Adama Woreda"
+                    placeholder="Enter woreda..."
                     value={newFacilityForm.woreda}
                     onChange={(e) => setNewFacilityForm({ ...newFacilityForm, woreda: e.target.value })}
                     className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500"
@@ -1454,7 +1457,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                 <label className="block font-semibold text-slate-700 mb-1">Name of Health Facility *</label>
                 <input
                   type="text"
-                  placeholder="e.g. Adama General Hospital"
+                  placeholder="Enter health facility name..."
                   value={newFacilityForm.healthFacility}
                   onChange={(e) => setNewFacilityForm({ ...newFacilityForm, healthFacility: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 font-semibold"
@@ -1475,9 +1478,9 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                   <label className="block font-semibold text-slate-700 mb-1">Default Qty per Device</label>
                   <input
                     type="number"
-                    min={1}
+                    min={0}
                     value={newFacilityForm.defaultQty}
-                    onChange={(e) => setNewFacilityForm({ ...newFacilityForm, defaultQty: parseInt(e.target.value) || 1 })}
+                    onChange={(e) => setNewFacilityForm({ ...newFacilityForm, defaultQty: parseInt(e.target.value) || 0 })}
                     className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 font-mono"
                   />
                 </div>

@@ -28,7 +28,6 @@ import {
   CheckSquare,
   Square,
   RefreshCw,
-  Sparkles,
   AlertTriangle,
   FileText,
   Copy,
@@ -106,7 +105,6 @@ interface Props {
 export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   records,
   setRecords,
-  multipleStockItems = [],
   onSelectSubTab,
   initialColumns = [],
   initialRows = [],
@@ -155,24 +153,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
       }
     } catch {}
 
-    return [
-      { 
-        id: 'row-1', 
-        sn: 1, 
-        date: TODAY_ISO_DATE, 
-        region: 'Oromia', 
-        budgetSource: 'WB', 
-        quantities: {} 
-      },
-      { 
-        id: 'row-2', 
-        sn: 2, 
-        date: TODAY_ISO_DATE, 
-        region: 'Amhara', 
-        budgetSource: 'WB', 
-        quantities: {} 
-      }
-    ];
+    return [];
   });
 
   // Search & Modals State
@@ -183,7 +164,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [isEpssDossierModalOpen, setIsEpssDossierModalOpen] = useState(false);
   
-  const [selectedNewRegion, setSelectedNewRegion] = useState<string>(ETHIOPIAN_REGIONS[0]);
+  const [selectedNewRegion, setSelectedNewRegion] = useState<string>('');
   const [newRowBudgetSource, setNewRowBudgetSource] = useState<string>('');
 
   // Letter Upload State
@@ -191,13 +172,13 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   const [uploadedLetter, setUploadedLetter] = useState<File | null>(null);
 
   // Email State
-  const [emailTo, setEmailTo] = useState('rhb.logistics@moh.gov.et');
-  const [emailCc, setEmailCc] = useState('pmd@moh.gov.et, epss-med-equip@epss.gov.et');
-  const [emailSubject, setEmailSubject] = useState(`Official Regional Allocation Breakdown Request: MOH to RHBs [${TODAY_ISO_DATE}]`);
+  const [emailTo, setEmailTo] = useState('');
+  const [emailCc, setEmailCc] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
   const [isSendingEmail, setIsSendingEmail] = useState(false);
 
   // WhatsApp State
-  const [waPhone, setWaPhone] = useState('+251911234567');
+  const [waPhone, setWaPhone] = useState('');
   const [waCopied, setWaCopied] = useState(false);
 
   // Security Verification State for Submission
@@ -239,9 +220,9 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
 
       if (Array.isArray(req.itemsIncluded) && req.itemsIncluded.length > 0) {
         const newCols: MatrixColumn[] = req.itemsIncluded.map((it: any, idx: number) => ({
-          id: `mat-req-${req.id}-${idx}-${it.material || it.materialCode}`,
-          materialCode: it.material || it.materialCode || `MAT-${1000 + idx}`,
-          description: it.description || it.materialDescription || 'Medical Equipment Unit'
+          id: `mat-req-${req.id}-${idx}-${it.material || it.materialCode || ''}`,
+          materialCode: it.material || it.materialCode || '',
+          description: it.description || it.materialDescription || ''
         }));
         setColumns(newCols);
         try {
@@ -256,9 +237,9 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   const [isSelectModalFullScreen, setIsSelectModalFullScreen] = useState(false);
 
   // Manual Signatory & Institutional Profile State (Directly saved and displayed per user request)
-  const [manualSignatoryName, setManualSignatoryName] = useState('Yechalew Sheferew');
-  const [manualSignatoryRole, setManualSignatoryRole] = useState('Team Leader');
-  const [manualOrganization, setManualOrganization] = useState('MOH');
+  const [manualSignatoryName, setManualSignatoryName] = useState('');
+  const [manualSignatoryRole, setManualSignatoryRole] = useState('');
+  const [manualOrganization, setManualOrganization] = useState('');
   const [manualDspName, setManualDspName] = useState('');
   const [isTransmitModalFullScreen, setIsTransmitModalFullScreen] = useState(false);
 
@@ -339,17 +320,12 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
         ? mohReceivedEpssDossiers.find(r => r.id === selectedBreakdownRequestId)
         : undefined) || mohReceivedEpssDossiers[0];
 
-    const sourceRef = targetRecord?.dspRefNumber || 'MOH/PMD-DSP/2026/797';
+    const sourceRef = targetRecord?.dspRefNumber || '';
 
     // 1. Extract from the single target transmitted record (NOT looping over all historical records)
     if (targetRecord && Array.isArray(targetRecord.itemsIncluded) && targetRecord.itemsIncluded.length > 0) {
       const raw = targetRecord.itemsIncluded;
-      // If historical record has > 50 items (e.g. accidental whole 1871 stock dump), filter to exact transmitted VG70 items
-      const targetItems = raw.length > 50
-        ? (raw.filter((it: any) => (it.material || it.materialCode || '').includes('404-VENM')).length > 0
-            ? raw.filter((it: any) => (it.material || it.materialCode || '').includes('404-VENM'))
-            : raw.slice(0, 5))
-        : raw;
+      const targetItems = raw;
 
       targetItems.forEach((it: any, idx: number) => {
         const code = (it.material || it.materialCode || '').trim();
@@ -358,13 +334,13 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
           if (!list.some(l => l.materialCode === code)) {
             list.push({
               id: `dsp-rec-${targetRecord.id}-${idx}`,
-              materialCode: code || `MAT-${1000 + idx}`,
-              description: desc || 'Medical Equipment Unit',
-              qty: Number(it.quantity || it.qty || 1),
-              source: `Ref: ${targetRecord.dspRefNumber || sourceRef}`,
-              valuationTypeDesc: it.valuationTypeDesc,
-              wbsElement: it.wbsElement,
-              budgetSource: it.budgetSource || 'WB',
+              materialCode: code,
+              description: desc,
+              qty: Number(it.quantity ?? it.qty ?? 0),
+              source: targetRecord.dspRefNumber || sourceRef,
+              valuationTypeDesc: it.valuationTypeDesc ?? '',
+              wbsElement: it.wbsElement ?? '',
+              budgetSource: it.budgetSource ?? '',
               totalAmount: it.totalAmount
             });
           }
@@ -375,26 +351,20 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
 
     // 2. Extract from dspReceivedEpssRows prop if passed
     if (dspReceivedEpssRows && Array.isArray(dspReceivedEpssRows) && dspReceivedEpssRows.length > 0) {
-      const sourceSlice = dspReceivedEpssRows.length > 50
-        ? (dspReceivedEpssRows.filter((it: any) => (it.material || it.materialCode || '').includes('404-VENM')).length > 0
-            ? dspReceivedEpssRows.filter((it: any) => (it.material || it.materialCode || '').includes('404-VENM'))
-            : dspReceivedEpssRows.slice(0, 5))
-        : dspReceivedEpssRows;
-
-      sourceSlice.forEach((item: any, idx: number) => {
+      dspReceivedEpssRows.forEach((item: any, idx: number) => {
         const code = (item.material || item.materialCode || '').trim();
         const desc = (item.materialDescription || item.description || '').trim();
         if (code || desc) {
           if (!list.some(l => l.materialCode === code)) {
             list.push({
               id: `rec-prop-${idx}-${code}`,
-              materialCode: code || `MAT-${1000 + idx}`,
-              description: desc || 'Medical Equipment Unit',
-              qty: Number(item.qty || item.quantity || 1),
-              source: `Ref: ${sourceRef}`,
-              valuationTypeDesc: item.valuationTypeDesc,
-              wbsElement: item.wbsElement,
-              budgetSource: item.budgetSource || 'WB',
+              materialCode: code,
+              description: desc,
+              qty: Number(item.qty ?? item.quantity ?? 0),
+              source: sourceRef,
+              valuationTypeDesc: item.valuationTypeDesc ?? '',
+              wbsElement: item.wbsElement ?? '',
+              budgetSource: item.budgetSource ?? '',
               totalAmount: item.totalAmount
             });
           }
@@ -502,6 +472,10 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
 
   // Add specific region row
   const handleAddSelectedRegionRow = (regionName: string) => {
+    if (!regionName.trim()) {
+      showToast('Please select a region first.');
+      return;
+    }
     if (rows.some(r => r.region.toLowerCase() === regionName.toLowerCase())) {
       showToast(`⚠️ ${regionName} is already added in the table.`);
       return;
@@ -601,11 +575,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
     setColumns(updatedCols);
 
     setRows(prevRows => {
-      const baseRows = prevRows.length > 0 ? prevRows : [
-        { id: 'row-1', sn: 1, date: TODAY_ISO_DATE, region: 'Oromia', budgetSource: 'WB', quantities: {} },
-        { id: 'row-2', sn: 2, date: TODAY_ISO_DATE, region: 'Amhara', budgetSource: 'WB', quantities: {} }
-      ];
-      return baseRows.map(row => {
+      return prevRows.map(row => {
         const updatedQty = { ...row.quantities };
         newCols.forEach(col => {
           updatedQty[col.id] = row.quantities[col.id] ?? 0;
@@ -643,90 +613,6 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
       localStorage.removeItem('epss_dsp_breakdown_deleted_import_items');
     } catch {}
     showToast('✓ Restored all manually deleted items to transmitted list.');
-  };
-
-  // Quick helper to simulate transmittal from EPSS to MOH
-  const handleQuickTransmitSampleEpss = () => {
-    const hpStock = multipleStockItems.filter(s => (s.specialStockType || '').trim().toUpperCase() === 'Q');
-    const selectedStock = hpStock.length > 0 ? hpStock.slice(0, 5) : multipleStockItems.slice(0, 5);
-
-    const year = new Date().getFullYear();
-    const refNum = `EPSS/MD-DSP/${year}/${Math.floor(100 + Math.random() * 900)}`;
-    const mohRef = `MOH/PMD-DSP/${year}/${Math.floor(200 + Math.random() * 800)}`;
-    const dspNameStr = 'DSP 2026 - National Medical Equipment Allocation';
-
-    const simulatedItems = selectedStock.map((s, idx) => ({
-      material: s.material || `404-VENM-TU${idx}`,
-      description: s.materialDescription || `Medical Equipment Model ${idx + 1}`,
-      materialDescription: s.materialDescription || `Medical Equipment Model ${idx + 1}`,
-      quantity: s.unrestrictedStock || (idx + 1) * 2,
-      qty: s.unrestrictedStock || (idx + 1) * 2,
-      valuationTypeDesc: s.inventoryValuationType || '50258_ZMD',
-      wbsElement: s.wbsElement || 'SDG-ME-23-001-011',
-      budgetSource: 'WB',
-      requestDate: TODAY_ISO_DATE,
-      dspRequestTo: 'MOH',
-      totalAmount: s.currentValueOfUnrestrictedStock || 50000
-    }));
-
-    const newRecord21: DspWorkflowRecord = {
-      id: `dsp-moh-sim-${Date.now()}`,
-      dspRefNumber: mohRef,
-      dspName: dspNameStr,
-      stage: 'moh-osp-management',
-      subStage: '2.1',
-      stageTitle: 'MOH OSP Management',
-      senderOrg: 'EPSS Head Office (Medical Equipment Directorate)',
-      recipientOrg: 'Ministry of Health (PMD Directorate)',
-      subject: `DSP [${dspNameStr}]: Received from EPSS (${simulatedItems.length} Items)`,
-      status: 'Submitted & Pending',
-      dateSubmitted: TODAY_ISO_DATE,
-      totalDevices: simulatedItems.length,
-      totalQuantity: simulatedItems.reduce((acc, i) => acc + i.qty, 0),
-      totalValuationETB: simulatedItems.reduce((acc, i) => acc + (i.totalAmount || 0), 0),
-      targetedRegions: ['Oromia', 'Amhara', 'Sidama', 'Somali'],
-      targetedFacilitiesCount: 14,
-      officialLetterRef: `EPSS/LET/${year}/${Math.floor(1000 + Math.random() * 9000)}`,
-      signatory: 'Mosisa (Authorized User)',
-      signatoryRole: 'Directorate Technical Lead',
-      itemsIncluded: simulatedItems.map(i => ({
-        material: i.material,
-        description: i.description,
-        quantity: i.qty,
-        plant: 'AA01 Central',
-        allocatedFacility: 'MOH Allocation Quota',
-        valuationTypeDesc: i.valuationTypeDesc,
-        wbsElement: i.wbsElement,
-        budgetSource: i.budgetSource,
-        requestDate: i.requestDate,
-        dspRequestTo: i.dspRequestTo,
-        totalAmount: i.totalAmount
-      })),
-      notes: `DSP Name: ${dspNameStr}. Simulated Transmittal.`
-    };
-
-    const newCols: MatrixColumn[] = simulatedItems.map((item, idx) => ({
-      id: `mat-tx-${idx}-${item.material}`,
-      materialCode: item.material,
-      description: item.description
-    }));
-
-    setRecords(prev => [newRecord21, ...prev.filter(r => canonicalizeSubStage(r.subStage, r.stage) !== '2.1')]);
-    setColumns(newCols);
-    try {
-      localStorage.setItem('epss_dsp_received_epss_rows', JSON.stringify(simulatedItems));
-      localStorage.setItem('epss_dsp_received_epss_cols', JSON.stringify(newCols));
-    } catch {}
-
-    pushCentralMasterData({
-      dspReceivedEpssRows: simulatedItems,
-      dspReceivedEpssRecord: newRecord21,
-      dsp22Columns: newCols,
-      updatedBy: 'EPSS Simulation',
-      updateKind: `Simulate DSP Transmit to MOH (${simulatedItems.length} Items)`
-    });
-
-    showToast(`✓ Simulated transmittal of ${simulatedItems.length} items from EPSS to MOH!`);
   };
 
   const handleDownloadExcel = () => {
@@ -904,11 +790,15 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
       return sum;
     }, 0);
 
-    const finalSignatory = manualSignatoryName.trim() || 'Yechalew Sheferew';
-    const finalRole = manualSignatoryRole.trim() || 'Team Leader';
-    const finalOrg = manualOrganization.trim() || 'MOH';
+    const finalSignatory = manualSignatoryName.trim();
+    const finalRole = manualSignatoryRole.trim();
+    const finalOrg = manualOrganization.trim();
+    if (!finalSignatory || !finalRole) {
+      alert('Please enter Authorized Person and Role / Title before submitting.');
+      return;
+    }
     const sourceRecord = selectedBreakdownRequestId ? records.find(r => r.id === selectedBreakdownRequestId) : undefined;
-    const finalDspName = resolveCanonicalEpssDspName(records, sourceRecord) || manualDspName.trim() || 'Regional Allocation Breakdown';
+    const finalDspName = resolveCanonicalEpssDspName(records, sourceRecord) || manualDspName.trim();
 
     const exactMatrixData = {
       date: approvedRows[0]?.date || TODAY_ISO_DATE,
@@ -925,8 +815,8 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
         zone: '',
         woreda: '',
         hub: '',
-        healthFacility: `${r.region} Regional Health Bureau`,
-        packages: r.budgetSource || 'WB',
+        healthFacility: r.region ? `${r.region} Regional Health Bureau` : '',
+        packages: r.budgetSource || '',
         quantities: { ...r.quantities }
       }))
     };
@@ -941,8 +831,8 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
         material: c.materialCode,
         description: c.description,
         quantity: colQty,
-        plant: 'AA01 Central',
-        budgetSource: srcItem?.budgetSource || approvedRows[0]?.budgetSource || 'WB',
+        plant: '',
+        budgetSource: srcItem?.budgetSource || approvedRows[0]?.budgetSource || '',
         wbsElement: srcItem?.wbsElement,
         valuationTypeDesc: srcItem?.valuationTypeDesc,
         totalAmount: unitAmt > 0 ? Math.round(unitAmt * colQty) : undefined
@@ -1226,7 +1116,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             <span className="text-[11px] font-bold text-emerald-800">DSP Project Name:</span>
             <span className="text-xs font-black text-slate-900">
-              {manualDspName || resolveCanonicalEpssDspName(records) || 'Auto-Filled from EPSS'}
+              {manualDspName || resolveCanonicalEpssDspName(records) || ''}
             </span>
           </div>
 
@@ -1264,6 +1154,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
               onChange={(e) => setSelectedNewRegion(e.target.value)}
               className="py-1.5 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500 cursor-pointer"
             >
+              <option value="">-- Select Region --</option>
               {ETHIOPIAN_REGIONS.map(reg => (
                 <option key={reg} value={reg}>{reg}</option>
               ))}
@@ -1370,14 +1261,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                           <PackagePlus className="w-3.5 h-3.5" />
                           <span>Import Equipment Columns</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={handleQuickTransmitSampleEpss}
-                          className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>Simulate Transmitted DSP</span>
-                        </button>
                       </div>
                     </div>
                   </td>
@@ -1413,6 +1296,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                         onChange={(e) => setRows(prev => prev.map(r => r.id === row.id ? { ...r, region: e.target.value } : r))}
                         className="w-full bg-transparent border-none p-0 focus:ring-0 font-bold text-xs text-slate-900 cursor-pointer"
                       >
+                        <option value="">-- Select Region --</option>
                         {ETHIOPIAN_REGIONS.map(reg => (
                           <option key={reg} value={reg}>{reg}</option>
                         ))}
@@ -1673,16 +1557,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                                 <span className="text-sm font-black text-slate-400 uppercase tracking-widest">
                                   No Transmitted DSP Items Received from EPSS Yet
                                 </span>
-                                <div className="space-y-3">
-                                  <button
-                                    type="button"
-                                    onClick={handleQuickTransmitSampleEpss}
-                                    className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl text-xs flex items-center gap-2 mx-auto cursor-pointer shadow-xs transition"
-                                  >
-                                    <Sparkles className="w-4 h-4" />
-                                    <span>Simulate EPSS to MOH Transmission</span>
-                                  </button>
-                                </div>
                               </div>
                             ) : (
                               <div className="flex flex-col items-center gap-3">
@@ -2204,7 +2078,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                                 </div>
                               </td>
                               <td className="py-1.5 px-2 border-r border-slate-200 text-center font-mono font-bold text-indigo-700 bg-blue-50/30 text-[10px]">
-                                {row.budgetSource || 'WB'}
+                                {row.budgetSource || ''}
                               </td>
                               {columns.map(col => {
                                 const val = Number(row.quantities[col.id]) || 0;
@@ -2280,11 +2154,11 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                             <td className="py-2 px-3 border-r border-slate-200 font-mono font-bold text-slate-900">{col.materialCode}</td>
                             <td className="py-2 px-3 border-r border-slate-200 font-semibold text-slate-800">{col.description}</td>
                             <td className="py-2 px-3 border-r border-slate-200 text-right font-mono font-black text-cyan-800">{formatNumber(totalQty)}</td>
-                            <td className="py-2 px-3 border-r border-slate-200 text-right font-mono text-slate-600">{unitPrice > 0 ? formatCurrency(unitPrice) : '-'}</td>
-                            <td className="py-2 px-3 border-r border-slate-200 text-right font-mono font-bold text-emerald-700">{lineTotal > 0 ? formatCurrency(lineTotal) : '-'}</td>
-                            <td className="py-2 px-3 border-r border-slate-200 text-slate-600 text-[10px]">{srcItem?.valuationTypeDesc || 'Standard Price (S)'}</td>
-                            <td className="py-2 px-3 border-r border-slate-200 font-mono text-slate-600 text-[10px]">{srcItem?.wbsElement || '-'}</td>
-                            <td className="py-2 px-3 border-r border-slate-200 text-center font-bold text-slate-800 text-[10px]">{srcItem?.budgetSource || confirmApprovedRows[0]?.budgetSource || 'WB'}</td>
+                            <td className="py-2 px-3 border-r border-slate-200 text-right font-mono text-slate-600">{unitPrice > 0 ? formatCurrency(unitPrice) : ''}</td>
+                            <td className="py-2 px-3 border-r border-slate-200 text-right font-mono font-bold text-emerald-700">{lineTotal > 0 ? formatCurrency(lineTotal) : ''}</td>
+                            <td className="py-2 px-3 border-r border-slate-200 text-slate-600 text-[10px]">{srcItem?.valuationTypeDesc || ''}</td>
+                            <td className="py-2 px-3 border-r border-slate-200 font-mono text-slate-600 text-[10px]">{srcItem?.wbsElement || ''}</td>
+                            <td className="py-2 px-3 border-r border-slate-200 text-center font-bold text-slate-800 text-[10px]">{srcItem?.budgetSource || confirmApprovedRows[0]?.budgetSource || ''}</td>
                             <td className="py-2 px-3 text-center font-bold text-slate-900 text-[10px]">RHBs ({confirmApprovedRows.length} Regions)</td>
                           </tr>
                         );
@@ -2334,7 +2208,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     type="text"
                     value={manualSignatoryName}
                     onChange={(e) => setManualSignatoryName(e.target.value)}
-                    placeholder="e.g. Ayeru Fekedu"
+                    placeholder="Enter authorized person"
                     className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 shadow-2xs"
                   />
                 </div>
@@ -2348,7 +2222,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     type="text"
                     value={manualSignatoryRole}
                     onChange={(e) => setManualSignatoryRole(e.target.value)}
-                    placeholder="e.g. Team Leader"
+                    placeholder="Enter role / title"
                     className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 shadow-2xs"
                   />
                 </div>
@@ -2368,7 +2242,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                         if (upper === 'EPSS' || upper === 'RHB') return;
                         setManualOrganization(val);
                       }}
-                      placeholder="e.g. MOH"
+                      placeholder="Enter organization"
                       className="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 shadow-2xs"
                     />
                     <div className="flex gap-1 shrink-0">
@@ -2638,7 +2512,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     <FileText className="w-5 h-5" />
                   </div>
                   <h3 className="text-sm font-black uppercase tracking-tight">
-                    DSP RECEIVED FROM EPSS — STORED TRANSMITTED ALLOCATION ({availableReceivedItems.length > 0 ? availableReceivedItems.length : 2} LINE ITEMS)
+                    DSP RECEIVED FROM EPSS — STORED TRANSMITTED ALLOCATION ({availableReceivedItems.length} LINE ITEMS)
                   </h3>
                   <span className="px-3 py-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase">
                     EPSS HO Transmitted
@@ -2653,7 +2527,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 </button>
               </div>
               <div className="text-xs font-bold text-amber-400">
-                Official Letter: <span className="underline italic">EPSS/LET/2026/2466</span>
+                Official Letter: <span className="underline italic">{mohReceivedEpssDossiers[0]?.officialLetterRef || ''}</span>
               </div>
             </div>
 
@@ -2675,41 +2549,11 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 </thead>
                 <tbody className="bg-[#FFFBEB]">
                   {availableReceivedItems.length === 0 ? (
-                    <>
-                      {/* Reference line items from user screenshot */}
-                      <tr className="border-b border-slate-200 text-slate-900 hover:bg-amber-50/50">
-                        <td className="py-3 px-3 border-r border-slate-200 font-bold text-center">1</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-mono font-bold text-indigo-800 underline">404-VENM-TUIF</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-semibold text-slate-800">MV S.P - Turbine inlet filter, VG70</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-black text-center text-cyan-800 text-sm">1</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-black text-emerald-800">
-                          <span className="mr-3">ETB</span>
-                          <span>5,951.95</span>
-                        </td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-mono text-slate-600">50258_ZMD</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-mono text-slate-400">SDG-ME-23-001-011</td>
-                        <td className="py-3 px-3 border-r border-slate-200 text-center">
-                          <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-[9px] shadow-sm">WB</span>
-                        </td>
-                        <td className="py-3 px-3 font-mono text-slate-500 italic">2026-05-15</td>
-                      </tr>
-                      <tr className="border-b border-slate-200 text-slate-900 hover:bg-amber-50/50">
-                        <td className="py-3 px-3 border-r border-slate-200 font-bold text-center">2</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-mono font-bold text-indigo-800 underline">404-VENM-SPSB</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-semibold text-slate-800">MV S.P - Switch power supply board, VG70</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-black text-center text-cyan-800 text-sm">1</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-black text-emerald-800">
-                          <span className="mr-3">ETB</span>
-                          <span>59,528.98</span>
-                        </td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-mono text-slate-600">50258_ZMD</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-mono text-slate-400">SDG-ME-23-001-011</td>
-                        <td className="py-3 px-3 border-r border-slate-200 text-center">
-                          <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-[9px] shadow-sm">WB</span>
-                        </td>
-                        <td className="py-3 px-3 font-mono text-slate-500 italic">2026-05-15</td>
-                      </tr>
-                    </>
+                    <tr>
+                      <td colSpan={9} className="py-8 px-4 text-center text-slate-500 font-bold">
+                        No transmitted items received from EPSS yet.
+                      </td>
+                    </tr>
                   ) : (
                     availableReceivedItems.map((row: any, idx: number) => (
                       <tr key={idx} className="border-b border-slate-200 text-slate-900 hover:bg-amber-50/50">
@@ -2719,14 +2563,14 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                         <td className="py-3 px-3 border-r border-slate-200 font-black text-center text-cyan-800 text-sm">{row.qty}</td>
                         <td className="py-3 px-3 border-r border-slate-200 font-black text-emerald-800">
                           <span className="mr-3">ETB</span>
-                          <span>{formatNumber(row.totalAmount || (row.qty * 32000))}</span>
+                          <span>{formatNumber(row.totalAmount || 0)}</span>
                         </td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-mono text-slate-600">{row.valuationTypeDesc || '50258_ZMD'}</td>
-                        <td className="py-3 px-3 border-r border-slate-200 font-mono text-slate-400">{row.wbsElement || 'SDG-ME-23-001-011'}</td>
+                        <td className="py-3 px-3 border-r border-slate-200 font-mono text-slate-600">{row.valuationTypeDesc || ''}</td>
+                        <td className="py-3 px-3 border-r border-slate-200 font-mono text-slate-400">{row.wbsElement || ''}</td>
                         <td className="py-3 px-3 border-r border-slate-200 text-center">
-                          <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-[9px] shadow-sm">{row.budgetSource || 'WB'}</span>
+                          <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-[9px] shadow-sm">{row.budgetSource || ''}</span>
                         </td>
-                        <td className="py-3 px-3 font-mono text-slate-500 italic">{TODAY_ISO_DATE}</td>
+                        <td className="py-3 px-3 font-mono text-slate-500 italic">{row.requestDate || ''}</td>
                       </tr>
                     ))
                   )}
@@ -2738,9 +2582,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     <td className="py-4 px-3 text-center border-l border-slate-900/20">
                       <div className="leading-tight">
                         <div className="text-sm">
-                          {availableReceivedItems.length === 0
-                            ? 2 
-                            : availableReceivedItems.reduce((sum: number, r: any) => sum + (r.qty || 0), 0)}
+                          {availableReceivedItems.reduce((sum: number, r: any) => sum + (r.qty || 0), 0)}
                         </div>
                         <div className="text-[9px] uppercase">Units</div>
                       </div>
@@ -2749,9 +2591,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                       <div className="flex items-center gap-2">
                         <span className="text-xs">ETB</span>
                         <span className="text-sm">
-                          {availableReceivedItems.length === 0
-                            ? "65,480.93"
-                            : formatNumber(availableReceivedItems.reduce((sum: number, r: any) => sum + (r.totalAmount || (r.qty * 32000)), 0))}
+                          {formatNumber(availableReceivedItems.reduce((sum: number, r: any) => sum + (r.totalAmount || 0), 0))}
                         </span>
                       </div>
                     </td>
@@ -2880,7 +2720,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                             {idx + 1}
                           </td>
                           <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                            {rec.dateSubmitted || '-'}
+                            {rec.dateSubmitted || ''}
                           </td>
                           <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                             {dspInfo.dspName}

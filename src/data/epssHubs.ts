@@ -209,8 +209,8 @@ export const EPSS_HUBS_REGISTRY: EpssHubInfo[] = [
     code: 'HO01',
     name: 'HO01',
     region: 'Central / Addis Ababa',
-    manager: 'Dr. Solomon Abebe',
-    phone: '+251 11 123 0001',
+    manager: '',
+    phone: '',
     email: 'ho01@epss.gov.et',
     address: 'Arada Sub-City, Addis Ababa',
     catchmentZones: ['National Referral', 'Central Logistics']
@@ -259,7 +259,6 @@ export function mapFacilityToHub(
   const normFacilityName = (facilityName || '').toLowerCase().trim();
   const strippedFacilityName = normalizeString(facilityName);
   const normRegion = (region || '').toLowerCase().trim();
-  const normZone = (zone || '').toLowerCase().trim();
 
   // Step 1: Look for exact or near-exact match in HF Master dataset
   if (masterHfList && masterHfList.length > 0) {
@@ -271,9 +270,7 @@ export function mapFacilityToHub(
 
     if (exactMatch && exactMatch.deliveringPlant) {
       const pCode = exactMatch.deliveringPlant.toUpperCase().trim();
-      // Exclude Head Office (HO01) during Health Facility -> Hub mapping
-      const finalCode = (pCode === 'HO01' || pCode.includes('HEAD')) ? 'AA01' : pCode;
-      const hub = getHubByCode(finalCode);
+      const hub = (pCode === 'HO01' || pCode.includes('HEAD')) ? undefined : getHubByCode(pCode);
       if (hub && hub.code !== 'HO01') {
         return {
           hubCode: hub.code,
@@ -301,9 +298,7 @@ export function mapFacilityToHub(
 
       if (fuzzyMatch && fuzzyMatch.deliveringPlant) {
         const pCode = fuzzyMatch.deliveringPlant.toUpperCase().trim();
-        // Exclude Head Office (HO01) during Health Facility -> Hub mapping
-        const finalCode = (pCode === 'HO01' || pCode.includes('HEAD')) ? 'AA01' : pCode;
-        const hub = getHubByCode(finalCode);
+        const hub = (pCode === 'HO01' || pCode.includes('HEAD')) ? undefined : getHubByCode(pCode);
         if (hub && hub.code !== 'HO01') {
           return {
             hubCode: hub.code,
@@ -321,101 +316,10 @@ export function mapFacilityToHub(
     }
   }
 
-  // Step 2: Zone Catchment lookup in EPSS Hubs Registry (Exclude HO01 Head Office from HF mapping)
-  for (const hub of EPSS_HUBS_REGISTRY) {
-    if (hub.code === 'HO01') continue; // Exclude Head Office from HF catchment mapping
-    if (hub.catchmentZones) {
-      for (const cz of hub.catchmentZones) {
-        const czNorm = cz.toLowerCase();
-        if (
-          (normZone && (normZone.includes(czNorm) || czNorm.includes(normZone))) ||
-          (normFacilityName && normFacilityName.includes(czNorm))
-        ) {
-          return {
-            hubCode: hub.code,
-            hubName: hub.name,
-            matchMethod: 'zone-region-fallback',
-            matchConfidence: 78
-          };
-        }
-      }
-    }
-  }
-
-  // Step 3: Regional Fallback Rules based on Ethiopian logistics structure
-  if (normRegion.includes('oromia')) {
-    if (normZone.includes('jimma') || normZone.includes('bedele') || normZone.includes('bor')) {
-      return { hubCode: 'JI01', hubName: 'JI01', matchMethod: 'zone-region-fallback', matchConfidence: 75 };
-    }
-    if (normZone.includes('wollega') || normZone.includes('nekemte')) {
-      return { hubCode: 'NK01', hubName: 'NK01', matchMethod: 'zone-region-fallback', matchConfidence: 75 };
-    }
-    if (normZone.includes('guji') || normZone.includes('borena') || normZone.includes('negele')) {
-      return { hubCode: 'NB01', hubName: 'NB01', matchMethod: 'zone-region-fallback', matchConfidence: 75 };
-    }
-    return { hubCode: 'AD01', hubName: 'AD01', matchMethod: 'zone-region-fallback', matchConfidence: 75 };
-  }
-
-  if (normRegion.includes('addis ababa')) {
-    if (normZone.includes('gullele') || normZone.includes('kolfe') || normZone.includes('yeka')) {
-      return { hubCode: 'AA02', hubName: 'AA02', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-    }
-    return { hubCode: 'AA01', hubName: 'AA01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  if (normRegion.includes('sidama') || normRegion.includes('snnpr') || normRegion.includes('central ethiopia')) {
-    return { hubCode: 'HA01', hubName: 'HA01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  if (normRegion.includes('south ethiopia') || normRegion.includes('south omo') || normRegion.includes('gamo')) {
-    return { hubCode: 'AR01', hubName: 'AR01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  if (normRegion.includes('amhara')) {
-    if (normZone.includes('gondar')) {
-      return { hubCode: 'GO01', hubName: 'GO01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-    }
-    if (normZone.includes('wollo') || normZone.includes('dessie')) {
-      return { hubCode: 'DE01', hubName: 'DE01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-    }
-    return { hubCode: 'BD01', hubName: 'BD01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  if (normRegion.includes('tigray')) {
-    if (normZone.includes('shire') || normZone.includes('north western')) {
-      return { hubCode: 'SH01', hubName: 'SH01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-    }
-    return { hubCode: 'MK01', hubName: 'MK01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  if (normRegion.includes('somali')) {
-    if (normZone.includes('korahe') || normZone.includes('doollo') || normZone.includes('shabelle') || normZone.includes('kebridahar')) {
-      return { hubCode: 'KD01', hubName: 'KD01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-    }
-    return { hubCode: 'JJ01', hubName: 'JJ01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  if (normRegion.includes('dire dawa') || normRegion.includes('harari') || normRegion.includes('harar')) {
-    return { hubCode: 'DI01', hubName: 'DI01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  if (normRegion.includes('afar')) {
-    return { hubCode: 'SE01', hubName: 'SE01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  if (normRegion.includes('benishangul')) {
-    return { hubCode: 'AS01', hubName: 'AS01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  if (normRegion.includes('gambella')) {
-    return { hubCode: 'GA01', hubName: 'GA01', matchMethod: 'zone-region-fallback', matchConfidence: 80 };
-  }
-
-  // Default fallback: AA01
   return {
-    hubCode: 'AA01',
-    hubName: 'AA01',
+    hubCode: '',
+    hubName: '',
     matchMethod: 'unmapped',
-    matchConfidence: 40
+    matchConfidence: 0
   };
 }
