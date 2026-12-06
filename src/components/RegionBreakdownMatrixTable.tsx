@@ -2774,26 +2774,10 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                                 : 'text-slate-800'
                             }`}
                           >
-                            {isEditingMode ? (
-                              <input
-                                type="number"
-                                min="0"
-                                value={qty !== undefined && qty !== 0 ? qty : ''}
-                                placeholder="0"
-                                onChange={(e) => handleCellChange(row.id, col.id, e.target.value)}
-                                className={`w-16 p-1 border rounded text-right font-mono font-bold text-xs ${
-                                  isColOver && hasQty
-                                    ? 'border-rose-500 bg-rose-50 text-rose-900 ring-2 ring-rose-400'
-                                    : 'border-slate-300'
-                                }`}
-                                title={isColOver ? `🚨 Column "${col.name}" exceeds EPSS Base Benchmark (${colTotal}/${colBase})` : ''}
-                              />
+                            {qty && qty > 0 ? (
+                              <span className={isColOver ? 'text-rose-900 font-black' : ''}>{qty}</span>
                             ) : (
-                              qty && qty > 0 ? (
-                                <span className={isColOver ? 'text-rose-900 font-black' : ''}>{qty}</span>
-                              ) : (
-                                <span className="text-slate-300 font-normal">-</span>
-                              )
+                              <span className="text-slate-300 font-normal">-</span>
                             )}
                           </td>
                         );

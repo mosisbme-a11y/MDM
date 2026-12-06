@@ -182,7 +182,7 @@ export const InventoryViewHeader: React.FC<InventoryViewHeaderProps> = ({
 
   return (
     <div
-      className={`bg-white border border-slate-200/90 rounded-2xl p-3 sm:p-4 shadow-xs w-full min-w-0 max-w-full space-y-3 ${className}`}
+      className={`hidden ${className}`}
     >
       {/* Header Top Row: Branding, Active View Badge, Modules Count, Actions */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100 min-w-0">

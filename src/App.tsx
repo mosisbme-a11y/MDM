@@ -4330,7 +4330,7 @@ export function App() {
             </span>
           </div>
           <div className="flex items-center gap-3 text-slate-600 font-medium">
-            <span>Created by <strong className="text-slate-900 font-semibold">Mosisa Berhanu</strong></span>
+            <span>Engineered by <strong className="text-slate-900 font-semibold">Mosisa Berhanu</strong></span>
             <span className="text-slate-300">•</span>
             <span className="text-slate-400">Biomedical Engineering</span>
             <span className="text-slate-300">•</span>

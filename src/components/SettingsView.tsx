@@ -585,7 +585,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-[#334155] via-[#475569] to-[#1e3a5f] rounded-2xl p-6 text-white shadow-md border border-slate-500/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="hidden">
         <div className="flex items-center gap-4">
           <div className="p-3.5 bg-white/15 border border-white/25 rounded-2xl text-cyan-200 shrink-0">
             <Settings className="w-8 h-8 animate-spin-slow" />

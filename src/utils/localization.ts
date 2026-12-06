@@ -56,7 +56,7 @@ export const translations: Record<Language, TranslationDict> = {
     breakdownRate: 'Breakdown Rate',
     criticalAction: 'Critical Action Required',
     searchPlaceholder: 'Filter description, material code, or batch #...',
-    createdBy: 'Created by',
+    createdBy: 'Engineered by',
     online: 'Online',
     offlineMode: 'Offline Mode',
     allSheets: 'All Sheets',
