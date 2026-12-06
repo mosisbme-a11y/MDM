@@ -2469,17 +2469,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                         </span>
                         <span className="text-[10px] font-mono text-slate-700 font-bold">{total}</span>
                       </div>
-                      {isEditingMode ? (
-                        <input
-                          type="text"
-                          value={col.name}
-                          onChange={(e) => handleUpdateColumn(col.id, e.target.value, col.code)}
-                          className="w-full bg-white border border-amber-300 rounded p-1 text-xs font-bold text-slate-900 focus:outline-none focus:border-amber-500"
-                          placeholder="Item / Equipment Name..."
-                        />
-                      ) : (
-                        <div className="line-clamp-2" title={col.name}>{col.name}</div>
-                      )}
+                      <div className="line-clamp-2" title={col.name}>{col.name}</div>
                     </th>
                   );
                 })}
@@ -2520,17 +2510,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                     key={col.id} 
                     className="p-2 bg-white text-slate-700 border-r border-slate-300 font-mono text-[11px] font-bold text-left tracking-tight"
                   >
-                    {isEditingMode ? (
-                      <input
-                        type="text"
-                        value={col.code}
-                        onChange={(e) => handleUpdateColumn(col.id, col.name, e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-300 rounded p-0.5 text-[11px] font-mono text-slate-700 focus:outline-none focus:border-amber-500"
-                        placeholder="Item Code..."
-                      />
-                    ) : (
-                      col.code
-                    )}
+                    {col.code}
                   </th>
                 ))}
                 {matrixTemplateFormat !== 'item' && (
