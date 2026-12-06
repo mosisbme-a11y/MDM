@@ -1091,35 +1091,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-white border border-slate-300 rounded-xl px-3.5 py-2 shadow-2xs">
-            <span className="text-xs font-bold text-slate-700">Request:</span>
-            <button
-              type="button"
-              onClick={() => setIsSelectRequestModalOpen(true)}
-              className="text-xs font-black text-slate-900 hover:text-indigo-600 transition flex items-center gap-2 cursor-pointer"
-            >
-              <span>
-                {selectedBreakdownRequestId
-                  ? (() => {
-                      const sel = mohBreakdownToRhbDossiers.find(r => r.id === selectedBreakdownRequestId);
-                      if (!sel) return '-- Select Breakdown Request to RHB --';
-                      const info = getDossierDisplayInfo(sel);
-                      return `[2.2] ${info.dspName || sel.dspName || sel.dspRefNumber}`;
-                    })()
-                  : '-- Select Breakdown Request to RHB --'}
-              </span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 shadow-2xs">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span className="text-[11px] font-bold text-emerald-800">DSP Project Name:</span>
-            <span className="text-xs font-black text-slate-900">
-              {manualDspName || resolveCanonicalEpssDspName(records) || ''}
-            </span>
-          </div>
-
           <button
             type="button"
             onClick={() => setIsImportItemsModalOpen(true)}

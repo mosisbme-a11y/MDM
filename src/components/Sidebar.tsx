@@ -347,8 +347,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       id: 'mapping-breakdown',
       label: 'MAPPING BREAKDOWN SYSTEM',
-      icon: Layers,
-      badge: 'Admin'
+      icon: Layers
     },
     {
       id: 'defective',

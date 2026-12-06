@@ -984,122 +984,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                 >
                   <Download size={15} className="text-slate-400" />
                   <span>Download Option</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-300 border border-indigo-400/40">
-                    Map First
-                  </span>
                 </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowTemplateModal(true)}
-              className="px-4 py-2.5 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition shadow cursor-pointer flex items-center gap-2 border border-slate-600"
-            >
-              <FileSpreadsheet size={15} />
-              <span>Templates</span>
-            </button>
-
-            {/* SUBMIT BREAKDOWN FOR HUB/BRANCHES Pill Button matching user specification */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsHubSubmitDropdownOpen(!isHubSubmitDropdownOpen)}
-                className="flex items-center gap-3 px-6 py-3 bg-[#0a0f1d] hover:bg-black text-white rounded-full font-black text-sm shadow-2xl hover:shadow-emerald-900/40 transition-all transform active:scale-95 border border-slate-700/80 cursor-pointer tracking-wider uppercase group"
-                title="Submit official breakdown matrix to EPSS Hubs and Branches for distribution execution"
-              >
-                <span className="w-3.5 h-3.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,1)] animate-pulse shrink-0" />
-                <span className="tracking-widest font-black text-white group-hover:text-emerald-300 transition-colors">
-                  SUBMIT BREAKDOWN FOR HUB/BRANCHES
-                </span>
-                <span className="w-6 h-6 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center font-black text-xs shadow-inner shrink-0 ml-1">
-                  3
-                </span>
-                <ChevronDown className={`w-4 h-4 text-emerald-400 transition-transform ${isHubSubmitDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {/* Hub Submission Channels Dropdown Menu */}
-              {isHubSubmitDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-[#0a0f1d] border-2 border-emerald-400/80 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2">
-                  <div className="px-3 py-2 border-b border-slate-800">
-                    <span className="text-[10px] font-black text-emerald-400 uppercase tracking-wider block">
-                      Select Hub / Branch Submission Channel:
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-mono">
-                      Official dispatch routes for EPSS Hubs & Delivering Branches
-                    </span>
-                  </div>
-
-                  <div className="space-y-1 pt-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsHubSubmitDropdownOpen(false);
-                        setIsHubTransmitModalOpen(true);
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left transition cursor-pointer text-xs group"
-                    >
-                      <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
-                        <Send className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="font-bold text-white group-hover:text-emerald-300">1. Direct System Transmittal</div>
-                        <div className="text-[10px] text-slate-400">Digital dispatch manifest to {uniqueHubsCount} Hubs/Branches</div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsHubSubmitDropdownOpen(false);
-                        setIsHubEmailModalOpen(true);
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left transition cursor-pointer text-xs group"
-                    >
-                      <div className="p-2 rounded-lg bg-cyan-500/20 text-cyan-400 group-hover:bg-cyan-500 group-hover:text-slate-950 transition">
-                        <Mail className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="font-bold text-white group-hover:text-cyan-300">2. Send via Email to Hub Managers</div>
-                        <div className="text-[10px] text-slate-400">Compose email to hub managers &amp; branches</div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsHubSubmitDropdownOpen(false);
-                        setIsHubWhatsAppModalOpen(true);
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left transition cursor-pointer text-xs group"
-                    >
-                      <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
-                        <MessageCircle className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="font-bold text-white group-hover:text-emerald-300">3. Send via WhatsApp Hub Desk</div>
-                        <div className="text-[10px] text-slate-400">Regional hub coordinators & branch logistics</div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsHubSubmitDropdownOpen(false);
-                        handleDownloadMappedData('xlsx');
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left transition cursor-pointer text-xs group border-t border-slate-800 mt-1"
-                    >
-                      <div className="p-2 rounded-lg bg-amber-500/20 text-amber-400 group-hover:bg-amber-500 group-hover:text-slate-950 transition">
-                        <FileSpreadsheet className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="font-bold text-white group-hover:text-amber-300">4. Export Hubs Allocation Matrix</div>
-                        <div className="text-[10px] text-slate-400">Excel (.xlsx) with HUB delivering plants</div>
-                      </div>
-                    </button>
-                  </div>
-                </div>
               )}
             </div>
           </div>
@@ -1135,6 +1020,7 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
           hfListItems={hfListItems}
           showHubColumn={true}
           isHubMappedInitially={true}
+          hideEquipmentConfigurator={true}
         />
       </div>
 

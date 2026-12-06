@@ -1883,34 +1883,6 @@ Authorized Directorate Desk`;
                       />
                     </div>
 
-                    {/* Payload Details Cards */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 shadow-xs">
-                      <div className="flex justify-between items-center text-slate-500 font-bold uppercase text-[11px]">
-                        <span className="tracking-wide">Payload Overview</span>
-                        <span className="text-amber-700 bg-amber-100/80 px-2.5 py-0.5 rounded-full font-mono font-bold text-[10px] border border-amber-200">
-                          PROGRAM (HP) DEDICATED
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                        <div className="bg-white p-3 rounded-xl border border-slate-200/80">
-                          <span className="text-slate-400 block text-[10px] uppercase font-bold">TOTAL ITEMS</span>
-                          <span className="text-sm font-black text-slate-900">{itemsToSend.length} Materials</span>
-                        </div>
-                        <div className="bg-white p-3 rounded-xl border border-slate-200/80">
-                          <span className="text-slate-400 block text-[10px] uppercase font-bold">REQUESTED UNITS</span>
-                          <span className="text-sm font-black text-cyan-800">{formatNumber(sentTotals.totalQty)} Units</span>
-                        </div>
-                        <div className="bg-white p-3 rounded-xl border border-slate-200/80">
-                          <span className="text-slate-400 block text-[10px] uppercase font-bold">TOTAL VALUATION</span>
-                          <span className="text-sm font-black text-emerald-700">{formatCurrency(sentTotals.totalValuation)}</span>
-                        </div>
-                        <div className="bg-white p-3 rounded-xl border border-slate-200/80">
-                          <span className="text-slate-400 block text-[10px] uppercase font-bold">DESTINATION</span>
-                          <span className="text-sm font-black text-slate-900">MOH PMD Directorate</span>
-                        </div>
-                      </div>
-                    </div>
-
                     {/* Full 10-Column Spreadsheet Table */}
                     <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-3 shadow-xs flex-1 flex flex-col">
 

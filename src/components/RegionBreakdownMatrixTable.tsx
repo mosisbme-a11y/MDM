@@ -178,6 +178,7 @@ interface RegionBreakdownMatrixTableProps {
   hierarchyScopeTitle?: string;
   onOpenSavedDrafts?: () => void;
   savedDraftsCount?: number;
+  hideEquipmentConfigurator?: boolean;
 }
 
 export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProps> = ({
@@ -201,7 +202,8 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   allowedSubStages,
   hierarchyScopeTitle,
   onOpenSavedDrafts,
-  savedDraftsCount = 0
+  savedDraftsCount = 0,
+  hideEquipmentConfigurator = false
 }) => {
   const scopedBreakdownRequests = useMemo(() => {
     return (breakdownRequests || []).filter((r: DspWorkflowRecord) => {
@@ -1860,7 +1862,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
 
 
       {/* Equipment Column Configurator */}
-      {isEditable && (
+      {isEditable && !hideEquipmentConfigurator && (
         <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50/60 border border-amber-200 rounded-2xl p-3.5 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">

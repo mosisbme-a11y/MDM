@@ -101,13 +101,11 @@ export const ConfirmedDataNavBanner: React.FC<ConfirmedDataNavBannerProps> = ({
           <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
             <div className="text-[10px] font-bold text-rose-700 uppercase">MOH Delivery</div>
             <div className="text-sm font-bold text-slate-900 mt-0.5">{latestBatch.distribution.mohCount.toLocaleString()}</div>
-            <div className="text-[10px] text-slate-500">Tracking Pipeline</div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
             <div className="text-[10px] font-bold text-emerald-700 uppercase">Health Facilities</div>
             <div className="text-sm font-bold text-slate-900 mt-0.5">{latestBatch.distribution.healthFacilitiesCount.toLocaleString()}</div>
-            <div className="text-[10px] text-slate-500">Defects & Spares</div>
           </div>
         </div>
       )}

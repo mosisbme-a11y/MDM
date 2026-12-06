@@ -18,16 +18,35 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
+    reportCompressedSize: false,
     chunkSizeWarningLimit: 5000,
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (id.includes('react-dom') || id.includes('/react/') || id.includes('scheduler')) {
+              return 'vendor-react';
+            }
             if (id.includes('recharts') || id.includes('d3-')) {
               return 'vendor-charts';
             }
-            if (id.includes('xlsx') || id.includes('jspdf') || id.includes('html2canvas')) {
+            if (id.includes('xlsx') || id.includes('jspdf') || id.includes('html2canvas') || id.includes('jszip')) {
               return 'vendor-export';
+            }
+            if (id.includes('pdfjs-dist')) {
+              return 'vendor-pdf';
+            }
+            if (id.includes('firebase') || id.includes('@firebase')) {
+              return 'vendor-firebase';
+            }
+            if (id.includes('@supabase')) {
+              return 'vendor-supabase';
+            }
+            if (id.includes('html5-qrcode')) {
+              return 'vendor-qr';
+            }
+            if (id.includes('/motion/') || id.includes('framer-motion')) {
+              return 'vendor-motion';
             }
             if (id.includes('lucide-react')) {
               return 'vendor-icons';

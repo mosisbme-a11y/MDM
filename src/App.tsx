@@ -3714,7 +3714,7 @@ export function App() {
       )}
 
       {/* Main Container */}
-      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 pt-6 pb-12 min-w-0 bg-[#f4f7fb] bg-[radial-gradient(ellipse_85%_40%_at_50%_0%,rgba(15,23,42,0.04),transparent),radial-gradient(circle_at_12%_8%,rgba(13,148,136,0.045),transparent_42%),radial-gradient(circle_at_88%_12%,rgba(79,70,229,0.035),transparent_42%)] border-t border-slate-200/70">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 pt-6 pb-12 min-w-0 bg-[#f5f7fa] bg-[radial-gradient(rgba(15,23,42,0.055)_1px,transparent_1px),linear-gradient(180deg,rgba(255,255,255,0.88)_0%,rgba(244,247,251,0.72)_45%,rgba(232,238,246,0.65)_100%)] [background-size:24px_24px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
         {/* Confirmed Multi-Dataset Ingestion Status Banner for current Navigation Bar */}
         {confirmedBatches.length > 0 && (
           <ConfirmedDataNavBanner
@@ -3735,9 +3735,8 @@ export function App() {
         )}
 
         <React.Suspense fallback={
-          <div className="flex flex-col items-center justify-center min-h-[400px] text-slate-500">
-            <Database className="w-8 h-8 mb-3 text-teal-600" />
-            <p className="text-sm font-medium">Loading...</p>
+          <div className="flex items-center justify-center min-h-[400px] text-slate-500">
+            <Database className="w-8 h-8 text-teal-600 animate-pulse" />
           </div>
         }>
         {activeTab === 'dashboard' && (
