@@ -4324,15 +4324,11 @@ export function App() {
             <span className="font-semibold text-slate-800">EPSS@2026</span>
             <span className="text-slate-300">•</span>
             <span className="text-slate-500">Smart solutions for modern medical challenges</span>
-            <span className="text-slate-300">•</span>
-            <span className="text-slate-600">
-              Session: <strong className="text-slate-800 font-semibold">{currentUser.name}</strong> ({currentUser.role})
-            </span>
           </div>
           <div className="flex items-center gap-3 text-slate-600 font-medium">
-            <span>Engineered by <strong className="text-slate-900 font-semibold">Mosisa Berhanu</strong></span>
+            <span>Mosisa Berhanu, BME (System Admin)</span>
             <span className="text-slate-300">•</span>
-            <span className="text-slate-400">Biomedical Engineering</span>
+            <span className="text-slate-400">v2026</span>
             <span className="text-slate-300">•</span>
             <button
               onClick={handleLogout}
