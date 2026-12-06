@@ -4320,7 +4320,7 @@ export function App() {
       {/* Application Footer */}
       <footer className="mt-0 border-t border-slate-200 bg-white py-5 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden">
             <span className="font-semibold text-slate-800">EPSS@2026</span>
             <span className="text-slate-300">•</span>
             <span className="text-slate-500">Smart solutions for modern medical challenges</span>
