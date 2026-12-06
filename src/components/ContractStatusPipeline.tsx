@@ -34,10 +34,10 @@ interface StageMeta {
 }
 
 export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
-  // Group 1: Approved & Verified (Stages 01 - 05)
+  // Group 1: Approved & Verified (01 - 05)
   {
     stageNumber: '01',
-    stageLabel: 'Stage 01',
+    stageLabel: '01',
     status: 'Under Production',
     group: 'approved',
     bg: 'bg-emerald-50',
@@ -51,7 +51,7 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
   },
   {
     stageNumber: '02',
-    stageLabel: 'Stage 02',
+    stageLabel: '02',
     status: 'Shipped',
     group: 'approved',
     bg: 'bg-emerald-50',
@@ -65,7 +65,7 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
   },
   {
     stageNumber: '03',
-    stageLabel: 'Stage 03',
+    stageLabel: '03',
     status: 'Arrived Djibouti',
     group: 'approved',
     bg: 'bg-emerald-50',
@@ -79,7 +79,7 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
   },
   {
     stageNumber: '04',
-    stageLabel: 'Stage 04',
+    stageLabel: '04',
     status: 'Original Document Received',
     group: 'approved',
     bg: 'bg-emerald-50',
@@ -93,7 +93,7 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
   },
   {
     stageNumber: '05',
-    stageLabel: 'Stage 05',
+    stageLabel: '05',
     status: 'Under Taking Letter and Marin Time',
     group: 'approved',
     bg: 'bg-emerald-50',
@@ -106,10 +106,10 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
     Icon: FileSignature
   },
 
-  // Group 2: Logistics & Tax Clearance (Stages 06 - 08)
+  // Group 2: Logistics & Tax Clearance (06 - 08)
   {
     stageNumber: '06',
-    stageLabel: 'Stage 06',
+    stageLabel: '06',
     status: 'Mojo Dry Port',
     group: 'logistics',
     bg: 'bg-blue-50',
@@ -123,7 +123,7 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
   },
   {
     stageNumber: '07',
-    stageLabel: 'Stage 07',
+    stageLabel: '07',
     status: 'Custom Assessment',
     group: 'logistics',
     bg: 'bg-blue-50',
@@ -137,7 +137,7 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
   },
   {
     stageNumber: '08',
-    stageLabel: 'Stage 08',
+    stageLabel: '08',
     status: 'Paid Tax',
     group: 'logistics',
     bg: 'bg-blue-50',
@@ -150,10 +150,10 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
     Icon: Receipt
   },
 
-  // Group 3: Regulatory & Compliance Review (Stages 09 - 11)
+  // Group 3: Regulatory & Compliance Review (09 - 11)
   {
     stageNumber: '09',
-    stageLabel: 'Stage 09',
+    stageLabel: '09',
     status: 'EFDA Apply',
     group: 'regulatory',
     bg: 'bg-orange-50',
@@ -167,7 +167,7 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
   },
   {
     stageNumber: '10',
-    stageLabel: 'Stage 10',
+    stageLabel: '10',
     status: 'Send Declaration to EPSS',
     group: 'regulatory',
     bg: 'bg-orange-50',
@@ -181,7 +181,7 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
   },
   {
     stageNumber: '11',
-    stageLabel: 'Stage 11',
+    stageLabel: '11',
     status: 'Inbound Create',
     group: 'regulatory',
     bg: 'bg-orange-50',
@@ -194,10 +194,10 @@ export const CONTRACT_STAGE_CONFIG: StageMeta[] = [
     Icon: Package
   },
 
-  // Group 4: Final Milestone (Stage 12)
+  // Group 4: Final Milestone (12)
   {
     stageNumber: '12',
-    stageLabel: 'Stage 12 (Final)',
+    stageLabel: '12',
     status: 'Deliver To WOS',
     group: 'final',
     bg: 'bg-slate-100',
@@ -339,19 +339,16 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
     <div className="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
       {/* 1. TOP HEADER & KPI SUMMARY CARD */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           <h2 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 uppercase">
             Contract Tracking Pipeline
           </h2>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            12 Stages · Volume &amp; Quantity Tracker
-          </p>
         </div>
 
         {/* Summary Metrics Bar */}
         <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-2xs flex flex-wrap sm:flex-nowrap items-center gap-4 sm:gap-0 sm:divide-x divide-slate-200">
           <div className="sm:pr-5">
-            <div className="text-[11px] font-medium text-slate-500">Total Items tracked</div>
+            <div className="text-[11px] font-semibold text-slate-500">Total Items</div>
             <div className="flex items-baseline gap-2 mt-0.5">
               <span className="text-lg font-black text-slate-900 tabular-nums">{totalTrackedItems}</span>
               <span className="text-[11px] font-bold text-slate-600">Active</span>
@@ -359,7 +356,7 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
           </div>
 
           <div className="sm:px-5">
-            <div className="text-[11px] font-medium text-slate-500">Approved Stages</div>
+            <div className="text-[11px] font-semibold text-slate-500">Approved</div>
             <div className="flex items-baseline gap-2 mt-0.5">
               <span className="text-lg font-black text-slate-900 tabular-nums">{approvedStagesActive}</span>
               <span className="text-[11px] font-bold text-emerald-700">Verified</span>
@@ -367,7 +364,7 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
           </div>
 
           <div className="sm:px-5">
-            <div className="text-[11px] font-medium text-slate-500">In Transit / Process</div>
+            <div className="text-[11px] font-semibold text-slate-500">In Transit</div>
             <div className="flex items-baseline gap-2 mt-0.5">
               <span className="text-lg font-black text-slate-900 tabular-nums">{inProcessStagesActive}</span>
               <span className="text-[11px] font-bold text-amber-700">Clearance</span>
@@ -406,7 +403,7 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
               </svg>
             </div>
             <div>
-              <div className="text-[11px] font-medium text-slate-500">Pipeline Progress</div>
+              <div className="text-[11px] font-semibold text-slate-500">Progress</div>
               <div className="text-base font-black text-slate-900 tabular-nums leading-tight">
                 {progressPercent}%
               </div>
@@ -419,9 +416,7 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
       <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="font-extrabold text-slate-900 tracking-tight uppercase">
-            Overall Pipeline Progress: <span className="tabular-nums">{progressPercent}%</span>{' '}
-            <span className="text-cyan-600 mx-1">·</span>{' '}
-            <span className="tabular-nums">{activeStagesCount}</span> OF 12 STAGES ACTIVE
+            Pipeline Progress: <span className="tabular-nums">{progressPercent}%</span>
           </div>
           <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-500 tabular-nums">
             <span>
@@ -434,7 +429,7 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
                 className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-900 font-bold hover:underline cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Show All Stages</span>
+                <span>Show All</span>
               </button>
             )}
           </div>
@@ -451,7 +446,7 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
                 key={stage.status}
                 type="button"
                 onClick={() => onSelectStatus(isSelected ? 'all' : stage.status)}
-                title={`${stage.stageLabel}: ${stage.status} (${count} ${count === 1 ? 'item' : 'items'})`}
+                title={`${stage.status} (${count} ${count === 1 ? 'item' : 'items'})`}
                 className={`h-2.5 transition-all duration-200 cursor-pointer first:rounded-l-full last:rounded-r-full ${
                   isActive ? PROGRESS_SEGMENT_COLORS[idx] : 'bg-slate-200/90 hover:bg-slate-300'
                 } ${isSelected ? 'ring-2 ring-slate-900 ring-offset-1' : 'hover:opacity-90'}`}
@@ -555,7 +550,7 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
                               key={stage.status}
                               type="button"
                               onClick={() => onSelectStatus(isSelected ? 'all' : stage.status)}
-                              title={`${stage.stageLabel} — ${stage.status}: ${count} ${count === 1 ? 'Item' : 'Items'} (Click to filter)`}
+                              title={`${stage.status}: ${count} ${count === 1 ? 'Item' : 'Items'} (Click to filter)`}
                               className={`group h-full flex flex-col justify-end items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-t-xl transition-opacity duration-200 ${
                                 isDimmed ? 'opacity-40 hover:opacity-80' : 'opacity-100'
                               }`}
@@ -580,7 +575,7 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
                                   </span>
                                 </div>
                               ) : count === 0 ? (
-                                /* Zero-count slot for Stages 01 - 11 */
+                                /* Zero-count slot for items 01 - 11 */
                                 <div className="w-full max-w-[74px] flex flex-col items-center justify-end pb-1.5">
                                   <span className="mb-1.5 px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 text-[10px] font-bold tabular-nums whitespace-nowrap">
                                     0 Items
@@ -623,7 +618,7 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
               </div>
             </div>
 
-            {/* Bottom X-Axis Labels aligned strictly under the 12 stage columns */}
+            {/* Bottom X-Axis Labels aligned strictly under the 12 columns */}
             <div className="flex mt-2.5">
               <div className="w-8 shrink-0" />
               <div className="flex-1 grid grid-cols-12 gap-2">
@@ -645,16 +640,13 @@ export const ContractStatusPipeline: React.FC<ContractStatusPipelineProps> = ({
                           key={`lbl-${stage.status}`}
                           type="button"
                           onClick={() => onSelectStatus(isSelected ? 'all' : stage.status)}
-                          className={`text-center px-0.5 py-1 rounded-md transition-colors cursor-pointer ${
+                          className={`text-center px-1 py-1.5 rounded-lg transition-all cursor-pointer ${
                             isSelected
-                              ? 'bg-blue-50 text-blue-900'
+                              ? 'bg-blue-50 text-blue-950 font-bold ring-1 ring-blue-300 shadow-2xs'
                               : 'hover:bg-slate-100/80 text-slate-700'
                           }`}
                         >
-                          <div className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
-                            {stage.stageLabel}
-                          </div>
-                          <div className="text-[11px] font-semibold text-slate-900 leading-tight mt-0.5">
+                          <div className="text-[11px] font-semibold leading-tight">
                             {stage.status}
                           </div>
                         </button>

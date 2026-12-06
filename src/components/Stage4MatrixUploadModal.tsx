@@ -159,7 +159,7 @@ export const Stage4MatrixUploadModal: React.FC<Stage4MatrixUploadModalProps> = (
               <FileSpreadsheet className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Upload MOH-to-EPSS Breakdown Matrix (Stage 2.5)</h3>
+              <h3 className="text-base font-bold text-slate-900">Upload MOH-to-EPSS Breakdown Matrix</h3>
             </div>
           </div>
           <button
@@ -184,7 +184,7 @@ export const Stage4MatrixUploadModal: React.FC<Stage4MatrixUploadModalProps> = (
         >
           <Upload className="w-8 h-8 text-purple-600" />
           <div>
-            <span className="text-xs font-bold text-slate-800 block">Click to browse Stage 2.5 Matrix (.xlsx / .csv)</span>
+            <span className="text-xs font-bold text-slate-800 block">Click to browse Matrix file (.xlsx / .csv)</span>
             <span className="text-[11px] text-slate-500">
               Two-tier equipment headers (Equipment Name row 1 + Material Code row 2)
             </span>

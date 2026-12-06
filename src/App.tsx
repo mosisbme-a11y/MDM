@@ -1100,20 +1100,20 @@ export function App() {
     pushCentralMasterData({
       procurementTeamRecords: updated,
       updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
-      updateKind: `Send to Procurement Team: ${record.referenceNo} (${record.items.length} items)`
+      updateKind: `Record in Procurement Received From DMD: ${record.referenceNo} (${record.items.length} items)`
     });
     recordMasterDataLog({
       type: 'Agreement',
-      fileName: `Procurement Team Dispatch: ${record.referenceNo}`,
+      fileName: `Procurement Received From DMD Dossier: ${record.referenceNo}`,
       rowCount: record.items.length,
       uploadedAt: new Date().toISOString(),
       status: 'Success'
     });
     triggerCloudSyncToast(
-      `✓ Dispatched ${record.items.length} item(s) to Procurement Team (${record.referenceNo}).`,
+      `✓ Recorded ${record.items.length} item(s) in Procurement Received From DMD (${record.referenceNo}).`,
       {
         type: 'CREATE',
-        title: `Procurement Team Dispatch: ${record.referenceNo}`,
+        title: `Procurement Received From DMD: ${record.referenceNo}`,
         payload: record
       }
     );
@@ -1125,11 +1125,11 @@ export function App() {
     pushCentralMasterData({
       procurementTeamRecords: updated,
       updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
-      updateKind: `Update Procurement Team Dispatch: ${record.referenceNo}`
+      updateKind: `Update Procurement Received From DMD Dossier: ${record.referenceNo}`
     });
-    triggerCloudSyncToast(`Updated Procurement Team dispatch ${record.referenceNo}.`, {
+    triggerCloudSyncToast(`Updated Procurement Received From DMD dossier ${record.referenceNo}.`, {
       type: 'UPDATE',
-      title: `Update Procurement Team: ${record.referenceNo}`,
+      title: `Update DMD Dossier: ${record.referenceNo}`,
       payload: record
     });
   };
@@ -1140,11 +1140,11 @@ export function App() {
     pushCentralMasterData({
       procurementTeamRecords: updated,
       updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
-      updateKind: `Delete Procurement Team Dispatch: ${id}`
+      updateKind: `Delete Procurement Received From DMD Dossier: ${id}`
     });
-    triggerCloudSyncToast('Removed Procurement Team dispatch record.', {
+    triggerCloudSyncToast('Removed Procurement Received From DMD dossier record.', {
       type: 'DELETE',
-      title: 'Delete Procurement Team Dispatch'
+      title: 'Delete DMD Dossier'
     });
   };
 
@@ -1153,11 +1153,11 @@ export function App() {
     pushCentralMasterData({
       procurementTeamRecords: [],
       updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
-      updateKind: 'Clear Procurement Team Dispatches'
+      updateKind: 'Clear Procurement Received From DMD Dossiers'
     });
-    triggerCloudSyncToast('All Procurement Team dispatches have been cleared.', {
+    triggerCloudSyncToast('All Procurement Received From DMD dossiers have been cleared.', {
       type: 'DELETE',
-      title: 'Clear Procurement Team Dispatches'
+      title: 'Clear DMD Dossiers'
     });
   };
 

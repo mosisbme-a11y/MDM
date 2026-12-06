@@ -1864,7 +1864,7 @@ _Official Dossier Resend Protocol_`;
             </div>
           </div>
 
-          <div className="text-[11px] text-purple-700 font-semibold bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200">
+          <div className="hidden">
             Two-tier Header: Region / Zone / Woreda / Name of health facility / List of Packeges / Equipment
           </div>
         </div>
@@ -2100,7 +2100,7 @@ _Official Dossier Resend Protocol_`;
           }}
           onTransmitEPSS={handleMohTransmitToEpss}
           title="DSP Submitted MOH to EPSS - Health Facility Breakdown Matrix"
-          subtitle="Official breakdown format submitted by MOH PMD to EPSS with two-tier equipment headers"
+          subtitle=""
         />
       ) : (currentSubStep === '1.1' || (currentSubTab as string) === 'dsp-ho-1-1' || (currentSubTab as string) === 'dsp-request-moh-epss') ? (
         <DspRequestMohTemplateView
@@ -2220,7 +2220,7 @@ _Official Dossier Resend Protocol_`;
               }}
               onUpdateData={commitStage131MappedData}
               title="Map HF to EPSS Hub — Health Facility Breakdown Matrix"
-              subtitle="Official Map HF to HUB matrix template showing delivering plants and health facility allocations"
+              subtitle=""
             />
           ) : (
             <MappingBreakdownView 

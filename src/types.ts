@@ -277,6 +277,8 @@ export interface ProcurementTeamRecord {
   dispatchDate: string;
   recipientTeam: string;
   sentBy: string;
+  authorizedPersonName?: string;
+  authorizedPersonRole?: string;
   coverNote?: string;
   status: ProcurementTeamStatus;
   items: ProcurementTeamItem[];

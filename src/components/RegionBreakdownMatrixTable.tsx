@@ -184,7 +184,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   data,
   onUpdateData,
   isEditable = false,
-  title = 'Stage 3: Regional Health Facility Allocation Matrix',
+  title = 'Regional Health Facility Allocation Matrix',
   hfListItems = [],
   breakdownRequests = [],
   dspSourceRecords = [],

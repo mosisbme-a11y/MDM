@@ -111,8 +111,8 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   dossiers = [],
   selectedDossierId = '',
   onSelectDossier,
-  title = '4. DSP Submitted MOH to EPSS - Health Facility Breakdown Matrix',
-  subtitle = 'Official breakdown format submitted by MOH PMD to EPSS with two-tier equipment headers',
+  title = 'DSP Submitted MOH to EPSS - Health Facility Breakdown Matrix',
+  subtitle = '',
   onTransmitEPSS
 }) => {
   const [internalDate, setInternalDate] = useState<string>(data?.date || new Date().toISOString().split('T')[0]);

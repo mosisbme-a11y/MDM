@@ -402,6 +402,8 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   const [dispatchRefNo, setDispatchRefNo] = useState('');
   const [dispatchSubject, setDispatchSubject] = useState('');
   const [dispatchDate, setDispatchDate] = useState('');
+  const [dispatchAuthorizedPersonName, setDispatchAuthorizedPersonName] = useState('');
+  const [dispatchAuthorizedPersonRole, setDispatchAuthorizedPersonRole] = useState('');
   const [dispatchRecipient, setDispatchRecipient] = useState('Procurement Team (PMD)');
   const [dispatchCoverNote, setDispatchCoverNote] = useState('');
   const [dispatchAttachedLetter, setDispatchAttachedLetter] = useState<ProcurementTeamAttachedLetter | undefined>(undefined);
@@ -544,16 +546,22 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
 
     const todayStr = new Date().toISOString().split('T')[0];
     const randSuffix = Math.floor(100 + Math.random() * 900);
-    setDispatchRefNo(`EPSS-PROC-${new Date().getFullYear()}-${randSuffix}`);
+    setDispatchRefNo(`DMD-PROC-${new Date().getFullYear()}-${randSuffix}`);
     setDispatchSubject(
       targetRecords.length === 1
-        ? `Official Procurement Request: ${targetRecords[0].itemName}`
-        : `Official Medical Equipment Procurement Request (${targetRecords.length} Items)`
+        ? `Procurement Request Received from DMD: ${targetRecords[0].itemName}`
+        : `Procurement Request Received from DMD (${targetRecords.length} Items)`
     );
     setDispatchDate(todayStr);
+    setDispatchAuthorizedPersonName(
+      currentUserName && currentUserName !== 'EPSS Equipment Planning Team'
+        ? currentUserName
+        : 'Mosis (Biomedical Specialist)'
+    );
+    setDispatchAuthorizedPersonRole('DMD Directorate Lead / Biomedical Specialist');
     setDispatchRecipient('Procurement Team (PMD)');
     setDispatchCoverNote(
-      'Please find the officially selected National Specification medical equipment items listed below along with the attached official letter for procurement processing.'
+      'Enclosed please find the officially selected National Specification medical equipment items transmitted from the Directorate of Medical Devices (DMD) to the Procurement Team for procurement requisition processing.'
     );
     setDispatchAttachedLetter(undefined);
     setDispatchSentRecord(null);
@@ -581,7 +589,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
 
   const handleSendSelectedToPmd = () => {
     if (selectedRecordIds.length === 0) {
-      showSavedFeedback('Select one or more items from the table checkboxes below, then click Send to PMD.');
+      showSavedFeedback('Select one or more items from the table checkboxes below, then click SEND TO PMD.');
       return;
     }
     const itemsToSend = baseRecords.filter((r) => selectedRecordIds.includes(r.id));
@@ -610,12 +618,14 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   };
 
   const buildDraftDispatchRecord = (): ProcurementTeamRecord => ({
-    id: `proc-team-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-    referenceNo: dispatchRefNo.trim() || `EPSS-PROC-${Date.now()}`,
-    subject: dispatchSubject.trim() || 'Official Medical Equipment Procurement Request',
+    id: `dmd-proc-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    referenceNo: dispatchRefNo.trim() || `DMD-PROC-${Date.now()}`,
+    subject: dispatchSubject.trim() || 'Procurement Request Received from DMD',
     dispatchDate: dispatchDate || new Date().toISOString().split('T')[0],
     recipientTeam: dispatchRecipient.trim() || 'Procurement Team (PMD)',
-    sentBy: currentUserName,
+    sentBy: currentUserName && currentUserName !== 'EPSS Equipment Planning Team' ? currentUserName : 'Directorate of Medical Devices (DMD)',
+    authorizedPersonName: dispatchAuthorizedPersonName.trim() || (currentUserName && currentUserName !== 'EPSS Equipment Planning Team' ? currentUserName : 'Mosis (Biomedical Specialist)'),
+    authorizedPersonRole: dispatchAuthorizedPersonRole.trim() || 'DMD Directorate Lead / Biomedical Specialist',
     coverNote: dispatchCoverNote.trim(),
     status: 'Sent to Procurement Team',
     items: dispatchItems,
@@ -632,7 +642,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
     }
     setDispatchSentRecord(record);
     setSelectedRecordIds([]);
-    showSavedFeedback(`Sent ${record.items.length} item(s) to Procurement Team (${record.referenceNo}).`);
+    showSavedFeedback(`Recorded ${record.items.length} item(s) in Procurement Received From DMD (${record.referenceNo}).`);
   };
 
   const showSavedFeedback = (msg: string) => {
@@ -751,13 +761,13 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                     ? 'bg-amber-500 hover:bg-amber-600 text-white'
                     : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300'
                 }`}
-                title="Select items below and click to send to Procurement Team"
+                title="Select items below and click to send to PMD"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>
                   {selectedRecordIds.length > 0
-                    ? `Send to PMD (${selectedRecordIds.length})`
-                    : 'Send to PMD'}
+                    ? `SEND TO PMD (${selectedRecordIds.length})`
+                    : 'SEND TO PMD'}
                 </span>
               </button>
               {selectedRecordIds.length > 0 && (
@@ -1383,10 +1393,10 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                       type="button"
                       onClick={() => openProcurementTeamDispatchModal([selectedSpecRecord])}
                       className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
-                      title="Prepare official dispatch for Procurement Team"
+                      title="Prepare official dossier for PMD"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      <span>Send to Procurement Team</span>
+                      <span>SEND TO PMD</span>
                     </button>
                     <button
                       type="button"
@@ -1430,8 +1440,8 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                 <div className="min-w-0">
                   <h3 className="text-base font-bold truncate">
                     {dispatchSentRecord
-                      ? `Officially Sent to Procurement Team — ${dispatchSentRecord.referenceNo}`
-                      : `Send Selected Items to Procurement Team (${dispatchItems.length})`}
+                      ? `Recorded in Procurement Received From DMD — ${dispatchSentRecord.referenceNo}`
+                      : `Record Spec List in Procurement Received From DMD (${dispatchItems.length})`}
                   </h3>
                 </div>
               </div>
@@ -1456,10 +1466,13 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                         </div>
                         <div>
                           <p className="text-sm font-bold text-emerald-950">
-                            Dispatched to Procurement Team Feature!
+                            Recorded in "Procurement Received From DMD" Dossiers!
                           </p>
                           <p className="text-xs text-emerald-700">
-                            {dispatchSentRecord.items.length} item(s) saved under {dispatchSentRecord.referenceNo}
+                            {dispatchSentRecord.items.length} item(s) saved under Dossier {dispatchSentRecord.referenceNo}
+                            {dispatchSentRecord.authorizedPersonName
+                              ? ` • Authorized by ${dispatchSentRecord.authorizedPersonName}${dispatchSentRecord.authorizedPersonRole ? ` (${dispatchSentRecord.authorizedPersonRole})` : ''}`
+                              : ''}
                             {dispatchSentRecord.attachedLetter
                               ? ` with attached letter "${dispatchSentRecord.attachedLetter.fileName}".`
                               : '.'}
@@ -1475,7 +1488,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                           }}
                           className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                         >
-                          <span>Open Procurement Team</span>
+                          <span>Open Procurement Received From DMD</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       )}
@@ -1545,6 +1558,51 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-amber-500 focus:bg-white"
                       />
                     </div>
+
+                    {/* Authorized Person Name */}
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1 flex items-center justify-between">
+                        <span>Authorized Person Name</span>
+                        <span className="text-[10px] text-amber-600 font-normal">DMD Signatory</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={dispatchAuthorizedPersonName}
+                        onChange={(e) => setDispatchAuthorizedPersonName(e.target.value)}
+                        placeholder="e.g. Mosis (Biomedical Specialist)"
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-amber-500 focus:bg-white"
+                      />
+                    </div>
+
+                    {/* Authorized Person Role */}
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1 flex items-center justify-between">
+                        <span>Authorized Person Role</span>
+                        <span className="text-[10px] text-slate-400 font-normal">Designation / Title</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={dispatchAuthorizedPersonRole}
+                        onChange={(e) => setDispatchAuthorizedPersonRole(e.target.value)}
+                        placeholder="e.g. DMD Directorate Lead / Biomedical Specialist"
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-amber-500 focus:bg-white"
+                      />
+                      <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                        {['DMD Director', 'Lead Biomedical Engineer', 'Medical Device Specialist', 'Planning Team Lead'].map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() => setDispatchAuthorizedPersonRole(r)}
+                            className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-600 border border-slate-200 transition cursor-pointer"
+                          >
+                            {r}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     <div>
                       <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
                         Recipient Team
@@ -1726,7 +1784,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                       className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      <span>Send to Procurement Team</span>
+                      <span>SEND TO PMD</span>
                     </button>
                   </div>
                 </div>

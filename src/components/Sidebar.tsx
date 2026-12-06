@@ -1167,9 +1167,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
                     >
-                      <div className="flex items-center gap-2 truncate">
+                      <div className="flex items-center gap-2 truncate" title="Procurement Received From DMD Dossiers">
                         <Send className="w-3.5 h-3.5 shrink-0 text-rose-500" />
-                        <span className="truncate">Procurement Team</span>
+                        <span className="truncate">Received from DMD</span>
                       </div>
                       {procurementTeamCount > 0 && (
                         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-500 font-bold">
