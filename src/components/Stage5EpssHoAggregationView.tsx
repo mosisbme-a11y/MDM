@@ -1117,11 +1117,14 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                 className="bg-white border border-slate-200 text-xs text-slate-700 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-blue-500 cursor-pointer shadow-sm"
               >
                 <option value="all">All Receiving Plants / Hubs ({hubSummaries.length})</option>
-                {hubSummaries.map(({ hub, totalQuantity }) => (
-                  <option key={hub.code} value={hub.code}>
-                    {hub.code} - {hub.name} ({totalQuantity} units)
-                  </option>
-                ))}
+                {hubSummaries.map(({ hub, totalQuantity }) => {
+                  const hasDistinctName = hub.name && hub.name.trim().toUpperCase() !== hub.code.trim().toUpperCase();
+                  return (
+                    <option key={hub.code} value={hub.code}>
+                      {hasDistinctName ? `${hub.code} - ${hub.name}` : hub.code} ({totalQuantity} units)
+                    </option>
+                  );
+                })}
               </select>
 
               <button
@@ -1176,12 +1179,11 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
           </div>
 
           {/* THE ORDER PROCESS TABLE */}
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-            <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-900">SAP Stock Transport Order Table</span>
-                <span className="text-[11px] text-slate-500">• 8 Standard Columns Required</span>
-              </div>
+          <div className="bg-white border border-slate-400 rounded-none shadow-sm overflow-hidden">
+            <div className="px-3.5 py-2.5 bg-slate-100 border-b border-slate-300 flex items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-slate-900 uppercase tracking-wide">
+                SAP Stock Transport Order Table
+              </span>
               <div className="hidden">
                 Showing <strong>{filteredOrderProcessItems.length}</strong> Order Lines ({formatNumber(filteredOrderProcessItems.reduce((acc, i) => acc + i.quantity, 0))} Units)
               </div>
@@ -1189,77 +1191,80 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
             <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
               <table className="w-full text-left border-collapse select-text text-xs">
-                <thead>
-                  <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
-                    <th className="py-2.5 px-3 border-r border-slate-700 w-12 text-center">#</th>
-                    <th className="py-2.5 px-3 border-r border-slate-700 w-14 text-center bg-blue-900/60" title="Item Category: Stock Transfer (U)">
+                <thead className="sticky top-0 z-10">
+                  <tr className="bg-[#0f172a] text-white text-[11px] font-bold uppercase tracking-wider">
+                    <th className="py-2.5 px-3 border border-slate-700 w-12 text-center">#</th>
+                    <th className="py-2.5 px-3 border border-slate-700 w-14 text-center bg-[#1e3a8a]">
                       I
                     </th>
-                    <th className="py-2.5 px-3 border-r border-slate-700 min-w-[150px]" title="Material: Code of item">
+                    <th className="py-2.5 px-3 border border-slate-700 min-w-[150px]">
                       MATERIAL
                     </th>
-                    <th className="py-2.5 px-3 border-r border-slate-700 min-w-[160px]">
+                    <th className="py-2.5 px-3 border border-slate-700 min-w-[180px]">
                       DESCRIPTION
                     </th>
-                    <th className="py-2.5 px-3 border-r border-slate-700 text-center w-24 bg-amber-900/40" title="Quantity: Summary total across all assigned facilities">
+                    <th className="py-2.5 px-3 border border-slate-700 text-center w-24 bg-[#451a03] text-amber-200">
                       QUANTITY
                     </th>
-                    <th className="py-2.5 px-3 border-r border-slate-700 min-w-[140px]" title="Plant: Mapped HUB (Receiving Plant)">
+                    <th className="py-2.5 px-3 border border-slate-700 min-w-[120px] text-center">
                       PLANT
                     </th>
-                    <th className="py-2.5 px-3 border-r border-slate-700 w-24 text-center" title="Stor.Location: Storage Location (e.g. 0001)">
+                    <th className="py-2.5 px-3 border border-slate-700 w-28 text-center">
                       STOR.LOCATION
                     </th>
-                    <th className="py-2.5 px-3 border-r border-slate-700 w-16 text-center" title="PGR: Purchasing Group (Auto HP4)">
+                    <th className="py-2.5 px-3 border border-slate-700 w-16 text-center">
                       PGR
                     </th>
-                    <th className="py-2.5 px-3 border-r border-slate-700 w-16 text-center" title="SPLT: Supplying Plant (Auto HO01)">
+                    <th className="py-2.5 px-3 border border-slate-700 w-16 text-center">
                       SPLT
                     </th>
-                    <th className="py-2.5 px-3 border-r border-slate-700 w-16 text-center" title="PORG: Purchasing Organization (Auto HP02)">
+                    <th className="py-2.5 px-3 border border-slate-700 w-16 text-center">
                       PORG
                     </th>
-                    <th className="py-2.5 px-3 min-w-[150px] text-center">
+                    <th className="py-2.5 px-3 border border-slate-700 min-w-[140px] text-center">
                       SOURCE FACILITIES
                     </th>
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-200">
+                <tbody>
                   {filteredOrderProcessItems.length > 0 ? (
                     filteredOrderProcessItems.map((item, idx) => {
                       const isExpanded = expandedOrderLineId === item.id;
                       const lineNum = (idx + 1) * 10;
+                      const hasDistinctPlantName =
+                        Boolean(item.plantName) &&
+                        item.plantName.trim().toUpperCase() !== item.plant.trim().toUpperCase();
 
                       return (
                         <React.Fragment key={item.id}>
-                          <tr className={`transition-colors hover:bg-blue-50/40 ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}`}>
+                          <tr className={`transition-colors hover:bg-sky-50/70 ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}`}>
                             {/* Line # */}
-                            <td className="py-2.5 px-3 font-mono text-xs text-slate-400 text-center border-r border-slate-100">
+                            <td className="py-2 px-3 font-mono text-xs text-slate-500 text-center border border-slate-300">
                               {lineNum}
                             </td>
 
                             {/* 1. I (Item Category: Auto U) */}
-                            <td className="py-2.5 px-2 text-center border-r border-slate-100 bg-blue-50/40">
-                              <span className="inline-block px-2 py-0.5 rounded font-mono font-black text-xs bg-blue-600 text-white shadow-xs">
+                            <td className="py-2 px-2 text-center border border-slate-300 bg-blue-50/50">
+                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-none font-mono font-black text-xs bg-blue-700 text-white">
                                 {item.itemCategory}
                               </span>
                             </td>
 
                             {/* 2. Material (Code of Item) */}
-                            <td className="py-2.5 px-3 border-r border-slate-100 font-mono font-bold text-slate-900">
+                            <td className="py-2 px-3 border border-slate-300 font-mono font-bold text-slate-900 whitespace-nowrap">
                               {item.material}
                             </td>
 
-                            {/* Description (Auxiliary helper) */}
-                            <td className="py-2.5 px-3 border-r border-slate-100 text-slate-700 font-medium">
+                            {/* Description */}
+                            <td className="py-2 px-3 border border-slate-300 text-slate-800 font-medium">
                               <div className="truncate max-w-xs" title={item.materialDescription}>
                                 {item.materialDescription}
                               </div>
                             </td>
 
                             {/* 3. Quantity (Summary Quantity, Editable) */}
-                            <td className="py-2 px-2 text-center border-r border-slate-100 bg-amber-50/40">
+                            <td className="py-1.5 px-2 text-center border border-slate-300 bg-amber-50/50">
                               <input
                                 type="number"
                                 min={0}
@@ -1274,24 +1279,26 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                                     }
                                   }));
                                 }}
-                                className="w-16 text-center font-mono font-black text-xs text-amber-950 bg-white border-2 border-amber-400 rounded px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-amber-500 shadow-xs"
+                                className="w-16 text-center font-mono font-black text-xs text-amber-950 bg-white border border-amber-500 rounded-none px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-amber-600"
                               />
                             </td>
 
-                            {/* 4. Plant (Mapped HUB) */}
-                            <td className="py-2.5 px-3 border-r border-slate-100">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-mono font-black text-xs text-purple-900 bg-purple-100 px-2 py-0.5 rounded border border-purple-200">
+                            {/* 4. Plant (Mapped HUB — single clean label, no double label) */}
+                            <td className="py-2 px-3 border border-slate-300 text-center">
+                              <div className="inline-flex items-center justify-center gap-1.5">
+                                <span className="font-mono font-black text-xs text-indigo-950 bg-indigo-50 px-2.5 py-0.5 rounded-none border border-indigo-300">
                                   {item.plant}
                                 </span>
-                                <span className="font-semibold text-slate-800 text-xs truncate">
-                                  {item.plantName}
-                                </span>
+                                {hasDistinctPlantName && (
+                                  <span className="font-semibold text-slate-800 text-xs truncate max-w-[140px]">
+                                    {item.plantName}
+                                  </span>
+                                )}
                               </div>
                             </td>
 
                             {/* 5. Stor.Location (Default 0001, Editable) */}
-                            <td className="py-2 px-2 text-center border-r border-slate-100">
+                            <td className="py-1.5 px-2 text-center border border-slate-300">
                               <input
                                 type="text"
                                 value={item.storageLocation}
@@ -1304,30 +1311,30 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                                     }
                                   }));
                                 }}
-                                className="w-16 text-center font-mono font-medium text-xs text-slate-800 bg-slate-50 border border-slate-300 rounded px-1.5 py-1 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-xs"
+                                className="w-16 text-center font-mono font-semibold text-xs text-slate-900 bg-white border border-slate-300 rounded-none px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-blue-600"
                               />
                             </td>
 
                             {/* 6. PGR (Auto HP4) */}
-                            <td className="py-2.5 px-2 text-center border-r border-slate-100 font-mono font-bold text-slate-800 bg-slate-50">
+                            <td className="py-2 px-2 text-center border border-slate-300 font-mono font-bold text-slate-800 bg-slate-50">
                               {item.purchasingGroup}
                             </td>
 
                             {/* 7. SPLT (Auto HO01) */}
-                            <td className="py-2.5 px-2 text-center border-r border-slate-100 font-mono font-bold text-emerald-700 bg-emerald-50/50">
+                            <td className="py-2 px-2 text-center border border-slate-300 font-mono font-bold text-emerald-800 bg-emerald-50/50">
                               {item.supplyingPlant}
                             </td>
 
                             {/* 8. PORG (Auto HP02) */}
-                            <td className="py-2.5 px-2 text-center border-r border-slate-100 font-mono font-bold text-purple-700 bg-purple-50/50">
+                            <td className="py-2 px-2 text-center border border-slate-300 font-mono font-bold text-indigo-800 bg-indigo-50/50">
                               {item.purchasingOrg}
                             </td>
 
                             {/* Source Facilities Breakdown Button */}
-                            <td className="py-2.5 px-3 text-center">
+                            <td className="py-2 px-3 border border-slate-300 text-center">
                               <button
                                 onClick={() => setExpandedOrderLineId(isExpanded ? null : item.id)}
-                                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 text-xs font-semibold transition inline-flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1 rounded-none bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 text-slate-700 border border-slate-300 text-xs font-semibold transition inline-flex items-center gap-1 cursor-pointer"
                               >
                                 <span>{item.contributingFacilities.length} Facilities</span>
                                 {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -1337,26 +1344,27 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
                           {/* Accordion Drawer showing source facilities */}
                           {isExpanded && (
-                            <tr className="bg-blue-50/30 border-b border-blue-100 animate-fadeIn">
-                              <td colSpan={11} className="p-3 pl-12">
-                                <div className="space-y-1.5 bg-white p-3 rounded-xl border border-blue-200 text-xs">
-                                  <div className="font-bold text-slate-900 flex items-center justify-between border-b border-slate-100 pb-1.5">
+                            <tr className="bg-slate-50 border-b border-slate-300 animate-fadeIn">
+                              <td colSpan={11} className="p-3 pl-10 border border-slate-300">
+                                <div className="space-y-2 bg-white p-3 rounded-none border border-slate-300 text-xs">
+                                  <div className="font-bold text-slate-900 flex items-center justify-between border-b border-slate-200 pb-1.5">
                                     <span>
-                                      Contributing Facilities for <strong>{item.materialDescription}</strong> ({item.material}) | Plant <strong>{item.plant}</strong> ({item.plantName}):
+                                      <strong>{item.materialDescription}</strong> ({item.material}) | Plant <strong>{item.plant}</strong>
+                                      {hasDistinctPlantName ? ` (${item.plantName})` : ''}
                                     </span>
                                     <span className="font-mono text-blue-700 font-black">
-                                      Sum = {item.quantity} Units
+                                      Total: {item.quantity} Units
                                     </span>
                                   </div>
                                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
                                     {item.contributingFacilities.map((fac, fidx) => (
-                                      <div key={fidx} className="p-2 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+                                      <div key={fidx} className="p-2 rounded-none bg-slate-50 border border-slate-300 flex items-center justify-between">
                                         <div className="truncate mr-2">
                                           <div className="font-semibold text-slate-900 truncate">{fac.facilityName}</div>
                                           <div className="text-[10px] text-slate-500">{fac.region} · {fac.woreda}</div>
                                         </div>
-                                        <span className="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-slate-200 text-xs flex-shrink-0">
-                                          {fac.qty} units
+                                        <span className="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded-none border border-slate-300 text-xs flex-shrink-0">
+                                          {fac.qty}
                                         </span>
                                       </div>
                                     ))}
@@ -1370,7 +1378,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                     })
                   ) : (
                     <tr>
-                      <td colSpan={11} className="py-12 text-center text-slate-400">
+                      <td colSpan={11} className="py-12 text-center text-slate-400 border border-slate-300">
                         <Truck className="w-8 h-8 mx-auto mb-2 opacity-40" />
                         <p className="font-semibold text-slate-600 text-sm">No order lines match filters.</p>
                       </td>
@@ -1380,16 +1388,14 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
                 {/* Footer with totals */}
                 <tfoot>
-                  <tr className="bg-slate-900 text-white font-bold border-t-2 border-slate-700 text-xs">
-                    <td className="py-3 px-3 text-center" colSpan={4}>
-                      ORDER PROCESS TOTAL ({filteredOrderProcessItems.length} STO Lines)
+                  <tr className="bg-[#0f172a] text-white font-bold text-xs">
+                    <td className="py-2.5 px-3 text-center border border-slate-700 uppercase tracking-wider" colSpan={4}>
+                      TOTAL ({filteredOrderProcessItems.length} STO Lines)
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-black text-amber-300 bg-slate-950 text-sm">
+                    <td className="py-2.5 px-2 text-center font-mono font-black text-amber-300 bg-[#020617] border border-slate-700 text-sm">
                       {filteredOrderProcessItems.reduce((acc, i) => acc + i.quantity, 0)}
                     </td>
-                    <td className="py-3 px-3 font-mono text-purple-300" colSpan={6}>
-                      Auto SAP Parameters: I=U · Stor.Loc=0001 · PGr=HP4 · SPlt=HO01 · POrg=HP02
-                    </td>
+                    <td className="py-2.5 px-3 border border-slate-700" colSpan={6}></td>
                   </tr>
                 </tfoot>
               </table>
