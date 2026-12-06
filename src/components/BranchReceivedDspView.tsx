@@ -777,7 +777,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                     : '4.3 Branch DSP Distribution Status'}
               </h3>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="hidden text-xs text-slate-500">
               {canonicalDspName || activeDossier?.dspName || activeDossier?.dspRefNumber} • Dispatched: {activeDossier?.dateSubmitted}
               {(activeDossier?.authorizedPerson || activeDossier?.signatory) && (
                 <> • Authorized: <strong className="text-slate-700">{activeDossier?.authorizedPerson || activeDossier?.signatory}</strong></>
@@ -837,7 +837,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-purple-600" />
-            <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
+            <h4 className="hidden text-xs font-black text-slate-900 uppercase tracking-wider">
               Branch Institutional Profile &amp; DSP Project Name
             </h4>
           </div>
