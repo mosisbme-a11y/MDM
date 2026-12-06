@@ -847,7 +847,7 @@ Attachment: ${folder.letterFileName}`;
           {/* 2.1 Selected Dossier Exact 10-Column Table (EPSS -> MOH ONLY) */}
           {activeRecord ? (
             <div className="bg-white border-2 border-slate-900 rounded-3xl overflow-hidden shadow-xl">
-              <div className="bg-[#0B1527] p-5 text-white border-b-2 border-amber-400 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="hidden">
                 <div className="flex items-center gap-3.5">
                   <div className="p-3 bg-amber-400 rounded-2xl text-slate-950 shrink-0">
                     <FileText className="w-5 h-5" />
@@ -912,7 +912,7 @@ Attachment: ${folder.letterFileName}`;
               </div>
 
               {/* KPI Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-slate-50/70 border-b border-slate-200">
+              <div className="hidden">
                 <div className="bg-white border border-slate-200 p-3 rounded-xl flex items-center justify-between">
                   <div>
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Materials Requested</div>
@@ -1258,7 +1258,7 @@ Attachment: ${folder.letterFileName}`;
           {/* Selected 1.2 Dossier: Exact MOH -> EPSS Health Facility Breakdown Matrix */}
           {activeRecord && (
             <div className="bg-white border-2 border-slate-900 rounded-3xl overflow-hidden shadow-2xl">
-              <div className="bg-[#0B1527] p-6 text-white border-b-2 border-amber-400">
+              <div className="hidden">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <div className="p-3.5 bg-amber-400 rounded-2xl text-slate-950 shadow-lg shrink-0">
@@ -1325,7 +1325,7 @@ Attachment: ${folder.letterFileName}`;
               </div>
 
               {/* KPI Strip for MOH -> EPSS Matrix */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 p-4 bg-slate-50/70 border-b border-slate-200">
+              <div className="hidden">
                 <div className="bg-white border border-slate-200 p-3 rounded-xl flex items-center justify-between">
                   <div>
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Health Facilities</div>
