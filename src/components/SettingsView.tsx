@@ -523,12 +523,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       icon: Palette,
       desc: language === 'am' ? 'ቀለሞች፣ የሰንጠረዥ ጥግግት' : 'Themes, row density & contrast'
     },
-    {
-      id: 'theme-creator',
-      label: language === 'am' ? 'የገጽታ ፈጣሪ' : 'Theme Creator',
-      icon: Sparkles,
-      desc: language === 'am' ? 'ብጁ የመጀመሪያ እና ሁለተኛ ቀለሞች' : 'Custom primary & secondary color palettes'
-    },
+
     {
       id: 'thresholds',
       label: language === 'am' ? 'የክምችት እና ማስጠንቀቂያ ወሰኖች' : 'Inventory & Thresholds',
@@ -1288,14 +1283,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* TAB CONTENT: THEME CREATOR */}
-      {activeSection === 'theme-creator' && (
-        <ThemeCreatorSection
-          language={language}
-          onThemeChange={onThemeChange}
-          onTriggerToast={triggerSuccess}
-        />
-      )}
+
 
       {/* TAB CONTENT: 3. INVENTORY & THRESHOLDS */}
       {activeSection === 'thresholds' && (
