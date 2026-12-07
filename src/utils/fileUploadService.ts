@@ -24,7 +24,7 @@ export async function uploadAndRecordFile(
   file: File,
   moduleName: string = 'Master Data',
   rowCount: number = 0,
-  uploadedBy: string = 'Inventory Administrator'
+  uploadedBy: string = 'System Admin'
 ): Promise<UploadedFileRecord | null> {
   const fileType = file.name.split('.').pop()?.toUpperCase() || 'FILE';
   const post = (url: string, body: unknown) =>

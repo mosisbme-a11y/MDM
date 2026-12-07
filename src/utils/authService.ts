@@ -74,7 +74,7 @@ export async function signInWithPassword(
     const profile = await loadProfile(data.user.id, data.user.email || email);
     if (!profile) {
       await supabase.auth.signOut();
-      return { error: 'This account has no active profile. Ask the Inventory Administrator to activate it.' };
+      return { error: 'This account has no active profile. Ask the System Admin to activate it.' };
     }
 
     try {

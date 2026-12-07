@@ -290,7 +290,7 @@ app.get('/api/system-master-data/status', asyncRoute(async (_req: AuthedRequest,
     res.json({
       version: 1,
       lastUpdated: new Date().toISOString(),
-      lastUpdatedBy: 'Inventory Administrator',
+      lastUpdatedBy: 'System Admin',
       updateKind: 'Master Inventory',
       serverTime: new Date().toISOString(),
       counts: { items: 0, multipleStock: 0, receiving: 0, distribution: 0, materialMaster: 0, hfList: 0 }
@@ -452,7 +452,7 @@ app.post('/api/hf-master-list', asyncRoute(async (req: AuthedRequest, res: Respo
 
   await saveMasterData({
     hfListItems: finalItems,
-    updatedBy: req.user?.profile?.full_name || req.user?.email || 'Inventory Administrator',
+    updatedBy: req.user?.profile?.full_name || req.user?.email || 'System Admin',
     updateKind: `HF Master List Update (${finalItems.length} Facilities)`
   });
   res.json({ success: true, count: finalItems.length, items: finalItems });
@@ -467,7 +467,7 @@ app.get('/api/system-master-data', asyncRoute(async (_req: AuthedRequest, res: R
 
 app.post('/api/system-master-data', asyncRoute(async (req: AuthedRequest, res: Response) => {
   const body = req.body || {};
-  const updatedBy = body.updatedBy || (req.user && req.user.profile && req.user.profile.full_name) || (req.user && req.user.email) || 'Inventory Administrator';
+  const updatedBy = body.updatedBy || (req.user && req.user.profile && req.user.profile.full_name) || (req.user && req.user.email) || 'System Admin';
   const result = await saveMasterData({
     ...body,
     updatedBy
@@ -507,7 +507,7 @@ app.put('/api/system-master-data/chunk', asyncRoute(async (req: AuthedRequest, r
 
 app.post('/api/system-master-data/commit', asyncRoute(async (req: AuthedRequest, res: Response) => {
   const body = req.body || {};
-  const updatedBy = body.updatedBy || (req.user && req.user.profile && req.user.profile.full_name) || (req.user && req.user.email) || 'Inventory Administrator';
+  const updatedBy = body.updatedBy || (req.user && req.user.profile && req.user.profile.full_name) || (req.user && req.user.email) || 'System Admin';
   res.json(await commitMasterData({
     fields: body.fields || {},
     categoryThresholds: body.categoryThresholds,
@@ -669,7 +669,7 @@ function buildFileRecord({ safe, stored, sizeBytes, fileType, module: moduleName
     module: moduleName || 'General Master Data',
     rowCount: rowCount || 0,
     uploadedAt: new Date().toISOString(),
-    uploadedBy: uploadedBy || 'Inventory Administrator',
+    uploadedBy: uploadedBy || 'System Admin',
     downloadUrl: `/api/download-file/${encodeURIComponent(stored)}`
   };
 }

@@ -3,7 +3,7 @@
  * 
  * Ensures that when any device or tab opens the application, it automatically 
  * detects and synchronizes with the latest inventory updates published by 
- * an Inventory Administrator across device sessions.
+ * an System Admin across device sessions.
  */
 
 export interface AdminUpdateInfo {
@@ -33,7 +33,7 @@ let lastUpdateInfo: AdminUpdateInfo | null = null;
 let currentDeviceId = 'device_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
 
 /**
- * Broadcasts an Inventory Administrator update to all open sessions, windows, and devices.
+ * Broadcasts an System Admin update to all open sessions, windows, and devices.
  */
 export function broadcastAdminUpdate(kind: string, itemCount?: number, updatedBy?: string): void {
   if (typeof window === 'undefined') return;
@@ -44,7 +44,7 @@ export function broadcastAdminUpdate(kind: string, itemCount?: number, updatedBy
     formattedTime: new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
     kind,
     itemCount,
-    updatedBy: updatedBy || 'Inventory Administrator',
+    updatedBy: updatedBy || 'System Admin',
     deviceId: currentDeviceId
   };
 

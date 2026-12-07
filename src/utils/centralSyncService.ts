@@ -513,7 +513,7 @@ async function pushOnce(updates: PushUpdates, quiet: boolean): Promise<CentralSy
     const effectiveManifest: Manifest = manifest || {
       version: localKnownVersion,
       lastUpdated: new Date().toISOString(),
-      lastUpdatedBy: updates.updatedBy || 'Inventory Administrator',
+      lastUpdatedBy: updates.updatedBy || 'System Admin',
       updateKind: updates.updateKind || 'Master Data Update',
       serverTime: new Date().toISOString(),
       counts: { items: 0, multipleStock: 0, receiving: 0, distribution: 0, materialMaster: 0, hfList: 0 },

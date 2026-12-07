@@ -126,7 +126,7 @@ export const LoginUpdateNotificationModal: React.FC<LoginUpdateNotificationModal
                 <span className="font-semibold text-[11px] uppercase tracking-wide">Published By</span>
               </div>
               <div className="font-bold text-slate-900 text-sm truncate">
-                {syncStatus?.lastUpdatedBy || 'Inventory Administrator'}
+                {syncStatus?.lastUpdatedBy || 'System Admin'}
               </div>
               <div className="text-[11px] text-emerald-600 font-semibold mt-0.5 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3 shrink-0" />

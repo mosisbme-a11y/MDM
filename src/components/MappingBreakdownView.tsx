@@ -25,7 +25,8 @@ import {
   Truck,
   Check,
   Share2,
-  Trash2
+  Trash2,
+  Upload
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { 
@@ -41,11 +42,14 @@ import { downloadCSV } from '../utils/formatters';
 import { pushCentralMasterData } from '../utils/centralSyncService';
 
 import { mapFacilityToHub, EPSS_HUBS_REGISTRY } from '../data/epssHubs';
+import { MappingBreakdownUploadModal } from './MappingBreakdownUploadModal';
 
 interface MappingBreakdownViewProps {
   hfListItems: HealthFacilityRecord[];
   onUploadHFData?: (items: HealthFacilityRecord[], mode: 'replace' | 'append') => void;
   isAdmin?: boolean;
+  matrixData?: RegionBreakdownMatrixData;
+  onUpdateMatrixData?: (data: RegionBreakdownMatrixData) => void;
 }
 
 const KNOWN_ETHIOPIAN_REGIONS = [
@@ -59,7 +63,7 @@ const KNOWN_ETHIOPIAN_REGIONS = [
  * Automatically detects or infers Facility Name, Region, Zone, Woreda, and Equipment/Quantities.
  * Preserves exact uploaded item descriptions and item codes.
  */
-function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[]): {
+export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[]): {
   columns: RegionBreakdownColumn[];
   rows: RegionBreakdownRow[];
   detectedFacilityHeader: string;
@@ -335,11 +339,30 @@ function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[])
 export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
   hfListItems,
   onUploadHFData,
-  isAdmin = false
+  isAdmin = false,
+  matrixData: propMatrixData,
+  onUpdateMatrixData
 }) => {
-  const [matrixData, setMatrixData] = useState<RegionBreakdownMatrixData | undefined>(undefined);
+  const [matrixData, setMatrixData] = useState<RegionBreakdownMatrixData | undefined>(() => {
+    if (propMatrixData) return propMatrixData;
+    try {
+      const saved = localStorage.getItem('epss_mapping_breakdown_matrix');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.warn('Error reading saved mapping breakdown matrix:', e);
+    }
+    return undefined;
+  });
+
+  React.useEffect(() => {
+    if (propMatrixData) {
+      setMatrixData(propMatrixData);
+    }
+  }, [propMatrixData]);
+
   const [adHocDataActive, setAdHocDataActive] = useState(false);
   const [isHubMapped, setIsHubMapped] = useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isDownloadDropdownOpen, setIsDownloadDropdownOpen] = useState(false);
   const [isHubSubmitDropdownOpen, setIsHubSubmitDropdownOpen] = useState(false);
   const [isHubTransmitModalOpen, setIsHubTransmitModalOpen] = useState(false);
@@ -503,12 +526,19 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
   };
 
   const handleClearAllData = () => {
-    setMatrixData({
+    const cleared: RegionBreakdownMatrixData = {
       date: new Date().toISOString().split('T')[0],
       region: '',
       columns: DEFAULT_STAGE_3_COLUMNS,
       rows: []
-    });
+    };
+    setMatrixData(cleared);
+    onUpdateMatrixData?.(cleared);
+    try {
+      localStorage.removeItem('epss_mapping_breakdown_matrix');
+    } catch (e) {
+      console.warn(e);
+    }
     setAdHocDataActive(false);
     setIsHubMapped(false);
     setIsDownloadDropdownOpen(false);
@@ -521,6 +551,11 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
 
   const handleResetToMaster = () => {
     setMatrixData(undefined);
+    try {
+      localStorage.removeItem('epss_mapping_breakdown_matrix');
+    } catch (e) {
+      console.warn(e);
+    }
     setAdHocDataActive(false);
     setIsHubMapped(false);
     setUploadFeedback({ message: 'Reset to System Master Health Facility records.', type: 'info' });
@@ -849,6 +884,17 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
             >
               {isAnalyzing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <MapIcon className="w-4 h-4" />}
               <span>{isHubMapped ? 'Re-Map HF to HUB' : 'Map HF to HUB'}</span>
+            </button>
+
+            {/* Upload Option for Mapping Breakdown System */}
+            <button
+              type="button"
+              onClick={() => setIsUploadModalOpen(true)}
+              className="px-4 py-2.5 rounded-full bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/80 text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer transition shadow-xl transform active:scale-95 uppercase tracking-wider"
+              title="Upload Health Facility Breakdown Matrix spreadsheet (.xlsx / .csv)"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Upload Option</span>
             </button>
 
             {/* Direct Download Option - prominently available and highlighted after MAP HF to Hub */}
@@ -1582,6 +1628,36 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Upload Matrix Modal for Mapping Breakdown System */}
+      {isUploadModalOpen && (
+        <MappingBreakdownUploadModal
+          isOpen={isUploadModalOpen}
+          onClose={() => setIsUploadModalOpen(false)}
+          hfMasterData={hfListItems}
+          onUploadMatrixData={(uploadedMatrix, mode) => {
+            let finalMatrix = uploadedMatrix;
+            if (mode === 'append' && matrixData && matrixData.rows.length > 0) {
+              finalMatrix = {
+                ...matrixData,
+                rows: [...matrixData.rows, ...uploadedMatrix.rows]
+              };
+            }
+            setMatrixData(finalMatrix);
+            onUpdateMatrixData?.(finalMatrix);
+            try {
+              localStorage.setItem('epss_mapping_breakdown_matrix', JSON.stringify(finalMatrix));
+            } catch (e) {
+              console.warn(e);
+            }
+            setIsHubMapped(false);
+            setUploadFeedback({
+              message: `✓ Successfully uploaded ${finalMatrix.rows.length} facilities across ${finalMatrix.columns.length} equipment columns into Mapping Breakdown System. Click "Map HF to HUB" to assign EPSS Hubs.`,
+              type: 'success'
+            });
+          }}
+        />
       )}
     </div>
   );

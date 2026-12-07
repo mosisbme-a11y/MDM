@@ -67,6 +67,7 @@ import { DistributionRateAndSohView } from './components/DistributionRateAndSohV
 import { InstallationManagementView } from './components/InstallationManagementView';
 import { ContractManagementView } from './components/ContractManagementView';
 import { MappingBreakdownView } from './components/MappingBreakdownView';
+import { RegionBreakdownMatrixData } from './components/RegionBreakdownMatrixTable';
 import { normalizeDspRecord } from './data/defaultDspWorkflows';
 
 import { MdCdssManagementView } from './components/MdCdssManagementView';
@@ -694,6 +695,15 @@ export function App() {
   const [confirmedBatches, setConfirmedBatches] = useState<ConfirmedUploadBatch[]>([]);
   const [dsp22Columns, setDsp22Columns] = useState<any[]>([]);
   const [dsp22Rows, setDsp22Rows] = useState<any[]>([]);
+  const [mappingBreakdownMatrix, setMappingBreakdownMatrix] = useState<RegionBreakdownMatrixData | undefined>(() => {
+    try {
+      const saved = localStorage.getItem('epss_mapping_breakdown_matrix');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.warn('Failed to restore saved mapping breakdown matrix:', e);
+    }
+    return undefined;
+  });
 
   useEffect(() => {
   }, [confirmedBatches]);
@@ -922,7 +932,7 @@ export function App() {
 
     pushCentralMasterData({
       programMdRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload Program MD (${processedRecords.length} Records)`
     });
 
@@ -965,7 +975,7 @@ export function App() {
     } catch {}
     pushCentralMasterData({
       programMdRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Program MD Records'
     });
     triggerCloudSyncToast('All previous Program MD records have been removed.', {
@@ -981,7 +991,7 @@ export function App() {
     } catch {}
     pushCentralMasterData({
       programMdRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add Program MD: ${record.sapPo || record.itemDescription || 'Requisition'}`
     });
     recordMasterDataLog({
@@ -1005,7 +1015,7 @@ export function App() {
     } catch {}
     pushCentralMasterData({
       programMdRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Program MD: ${record.sapPo || record.itemDescription}`
     });
     triggerCloudSyncToast(`Updated Program MD Record for SAP PO ${record.sapPo}.`, {
@@ -1022,7 +1032,7 @@ export function App() {
     } catch {}
     pushCentralMasterData({
       programMdRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Delete Program MD: ${id}`
     });
     triggerCloudSyncToast(`Deleted Program MD record.`, {
@@ -1043,7 +1053,7 @@ export function App() {
     setNationalSpecRecords(updated);
     pushCentralMasterData({
       nationalSpecRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload National Spec (${newRecords.length} Items)`
     });
     recordMasterDataLog({
@@ -1068,7 +1078,7 @@ export function App() {
     setNationalSpecRecords(updated);
     pushCentralMasterData({
       nationalSpecRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update National Spec Item: ${record.itemName}`
     });
     triggerCloudSyncToast(`Updated "${record.itemName}" (${record.category || 'Uncategorized'}).`, {
@@ -1082,7 +1092,7 @@ export function App() {
     setNationalSpecRecords([]);
     pushCentralMasterData({
       nationalSpecRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear National Spec Records'
     });
     triggerCloudSyncToast('All National Spec items have been removed.', {
@@ -1099,7 +1109,7 @@ export function App() {
     setProcurementTeamRecords(updated);
     pushCentralMasterData({
       procurementTeamRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Record in Procurement Received From DMD: ${record.referenceNo} (${record.items.length} items)`
     });
     recordMasterDataLog({
@@ -1124,7 +1134,7 @@ export function App() {
     setProcurementTeamRecords(updated);
     pushCentralMasterData({
       procurementTeamRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Procurement Received From DMD Dossier: ${record.referenceNo}`
     });
     triggerCloudSyncToast(`Updated Procurement Received From DMD dossier ${record.referenceNo}.`, {
@@ -1139,7 +1149,7 @@ export function App() {
     setProcurementTeamRecords(updated);
     pushCentralMasterData({
       procurementTeamRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Delete Procurement Received From DMD Dossier: ${id}`
     });
     triggerCloudSyncToast('Removed Procurement Received From DMD dossier record.', {
@@ -1152,7 +1162,7 @@ export function App() {
     setProcurementTeamRecords([]);
     pushCentralMasterData({
       procurementTeamRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Procurement Received From DMD Dossiers'
     });
     triggerCloudSyncToast('All Procurement Received From DMD dossiers have been cleared.', {
@@ -1169,7 +1179,7 @@ export function App() {
     setAgreementProcurementRecords(updated);
     pushCentralMasterData({
       agreementProcurementRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload Agreement Procurement (${newRecords.length} Records)`
     });
     triggerCloudSyncToast(`✓ Successfully uploaded ${newRecords.length} Agreement Procurement records.`, {
@@ -1183,7 +1193,7 @@ export function App() {
     setAgreementProcurementRecords([]);
     pushCentralMasterData({
       agreementProcurementRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Agreement Procurement Records'
     });
     triggerCloudSyncToast('Cleared Agreement Procurement records.', {
@@ -1197,7 +1207,7 @@ export function App() {
     setAgreementProcurementRecords(updated);
     pushCentralMasterData({
       agreementProcurementRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add Procurement Record: ${record.facilityName}`
     });
     triggerCloudSyncToast(`Added Agreement Procurement record for ${record.facilityName}.`, {
@@ -1212,7 +1222,7 @@ export function App() {
     setAgreementProcurementRecords(updated);
     pushCentralMasterData({
       agreementProcurementRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Procurement Record: ${record.facilityName}`
     });
     triggerCloudSyncToast(`Updated Agreement Procurement record for ${record.facilityName}.`, {
@@ -1227,7 +1237,7 @@ export function App() {
     setAgreementProcurementRecords(updated);
     pushCentralMasterData({
       agreementProcurementRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Delete Procurement Record: ${id}`
     });
     triggerCloudSyncToast(`Deleted Agreement Procurement record.`, {
@@ -1244,7 +1254,7 @@ export function App() {
     setSupplyPlanRecords(updated);
     pushCentralMasterData({
       supplyPlanRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload Supply Plan (${newRecords.length} Records)`
     });
     recordMasterDataLog({
@@ -1268,7 +1278,7 @@ export function App() {
     setSupplyPlanRecords([]);
     pushCentralMasterData({
       supplyPlanRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Supply Plan Records'
     });
     triggerCloudSyncToast('Cleared all Supply Plan records.', {
@@ -1282,7 +1292,7 @@ export function App() {
     setSupplyPlanRecords(updated);
     pushCentralMasterData({
       supplyPlanRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add Supply Plan Item: ${record.materialCode || record.materialDescription}`
     });
     triggerCloudSyncToast(`Added Supply Plan item ${record.materialCode || record.materialDescription}.`, {
@@ -1297,7 +1307,7 @@ export function App() {
     setSupplyPlanRecords(updated);
     pushCentralMasterData({
       supplyPlanRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Supply Plan Item: ${record.materialCode || record.materialDescription}`
     });
     triggerCloudSyncToast(`Updated Supply Plan item ${record.materialCode || record.materialDescription}.`, {
@@ -1312,7 +1322,7 @@ export function App() {
     setSupplyPlanRecords(updated);
     pushCentralMasterData({
       supplyPlanRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Delete Supply Plan Item: ${id}`
     });
     triggerCloudSyncToast(`Deleted Supply Plan item.`, {
@@ -1333,7 +1343,7 @@ export function App() {
     setCommittedDemandRecords(updated);
     pushCentralMasterData({
       committedDemandRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload Committed Demand (${newRecords.length} Records)`
     });
     recordMasterDataLog({
@@ -1357,7 +1367,7 @@ export function App() {
     setCommittedDemandRecords([]);
     pushCentralMasterData({
       committedDemandRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Committed Demand Records'
     });
     triggerCloudSyncToast('Cleared all Committed Demand records.', {
@@ -1371,7 +1381,7 @@ export function App() {
     setCommittedDemandRecords(updated);
     pushCentralMasterData({
       committedDemandRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add Committed Demand: ${record.materialCode || record.itemDescription}`
     });
     triggerCloudSyncToast(`Added Committed Demand item ${record.materialCode || record.itemDescription}.`, {
@@ -1386,7 +1396,7 @@ export function App() {
     setCommittedDemandRecords(updated);
     pushCentralMasterData({
       committedDemandRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Committed Demand: ${record.materialCode || record.itemDescription}`
     });
     triggerCloudSyncToast(`Updated Committed Demand item ${record.materialCode || record.itemDescription}.`, {
@@ -1401,7 +1411,7 @@ export function App() {
     setCommittedDemandRecords(updated);
     pushCentralMasterData({
       committedDemandRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: updated.length === 0 ? 'Clear Committed Demand Record (Last Row)' : `Delete Committed Demand: ${id}`
     });
     triggerCloudSyncToast('Deleted Committed Demand record.', {
@@ -1422,7 +1432,7 @@ export function App() {
     setDonationReceivingRecords(updated);
     pushCentralMasterData({
       donationReceivingRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload Donation Receiving (${newRecords.length} Records)`
     });
     recordMasterDataLog({
@@ -1446,7 +1456,7 @@ export function App() {
     setDonationReceivingRecords([]);
     pushCentralMasterData({
       donationReceivingRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Donation Receiving Records'
     });
     triggerCloudSyncToast('Cleared all Donation Receiving records.', {
@@ -1460,7 +1470,7 @@ export function App() {
     setDonationReceivingRecords(updated);
     pushCentralMasterData({
       donationReceivingRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add Donation Record: ${record.itemDescription}`
     });
     triggerCloudSyncToast(`Added donation record ${record.itemDescription}.`, {
@@ -1475,7 +1485,7 @@ export function App() {
     setDonationReceivingRecords(updated);
     pushCentralMasterData({
       donationReceivingRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Donation Record: ${record.itemDescription}`
     });
     triggerCloudSyncToast(`Updated donation record ${record.itemDescription}.`, {
@@ -1490,7 +1500,7 @@ export function App() {
     setDonationReceivingRecords(updated);
     pushCentralMasterData({
       donationReceivingRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: updated.length === 0 ? 'Clear Donation Receiving Record (Last Row)' : `Delete Donation Record: ${id}`
     });
     triggerCloudSyncToast('Deleted Donation Receiving record.', {
@@ -1507,7 +1517,7 @@ export function App() {
     setContractManagementRecords(updated);
     pushCentralMasterData({
       contractManagementRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload Contract Management (${newRecords.length} Records)`
     });
     recordMasterDataLog({
@@ -1531,7 +1541,7 @@ export function App() {
     setContractManagementRecords([]);
     pushCentralMasterData({
       contractManagementRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Contract Management Records'
     });
     triggerCloudSyncToast('Cleared all Contract Management records.', {
@@ -1545,7 +1555,7 @@ export function App() {
     setContractManagementRecords(updated);
     pushCentralMasterData({
       contractManagementRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add Contract Item: ${record.materialCode || record.materialDescription}`
     });
     triggerCloudSyncToast(`Added Contract Management row ${record.materialCode || record.materialDescription}.`, {
@@ -1560,7 +1570,7 @@ export function App() {
     setContractManagementRecords(updated);
     pushCentralMasterData({
       contractManagementRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Contract Item: ${record.materialCode || record.materialDescription}`
     });
     triggerCloudSyncToast(`Updated Contract Management row ${record.materialCode || record.materialDescription}.`, {
@@ -1575,7 +1585,7 @@ export function App() {
     setContractManagementRecords(updated);
     pushCentralMasterData({
       contractManagementRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Delete Contract Item: ${id}`
     });
     triggerCloudSyncToast(`Deleted Contract Management row.`, {
@@ -1592,7 +1602,7 @@ export function App() {
     setInstallationWarrantyRecords(updated);
     pushCentralMasterData({
       installationWarrantyRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload Installation & Warranty (${newRecords.length} Records)`
     });
     recordMasterDataLog({
@@ -1616,7 +1626,7 @@ export function App() {
     setInstallationWarrantyRecords([]);
     pushCentralMasterData({
       installationWarrantyRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Installation & Warranty Records'
     });
     triggerCloudSyncToast('Cleared all Installation & Warranty records.', {
@@ -1630,7 +1640,7 @@ export function App() {
     setInstallationWarrantyRecords(updated);
     pushCentralMasterData({
       installationWarrantyRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add Installation & Warranty Item: ${record.materialCode || record.materialDescription}`
     });
     triggerCloudSyncToast(`Added Installation & Warranty row ${record.materialCode || record.materialDescription}.`, {
@@ -1645,7 +1655,7 @@ export function App() {
     setInstallationWarrantyRecords(updated);
     pushCentralMasterData({
       installationWarrantyRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Installation & Warranty Item: ${record.materialCode || record.materialDescription}`
     });
     triggerCloudSyncToast(`Updated Installation & Warranty row ${record.materialCode || record.materialDescription}.`, {
@@ -1660,7 +1670,7 @@ export function App() {
     setInstallationWarrantyRecords(updated);
     pushCentralMasterData({
       installationWarrantyRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Delete Installation & Warranty Item: ${id}`
     });
     triggerCloudSyncToast(`Deleted Installation & Warranty row.`, {
@@ -1703,7 +1713,7 @@ export function App() {
     }
     pushCentralMasterData({
       hfListItems: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear HF Master List'
     });
     triggerCloudSyncToast('All previous HF List records have been removed.', {
@@ -1723,7 +1733,7 @@ export function App() {
       items: [],
       noBkdItems: [],
       confirmedBatches: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Master Inventory'
     });
     triggerCloudSyncToast('✓ EPSS Master Medical Device Inventory data cleared from system.', {
@@ -1734,7 +1744,7 @@ export function App() {
 
   const handleUploadHfData = async (newItems: HealthFacilityRecord[], mode: 'replace' | 'append' = 'replace', files?: { name: string, url: string }[]) => {
     if (!isAdmin) {
-      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized Inventory Administrators.');
+      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized System Admins.');
       setTimeout(() => setToastMessage(null), 4000);
       return;
     }
@@ -1815,7 +1825,7 @@ export function App() {
     // Wait for the REAL server answer. Never claim "Synced" before the server confirms it.
     const pushResult = await pushCentralMasterData({
       hfListItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload HF List (${updated.length} Facilities)`
     });
 
@@ -1829,7 +1839,7 @@ export function App() {
       return false;
     }
 
-    broadcastAdminUpdate('HF Master List', updated.length, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('HF Master List', updated.length, currentUser?.name || currentUser?.email || 'System Admin');
     setToastMessage(`✓ Saved to Supabase: merged ${newItems.length} records. Total: ${updated.length} facilities (server v${pushResult.version}).`);
     return true;
   };
@@ -1843,7 +1853,7 @@ export function App() {
     }
     pushCentralMasterData({
       hfListItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add HF: ${facility.customerDescription}`
     });
     triggerCloudSyncToast(
@@ -1865,7 +1875,7 @@ export function App() {
     }
     pushCentralMasterData({
       hfListItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Delete HF ${id}`
     });
     triggerCloudSyncToast(
@@ -1881,7 +1891,7 @@ export function App() {
 
   const handleUploadMaterialMasterData = (newItems: MaterialMasterRecord[], mode: 'replace' | 'append' = 'replace', files?: { name: string, url: string }[]) => {
     if (!isAdmin) {
-      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized Inventory Administrators.');
+      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized System Admins.');
       setTimeout(() => setToastMessage(null), 4000);
       return;
     }
@@ -1931,10 +1941,10 @@ export function App() {
 
     pushCentralMasterData({
       materialMasterItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload Material Master (${updated.length} Materials)`
     });
-    broadcastAdminUpdate('Material Master', updated.length, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('Material Master', updated.length, currentUser?.name || currentUser?.email || 'System Admin');
     triggerCloudSyncToast(
       `✓ Successfully saved ${newItems.length} records into Material Master (${mode === 'append' ? 'Appended & Merged' : 'Fresh Master'}, Total: ${updated.length} Materials). Up to date.`,
       {
@@ -1953,7 +1963,7 @@ export function App() {
     }
     pushCentralMasterData({
       materialMasterItems: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Material Master'
     });
     triggerCloudSyncToast('All Material Master data has been cleared.', {
@@ -1971,7 +1981,7 @@ export function App() {
     }
     pushCentralMasterData({
       materialMasterItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add Material: ${item.product || item.material}`
     });
     triggerCloudSyncToast(
@@ -1993,7 +2003,7 @@ export function App() {
     }
     pushCentralMasterData({
       materialMasterItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Material: ${item.product || item.material}`
     });
     triggerCloudSyncToast(
@@ -2015,7 +2025,7 @@ export function App() {
     }
     pushCentralMasterData({
       materialMasterItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Delete Material ${id}`
     });
     triggerCloudSyncToast(
@@ -2031,7 +2041,7 @@ export function App() {
 
   const handleUploadMultipleStockData = (newItems: MultipleStockRecord[], mode: 'replace' | 'append' = 'replace', files?: { name: string, url: string }[]) => {
     if (!isAdmin) {
-      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized Inventory Administrators.');
+      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized System Admins.');
       setTimeout(() => setToastMessage(null), 4000);
       return;
     }
@@ -2057,7 +2067,7 @@ export function App() {
     const updated = Array.from(finalItemsMap.values());
 
     setMultipleStockItems(updated);
-    broadcastAdminUpdate('Multiple Stock Ledger', updated.length, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('Multiple Stock Ledger', updated.length, currentUser?.name || currentUser?.email || 'System Admin');
 
     // Record to Master Data Log
     if (files && files.length > 0) {
@@ -2083,7 +2093,7 @@ export function App() {
 
     pushCentralMasterData({
       multipleStockItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Multiple Stock (${mode === 'append' ? 'Appended' : 'Fresh Ledger'}, Total ${updated.length})`
     });
     triggerCloudSyncToast(
@@ -2098,14 +2108,14 @@ export function App() {
 
   const handleClearMultipleStockData = () => {
     setMultipleStockItems([]);
-    broadcastAdminUpdate('Multiple Stock Cleared', 0, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('Multiple Stock Cleared', 0, currentUser?.name || currentUser?.email || 'System Admin');
     try {
     } catch {
       // ignore
     }
     pushCentralMasterData({
       multipleStockItems: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Multiple Stock'
     });
     triggerCloudSyncToast('All Multiple Stock data has been cleared from storage upon confirmation.', {
@@ -2117,14 +2127,14 @@ export function App() {
   const handleAddSingleMultipleStockItem = (item: MultipleStockRecord) => {
     const updated = [item, ...multipleStockItems];
     setMultipleStockItems(updated);
-    broadcastAdminUpdate('Multiple Stock Addition', updated.length, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('Multiple Stock Addition', updated.length, currentUser?.name || currentUser?.email || 'System Admin');
     try {
     } catch (e) {
       console.warn('Failed to persist multiple stock item', e);
     }
     pushCentralMasterData({
       multipleStockItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Add Stock: ${item.materialDescription}`
     });
     triggerCloudSyncToast(
@@ -2140,14 +2150,14 @@ export function App() {
   const handleDeleteSingleMultipleStockItem = (id: string) => {
     const updated = multipleStockItems.filter((m) => m.id !== id);
     setMultipleStockItems(updated);
-    broadcastAdminUpdate('Multiple Stock Deletion', updated.length, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('Multiple Stock Deletion', updated.length, currentUser?.name || currentUser?.email || 'System Admin');
     try {
     } catch (e) {
       console.warn('Failed to persist multiple stock after deletion', e);
     }
     pushCentralMasterData({
       multipleStockItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Delete Stock: ${id}`
     });
     triggerCloudSyncToast(
@@ -2162,14 +2172,14 @@ export function App() {
   const handleUpdateMultipleStockItem = (updatedItem: MultipleStockRecord) => {
     const updated = multipleStockItems.map(item => item.id === updatedItem.id ? updatedItem : item);
     setMultipleStockItems(updated);
-    broadcastAdminUpdate('Multiple Stock Update', updated.length, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('Multiple Stock Update', updated.length, currentUser?.name || currentUser?.email || 'System Admin');
     try {
     } catch (e) {
       console.warn('Failed to persist multiple stock item', e);
     }
     pushCentralMasterData({
       multipleStockItems: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Update Stock: ${updatedItem.materialDescription}`
     });
     triggerCloudSyncToast(
@@ -2187,7 +2197,7 @@ export function App() {
 
   const handleUploadReceivingData = (newRecords: ReceivingDataRecord[], mode: 'replace' | 'append' = 'replace', files?: { name: string, url: string }[]) => {
     if (!isAdmin) {
-      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized Inventory Administrators.');
+      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized System Admins.');
       setTimeout(() => setToastMessage(null), 4000);
       return;
     }
@@ -2205,7 +2215,7 @@ export function App() {
     }
 
     setReceivingDataRecords(updated);
-    broadcastAdminUpdate('Goods Receipt Ledger', updated.length, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('Goods Receipt Ledger', updated.length, currentUser?.name || currentUser?.email || 'System Admin');
     try {
     } catch (e) {
       console.warn('Failed to update receiving records', e);
@@ -2235,7 +2245,7 @@ export function App() {
 
     pushCentralMasterData({
       receivingDataRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Goods Receipt (${mode === 'append' ? 'Appended' : 'Fresh Ledger'}, Total ${updated.length})`
     });
     triggerCloudSyncToast(
@@ -2250,14 +2260,14 @@ export function App() {
 
   const handleClearReceivingData = () => {
     setReceivingDataRecords([]);
-    broadcastAdminUpdate('Goods Receipt Cleared', 0, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('Goods Receipt Cleared', 0, currentUser?.name || currentUser?.email || 'System Admin');
     try {
     } catch {
       // ignore
     }
     pushCentralMasterData({
       receivingDataRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Receiving Data'
     });
     triggerCloudSyncToast('Receiving records cleared.', {
@@ -2271,7 +2281,7 @@ export function App() {
 
   const handleUploadDistributionData = (newRecords: DistributionDataRecord[], mode: 'replace' | 'append' = 'replace', files?: { name: string, url: string }[]) => {
     if (!isAdmin) {
-      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized Inventory Administrators.');
+      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized System Admins.');
       setTimeout(() => setToastMessage(null), 4000);
       return;
     }
@@ -2289,7 +2299,7 @@ export function App() {
     }
 
     setDistributionDataRecords(updated);
-    broadcastAdminUpdate('Distribution Ledger', updated.length, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+    broadcastAdminUpdate('Distribution Ledger', updated.length, currentUser?.name || currentUser?.email || 'System Admin');
     try {
     } catch (e) {
       console.warn('Failed to update distribution records', e);
@@ -2319,7 +2329,7 @@ export function App() {
 
     pushCentralMasterData({
       distributionDataRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Distribution Ledger (${mode === 'append' ? 'Appended' : 'Fresh Ledger'}, Total ${updated.length})`
     });
     triggerCloudSyncToast(
@@ -2340,7 +2350,7 @@ export function App() {
     }
     pushCentralMasterData({
       distributionDataRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: 'Clear Distribution Data'
     });
     triggerCloudSyncToast('Distribution records cleared.', {
@@ -2405,7 +2415,7 @@ export function App() {
         checkLowStockAlerts(updated, categoryThresholds, newDevice);
       pushCentralMasterData({
         items: updated,
-        updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+        updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
         updateKind: `Add Device: ${newDevice.materialDescription}`
       });
       return updated;
@@ -2941,7 +2951,7 @@ export function App() {
       checkLowStockAlerts(next, categoryThresholds, updatedItem);
       pushCentralMasterData({
         items: next,
-        updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+        updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
         updateKind: `Update Device: ${updatedItem.materialDescription}`
       });
       return next;
@@ -3030,7 +3040,7 @@ export function App() {
       });
       pushCentralMasterData({
         items: next,
-        updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+        updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
         updateKind: `Bulk Status (${newStatus}) for ${itemIds.length} items`
       });
       return next;
@@ -3078,7 +3088,7 @@ export function App() {
 
   const handleBulkUploadNoBkdItems = (newBreakdowns: NoBkdItem[]) => {
     if (!isAdmin) {
-      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized Inventory Administrators.');
+      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized System Admins.');
       setTimeout(() => setToastMessage(null), 4000);
       return;
     }
@@ -3106,7 +3116,7 @@ export function App() {
       const next = prev.map((item) => (item.id === itemId ? { ...item, deliveryStatus: newDeliveryStatus } : item));
       pushCentralMasterData({
         items: next,
-        updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+        updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
         updateKind: `Delivery Status (${newDeliveryStatus}) for ${label}`
       });
       return next;
@@ -3180,7 +3190,7 @@ export function App() {
 
   const handleImportExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!isAdmin) {
-      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized Inventory Administrators.');
+      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized System Admins.');
       setTimeout(() => setToastMessage(null), 4000);
       if (e.target) e.target.value = '';
       return;
@@ -3309,7 +3319,7 @@ export function App() {
           });
           pushCentralMasterData({
             items: parsedItems,
-            updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+            updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
             updateKind: `Import Excel: ${file.name} (${parsedItems.length} Records)`
           });
 
@@ -3339,7 +3349,7 @@ export function App() {
 
   const handleUploadBatches = (batches: any[], confirmedBatch?: ConfirmedUploadBatch) => {
     if (!isAdmin) {
-      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized Inventory Administrators.');
+      setToastMessage('🔒 Access Restricted: Data upload is strictly reserved for authorized System Admins.');
       setTimeout(() => setToastMessage(null), 4000);
       return;
     }
@@ -3367,7 +3377,7 @@ export function App() {
         uploadedAt: new Date().toISOString(),
         status: 'Success'
       });
-      broadcastAdminUpdate('Master Inventory Batch Ingestion', allNewItems.length, currentUser?.name || currentUser?.email || 'Inventory Administrator');
+      broadcastAdminUpdate('Master Inventory Batch Ingestion', allNewItems.length, currentUser?.name || currentUser?.email || 'System Admin');
 
       // Compute or retrieve structured confirmed batch record
       const finalConfirmedBatch: ConfirmedUploadBatch = confirmedBatch || {
@@ -3402,7 +3412,7 @@ export function App() {
       pushCentralMasterData({
         items: updated,
         confirmedBatches: [finalConfirmedBatch, ...confirmedBatches],
-        updatedBy: currentUser?.name || currentUser?.email || 'Inventory Administrator',
+        updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
         updateKind: `Batch Ingestion (${finalConfirmedBatch.batchName}, ${allNewItems.length} Records)`
       });
 
@@ -4131,6 +4141,8 @@ export function App() {
               hfListItems={hfListItems}
               onUploadHFData={handleUploadHfData}
               isAdmin={isAdmin}
+              matrixData={mappingBreakdownMatrix}
+              onUpdateMatrixData={(updated) => setMappingBreakdownMatrix(updated)}
             />
           </motion.div>
         )}
@@ -4190,6 +4202,21 @@ export function App() {
               onAddDocument={handleAddDocument}
               onOpenMohUploadModal={() => setIsMohUploadModalOpen(true)}
               onUploadRhbDspRecord={(rec) => setDspRecords(prev => [rec, ...prev])}
+              onUploadMappingBreakdownData={(matrix, mode) => {
+                setMappingBreakdownMatrix((prev) => {
+                  const next =
+                    mode === 'append' && prev && prev.rows.length > 0
+                      ? { ...prev, rows: [...prev.rows, ...matrix.rows] }
+                      : matrix;
+                  try {
+                    localStorage.setItem('epss_mapping_breakdown_matrix', JSON.stringify(next));
+                  } catch (e) {
+                    console.warn(e);
+                  }
+                  return next;
+                });
+              }}
+              onNavigateTab={(tab) => setActiveTab(tab)}
             />
           </motion.div>
         )}

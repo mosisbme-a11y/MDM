@@ -286,7 +286,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             <div className="text-left sm:text-right text-[11px] text-slate-600 border-l sm:border-l-0 sm:border-r border-slate-200 pl-3 sm:pl-0 sm:pr-3">
               <p className="font-bold text-slate-900">Official Audit Document</p>
               <p>Prepared by: {currentUser?.name || 'Mosisa Berhanu'}</p>
-              <p className="text-[10px] text-slate-500">{currentUser?.role || 'Inventory Administrator'}</p>
+              <p className="text-[10px] text-slate-500">{currentUser?.role || 'System Admin'}</p>
               {spreadsheetTitle && (
                 <p className="text-[10px] text-cyan-700 font-mono mt-0.5">Source: {spreadsheetTitle}</p>
               )}

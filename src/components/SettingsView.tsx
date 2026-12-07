@@ -96,6 +96,8 @@ import { DspRequestTemplateUploadModal } from './DspRequestTemplateUploadModal';
 import { RhbSubmissionUploadModal } from './RhbSubmissionUploadModal';
 import { Stage4MatrixUploadModal } from './Stage4MatrixUploadModal';
 import { Stage4MatrixData } from './Stage4MohSubmittedMatrixTable';
+import { MappingBreakdownUploadModal } from './MappingBreakdownUploadModal';
+import { RegionBreakdownMatrixData } from './RegionBreakdownMatrixTable';
 import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
 import {
   SystemSettingsConfig,
@@ -165,6 +167,8 @@ interface SettingsViewProps {
   onOpenMohUploadModal?: () => void;
   onUploadRhbDspRecord?: (newRecord: DspWorkflowRecord) => void;
   onUploadStage4MatrixData?: (matrixData: Stage4MatrixData) => void;
+  onUploadMappingBreakdownData?: (matrixData: RegionBreakdownMatrixData, mode?: 'replace' | 'append') => void;
+  onNavigateTab?: (tab: string) => void;
 }
 
 type SettingsSection = 'general' | 'appearance' | 'theme-creator' | 'thresholds' | 'notifications' | 'backup' | 'logs' | 'moh-history' | 'diagnostics' | 'users' | 'upload-center';
@@ -217,7 +221,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onAddDocument,
   onOpenMohUploadModal,
   onUploadRhbDspRecord,
-  onUploadStage4MatrixData
+  onUploadStage4MatrixData,
+  onUploadMappingBreakdownData,
+  onNavigateTab
 }) => {
   const [activeSection, setActiveSection] = useState<SettingsSection>('general');
   const [settings, setSettings] = useState<SystemSettingsConfig>(() => ({
@@ -247,6 +253,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isDspRequestUploadOpen, setIsDspRequestUploadOpen] = useState(false);
   const [isRhbUploadOpen, setIsRhbUploadOpen] = useState(false);
   const [isStage4MatrixUploadOpen, setIsStage4MatrixUploadOpen] = useState(false);
+  const [isMappingBreakdownUploadOpen, setIsMappingBreakdownUploadOpen] = useState(false);
   const masterInventoryInputRef = useRef<HTMLInputElement>(null);
   const [uploadCenterSearch, setUploadCenterSearch] = useState('');
 
@@ -2031,7 +2038,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <span className="text-sm font-bold text-slate-900">{u.name}</span>
                       {u.isAdmin ? (
                         <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-800 text-[10px] font-bold border border-cyan-200">
-                          Inventory Administrator
+                          System Admin
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[10px] font-medium border border-slate-300">
@@ -2174,7 +2181,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="w-4 h-4 rounded bg-slate-50 border-slate-300 text-cyan-600 focus:ring-cyan-500"
                 />
                 <label htmlFor="isAdminCheckbox" className="text-xs text-slate-700 cursor-pointer">
-                  Grant Inventory Administrator privileges
+                  Grant System Admin privileges
                 </label>
               </div>
 
@@ -2526,7 +2533,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               },
               {
                 groupTitle: 'MOH, DSP Workflows, Letters & Cloud SQL',
-                groupBadge: '6 Upload Tools',
+                groupBadge: '7 Upload Tools',
                 cards: [
                   {
                     id: 'moh-interlocked',
@@ -2544,6 +2551,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         triggerSuccess('MOH Dual Upload modal handler is not connected');
                       }
                     }
+                  },
+                  {
+                    id: 'mapping-breakdown-system',
+                    title: 'Mapping Breakdown System Upload (Facility Matrix / Hub Allocation)',
+                    targetView: 'Mapping Breakdown System',
+                    countLabel: 'Breakdown Matrix',
+                    desc: 'Upload health facility breakdown allocation spreadsheets (.xlsx, .csv) with equipment quantities for automatic Hub mapping and branch transmittal.',
+                    buttonLabel: 'Upload Mapping Breakdown',
+                    icon: Layers,
+                    color: 'text-cyan-700 bg-cyan-50 border-cyan-200',
+                    action: () => setIsMappingBreakdownUploadOpen(true)
                   },
                   {
                     id: 'dsp-request-template',
@@ -2956,6 +2974,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onUploadAllSuccess={() => {
             setIsSqlUploadOpen(false);
             triggerSuccess('Successfully synced all visible SQL data to Supabase');
+          }}
+        />
+      )}
+
+      {isMappingBreakdownUploadOpen && (
+        <MappingBreakdownUploadModal
+          isOpen={isMappingBreakdownUploadOpen}
+          onClose={() => setIsMappingBreakdownUploadOpen(false)}
+          hfMasterData={hfListItems}
+          onUploadMatrixData={(uploadedMatrix, mode) => {
+            onUploadMappingBreakdownData?.(uploadedMatrix, mode);
+            setIsMappingBreakdownUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${uploadedMatrix.rows.length} facilities across ${uploadedMatrix.columns.length} equipment items to Mapping Breakdown System`);
+          }}
+          onNavigateToSystem={() => {
+            setIsMappingBreakdownUploadOpen(false);
+            onNavigateTab?.('mapping-breakdown');
           }}
         />
       )}

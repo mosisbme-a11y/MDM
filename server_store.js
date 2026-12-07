@@ -274,7 +274,7 @@ export async function getMasterDataStatus() {
   return {
     version: meta.version || 0,
     lastUpdated: meta.lastUpdated,
-    lastUpdatedBy: meta.lastUpdatedBy || 'Inventory Administrator',
+    lastUpdatedBy: meta.lastUpdatedBy || 'System Admin',
     updateKind: meta.updateKind || 'Master Inventory',
     serverTime: new Date().toISOString(),
     counts: meta.counts
@@ -369,7 +369,7 @@ async function doSave(updates) {
     }
     store.version = (store.version || 0) + 1;
     store.lastUpdated = now;
-    store.lastUpdatedBy = updates.updatedBy || store.lastUpdatedBy || 'Inventory Administrator';
+    store.lastUpdatedBy = updates.updatedBy || store.lastUpdatedBy || 'System Admin';
     store.updateKind = updates.updateKind || 'Master Data Update';
     store.counts = counts;
     writeLocalStore(store);
@@ -419,7 +419,7 @@ async function doSave(updates) {
   const newMeta = {
     version: (meta.version || 0) + 1,
     lastUpdated: now,
-    lastUpdatedBy: updates.updatedBy || meta.lastUpdatedBy || 'Inventory Administrator',
+    lastUpdatedBy: updates.updatedBy || meta.lastUpdatedBy || 'System Admin',
     updateKind: updates.updateKind || 'Master Data Update',
     counts,
     chunks
@@ -548,7 +548,7 @@ export async function getManifest() {
     return {
       version: meta.version || 0,
       lastUpdated: meta.lastUpdated,
-      lastUpdatedBy: meta.lastUpdatedBy || 'Inventory Administrator',
+      lastUpdatedBy: meta.lastUpdatedBy || 'System Admin',
       updateKind: meta.updateKind || 'Master Inventory',
       serverTime: new Date().toISOString(),
       counts: meta.counts,
@@ -654,7 +654,7 @@ export async function commitMasterData({ fields = {}, categoryThresholds, update
     }
     local.version = newVersion;
     local.lastUpdated = now;
-    local.lastUpdatedBy = updatedBy || local.lastUpdatedBy || 'Inventory Administrator';
+    local.lastUpdatedBy = updatedBy || local.lastUpdatedBy || 'System Admin';
     local.updateKind = updateKind || 'Master Data Update';
     local.counts = counts;
     if (categoryThresholds && typeof categoryThresholds === 'object') {
@@ -702,7 +702,7 @@ export async function commitMasterData({ fields = {}, categoryThresholds, update
     const newMeta = {
       version: (meta.version || 0) + 1,
       lastUpdated: now,
-      lastUpdatedBy: updatedBy || meta.lastUpdatedBy || 'Inventory Administrator',
+      lastUpdatedBy: updatedBy || meta.lastUpdatedBy || 'System Admin',
       updateKind: updateKind || 'Master Data Update',
       counts,
       chunks

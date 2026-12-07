@@ -5,7 +5,7 @@
 // Requires SUPABASE_URL (or VITE_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY in .env
 import { supabaseAdmin, isSupabaseAdminConfigured } from '../server_supabase.js';
 
-const [email, password, name = 'Inventory Administrator'] = process.argv.slice(2);
+const [email, password, name = 'System Admin'] = process.argv.slice(2);
 
 if (!isSupabaseAdminConfigured) {
   console.error('Supabase is not configured. Fill in .env first (see .env.example).');
@@ -55,7 +55,7 @@ const { error: profileError } = await supabaseAdmin.from('users').upsert(
     email: cleanEmail,
     full_name: name,
     username: cleanEmail.split('@')[0],
-    role: 'Inventory Administrator',
+    role: 'System Admin',
     hub: 'Head Office',
     is_admin: true,
     is_active: true
