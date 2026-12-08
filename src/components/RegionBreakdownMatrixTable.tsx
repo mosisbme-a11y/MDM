@@ -103,6 +103,18 @@ const resolveFacilityNameOnly = (
   return c1 || c2 || c3 || '';
 };
 
+const normalizeRegionName = (r?: string) => (r || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const isRegionNameMatch = (regA?: string, regB?: string) => {
+  if (!regA || !regB) return false;
+  const cleanA = normalizeRegionName(regA);
+  const cleanB = normalizeRegionName(regB);
+  if (!cleanA || !cleanB) return false;
+  if (cleanA === cleanB) return true;
+  if (cleanA.includes(cleanB) || cleanB.includes(cleanA)) return true;
+  return false;
+};
+
 export const ALL_ETHIOPIAN_REGIONS = [
   'Addis Ababa',
   'Afar',
@@ -379,65 +391,170 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     }
   };
 
-  // Dynamically derive Base Quantity directly from DSP quantities (selected dossier, 2.2/3.1 regional quota, 1.1/2.1/1.2 items, or dsp22Rows)
+  // Dynamically derive Base Quantity directly from MOH Send to RHB (2.2 / 3.1) exact regional quantities,
+  // falling back to EPSS DSP items only when no MOH-to-RHB quota dossiers exist.
   const derivedDspBenchmarks = useMemo(() => {
+    const byId: Record<string, number> = {};
     const byCode: Record<string, number> = {};
     const byName: Record<string, number> = {};
 
-    const registerQty = (code?: string, name?: string, qty?: number) => {
+    const registerQty = (id?: string, code?: string, name?: string, qty?: number, allowZero = false) => {
       const nQty = Number(qty);
-      if (!Number.isFinite(nQty) || nQty <= 0) return;
+      if (!Number.isFinite(nQty) || (allowZero ? nQty < 0 : nQty <= 0)) return;
+      const normId = (id || '').trim();
       const normCode = (code || '').trim().toLowerCase();
       const normName = (name || '').trim().toLowerCase();
+      if (normId && byId[normId] === undefined) byId[normId] = nQty;
       if (normCode && byCode[normCode] === undefined) byCode[normCode] = nQty;
       if (normName && byName[normName] === undefined) byName[normName] = nQty;
     };
 
-    const allCandidateRecords: DspWorkflowRecord[] = [
+    const dedupMap = new Map<string, DspWorkflowRecord>();
+    [
+      ...(dspSourceRecords || []),
       ...(scopedBreakdownRequests || []),
       ...(breakdownRequests || []),
-      ...(dspSourceRecords || []),
-    ];
+    ].forEach((r) => {
+      if (r && r.id && !dedupMap.has(r.id)) {
+        dedupMap.set(r.id, r);
+      }
+    });
+    const allCandidateRecords = Array.from(dedupMap.values());
 
     const activeReqId = selectedRequestId || selectedBreakdownRequestId;
     const activeDossier = activeReqId
       ? allCandidateRecords.find(r => r.id === activeReqId)
       : undefined;
 
-    // 1. If filtering by a specific region, check 2.2/3.1 regional quota rows first
-    if (selectedRegionFilter && selectedRegionFilter !== 'all') {
-      const regTarget = selectedRegionFilter.trim().toLowerCase();
-      const regionalSources = allCandidateRecords.filter(r => {
+    // 1. Authoritative MOH-to-RHB sources (Sub-step 3.1 Breakdown Received from MOH & 2.2 DSP Request to RHB)
+    const mohToRhbDossiers = allCandidateRecords
+      .filter((r) => {
         const sub = canonicalizeSubStage(r.subStage, r.stage);
         return sub === '3.1' || sub === '2.2';
+      })
+      .sort((a, b) => {
+        // Prefer active dossier's linked 3.1/2.2 ref/name first, then 3.1 before 2.2, then newest
+        const aMatchesActive =
+          activeDossier &&
+          ((activeDossier.dspRefNumber && a.dspRefNumber === activeDossier.dspRefNumber) ||
+            (activeDossier.dspName && a.dspName === activeDossier.dspName) ||
+            a.id === activeDossier.id ||
+            (activeDossier.id && activeDossier.id.includes(a.id)));
+        const bMatchesActive =
+          activeDossier &&
+          ((activeDossier.dspRefNumber && b.dspRefNumber === activeDossier.dspRefNumber) ||
+            (activeDossier.dspName && b.dspName === activeDossier.dspName) ||
+            b.id === activeDossier.id ||
+            (activeDossier.id && activeDossier.id.includes(b.id)));
+        if (aMatchesActive && !bMatchesActive) return -1;
+        if (bMatchesActive && !aMatchesActive) return 1;
+
+        const sa = canonicalizeSubStage(a.subStage, a.stage);
+        const sb = canonicalizeSubStage(b.subStage, b.stage);
+        if (sa !== sb) return sa === '3.1' ? -1 : 1;
+
+        const ta = new Date(a.createdAt || a.dateSubmitted || 0).getTime() || 0;
+        const tb = new Date(b.createdAt || b.dateSubmitted || 0).getTime() || 0;
+        return tb - ta;
       });
-      for (const src of regionalSources) {
-        const fCols = src.facilityMatrixData?.columns || [];
-        const fRows = src.facilityMatrixData?.rows || [];
-        const regRow = fRows.find((rw: any) => (rw.region || '').trim().toLowerCase() === regTarget);
-        if (regRow && fCols.length > 0) {
-          fCols.forEach((fc: any) => {
-            const val = Number(regRow.quantities?.[fc.id]);
-            if (Number.isFinite(val) && val > 0) {
-              registerQty(fc.code, fc.name, val);
-            }
-          });
+
+    // Determine which region(s) are currently active in this table
+    const activeTableRegions: string[] = [];
+    if (selectedRegionFilter && selectedRegionFilter !== 'all') {
+      activeTableRegions.push(selectedRegionFilter);
+    } else {
+      const seen = new Set<string>();
+      rows.forEach((rw) => {
+        const reg = (rw.region || '').trim();
+        const key = normalizeRegionName(reg);
+        if (reg && key && !seen.has(key)) {
+          seen.add(key);
+          activeTableRegions.push(reg);
         }
+      });
+      if (
+        activeTableRegions.length === 0 &&
+        data?.region &&
+        data.region.trim() &&
+        data.region.trim().toLowerCase() !== 'multi-region'
+      ) {
+        activeTableRegions.push(data.region.trim());
       }
     }
 
-    // 2. Active DSP dossier itemsIncluded / exactRows
+    let resolvedFromMohToRhb = false;
+
+    for (const src of mohToRhbDossiers) {
+      const fCols = src.facilityMatrixData?.columns || [];
+      const fRows = src.facilityMatrixData?.rows || [];
+
+      if (fCols.length > 0 && fRows.length > 0) {
+        let matchedRows =
+          activeTableRegions.length > 0
+            ? fRows.filter((rw: any) =>
+                activeTableRegions.some((targetReg) => isRegionNameMatch(rw.region, targetReg))
+              )
+            : fRows;
+
+        // If user selected a specific region that has NO row in MOH->RHB dossier, do not sum other regions
+        if (selectedRegionFilter && selectedRegionFilter !== 'all' && matchedRows.length === 0) {
+          fCols.forEach((fc: any) => {
+            registerQty(fc.id, fc.code, fc.name, 0, true);
+          });
+          resolvedFromMohToRhb = true;
+          break;
+        }
+
+        // If selectedRegionFilter === 'all' and current table rows don't match any MOH->RHB region yet, use all MOH->RHB rows
+        if (matchedRows.length === 0 && (!selectedRegionFilter || selectedRegionFilter === 'all')) {
+          matchedRows = fRows;
+        }
+
+        if (matchedRows.length > 0) {
+          fCols.forEach((fc: any) => {
+            const sumVal = matchedRows.reduce((acc: number, rw: any) => {
+              const v = Number(rw.quantities?.[fc.id]);
+              return acc + (Number.isFinite(v) ? v : 0);
+            }, 0);
+            registerQty(fc.id, fc.code, fc.name, sumVal, true);
+          });
+          resolvedFromMohToRhb = true;
+          break;
+        }
+      }
+
+      if (Array.isArray(src.itemsIncluded) && src.itemsIncluded.length > 0) {
+        src.itemsIncluded.forEach((it: any) => {
+          registerQty(
+            undefined,
+            it.material || it.materialCode,
+            it.description || it.materialDescription,
+            it.quantity ?? it.qty,
+            true
+          );
+        });
+        resolvedFromMohToRhb = true;
+        break;
+      }
+    }
+
+    // For RHB Breakdown (3.2), if MOH-to-RHB (2.2/3.1) quotas were resolved, NEVER override or mix with 1.1/2.1 totals
+    if (resolvedFromMohToRhb) {
+      return { byId, byCode, byName };
+    }
+
+    // 2. Active DSP dossier itemsIncluded / exactRows (used for 1.3.1 / non-RHB contexts when no 2.2/3.1 exists)
     if (activeDossier) {
       (activeDossier.itemsIncluded || []).forEach((it: any) => {
-        registerQty(it.material || it.materialCode, it.description || it.materialDescription, it.quantity ?? it.qty);
+        registerQty(undefined, it.material || it.materialCode, it.description || it.materialDescription, it.quantity ?? it.qty);
       });
       ((activeDossier as any).exactRows || []).forEach((er: any) => {
-        registerQty(er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
+        registerQty(undefined, er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
       });
     }
 
-    // 3. Fallback across DSP workflow records (preferring 3.1, 2.2, 2.1, 1.1, 1.2, 1.3.1)
-    const stagePriority = ['3.2', '3.1', '2.2', '2.1', '1.2', '1.1', '1.3.1'];
+    // 3. Fallback across DSP workflow records (preferring 1.2, 2.1, 1.1, 1.3.1)
+    const stagePriority = ['1.2', '2.1', '1.1', '1.3.1', '3.2'];
     const sortedRecords = [...allCandidateRecords].sort((a, b) => {
       const sa = canonicalizeSubStage(a.subStage, a.stage);
       const sb = canonicalizeSubStage(b.subStage, b.stage);
@@ -448,16 +565,16 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
 
     sortedRecords.forEach(rec => {
       (rec.itemsIncluded || []).forEach((it: any) => {
-        registerQty(it.material || it.materialCode, it.description || it.materialDescription, it.quantity ?? it.qty);
+        registerQty(undefined, it.material || it.materialCode, it.description || it.materialDescription, it.quantity ?? it.qty);
       });
       ((rec as any).exactRows || []).forEach((er: any) => {
-        registerQty(er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
+        registerQty(undefined, er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
       });
     });
 
     // 4. Fallback to dsp22Rows / transmitted EPSS rows
     (dsp22Rows || []).forEach((er: any) => {
-      registerQty(er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
+      registerQty(undefined, er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
     });
 
     try {
@@ -466,13 +583,13 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
         const parsed = JSON.parse(rawEpssRows);
         if (Array.isArray(parsed)) {
           parsed.forEach((er: any) => {
-            registerQty(er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
+            registerQty(undefined, er.material || er.materialCode, er.materialDescription || er.description, er.qty ?? er.quantity);
           });
         }
       }
     } catch {}
 
-    return { byCode, byName };
+    return { byId, byCode, byName };
   }, [
     scopedBreakdownRequests,
     breakdownRequests,
@@ -480,21 +597,26 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     dsp22Rows,
     selectedRequestId,
     selectedBreakdownRequestId,
-    selectedRegionFilter
+    selectedRegionFilter,
+    rows,
+    data?.region
   ]);
 
-  // Helper to get EPSS Base Benchmark limit for a column based on DSP quantity
+  // Helper to get Base Quantity limit for a column — always prioritize live MOH-to-RHB / DSP derived quota
   const getItemBenchmarkLimit = (col: RegionBreakdownColumn): number | null => {
-    if (itemBenchmarks[col.id] !== undefined) return itemBenchmarks[col.id];
-    if (itemBenchmarks[col.code] !== undefined) return itemBenchmarks[col.code];
     const normCode = (col.code || '').trim().toLowerCase();
     const normName = (col.name || '').trim().toLowerCase();
+    if (col.id && derivedDspBenchmarks.byId[col.id] !== undefined) {
+      return derivedDspBenchmarks.byId[col.id];
+    }
     if (normCode && derivedDspBenchmarks.byCode[normCode] !== undefined) {
       return derivedDspBenchmarks.byCode[normCode];
     }
     if (normName && derivedDspBenchmarks.byName[normName] !== undefined) {
       return derivedDspBenchmarks.byName[normName];
     }
+    if (itemBenchmarks[col.id] !== undefined) return itemBenchmarks[col.id];
+    if (itemBenchmarks[col.code] !== undefined) return itemBenchmarks[col.code];
     return null;
   };
 
@@ -508,15 +630,19 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       }
     }));
     setRows(updated);
-    
-    // Evaluate benchmark over-allocation
+    notifyChange(internalDate, columns, updated);
+
+    // Evaluate benchmark over-allocation scoped to active region filter
     const targetCol = columns.find(c => c.id === colId);
     if (targetCol) {
       const colBase = getItemBenchmarkLimit(targetCol);
-      const newTotal = updated.reduce((sum, r) => sum + (Number(r.quantities[colId]) || 0), 0);
+      const scopedRows = selectedRegionFilter === 'all'
+        ? updated
+        : updated.filter(r => isRegionNameMatch(r.region, selectedRegionFilter));
+      const newTotal = scopedRows.reduce((sum, r) => sum + (Number(r.quantities[colId]) || 0), 0);
       if (colBase !== null && newTotal > colBase) {
         triggerBenchmarkAlarmSound();
-        showToast(`🚨 ALARM: "${targetCol.name}" total (${newTotal}) EXCEEDS EPSS Base (${colBase}) by +${newTotal - colBase} units!`);
+        showToast(`🚨 ALARM: "${targetCol.name}" total (${newTotal}) EXCEEDS MOH-to-RHB Base (${colBase}) by +${newTotal - colBase} units!`);
       } else {
         showToast(`✓ Applied ${valToApply} units of "${targetCol.name}" across all ${rows.length} rows!`);
       }
@@ -956,9 +1082,9 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     showToast('⚡ Auto-rebalanced breakdown quantities to match EPSS Base Benchmarks!');
   };
 
-  // Cell change handler with EPSS Benchmark alarm check
+  // Cell change handler with MOH-to-RHB Benchmark alarm check
   const handleCellChange = (rowId: string, colId: string, value: string) => {
-    const num = value === '' ? 0 : Number(value);
+    const num = value === '' ? 0 : Math.max(0, Number(value));
     const updatedRows = rows.map(r => {
       if (r.id === rowId) {
         return {
@@ -972,14 +1098,17 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       return r;
     });
 
-    // Check if cell edit causes or maintains over-allocation
+    // Check if cell edit causes or maintains over-allocation (scoped to selected region filter)
     const targetCol = columns.find(c => c.id === colId);
     if (targetCol) {
       const colBase = getItemBenchmarkLimit(targetCol);
-      const newTotal = updatedRows.reduce((sum, r) => sum + (Number(r.quantities[colId]) || 0), 0);
+      const scopedRows = selectedRegionFilter === 'all'
+        ? updatedRows
+        : updatedRows.filter(r => isRegionNameMatch(r.region, selectedRegionFilter));
+      const newTotal = scopedRows.reduce((sum, r) => sum + (Number(r.quantities[colId]) || 0), 0);
       if (colBase !== null && newTotal > colBase) {
         triggerBenchmarkAlarmSound();
-        showToast(`🚨 ALARM: Total for "${targetCol.name}" (${newTotal}) EXCEEDS EPSS Base Benchmark (${colBase}) by +${newTotal - colBase} units!`);
+        showToast(`🚨 ALARM: Total for "${targetCol.name}" (${newTotal}) EXCEEDS Base Quantity (${colBase}) by +${newTotal - colBase} units!`);
       }
     }
 
@@ -1587,12 +1716,16 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                 </span>
               </div>
               <p className="text-xs text-rose-100/90 leading-relaxed font-medium">
-                Current breakdown quantities filled manually or automatically exceed the official <strong>EPSS Base Quantity Benchmark to send for MOH</strong>:
+                {allowedTier === 'rhb-breakdown-management' ? (
+                  <>Current breakdown quantities exceed the exact <strong>MOH Send to RHB Base Quantity</strong>:</>
+                ) : (
+                  <>Current breakdown quantities filled manually or automatically exceed the official <strong>EPSS Base Quantity Benchmark to send for MOH</strong>:</>
+                )}
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
                 {overAllocatedColumns.map(({ col, total, base, excess }) => (
                   <span key={col.id} className="px-2.5 py-1 rounded-lg bg-rose-950/90 border border-rose-400 text-[11px] font-mono text-rose-200 font-bold shadow-sm">
-                    ⚠️ {col.name}: <strong className="text-white">{total} allocated</strong> / {base} EPSS Base (<span className="text-amber-300 font-black">+{excess} OVER LIMIT</span>)
+                    ⚠️ {col.name}: <strong className="text-white">{total} allocated</strong> / {base} {allowedTier === 'rhb-breakdown-management' ? 'MOH-to-RHB Base' : 'EPSS Base'} (<span className="text-amber-300 font-black">+{excess} OVER LIMIT</span>)
                   </span>
                 ))}
               </div>
@@ -2575,8 +2708,17 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                       </td>
 
                       {/* Date */}
-                      <td className="p-2.5 text-slate-600 font-mono text-[11px] border-r border-slate-200 whitespace-nowrap">
-                        {row.date || internalDate}
+                      <td className="p-2 text-slate-700 font-mono text-[11px] border-r border-slate-200 whitespace-nowrap">
+                        {isEditingMode ? (
+                          <input
+                            type="date"
+                            value={row.date || internalDate}
+                            onChange={(e) => handleRowFieldChange(row.id, 'date', e.target.value)}
+                            className="p-1 border border-slate-200 rounded text-[11px] font-mono bg-white text-slate-800 focus:outline-none focus:border-amber-500"
+                          />
+                        ) : (
+                          row.date || internalDate
+                        )}
                       </td>
 
                       {/* 1. Region */}
@@ -2680,19 +2822,18 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                       {/* 4. Customer Description / Name of health facility */}
                       <td className="p-2.5 text-slate-900 border-r border-slate-200 min-w-[250px] bg-white">
                         {isEditingMode ? (
-                          <div className="space-y-1">
-                            <select
-                              value={activeCustDesc}
-                              onChange={(e) => handleRowFieldChange(row.id, 'customerDescription', e.target.value)}
-                              className="w-full p-1.5 border border-amber-300 rounded-lg text-xs font-bold bg-white focus:border-amber-500 text-slate-900 cursor-pointer shadow-2xs transition"
-                              title={`Select Health Facility Name strictly for ${row.region} from HF Master List`}
-                            >
-                              <option value="">-- Select Health Facility --</option>
-                              {activeCustDesc && !facilitiesInRegion.some(h => resolveFacilityNameOnly(h.customerDescription, h.customer) === activeCustDesc) && (
-                                <option value={activeCustDesc}>{activeCustDesc}</option>
-                              )}
-                              
-                              {facilitiesInRegion.length > 0 ? (
+                          facilitiesInRegion.length > 0 ? (
+                            <div className="space-y-1">
+                              <select
+                                value={activeCustDesc}
+                                onChange={(e) => handleRowFieldChange(row.id, 'customerDescription', e.target.value)}
+                                className="w-full p-1.5 border border-amber-300 rounded-lg text-xs font-bold bg-white focus:border-amber-500 text-slate-900 cursor-pointer shadow-2xs transition"
+                                title={`Select Health Facility Name strictly for ${row.region} from HF Master List`}
+                              >
+                                <option value="">-- Select Health Facility --</option>
+                                {activeCustDesc && !facilitiesInRegion.some(h => resolveFacilityNameOnly(h.customerDescription, h.customer) === activeCustDesc) && (
+                                  <option value={activeCustDesc}>{activeCustDesc}</option>
+                                )}
                                 <optgroup label={`Facilities strictly in ${row.region} (${facilitiesInRegion.length} in HF Master List)`}>
                                   {facilitiesInRegion.map((hf, hfIdx) => {
                                     const desc = resolveFacilityNameOnly(hf.customerDescription, hf.customer);
@@ -2703,13 +2844,17 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                                     );
                                   })}
                                 </optgroup>
-                              ) : (
-                                <option value="" disabled>
-                                  No health facilities for {row.region} in HF Master List
-                                </option>
-                              )}
-                            </select>
-                          </div>
+                              </select>
+                            </div>
+                          ) : (
+                            <input
+                              type="text"
+                              value={activeCustDesc}
+                              onChange={(e) => handleRowFieldChange(row.id, 'customerDescription', e.target.value)}
+                              className="w-full p-1.5 border border-amber-300 rounded-lg text-xs font-bold bg-white focus:border-amber-500 text-slate-900"
+                              placeholder="Enter Health Facility Name..."
+                            />
+                          )
                         ) : (
                           <div className="space-y-0.5">
                             <div className="font-bold text-slate-900 flex items-center justify-between group">
@@ -2768,13 +2913,26 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
                         return (
                           <td 
                             key={col.id} 
-                            className={`p-2.5 border-r border-slate-200 text-right font-mono font-bold transition-colors ${
+                            className={`p-1.5 border-r border-slate-200 text-right font-mono font-bold transition-colors ${
                               isColOver && hasQty
                                 ? 'bg-rose-100/90 text-rose-950 border-rose-300 font-black'
                                 : 'text-slate-800'
                             }`}
                           >
-                            {qty && qty > 0 ? (
+                            {isEditingMode ? (
+                              <input
+                                type="number"
+                                min={0}
+                                value={qty === undefined || qty === 0 ? '' : qty}
+                                placeholder="0"
+                                onChange={(e) => handleCellChange(row.id, col.id, e.target.value)}
+                                className={`w-20 ml-auto block px-2 py-1 text-right font-mono font-bold text-xs rounded-md border focus:outline-none focus:ring-2 transition-colors ${
+                                  isColOver && hasQty
+                                    ? 'bg-rose-50 border-rose-400 text-rose-950 focus:ring-rose-500/20 focus:border-rose-600'
+                                    : 'bg-amber-50/50 border-slate-300 text-slate-900 focus:bg-white focus:border-amber-500 focus:ring-amber-500/20'
+                                }`}
+                              />
+                            ) : qty && qty > 0 ? (
                               <span className={isColOver ? 'text-rose-900 font-black' : ''}>{qty}</span>
                             ) : (
                               <span className="text-slate-300 font-normal">-</span>

@@ -1925,21 +1925,46 @@ _Official Dossier Resend Protocol_`;
         <RegionBreakdownMatrixTable
           key="rhb-breakdown-matrix"
           data={
-            (selectedRecord &&
-            isDossierInTier(selectedRecord, 'rhb-breakdown-management') &&
-            selectedRecord.facilityMatrixData
-              ? selectedRecord.facilityMatrixData
-              : rhbScopedRecords.find(
-                  r =>
-                    (canonicalizeSubStage(r.subStage, r.stage) === '3.2' ||
-                      canonicalizeSubStage(r.subStage, r.stage) === '3.1') &&
-                    r.facilityMatrixData
-                )?.facilityMatrixData) || {
-              date: '',
-              region: '',
-              columns: DEFAULT_STAGE_3_COLUMNS,
-              rows: DEFAULT_STAGE_3_ROWS
-            }
+            (() => {
+              const liveSelected = selectedRecord
+                ? records.find(r => r.id === selectedRecord.id) || selectedRecord
+                : undefined;
+              if (
+                liveSelected &&
+                isDossierInTier(liveSelected, 'rhb-breakdown-management') &&
+                canonicalizeSubStage(liveSelected.subStage, liveSelected.stage) === '3.2' &&
+                liveSelected.facilityMatrixData
+              ) {
+                return liveSelected.facilityMatrixData;
+              }
+              const rec32 = rhbScopedRecords.find(
+                r =>
+                  canonicalizeSubStage(r.subStage, r.stage) === '3.2' &&
+                  r.facilityMatrixData
+              );
+              if (rec32?.facilityMatrixData) {
+                return rec32.facilityMatrixData;
+              }
+              const rec31 = rhbScopedRecords.find(
+                r =>
+                  canonicalizeSubStage(r.subStage, r.stage) === '3.1' &&
+                  r.facilityMatrixData
+              );
+              if (rec31?.facilityMatrixData) {
+                return {
+                  date: rec31.facilityMatrixData.date || new Date().toISOString().split('T')[0],
+                  region: rec31.facilityMatrixData.region || '',
+                  columns: rec31.facilityMatrixData.columns || [],
+                  rows: []
+                };
+              }
+              return {
+                date: '',
+                region: '',
+                columns: DEFAULT_STAGE_3_COLUMNS,
+                rows: DEFAULT_STAGE_3_ROWS
+              };
+            })()
           }
           hfListItems={hfListItems}
           isEditable={true}
@@ -1983,28 +2008,83 @@ _Official Dossier Resend Protocol_`;
           }}
           onUpdateData={(updated) => {
             setRecords(prev => {
-              const targetId =
-                (selectedRecord && isDossierInTier(selectedRecord, 'rhb-breakdown-management')
+              const target32Id =
+                (selectedRecord &&
+                isDossierInTier(selectedRecord, 'rhb-breakdown-management') &&
+                canonicalizeSubStage(selectedRecord.subStage, selectedRecord.stage) === '3.2'
                   ? selectedRecord.id
                   : undefined) ||
-                prev.find(r => isDossierInTier(r, 'rhb-breakdown-management'))?.id;
-              const existingIdx = targetId
-                ? prev.findIndex(r => r.id === targetId)
-                : prev.findIndex(r => isDossierInTier(r, 'rhb-breakdown-management'));
+                prev.find(
+                  r =>
+                    isDossierInTier(r, 'rhb-breakdown-management') &&
+                    canonicalizeSubStage(r.subStage, r.stage) === '3.2'
+                )?.id;
+
+              const existingIdx = target32Id ? prev.findIndex(r => r.id === target32Id) : -1;
+              const computedTotalQty = updated.rows.reduce((sum, r) => {
+                return sum + updated.columns.reduce((csum, c) => csum + (Number(r.quantities[c.id]) || 0), 0);
+              }, 0);
+
               if (existingIdx >= 0) {
-                const updatedRec = {
+                const updatedRec: DspWorkflowRecord = {
                   ...prev[existingIdx],
                   facilityMatrixData: updated,
                   targetedFacilitiesCount: updated.rows.length,
-                  totalQuantity: updated.rows.reduce((sum, r) => {
-                    return sum + updated.columns.reduce((csum, c) => csum + (Number(r.quantities[c.id]) || 0), 0);
-                  }, 0)
+                  targetedRegions: Array.from(new Set(updated.rows.map(r => r.region).filter(Boolean))),
+                  totalDevices: updated.columns.length,
+                  totalQuantity: computedTotalQty
                 };
                 const copy = [...prev];
                 copy[existingIdx] = updatedRec;
                 return copy;
               }
-              return prev;
+
+              // Never overwrite 3.1 Received from MOH; create a dedicated 3.2 working draft instead
+              const base31 =
+                (selectedRecord &&
+                isDossierInTier(selectedRecord, 'rhb-breakdown-management') &&
+                canonicalizeSubStage(selectedRecord.subStage, selectedRecord.stage) === '3.1'
+                  ? selectedRecord
+                  : undefined) ||
+                prev.find(
+                  r =>
+                    isDossierInTier(r, 'rhb-breakdown-management') &&
+                    canonicalizeSubStage(r.subStage, r.stage) === '3.1'
+                );
+
+              const draft32Id = base31
+                ? `dsp-rhb-draft-${base31.id}`
+                : 'dsp-rhb-3-2-working';
+
+              const newDraft32: DspWorkflowRecord = {
+                id: draft32Id,
+                dspRefNumber: base31?.dspRefNumber || `RHB/BRK/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
+                dspName: base31?.dspName || resolveCanonicalEpssDspName(prev) || undefined,
+                stage: 'rhb-breakdown-management',
+                subStage: '3.2',
+                stageTitle: '3.2 Submit Breakdown to MOH',
+                senderOrg: 'Regional Health Bureau',
+                recipientOrg: 'Ministry of Health (PMD Directorate)',
+                subject: `DSP [${base31?.dspName || 'RHB Facility Breakdown'}]: Draft Health Facility Breakdown`,
+                status: 'Draft',
+                dateSubmitted: updated.date || new Date().toISOString().split('T')[0],
+                totalDevices: updated.columns.length,
+                totalQuantity: computedTotalQty,
+                totalValuationETB: 0,
+                targetedRegions: Array.from(new Set(updated.rows.map(r => r.region).filter(Boolean))),
+                targetedFacilitiesCount: updated.rows.length,
+                officialLetterRef: base31?.officialLetterRef || '',
+                signatory: currentUser?.name || '',
+                signatoryRole: currentUser?.role || '',
+                itemsIncluded: updated.columns.map(c => ({
+                  material: c.code,
+                  description: c.name,
+                  quantity: updated.rows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0),
+                  plant: ''
+                })),
+                facilityMatrixData: updated
+              };
+              return [newDraft32, ...prev];
             });
           }}
           title="DSP Submitted Region to MOH - Health Facility Breakdown Matrix"
