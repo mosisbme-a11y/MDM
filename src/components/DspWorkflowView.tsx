@@ -2095,6 +2095,26 @@ _Official Dossier Resend Protocol_`;
             return isDossierInTier(r, 'rhb-breakdown-management');
           }).length}
           onOpenSavedDrafts={() => setIsSavedDraftsManagerOpen(true)}
+          onDeleteRecord={(recordId) => {
+            const nextRecords = records.filter(r => r.id !== recordId);
+            setRecords(nextRecords);
+            if (selectedRecord?.id === recordId) {
+              setSelectedRecord(null);
+            }
+            try {
+              const cleaned = nextRecords.map((rec) => {
+                const c: any = { ...rec };
+                ['excelFile', 'pdfFile', 'zipFile'].forEach((k) => {
+                  if (c[k]) c[k] = { name: c[k].name };
+                });
+                return c;
+              });
+              pushCentralMasterData({
+                dspWorkflowRecords: cleaned,
+                updateKind: `Remove Sent 3.2 RHB Dossier (${recordId})`
+              });
+            } catch {}
+          }}
         />
       ) : (currentStage === 'rhb-to-moh' || currentStage === 'rhb-breakdown-management' || currentSubStep === '3.2' || currentSubTab === 'dsp-rhb-3-2') && stage3ViewMode === 'ledger' ? (
         <RegionalSubmittedDataView records={records} onSelectSubTab={onSelectSubTab} />
