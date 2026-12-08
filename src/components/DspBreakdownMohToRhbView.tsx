@@ -38,7 +38,10 @@ import {
   UserCheck,
   Archive,
   FolderArchive,
-  Printer
+  Printer,
+  Volume2,
+  VolumeX,
+  Sparkles
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { DspWorkflowRecord, EpssSubTab, MultipleStockRecord } from '../types';
@@ -81,6 +84,7 @@ interface MatrixColumn {
   id: string;
   materialCode: string;
   description: string;
+  receivedQty?: number;
 }
 
 interface Props {
@@ -224,7 +228,8 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
         const newCols: MatrixColumn[] = req.itemsIncluded.map((it: any, idx: number) => ({
           id: `mat-req-${req.id}-${idx}-${it.material || it.materialCode || ''}`,
           materialCode: it.material || it.materialCode || '',
-          description: it.description || it.materialDescription || ''
+          description: it.description || it.materialDescription || '',
+          receivedQty: Number(it.quantity ?? it.qty ?? it.rawRowData?.['Qty'] ?? 0) || undefined
         }));
         setColumns(newCols);
         try {
@@ -248,10 +253,51 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
 
   // Toast State
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Audio Alarm & Active Cell Focus State for EPSS Received Quota Guard
+  const [audioAlarmEnabled, setAudioAlarmEnabled] = useState<boolean>(true);
+  const [focusedCell, setFocusedCell] = useState<{ rowId: string; colId: string } | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const triggerOverAllocationAlarmSound = () => {
+    if (!audioAlarmEnabled) return;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'sine';
+
+      osc1.frequency.setValueAtTime(880, ctx.currentTime);
+      osc1.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.16);
+
+      osc2.frequency.setValueAtTime(440, ctx.currentTime);
+      osc2.frequency.exponentialRampToValueAtTime(587.33, ctx.currentTime + 0.16);
+
+      gain.gain.setValueAtTime(0.22, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.38);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start();
+      osc2.start();
+      osc1.stop(ctx.currentTime + 0.38);
+      osc2.stop(ctx.currentTime + 0.38);
+    } catch {
+      // Ignore audio context restriction errors
+    }
   };
 
   useEffect(() => {
@@ -627,18 +673,27 @@ Notes: ${dossier.notes || ''}`;
       targetItems.forEach((it: any, idx: number) => {
         const code = (it.material || it.materialCode || '').trim();
         const desc = (it.description || it.materialDescription || '').trim();
+        const itemQty = Number(it.quantity ?? it.qty ?? it.rawRowData?.['Qty'] ?? 0) || 0;
         if (code || desc) {
-          if (!list.some(l => l.materialCode === code)) {
+          const existing = list.find(
+            l =>
+              (code && l.materialCode.toLowerCase() === code.toLowerCase()) ||
+              (!code && desc && l.description.toLowerCase() === desc.toLowerCase())
+          );
+          if (existing) {
+            existing.qty += itemQty;
+            existing.totalAmount = (existing.totalAmount || 0) + (Number(it.totalAmount) || 0);
+          } else {
             list.push({
               id: `dsp-rec-${targetRecord.id}-${idx}`,
               materialCode: code,
               description: desc,
-              qty: Number(it.quantity ?? it.qty ?? 0),
+              qty: itemQty,
               source: targetRecord.dspRefNumber || sourceRef,
               valuationTypeDesc: it.valuationTypeDesc ?? '',
               wbsElement: it.wbsElement ?? '',
               budgetSource: it.budgetSource ?? '',
-              totalAmount: it.totalAmount
+              totalAmount: Number(it.totalAmount) || 0
             });
           }
         }
@@ -651,18 +706,27 @@ Notes: ${dossier.notes || ''}`;
       dspReceivedEpssRows.forEach((item: any, idx: number) => {
         const code = (item.material || item.materialCode || '').trim();
         const desc = (item.materialDescription || item.description || '').trim();
+        const itemQty = Number(item.qty ?? item.quantity ?? 0) || 0;
         if (code || desc) {
-          if (!list.some(l => l.materialCode === code)) {
+          const existing = list.find(
+            l =>
+              (code && l.materialCode.toLowerCase() === code.toLowerCase()) ||
+              (!code && desc && l.description.toLowerCase() === desc.toLowerCase())
+          );
+          if (existing) {
+            existing.qty += itemQty;
+            existing.totalAmount = (existing.totalAmount || 0) + (Number(item.totalAmount) || 0);
+          } else {
             list.push({
               id: `rec-prop-${idx}-${code}`,
               materialCode: code,
               description: desc,
-              qty: Number(item.qty ?? item.quantity ?? 0),
+              qty: itemQty,
               source: sourceRef,
               valuationTypeDesc: item.valuationTypeDesc ?? '',
               wbsElement: item.wbsElement ?? '',
               budgetSource: item.budgetSource ?? '',
-              totalAmount: item.totalAmount
+              totalAmount: Number(item.totalAmount) || 0
             });
           }
         }
@@ -672,7 +736,132 @@ Notes: ${dossier.notes || ''}`;
 
     // Return empty array if no 2.1 EPSS-to-MOH dossier has been received yet (no hardcoded mock data)
     return [];
-  }, [records, dspReceivedEpssRows]);
+  }, [records, mohReceivedEpssDossiers, selectedBreakdownRequestId, dspReceivedEpssRows]);
+
+  // Exact EPSS Received Quantity Lookup across all 2.1 dossiers, dspReceivedEpssRows, and 1.1/1.2 fallback
+  const epssReceivedLookup = useMemo(() => {
+    const byCode: Record<string, number> = {};
+    const byDesc: Record<string, number> = {};
+
+    const addMapEntries = (entries: Array<{ code: string; desc: string; qty: number }>) => {
+      const batchCodeTotals: Record<string, number> = {};
+      const batchDescTotals: Record<string, number> = {};
+      entries.forEach(({ code, desc, qty }) => {
+        if (!Number.isFinite(qty) || qty < 0) return;
+        const nc = code.trim().toLowerCase();
+        const nd = desc.trim().toLowerCase();
+        if (nc) batchCodeTotals[nc] = (batchCodeTotals[nc] || 0) + qty;
+        if (nd) batchDescTotals[nd] = (batchDescTotals[nd] || 0) + qty;
+      });
+      Object.entries(batchCodeTotals).forEach(([k, v]) => {
+        if (byCode[k] === undefined) byCode[k] = v;
+      });
+      Object.entries(batchDescTotals).forEach(([k, v]) => {
+        if (byDesc[k] === undefined) byDesc[k] = v;
+      });
+    };
+
+    // Priority 1: Active exactTransmittedItems (selected 2.1 request or latest 2.1 dossier)
+    if (exactTransmittedItems.length > 0) {
+      addMapEntries(
+        exactTransmittedItems.map(it => ({
+          code: it.materialCode || '',
+          desc: it.description || '',
+          qty: Number(it.qty) || 0
+        }))
+      );
+    }
+
+    // Priority 2: Other 2.1 dossiers (MOH Received from EPSS) if a column belongs to an earlier dossier
+    mohReceivedEpssDossiers.forEach(dos => {
+      const entries: Array<{ code: string; desc: string; qty: number }> = [];
+      (dos.itemsIncluded || []).forEach((it: any) => {
+        entries.push({
+          code: String(it.material || it.materialCode || ''),
+          desc: String(it.description || it.materialDescription || ''),
+          qty: Number(it.quantity ?? it.qty ?? it.rawRowData?.['Qty'] ?? 0) || 0
+        });
+      });
+      if (entries.length === 0 && Array.isArray((dos as any).exactRows)) {
+        ((dos as any).exactRows || []).forEach((er: any) => {
+          entries.push({
+            code: String(er['Material'] || er.material || er.materialCode || ''),
+            desc: String(er['Material Description'] || er.materialDescription || er.description || ''),
+            qty: Number(er['Qty'] ?? er.qty ?? er.quantity ?? 0) || 0
+          });
+        });
+      }
+      addMapEntries(entries);
+    });
+
+    // Priority 3: dspReceivedEpssRows prop + localStorage snapshot
+    if (Array.isArray(dspReceivedEpssRows) && dspReceivedEpssRows.length > 0) {
+      addMapEntries(
+        dspReceivedEpssRows.map((it: any) => ({
+          code: String(it.material || it.materialCode || it['Material'] || ''),
+          desc: String(it.materialDescription || it.description || it['Material Description'] || ''),
+          qty: Number(it.qty ?? it.quantity ?? it['Qty'] ?? 0) || 0
+        }))
+      );
+    }
+    try {
+      const cached = localStorage.getItem('epss_dsp_received_epss_rows');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          addMapEntries(
+            parsed.map((it: any) => ({
+              code: String(it.material || it.materialCode || it['Material'] || ''),
+              desc: String(it.materialDescription || it.description || it['Material Description'] || ''),
+              qty: Number(it.qty ?? it.quantity ?? it['Qty'] ?? 0) || 0
+            }))
+          );
+        }
+      }
+    } catch {}
+
+    // Priority 4: 1.1 / 1.2 EPSS dossiers or dspReceivedMohRows as final fallback
+    (records || [])
+      .filter(r => {
+        const sub = canonicalizeSubStage(r.subStage, r.stage);
+        return isDossierInTier(r, 'head-office-dsp') && (sub === '1.1' || sub === '1.2');
+      })
+      .forEach(dos => {
+        const entries: Array<{ code: string; desc: string; qty: number }> = (dos.itemsIncluded || []).map((it: any) => ({
+          code: String(it.material || it.materialCode || ''),
+          desc: String(it.description || it.materialDescription || ''),
+          qty: Number(it.quantity ?? it.qty ?? it.rawRowData?.['Qty'] ?? 0) || 0
+        }));
+        addMapEntries(entries);
+      });
+
+    if (Array.isArray(dspReceivedMohRows) && dspReceivedMohRows.length > 0) {
+      addMapEntries(
+        dspReceivedMohRows.map((it: any) => ({
+          code: String(it.material || it.materialCode || it['Material'] || ''),
+          desc: String(it.materialDescription || it.description || it['Material Description'] || ''),
+          qty: Number(it.qty ?? it.quantity ?? it['Qty'] ?? 0) || 0
+        }))
+      );
+    }
+
+    return { byCode, byDesc };
+  }, [exactTransmittedItems, mohReceivedEpssDossiers, dspReceivedEpssRows, dspReceivedMohRows, records]);
+
+  const getEpssReceivedQty = (col: MatrixColumn): number | null => {
+    const nc = (col.materialCode || '').trim().toLowerCase();
+    const nd = (col.description || '').trim().toLowerCase();
+    if (nc && epssReceivedLookup.byCode[nc] !== undefined) {
+      return epssReceivedLookup.byCode[nc];
+    }
+    if (nd && epssReceivedLookup.byDesc[nd] !== undefined) {
+      return epssReceivedLookup.byDesc[nd];
+    }
+    if (col.receivedQty !== undefined && Number.isFinite(Number(col.receivedQty))) {
+      return Number(col.receivedQty);
+    }
+    return null;
+  };
 
   // Set of material codes already imported into matrix columns
   const importedMaterialCodes = useMemo(() => {
@@ -722,6 +911,38 @@ Notes: ${dossier.notes || ''}`;
     return Object.values(totals).reduce((a, b) => a + b, 0);
   }, [totals]);
 
+  // Evaluate columns whose filled regional totals exceed exact EPSS received quantities
+  const overAllocatedColumns = useMemo(() => {
+    const exceeded: Array<{ col: MatrixColumn; total: number; receivedQty: number; excess: number }> = [];
+    columns.forEach(col => {
+      const receivedQty = getEpssReceivedQty(col);
+      const total = totals[col.id] || 0;
+      if (receivedQty !== null && total > receivedQty) {
+        exceeded.push({ col, total, receivedQty, excess: total - receivedQty });
+      }
+    });
+    return exceeded;
+  }, [columns, totals, epssReceivedLookup]);
+
+  const handleAutoTrimToEpssReceived = () => {
+    const updatedRows = rows.map(r => {
+      const newQ = { ...r.quantities };
+      columns.forEach(col => {
+        const receivedQty = getEpssReceivedQty(col);
+        const total = totals[col.id] || 0;
+        if (receivedQty !== null && total > receivedQty) {
+          const curr = Number(newQ[col.id]) || 0;
+          if (curr > 0) {
+            newQ[col.id] = Math.max(0, Math.floor((curr * receivedQty) / total));
+          }
+        }
+      });
+      return { ...r, quantities: newQ };
+    });
+    setRows(updatedRows);
+    showToast('✓ Auto-rebalanced regional quantities within exact EPSS Received limits!');
+  };
+
   // Confirmation Modal State (Full Columns Data Verification)
   const [confirmTableFilter, setConfirmTableFilter] = useState<'approved' | 'all'>('approved');
   const [confirmSearchQuery, setConfirmSearchQuery] = useState('');
@@ -762,9 +983,25 @@ Notes: ${dossier.notes || ''}`;
   }, [columns, confirmApprovedRows, exactTransmittedItems]);
 
   const handleUpdateQuantity = (rowId: string, colId: string, val: number) => {
-    setRows(prev => prev.map(r => 
-      r.id === rowId ? { ...r, quantities: { ...r.quantities, [colId]: val } } : r
-    ));
+    const cleanVal = Math.max(0, Number.isFinite(val) ? val : 0);
+    const updatedRows = rows.map(r =>
+      r.id === rowId ? { ...r, quantities: { ...r.quantities, [colId]: cleanVal } } : r
+    );
+    setRows(updatedRows);
+
+    const targetCol = columns.find(c => c.id === colId);
+    if (targetCol) {
+      const receivedQty = getEpssReceivedQty(targetCol);
+      if (receivedQty !== null) {
+        const newTotal = updatedRows.reduce((sum, r) => sum + (Number(r.quantities[colId]) || 0), 0);
+        if (newTotal > receivedQty) {
+          triggerOverAllocationAlarmSound();
+          showToast(
+            `🚨 ALARM: "${targetCol.description}" filled total (${formatNumber(newTotal)}) EXCEEDS EPSS Received Qty (${formatNumber(receivedQty)}) by +${formatNumber(newTotal - receivedQty)} units!`
+          );
+        }
+      }
+    }
   };
 
   // Add specific region row
@@ -856,7 +1093,8 @@ Notes: ${dossier.notes || ''}`;
         newCols.push({
           id: `mat-col-${Date.now()}-${idx}-${item.materialCode}`,
           materialCode: item.materialCode,
-          description: item.description
+          description: item.description,
+          receivedQty: Number(item.qty) || 0
         });
       }
     });
@@ -1197,8 +1435,18 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
     <div className="space-y-4">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 border border-slate-700 animate-fade-in text-xs font-bold">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 border animate-fade-in text-xs font-bold ${
+            toastMessage.startsWith('🚨')
+              ? 'bg-rose-950 text-rose-100 border-rose-500 ring-2 ring-rose-400/50'
+              : 'bg-slate-900 text-white border-slate-700'
+          }`}
+        >
+          {toastMessage.startsWith('🚨') ? (
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 animate-bounce" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
           <span>{toastMessage}</span>
         </div>
       )}
@@ -1884,8 +2132,153 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
         </div>
       </div>
 
+      {/* EPSS Received Over-Allocation Alarm Banner */}
+      {overAllocatedColumns.length > 0 && (
+        <div className="bg-gradient-to-r from-rose-900 via-rose-950 to-red-900 border-2 border-rose-400 rounded-2xl p-4 text-white shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 bg-rose-600 text-white rounded-xl shadow-lg shrink-0 border border-rose-400 animate-bounce">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-black text-sm uppercase tracking-wider text-rose-100">
+                  🚨 ALARM: Filled Quantity Exceeds EPSS Received Quantity!
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white font-mono border border-rose-300">
+                  {overAllocatedColumns.length} Item(s) Over Limit
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {overAllocatedColumns.map(({ col, total, receivedQty, excess }) => (
+                  <span
+                    key={`alarm-${col.id}`}
+                    className="px-2.5 py-1 rounded-lg bg-rose-950/90 border border-rose-400 text-[11px] font-mono text-rose-100 font-bold shadow-sm"
+                  >
+                    ⚠️ {col.description} ({col.materialCode}):{' '}
+                    <strong className="text-white">{formatNumber(total)} filled</strong> / {formatNumber(receivedQty)} EPSS Received (
+                    <span className="text-amber-300 font-black">+{formatNumber(excess)} OVER</span>)
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleAutoTrimToEpssReceived}
+              className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wider transition cursor-pointer shadow-lg flex items-center gap-1.5 border border-amber-300"
+              title="Automatically scale down regional quantities to fit exact EPSS Received limits"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Auto-Rebalance</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAudioAlarmEnabled(!audioAlarmEnabled)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 border ${
+                audioAlarmEnabled
+                  ? 'bg-rose-800/80 hover:bg-rose-800 text-rose-100 border-rose-500'
+                  : 'bg-slate-800 text-slate-300 border-slate-600'
+              }`}
+              title={audioAlarmEnabled ? 'Audio Alarm ON (Click to Mute)' : 'Audio Alarm Muted (Click to Enable)'}
+            >
+              {audioAlarmEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              <span>{audioAlarmEnabled ? 'Alarm Sound ON' : 'Muted'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Live EPSS Received Quantity & Active Entry Reference Bar */}
+      {columns.length > 0 && (
+        <div className="bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 font-black uppercase tracking-wider">
+              EPSS Received Reference
+            </span>
+            {focusedCell ? (() => {
+              const fRow = rows.find(r => r.id === focusedCell.rowId);
+              const fCol = columns.find(c => c.id === focusedCell.colId);
+              if (!fCol) return null;
+              const epssQty = getEpssReceivedQty(fCol);
+              const filled = totals[fCol.id] || 0;
+              const isOver = epssQty !== null && filled > epssQty;
+              const rem = epssQty !== null ? epssQty - filled : null;
+              return (
+                <div className={`flex flex-wrap items-center gap-2 px-2.5 py-1 rounded-lg border font-mono ${
+                  isOver
+                    ? 'bg-rose-950/90 border-rose-400 text-rose-100'
+                    : 'bg-slate-800 border-cyan-500/40 text-slate-100'
+                }`}>
+                  <span className="font-sans font-bold text-amber-300">{fRow?.region || 'Region'}:</span>
+                  <span className="font-bold">{fCol.description}</span>
+                  <span>|</span>
+                  <span>
+                    EPSS Received:{' '}
+                    <strong className="text-cyan-300">{epssQty !== null ? formatNumber(epssQty) : 'N/A'}</strong>
+                  </span>
+                  <span>|</span>
+                  <span>
+                    Total Filled:{' '}
+                    <strong className={isOver ? 'text-rose-300 font-black' : 'text-white'}>{formatNumber(filled)}</strong>
+                  </span>
+                  {rem !== null && (
+                    <>
+                      <span>|</span>
+                      <span className={isOver ? 'text-amber-300 font-black' : rem === 0 ? 'text-emerald-300 font-black' : 'text-emerald-300'}>
+                        {isOver ? `🚨 OVER BY +${formatNumber(filled - epssQty!)}` : rem === 0 ? '✓ Exact Match (0 left)' : `Remaining: ${formatNumber(rem)}`}
+                      </span>
+                    </>
+                  )}
+                </div>
+              );
+            })() : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {columns.map(col => {
+                  const epssQty = getEpssReceivedQty(col);
+                  const filled = totals[col.id] || 0;
+                  const isOver = epssQty !== null && filled > epssQty;
+                  return (
+                    <span
+                      key={`bar-${col.id}`}
+                      className={`px-2 py-0.5 rounded border font-mono text-[10px] ${
+                        isOver
+                          ? 'bg-rose-950 border-rose-400 text-rose-200 font-black'
+                          : epssQty !== null && filled === epssQty && epssQty > 0
+                            ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-200 font-bold'
+                            : 'bg-slate-800 border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      {col.materialCode || col.description}:{' '}
+                      <strong className="text-cyan-300">EPSS {epssQty !== null ? formatNumber(epssQty) : '—'}</strong>
+                      {' / '}
+                      <span>Filled {formatNumber(filled)}</span>
+                      {isOver && epssQty !== null ? ` (🚨 +${formatNumber(filled - epssQty)})` : ''}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setAudioAlarmEnabled(!audioAlarmEnabled)}
+            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer flex items-center gap-1 border shrink-0 ${
+              audioAlarmEnabled
+                ? 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border-slate-700'
+                : 'bg-slate-800 text-slate-400 border-slate-700'
+            }`}
+            title={audioAlarmEnabled ? 'Audio Alarm Active (Click to Mute)' : 'Audio Alarm Muted (Click to Enable)'}
+          >
+            {audioAlarmEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            <span>{audioAlarmEnabled ? 'Alarm ON' : 'Muted'}</span>
+          </button>
+        </div>
+      )}
+
       {/* The Horizontal Matrix Template Table */}
-      <div className="bg-white border-2 border-slate-900 rounded-xl overflow-hidden shadow-md">
+      <div className={`bg-white border-2 rounded-xl overflow-hidden shadow-md ${overAllocatedColumns.length > 0 ? 'border-rose-600' : 'border-slate-900'}`}>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-xs select-text">
             <thead>
@@ -1899,21 +2292,54 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 <th className="py-2.5 px-3 text-left border-r border-slate-300 min-w-[120px] bg-orange-400 text-white uppercase">
                   Budget Source
                 </th>
-                {columns.map(col => (
-                  <th key={col.id} className="py-1.5 px-2 text-left border-r border-slate-300 min-w-[180px] bg-orange-100 font-medium leading-tight align-bottom relative group">
-                    <div className="flex items-start justify-between gap-1">
-                      <span>{col.description}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveColumn(col.id)}
-                        className="p-0.5 rounded text-rose-600 hover:bg-rose-100 opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Remove Column"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  </th>
-                ))}
+                {columns.map(col => {
+                  const epssQty = getEpssReceivedQty(col);
+                  const filled = totals[col.id] || 0;
+                  const isOver = epssQty !== null && filled > epssQty;
+                  const isExactMatch = epssQty !== null && filled === epssQty && epssQty > 0;
+                  return (
+                    <th
+                      key={col.id}
+                      className={`py-1.5 px-2 text-left border-r border-slate-300 min-w-[195px] font-medium leading-tight align-bottom relative group transition-colors ${
+                        isOver ? 'bg-rose-200 text-rose-950 border-rose-400' : 'bg-orange-100'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
+                            isOver
+                              ? 'bg-rose-600 text-white font-black animate-pulse'
+                              : isExactMatch
+                                ? 'bg-emerald-600 text-white font-bold'
+                                : epssQty !== null
+                                  ? 'bg-cyan-900 text-cyan-100 font-bold'
+                                  : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {isOver && epssQty !== null
+                            ? `🚨 OVER (+${formatNumber(filled - epssQty)})`
+                            : epssQty !== null
+                              ? `EPSS Recv: ${formatNumber(epssQty)}`
+                              : 'EPSS Recv: —'}
+                        </span>
+                        <span className={`text-[10px] font-mono font-black ${isOver ? 'text-rose-900' : 'text-slate-700'}`}>
+                          {epssQty !== null ? `${formatNumber(filled)} / ${formatNumber(epssQty)}` : formatNumber(filled)}
+                        </span>
+                      </div>
+                      <div className="flex items-start justify-between gap-1">
+                        <span className="font-bold">{col.description}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveColumn(col.id)}
+                          className="p-0.5 rounded text-rose-600 hover:bg-rose-100 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                          title="Remove Column"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </th>
+                  );
+                })}
                 <th className="py-2.5 px-2 text-center w-12 bg-slate-100">Action</th>
               </tr>
               {/* Header 2: Material Codes */}
@@ -1926,11 +2352,30 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 <th className="border-r border-slate-200 font-sans text-[10px] text-indigo-700 px-2 text-left font-bold">
                   Funding
                 </th>
-                {columns.map(col => (
-                  <th key={`${col.id}-code`} className="py-1 px-2 text-left border-r border-slate-300 font-bold text-slate-900">
-                    {col.materialCode}
-                  </th>
-                ))}
+                {columns.map(col => {
+                  const epssQty = getEpssReceivedQty(col);
+                  const filled = totals[col.id] || 0;
+                  const isOver = epssQty !== null && filled > epssQty;
+                  const rem = epssQty !== null ? epssQty - filled : null;
+                  return (
+                    <th key={`${col.id}-code`} className={`py-1 px-2 text-left border-r border-slate-300 font-bold ${isOver ? 'bg-rose-50 text-rose-900' : 'text-slate-900'}`}>
+                      <div className="flex items-center justify-between gap-1">
+                        <span>{col.materialCode}</span>
+                        {rem !== null && (
+                          <span className={`text-[9px] font-mono px-1 py-0.5 rounded ${
+                            isOver
+                              ? 'bg-rose-100 text-rose-800 font-black'
+                              : rem === 0
+                                ? 'bg-emerald-100 text-emerald-800 font-bold'
+                                : 'bg-slate-100 text-slate-600 font-semibold'
+                          }`}>
+                            {isOver ? `Over +${formatNumber(filled - epssQty!)}` : `Rem: ${formatNumber(rem)}`}
+                          </span>
+                        )}
+                      </div>
+                    </th>
+                  );
+                })}
                 <th className="bg-slate-50"></th>
               </tr>
             </thead>
@@ -1973,7 +2418,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                   </td>
                 </tr>
               ) : (
-                filteredRows.map((row, idx) => (
+                filteredRows.map((row) => (
                   <tr key={row.id} className="border-b border-slate-200 hover:bg-white transition-colors group">
                     {/* S/N */}
                     <td className="py-2 px-3 border-r border-slate-200 text-center font-mono text-slate-500 font-bold">
@@ -2015,17 +2460,66 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     </td>
 
                     {/* Quantities per Material Column */}
-                    {columns.map(col => (
-                      <td key={col.id} className="py-2 px-2 border-r border-slate-200 text-center">
-                        <input 
-                          type="number"
-                          min="0"
-                          value={row.quantities[col.id] ?? 0}
-                          onChange={(e) => handleUpdateQuantity(row.id, col.id, parseInt(e.target.value) || 0)}
-                          className="w-full bg-transparent border-none p-0 focus:ring-0 text-center font-mono font-bold text-slate-900 text-xs"
-                        />
-                      </td>
-                    ))}
+                    {columns.map(col => {
+                      const cellQty = Number(row.quantities[col.id]) || 0;
+                      const epssQty = getEpssReceivedQty(col);
+                      const filled = totals[col.id] || 0;
+                      const isColOver = epssQty !== null && filled > epssQty;
+                      const isCellFocused = focusedCell?.rowId === row.id && focusedCell?.colId === col.id;
+                      const rem = epssQty !== null ? epssQty - filled : null;
+                      return (
+                        <td
+                          key={col.id}
+                          className={`py-1.5 px-2 border-r border-slate-200 text-center transition-colors ${
+                            isColOver && cellQty > 0
+                              ? 'bg-rose-100 border-rose-400'
+                              : isColOver
+                                ? 'bg-rose-50/50'
+                                : isCellFocused
+                                  ? 'bg-cyan-50/70'
+                                  : ''
+                          }`}
+                          title={
+                            epssQty !== null
+                              ? `EPSS Received: ${formatNumber(epssQty)} | Filled Total: ${formatNumber(filled)}${
+                                  isColOver ? ` | OVER BY +${formatNumber(filled - epssQty)}` : ` | Remaining: ${formatNumber(epssQty - filled)}`
+                                }`
+                              : undefined
+                          }
+                        >
+                          <input
+                            type="number"
+                            min="0"
+                            value={row.quantities[col.id] ?? 0}
+                            onFocus={() => setFocusedCell({ rowId: row.id, colId: col.id })}
+                            onBlur={() =>
+                              setFocusedCell(prev =>
+                                prev?.rowId === row.id && prev?.colId === col.id ? null : prev
+                              )
+                            }
+                            onChange={(e) => handleUpdateQuantity(row.id, col.id, parseInt(e.target.value, 10) || 0)}
+                            className={`w-full rounded border px-1.5 py-0.5 focus:outline-none text-center font-mono text-xs transition-colors ${
+                              isColOver && cellQty > 0
+                                ? 'bg-rose-50 border-rose-500 text-rose-950 font-black focus:ring-2 focus:ring-rose-400'
+                                : isCellFocused
+                                  ? 'bg-white border-cyan-500 text-slate-900 font-bold focus:ring-2 focus:ring-cyan-400/30'
+                                  : 'bg-transparent border-transparent hover:border-slate-300 text-slate-900 font-bold'
+                            }`}
+                          />
+                          {(isCellFocused || (isColOver && cellQty > 0)) && epssQty !== null && (
+                            <div
+                              className={`mt-0.5 text-[9px] font-mono leading-tight ${
+                                isColOver ? 'text-rose-700 font-black' : 'text-cyan-800 font-bold'
+                              }`}
+                            >
+                              {isColOver
+                                ? `🚨 EPSS Recv: ${formatNumber(epssQty)} (+${formatNumber(filled - epssQty)} over)`
+                                : `EPSS Recv: ${formatNumber(epssQty)} • Left: ${formatNumber(rem ?? 0)}`}
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
 
                     {/* Actions */}
                     <td className="py-2 px-2 text-center bg-slate-50">
@@ -2047,11 +2541,39 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 <td colSpan={4} className="py-2.5 px-4 text-right uppercase tracking-widest text-amber-400 font-mono">
                   Total Regional Allocation Quota ({rows.length} Regions):
                 </td>
-                {columns.map(col => (
-                  <td key={`${col.id}-total`} className="py-2.5 px-2 text-center border-r border-slate-700 font-mono text-cyan-300 font-black">
-                    {formatNumber(totals[col.id])}
-                  </td>
-                ))}
+                {columns.map(col => {
+                  const epssQty = getEpssReceivedQty(col);
+                  const filled = totals[col.id] || 0;
+                  const isOver = epssQty !== null && filled > epssQty;
+                  const isMatch = epssQty !== null && filled === epssQty && epssQty > 0;
+                  return (
+                    <td
+                      key={`${col.id}-total`}
+                      className={`py-2 px-2 text-center border-r border-slate-700 font-mono font-black ${
+                        isOver ? 'bg-rose-950 text-rose-300' : 'text-cyan-300'
+                      }`}
+                    >
+                      <div className="text-xs">{formatNumber(filled)}</div>
+                      {epssQty !== null && (
+                        <div
+                          className={`text-[9px] mt-0.5 ${
+                            isOver
+                              ? 'text-amber-300 font-black animate-pulse'
+                              : isMatch
+                                ? 'text-emerald-400 font-bold'
+                                : 'text-slate-400 font-semibold'
+                          }`}
+                        >
+                          {isOver
+                            ? `🚨 OVER +${formatNumber(filled - epssQty)} (EPSS: ${formatNumber(epssQty)})`
+                            : isMatch
+                              ? `✓ Matches EPSS (${formatNumber(epssQty)})`
+                              : `EPSS Recv: ${formatNumber(epssQty)}`}
+                        </div>
+                      )}
+                    </td>
+                  );
+                })}
                 <td></td>
               </tr>
             </tbody>
