@@ -556,12 +556,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       desc: language === 'am' ? 'የኔትወርክ ፍጥነት፣ የማህደረ ትውስታ ጤና' : 'Network latency & memory quota'
     },
     {
-      id: 'moh-history',
-      label: language === 'am' ? 'የMOH ኤክስፖርት ታሪክ' : 'MOH Export History',
-      icon: ExternalLink,
-      desc: language === 'am' ? 'ወደ ጤና ጥበቃ ሚኒስቴር የተላኩ መረጃዎች' : 'Transmission logs of data sent to MOH'
-    },
-    {
       id: 'logs',
       label: language === 'am' ? 'የመረጃ መዝገቦች' : 'Master Data Logs',
       icon: Clock,

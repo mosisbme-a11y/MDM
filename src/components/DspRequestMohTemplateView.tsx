@@ -35,7 +35,10 @@ import {
   ClipboardCheck,
   CheckSquare,
   Square,
-  ArrowUpRight
+  ArrowUpRight,
+  FolderArchive,
+  ChevronDown,
+  Eye
 } from 'lucide-react';
 import { MultipleStockRecord, DspWorkflowRecord, HealthFacilityRecord } from '../types';
 import { pushCentralMasterData } from '../utils/centralSyncService';
@@ -174,6 +177,193 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
 
   // Row Selection State for sending specific items to MOH
   const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
+
+  // Sent Dossiers (1.1 EPSS -> MOH) Viewer State
+  const [showSentDossiersSection, setShowSentDossiersSection] = useState<boolean>(true);
+  const [selectedSentDossierId, setSelectedSentDossierId] = useState<string>('');
+  const [sentDossierSearchQuery, setSentDossierSearchQuery] = useState<string>('');
+
+  const sentDossiers = useMemo(() => {
+    return (records || [])
+      .filter(
+        (r) =>
+          isDossierInTier(r, 'head-office-dsp') &&
+          canonicalizeSubStage(r.subStage, r.stage) === '1.1'
+      )
+      .sort((a, b) => {
+        const ta = new Date(a.createdAt || a.dateSubmitted || 0).getTime() || 0;
+        const tb = new Date(b.createdAt || b.dateSubmitted || 0).getTime() || 0;
+        return tb - ta;
+      });
+  }, [records]);
+
+  const activeSentDossier = useMemo(() => {
+    if (sentDossiers.length === 0) return null;
+    return sentDossiers.find((d) => d.id === selectedSentDossierId) || sentDossiers[0];
+  }, [sentDossiers, selectedSentDossierId]);
+
+  const buildSentDossierRows = (dossier: DspWorkflowRecord): DspRequestTemplateRow[] => {
+    if (Array.isArray(dossier.exactRows) && dossier.exactRows.length > 0) {
+      return dossier.exactRows.map((raw, idx) => ({
+        id: `sent-row-${dossier.id}-${idx}`,
+        srNo: Number(raw['S/N'] ?? idx + 1) || idx + 1,
+        material: String(raw['Material'] ?? ''),
+        materialDescription: String(raw['Material Description'] ?? ''),
+        qty: Number(raw['Qty'] ?? 0) || 0,
+        totalAmount: Number(raw['Total Amount'] ?? 0) || 0,
+        valuationTypeDesc: String(raw['Valuation Type Desc'] ?? ''),
+        wbsElement: String(raw['WBS Element'] ?? ''),
+        budgetSource: String(raw['Budget Source'] ?? ''),
+        requestDate: String(raw['Request Date'] ?? dossier.dateSubmitted ?? TODAY_ISO_DATE),
+        dspRequestTo: String(raw['DSP request to'] ?? 'MOH'),
+        rawColumns: dossier.exactColumns,
+        rawRowData: raw,
+      }));
+    }
+    if (Array.isArray(dossier.itemsIncluded) && dossier.itemsIncluded.length > 0) {
+      return dossier.itemsIncluded.map((it: any, idx: number) => ({
+        id: `sent-item-${dossier.id}-${idx}`,
+        srNo: Number(it.srNo ?? idx + 1) || idx + 1,
+        material: String(it.material ?? it.materialCode ?? ''),
+        materialDescription: String(it.description ?? it.materialDescription ?? ''),
+        qty: Number(it.quantity ?? it.qty ?? 0) || 0,
+        totalAmount: Number(it.totalAmount ?? 0) || 0,
+        valuationTypeDesc: String(it.valuationTypeDesc ?? ''),
+        wbsElement: String(it.wbsElement ?? ''),
+        budgetSource: String(it.budgetSource ?? ''),
+        requestDate: String(it.requestDate ?? dossier.dateSubmitted ?? TODAY_ISO_DATE),
+        dspRequestTo: String(it.dspRequestTo ?? 'MOH'),
+        rawColumns: dossier.exactColumns,
+        rawRowData: it.rawRowData,
+      }));
+    }
+    return [];
+  };
+
+  const activeSentColumns = useMemo(() => {
+    if (!activeSentDossier) return null;
+    if (Array.isArray(activeSentDossier.exactColumns) && activeSentDossier.exactColumns.length > 0) {
+      const isStd =
+        activeSentDossier.exactColumns.length === DSP_REQUEST_TEMPLATE_COLUMNS.length &&
+        activeSentDossier.exactColumns.every((c, idx) => c === DSP_REQUEST_TEMPLATE_COLUMNS[idx]);
+      return isStd ? null : activeSentDossier.exactColumns;
+    }
+    return null;
+  }, [activeSentDossier]);
+
+  const activeSentRows = useMemo(() => {
+    if (!activeSentDossier) return [];
+    return buildSentDossierRows(activeSentDossier);
+  }, [activeSentDossier]);
+
+  const filteredActiveSentRows = useMemo(() => {
+    const q = sentDossierSearchQuery.trim().toLowerCase();
+    if (!q) return activeSentRows;
+    return activeSentRows.filter((row) => {
+      if (row.rawRowData) {
+        return Object.values(row.rawRowData).some((v) =>
+          String(v ?? '').toLowerCase().includes(q)
+        );
+      }
+      return (
+        row.material.toLowerCase().includes(q) ||
+        row.materialDescription.toLowerCase().includes(q) ||
+        row.wbsElement.toLowerCase().includes(q) ||
+        row.budgetSource.toLowerCase().includes(q)
+      );
+    });
+  }, [activeSentRows, sentDossierSearchQuery]);
+
+  const activeSentTotals = useMemo(() => {
+    return {
+      count: filteredActiveSentRows.length,
+      qty: filteredActiveSentRows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0),
+      valuation: filteredActiveSentRows.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0),
+    };
+  }, [filteredActiveSentRows]);
+
+  const handleDownloadSentDossierSummaryOrLetter = (dossier: DspWorkflowRecord) => {
+    if (dossier.pdfFile?.blob instanceof Blob) {
+      const url = URL.createObjectURL(dossier.pdfFile.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = dossier.pdfFile.name || `DSP_Letter_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`✓ Downloaded attached letter ${dossier.pdfFile.name}`);
+      return;
+    }
+
+    const rows = buildSentDossierRows(dossier);
+    const linesText = rows
+      .map(
+        (r, i) =>
+          `${i + 1}. [${r.material}] ${r.materialDescription} | Qty: ${r.qty} | Valuation: ETB ${formatNumber(r.totalAmount)} | Budget: ${r.budgetSource || '-'}`
+      )
+      .join('\n');
+
+    const content = `ETHIOPIAN PHARMACEUTICALS SUPPLY SERVICE (EPSS) — HEAD OFFICE
+OFFICIAL SENT DSP REQUEST DOSSIER (1.1)
+================================================================================
+DSP Reference Number: ${dossier.dspRefNumber}
+DSP Name: ${dossier.dspName || dossier.subject}
+Official Letter Ref: ${dossier.officialLetterRef || '-'}
+Submission Date: ${dossier.dateSubmitted || TODAY_ISO_DATE}
+Sender Organization: ${dossier.senderOrg}
+Recipient Organization: ${dossier.recipientOrg}
+Authorized Person: ${dossier.authorizedPerson || dossier.signatory || '-'} (${dossier.role || dossier.signatoryRole || '-'})
+Organization: ${dossier.organization || 'EPSS'}
+Attached File: ${dossier.pdfFile?.name || 'None'}
+Status: ${dossier.status}
+
+SUMMARY:
+- Materials Sent: ${rows.length}
+- Total Quantity: ${formatNumber(dossier.totalQuantity || rows.reduce((s, r) => s + r.qty, 0))} Units
+- Total Valuation: ${formatCurrency(dossier.totalValuationETB || rows.reduce((s, r) => s + r.totalAmount, 0))}
+
+ITEMS INCLUDED:
+${linesText || 'No line items recorded.'}
+
+Notes: ${dossier.notes || ''}`;
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `DSP_Sent_Dossier_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`✓ Downloaded Sent Dossier Summary (${dossier.dspRefNumber})`);
+  };
+
+  const handleDeleteSentDossier = (dossier: DspWorkflowRecord) => {
+    if (!window.confirm(`Remove sent dossier "${dossier.dspName || dossier.dspRefNumber}" from 1.1 Sent Dossiers?`)) {
+      return;
+    }
+    const nextRecords = (records || []).filter((r) => r.id !== dossier.id);
+    setRecords(nextRecords);
+    if (selectedSentDossierId === dossier.id) {
+      setSelectedSentDossierId('');
+    }
+    try {
+      const cleaned = nextRecords.map((rec) => {
+        const c: any = { ...rec };
+        ['excelFile', 'pdfFile', 'zipFile'].forEach((k) => {
+          if (c[k]) c[k] = { name: c[k].name };
+        });
+        return c;
+      });
+      pushCentralMasterData({
+        dspWorkflowRecords: cleaned,
+        updateKind: `Remove Sent 1.1 DSP Dossier (${dossier.dspRefNumber})`,
+      });
+    } catch {}
+    showToast(`✓ Removed sent dossier ${dossier.dspRefNumber}`);
+  };
 
   const handleToggleRowSelection = (id: string) => {
     setSelectedRowIds(prev =>
@@ -909,8 +1099,10 @@ Authorized Directorate Desk`;
       });
     }
 
+    setSelectedSentDossierId(newRecord11.id);
+    setShowSentDossiersSection(true);
     setIsTransmitModalOpen(false);
-    showToast(`✓ Transmitted ${itemsToSend.length} items to MOH! Stored as dossier with exact ${exactColumns.length} columns in DSP Received from EPSS (2.1).`);
+    showToast(`✓ Transmitted ${itemsToSend.length} items to MOH! Saved in Sent Dossiers (1.1) and DSP Received from EPSS (2.1).`);
   };
 
   return (
@@ -1109,6 +1301,400 @@ Authorized Directorate Desk`;
           </div>
         )}
 
+      </div>
+
+      {/* SENT DOSSIERS TO MOH (1.1) ARCHIVE & DETAIL VIEWER */}
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <button
+          type="button"
+          onClick={() => setShowSentDossiersSection((prev) => !prev)}
+          className="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 transition flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer text-left"
+        >
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <FolderArchive className="w-4 h-4 text-amber-600 shrink-0" />
+            <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+              Sent Dossiers to MOH
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-100 text-amber-900 border border-amber-200">
+              {sentDossiers.length} {sentDossiers.length === 1 ? 'Dossier' : 'Dossiers'}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
+            <span>{showSentDossiersSection ? 'Hide Sent Dossiers' : 'Show Sent Dossiers'}</span>
+            <ChevronDown className={`w-4 h-4 transition-transform ${showSentDossiersSection ? 'rotate-180' : ''}`} />
+          </div>
+        </button>
+
+        {showSentDossiersSection && (
+          <div className="p-4 border-t border-slate-200 space-y-4">
+            {sentDossiers.length === 0 ? (
+              <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-1.5">
+                <FileText className="w-6 h-6 text-slate-300 mx-auto" />
+                <p className="text-xs font-bold text-slate-700">No DSP dossiers sent to MOH yet.</p>
+                <p className="text-[11px] text-slate-500">
+                  Select items in the request table below and click <strong className="text-slate-700">Send to MOH</strong> to archive your transmitted dossier here.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto bg-white">
+                  <table className="w-full border-collapse text-left text-xs bg-white border border-slate-900">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-950 font-bold italic text-xs select-none">
+                        <th className="py-2 px-3 w-12 border border-slate-900 text-center">S/N</th>
+                        <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Date</th>
+                        <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Ref No.</th>
+                        <th className="py-2 px-3 border border-slate-900">DSP Name</th>
+                        <th className="py-2 px-3 border border-slate-900">Authorized Person</th>
+                        <th className="py-2 px-3 border border-slate-900">Role</th>
+                        <th className="py-2 px-3 border border-slate-900 text-right whitespace-nowrap">Items / Qty</th>
+                        <th className="py-2 px-3 border border-slate-900 text-right whitespace-nowrap">Valuation (ETB)</th>
+                        <th className="py-2 px-3 border border-slate-900 text-center">Status</th>
+                        <th className="py-2 px-3 border border-slate-900 text-center">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="font-medium text-slate-900">
+                      {sentDossiers.map((dossier, idx) => {
+                        const isSelected = activeSentDossier?.id === dossier.id;
+                        const rowList = buildSentDossierRows(dossier);
+                        const itemCount = dossier.totalDevices || rowList.length;
+                        const qtyCount = dossier.totalQuantity || rowList.reduce((s, r) => s + r.qty, 0);
+                        const valTotal = dossier.totalValuationETB || rowList.reduce((s, r) => s + r.totalAmount, 0);
+                        return (
+                          <tr
+                            key={dossier.id}
+                            onClick={() => setSelectedSentDossierId(dossier.id)}
+                            className={`cursor-pointer transition-colors ${
+                              isSelected ? 'bg-amber-50/90' : 'bg-white hover:bg-slate-50'
+                            }`}
+                          >
+                            <td className="py-2 px-3 border border-slate-900 text-center font-mono font-bold">
+                              {idx + 1}
+                            </td>
+                            <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono text-slate-800">
+                              {dossier.dateSubmitted || '-'}
+                            </td>
+                            <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono font-bold text-indigo-900">
+                              <div>{dossier.dspRefNumber}</div>
+                              {dossier.officialLetterRef && (
+                                <div className="text-[10px] text-slate-500 font-normal">{dossier.officialLetterRef}</div>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
+                              <div>{dossier.dspName || dossier.subject || dossier.dspRefNumber}</div>
+                              {dossier.pdfFile?.name && (
+                                <div className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-medium text-amber-800">
+                                  <Paperclip className="w-3 h-3" />
+                                  <span>{dossier.pdfFile.name}</span>
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 border border-slate-900 text-slate-900">
+                              {dossier.authorizedPerson || dossier.signatory || '-'}
+                            </td>
+                            <td className="py-2 px-3 border border-slate-900 text-slate-800">
+                              {dossier.role || dossier.signatoryRole || '-'}
+                            </td>
+                            <td className="py-2 px-3 border border-slate-900 text-right font-mono whitespace-nowrap">
+                              <span className="font-bold">{itemCount}</span> items •{' '}
+                              <span className="font-bold text-cyan-800">{formatNumber(qtyCount)}</span> qty
+                            </td>
+                            <td className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
+                              {formatCurrency(valTotal)}
+                            </td>
+                            <td className="py-2 px-3 border border-slate-900 text-center whitespace-nowrap">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                {dossier.status || 'Submitted & Pending'}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 border border-slate-900" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedSentDossierId(dossier.id)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer transition ${
+                                    isSelected
+                                      ? 'bg-amber-400 text-slate-950'
+                                      : 'bg-slate-900 hover:bg-black text-white'
+                                  }`}
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>{isSelected ? 'Viewing' : 'View'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const rowsToExport = buildSentDossierRows(dossier);
+                                    if (rowsToExport.length === 0) {
+                                      showToast('No line items inside this dossier to export');
+                                      return;
+                                    }
+                                    downloadDspRequestTemplateExcel(rowsToExport);
+                                    showToast(`✓ Downloaded Excel for ${dossier.dspRefNumber}`);
+                                  }}
+                                  className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
+                                  title="Download Dossier Excel (.xlsx)"
+                                >
+                                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadSentDossierSummaryOrLetter(dossier)}
+                                  className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
+                                  title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Dossier Summary'}
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSentDossier(dossier)}
+                                  className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
+                                  title="Remove Sent Dossier"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {activeSentDossier && (
+                  <div className="border-2 border-slate-900 rounded-2xl overflow-hidden bg-white shadow-sm">
+                    {/* Active Sent Dossier Header */}
+                    <div className="bg-slate-900 text-white p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                            SENT DOSSIER DETAILS ({activeSentColumns ? `${activeSentColumns.length}-COLUMN FORMAT` : '10-COLUMN FORMAT'})
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black uppercase">
+                            {activeSentDossier.status || 'Submitted & Pending'}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-black uppercase text-white">
+                          {activeSentDossier.dspName || activeSentDossier.subject}
+                        </h3>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-slate-300">
+                          <span>Ref: <strong className="text-amber-300 font-mono">{activeSentDossier.dspRefNumber}</strong></span>
+                          {activeSentDossier.officialLetterRef && (
+                            <span>Letter Ref: <strong className="text-white font-mono">{activeSentDossier.officialLetterRef}</strong></span>
+                          )}
+                          <span>Date: <strong className="text-white font-mono">{activeSentDossier.dateSubmitted}</strong></span>
+                          {(activeSentDossier.authorizedPerson || activeSentDossier.signatory) && (
+                            <span>
+                              Signatory: <strong className="text-white">{activeSentDossier.authorizedPerson || activeSentDossier.signatory}</strong>
+                              {(activeSentDossier.role || activeSentDossier.signatoryRole) ? ` (${activeSentDossier.role || activeSentDossier.signatoryRole})` : ''}
+                            </span>
+                          )}
+                          {activeSentDossier.organization && (
+                            <span>Org: <strong className="text-white">{activeSentDossier.organization}</strong></span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSentDossierSummaryOrLetter(activeSentDossier)}
+                          className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>{activeSentDossier.pdfFile?.name ? 'Letter / Summary' : 'Summary'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={activeSentRows.length === 0}
+                          onClick={() => {
+                            downloadDspRequestTemplateExcel(activeSentRows);
+                            showToast(`✓ Downloaded Excel for ${activeSentDossier.dspRefNumber}`);
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5" />
+                          <span>Excel</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={activeSentRows.length === 0}
+                          onClick={() => {
+                            downloadDspRequestCSV(
+                              activeSentRows,
+                              `DSP_Sent_${activeSentDossier.dspRefNumber.replace(/[\/\s]/g, '_')}.csv`
+                            );
+                            showToast(`✓ Downloaded CSV for ${activeSentDossier.dspRefNumber}`);
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer border border-slate-700 disabled:opacity-50"
+                        >
+                          <Download className="w-3.5 h-3.5 text-slate-300" />
+                          <span>CSV</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
+                          title="Print Sent Dossier"
+                        >
+                          <Printer className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* KPI & Search Strip */}
+                    <div className="bg-slate-50 border-b border-slate-200 p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+                        <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800 font-mono">
+                          {activeSentTotals.count} Materials
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-cyan-800 font-mono">
+                          {formatNumber(activeSentTotals.qty)} Units
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700 font-mono">
+                          {formatCurrency(activeSentTotals.valuation)}
+                        </span>
+                        {activeSentDossier.pdfFile?.name && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+                            <Paperclip className="w-3.5 h-3.5 text-amber-600" />
+                            <span>{activeSentDossier.pdfFile.name}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {activeSentRows.length > 0 && (
+                        <div className="relative w-full md:w-72">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={sentDossierSearchQuery}
+                            onChange={(e) => setSentDossierSearchQuery(e.target.value)}
+                            placeholder="Search items inside this dossier..."
+                            className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Exact Transmitted Items Table */}
+                    <div className="overflow-x-auto bg-white">
+                      {activeSentColumns ? (
+                        <table className="w-full border-collapse text-xs select-text">
+                          <thead>
+                            <tr className="bg-[#FFA500] text-black italic font-bold text-xs border-b-2 border-black">
+                              {activeSentColumns.map((col) => (
+                                <th key={col} className="py-2 px-3 text-left border-r border-black last:border-r-0 whitespace-nowrap">
+                                  {col}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filteredActiveSentRows.length === 0 ? (
+                              <tr>
+                                <td colSpan={activeSentColumns.length} className="py-8 text-center text-slate-500 font-bold">
+                                  No matching items found inside this sent dossier.
+                                </td>
+                              </tr>
+                            ) : (
+                              filteredActiveSentRows.map((row, idx) => (
+                                <tr key={row.id || idx} className="border-b border-slate-200 hover:bg-amber-50/50">
+                                  {activeSentColumns.map((col) => (
+                                    <td key={`${row.id}-${col}`} className="py-2 px-3 border-r border-slate-200 last:border-r-0 font-medium text-slate-900 whitespace-nowrap">
+                                      {String(row.rawRowData?.[col] ?? '')}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <table className="w-full border-collapse text-xs select-text">
+                          <thead>
+                            <tr className="bg-[#FFA500] text-black italic font-bold text-xs border-b-2 border-black">
+                              <th className="py-2 px-3 text-center border-r border-black min-w-[50px]">S/N</th>
+                              <th className="py-2 px-3 text-left border-r border-black min-w-[130px] font-mono">Material</th>
+                              <th className="py-2 px-3 text-left border-r border-black min-w-[240px]">Material Description</th>
+                              <th className="py-2 px-3 text-right border-r border-black min-w-[70px]">Qty</th>
+                              <th className="py-2 px-3 text-right border-r border-black min-w-[130px]">Total Amount</th>
+                              <th className="py-2 px-3 text-left border-r border-black min-w-[150px]">Valuation Type Desc</th>
+                              <th className="py-2 px-3 text-left border-r border-black min-w-[150px] font-mono">WBS Element</th>
+                              <th className="py-2 px-3 text-center border-r border-black min-w-[110px]">Budget Source</th>
+                              <th className="py-2 px-3 text-center border-r border-black min-w-[110px]">Request Date</th>
+                              <th className="py-2 px-3 text-center min-w-[120px]">DSP request to</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filteredActiveSentRows.length === 0 ? (
+                              <tr>
+                                <td colSpan={10} className="py-8 text-center text-slate-500 font-bold">
+                                  No line items found inside this sent dossier.
+                                </td>
+                              </tr>
+                            ) : (
+                              filteredActiveSentRows.map((row, idx) => (
+                                <tr key={row.id || idx} className="border-b border-slate-200 hover:bg-amber-50/50">
+                                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-700">
+                                    {row.srNo || idx + 1}
+                                  </td>
+                                  <td className="py-2 px-3 border-r border-slate-200 font-mono font-bold text-indigo-950">
+                                    {row.material}
+                                  </td>
+                                  <td className="py-2 px-3 border-r border-slate-200 font-semibold text-slate-900">
+                                    {row.materialDescription}
+                                  </td>
+                                  <td className="py-2 px-3 border-r border-slate-200 text-right font-mono font-bold text-cyan-800">
+                                    {formatNumber(row.qty)}
+                                  </td>
+                                  <td className="py-2 px-3 border-r border-slate-200 text-right font-mono font-bold text-emerald-700">
+                                    {formatCurrency(row.totalAmount)}
+                                  </td>
+                                  <td className="py-2 px-3 border-r border-slate-200 text-slate-700">
+                                    {row.valuationTypeDesc}
+                                  </td>
+                                  <td className="py-2 px-3 border-r border-slate-200 font-mono text-[11px] text-slate-800">
+                                    {row.wbsElement}
+                                  </td>
+                                  <td className="py-2 px-3 border-r border-slate-200 text-center font-bold">
+                                    {row.budgetSource}
+                                  </td>
+                                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono text-slate-600">
+                                    {row.requestDate}
+                                  </td>
+                                  <td className="py-2 px-3 text-center font-bold text-amber-900 bg-amber-50/40">
+                                    {row.dspRequestTo}
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                          {filteredActiveSentRows.length > 0 && (
+                            <tfoot>
+                              <tr className="bg-slate-900 text-white font-black text-xs">
+                                <td colSpan={3} className="py-2.5 px-3 text-right uppercase tracking-wider text-amber-400 font-mono">
+                                  Total Sent ({activeSentTotals.count} Materials):
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono text-cyan-300">
+                                  {formatNumber(activeSentTotals.qty)}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono text-emerald-400">
+                                  {formatCurrency(activeSentTotals.valuation)}
+                                </td>
+                                <td colSpan={5}></td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Search and Filters Bar */}
