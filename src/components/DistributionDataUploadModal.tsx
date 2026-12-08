@@ -83,7 +83,7 @@ export const DistributionDataUploadModal: React.FC<DistributionDataUploadModalPr
       const workbook = XLSX.read(buffer, { type: 'array' });
       const firstSheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[firstSheetName];
-      const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+      const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: '', raw: true });
 
       if (rawRows.length === 0) {
         setErrorMsg('The selected spreadsheet does not contain any valid data rows.');

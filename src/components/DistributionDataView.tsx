@@ -53,13 +53,15 @@ import {
   DEFAULT_DISTRIBUTION_DATA_RECORDS,
   downloadDistributionDataTemplateCSV,
   generateDistributionDataCSVText,
-  getDistributionFundStream
+  getDistributionFundStream,
+  resolveExactDistributionRecord
 } from '../data/defaultDistributionData';
 import {
   isMovementType641,
   getReceivingFundStream,
   calculateStockHoldingDays,
-  SAMPLE_MD_TRANSFER_641_RECORDS
+  SAMPLE_MD_TRANSFER_641_RECORDS,
+  parseExactPostingDate
 } from '../data/defaultReceivingData';
 
 function getPlantSymbol(plant?: string): string {
@@ -97,6 +99,9 @@ function extractDeliveryYear(dateStr?: string, rawImportedRow?: Record<string, a
   const candidates = [
     dateStr,
     rawImportedRow?.['Delivery Date'],
+    rawImportedRow?.['Actual Delivery Date'],
+    rawImportedRow?.['POD Date'],
+    rawImportedRow?.['Document Date'],
     rawImportedRow?.['Date'],
     rawImportedRow?.['Posting Date']
   ];
@@ -105,24 +110,17 @@ function extractDeliveryYear(dateStr?: string, rawImportedRow?: Record<string, a
     const str = String(cand).trim();
     if (!str) continue;
 
-    // Excel serial date number (e.g. 44000-55000)
-    if (/^\d{5}(\.\d+)?$/.test(str)) {
-      const serial = parseFloat(str);
-      if (serial > 30000 && serial < 70000) {
-        const dt = new Date(Math.round((serial - 25569) * 86400 * 1000));
-        const yr = dt.getUTCFullYear();
-        if (yr >= 1990 && yr <= 2100) return String(yr);
-      }
+    const exact = parseExactPostingDate(cand, rawImportedRow);
+    if (exact && exact.year >= 1970 && exact.year <= 2100) {
+      return String(exact.year);
     }
 
     const yearMatch = str.match(/\b(19\d{2}|20\d{2})\b/);
     if (yearMatch) return yearMatch[1];
-
-    const parsed = new Date(str);
-    if (!isNaN(parsed.getTime())) {
-      const yr = parsed.getFullYear();
-      if (yr >= 1990 && yr <= 2100) return String(yr);
-    }
+  }
+  const exactFromRow = parseExactPostingDate(undefined, rawImportedRow);
+  if (exactFromRow && exactFromRow.year >= 1970 && exactFromRow.year <= 2100) {
+    return String(exactFromRow.year);
   }
   return 'Unspecified';
 }
@@ -553,7 +551,7 @@ export const DistributionDataView: React.FC<DistributionDataViewProps> = ({
   };
 
   const activeRecords: DistributionDataRecord[] = useMemo(() => {
-    return distributionRecords || [];
+    return (distributionRecords || []).map(resolveExactDistributionRecord);
   }, [distributionRecords]);
 
   // Statistics for MD Deliver to HF Smart Bar Graph
@@ -577,7 +575,7 @@ export const DistributionDataView: React.FC<DistributionDataViewProps> = ({
 
     activeRecords.forEach(r => {
       const v = Number(r.netValue) || 0;
-      const q = Number(r.quantity) || 1;
+      const q = Number(r.quantity) || 0;
       const stream = getDistributionFundStream(r);
 
       totalValue += v;
@@ -1184,7 +1182,7 @@ interface DeliveryFocusItem {
       } else if (deliveryDrillDown.key === 'standard-value') {
         matchesDrill = (Number(r.netValue) || 0) < 5000000;
       } else if (deliveryDrillDown.key === 'high-qty') {
-        matchesDrill = (Number(r.quantity) || 1) >= 5;
+        matchesDrill = (Number(r.quantity) || 0) >= 5;
       }
 
       return matchesSearch && matchesPlant && matchesRegion && matchesStatus && matchesYear && matchesStartDate && matchesEndDate && matchesDrill;
@@ -3686,10 +3684,15 @@ interface DeliveryFocusItem {
                             </div>
                           </td>
                           <td className="py-2.5 px-3.5 text-right align-middle border-r border-slate-200 whitespace-nowrap font-mono tabular-nums">
-                            <span className="font-extrabold text-slate-900">{formatNumber(r.quantity)}</span>{' '}
-                            <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 border border-slate-200 text-slate-600 rounded-none">
-                              {r.unit || 'EA'}
-                            </span>
+                            <span className="font-extrabold text-slate-900">{formatNumber(r.quantity)}</span>
+                            {r.unit && (
+                              <>
+                                {' '}
+                                <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 border border-slate-200 text-slate-600 rounded-none">
+                                  {r.unit}
+                                </span>
+                              </>
+                            )}
                           </td>
                           <td className="py-2.5 px-3.5 text-right align-middle border-r border-slate-200 whitespace-nowrap font-mono tabular-nums font-bold text-emerald-700">
                             {formatCurrency(r.netValue)}
@@ -3708,15 +3711,19 @@ interface DeliveryFocusItem {
                             </div>
                           </td>
                           <td className="py-2.5 px-3.5 align-middle border-r border-slate-200 whitespace-nowrap">
-                            <span
-                              className={`inline-block px-2 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wide border ${
-                                isPodConfirmed
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                                  : 'bg-amber-50 text-amber-800 border-amber-300'
-                              }`}
-                            >
-                              {r.podStatus || 'Pending'}
-                            </span>
+                            {r.podStatus ? (
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wide border ${
+                                  isPodConfirmed
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                    : 'bg-amber-50 text-amber-800 border-amber-300'
+                                }`}
+                              >
+                                {r.podStatus}
+                              </span>
+                            ) : (
+                              <span className="text-slate-300 font-mono">—</span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3.5 align-middle border-r border-slate-200 whitespace-nowrap font-mono tabular-nums text-slate-700">
                             {r.deliveryDate || '—'}
