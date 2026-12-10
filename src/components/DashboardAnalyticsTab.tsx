@@ -12,14 +12,12 @@ import {
   Cell,
   PieChart,
   Pie,
-  Legend,
   LabelList
 } from 'recharts';
 import {
   Layers,
   ArrowUpRight,
   ShieldCheck,
-  Truck,
   PackageCheck,
   Wrench,
   HelpCircle,
@@ -34,9 +32,10 @@ import {
   Building2,
   Link2
 } from 'lucide-react';
-import { InventorySummary, MedicalDeviceItem, ReceivingDataRecord, MaterialMasterRecord, MultipleStockRecord, InstallationWarrantyRecord } from '../types';
+import { InventorySummary, MedicalDeviceItem, ReceivingDataRecord, DistributionDataRecord, MaterialMasterRecord, MultipleStockRecord, InstallationWarrantyRecord } from '../types';
 import { formatNumber, formatCurrency } from '../utils/formatters';
 import { ReceivingDataAnalyticsSection } from './ReceivingDataAnalyticsSection';
+import { DistributionStatusAnalyticsSection } from './DistributionStatusAnalyticsSection';
 import { DashboardSourceDataModal, DashboardSourceDataMode } from './DashboardSourceDataModal';
 import { DataQualityWidget } from './DataQualityWidget';
 import { getPositiveReceivingRecords, parseReceivingAmount } from '../data/defaultReceivingData';
@@ -47,6 +46,7 @@ interface DashboardAnalyticsTabProps {
   materialMasterItems: MaterialMasterRecord[];
   multipleStockItems: MultipleStockRecord[];
   receivingRecords?: ReceivingDataRecord[];
+  distributionRecords?: DistributionDataRecord[];
   installationWarrantyRecords?: InstallationWarrantyRecord[];
   isVerticalLayout?: boolean;
   showAllPrograms?: boolean;
@@ -174,6 +174,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
   materialMasterItems,
   multipleStockItems,
   receivingRecords = [],
+  distributionRecords = [],
   installationWarrantyRecords = [],
   sohStats,
   warehouseReceivedStats,
@@ -352,28 +353,6 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
     };
   }, [installationWarrantyRecords]);
 
-  // 3. DSP Delivery Status Data (Both Units and Line of Items integrated on graphic)
-  const dspDeliveryPieData: GraphicDataItem[] = useMemo(() => {
-    const statusMap: Record<string, { units: number; lineItems: number }> = {};
-    items.forEach(i => {
-      const st = i.deliveryStatus || 'Processing';
-      if (!statusMap[st]) {
-        statusMap[st] = { units: 0, lineItems: 0 };
-      }
-      statusMap[st].units += Number(i.qty) || 1;
-      statusMap[st].lineItems += 1;
-    });
-
-    const colors = ['#0891b2', '#2563eb', '#7c3aed', '#db2777', '#16a34a', '#ea580c'];
-    return Object.entries(statusMap).map(([name, stat], idx) => ({
-      name,
-      fullName: name,
-      units: stat.units,
-      lineItems: stat.lineItems,
-      color: colors[idx % colors.length]
-    }));
-  }, [items]);
-
   // 5. Total Item Received Data (Both Units and Line of Items integrated on graphic)
   const receivedBarData: GraphicDataItem[] = useMemo(() => {
     const positiveReceiving = getPositiveReceivingRecords(receivingRecords, items, multipleStockItems);
@@ -532,28 +511,6 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
       badge: 'Procurement Source Data',
       mode: 'medical-device',
       items: filtered
-    });
-  };
-
-  const handleOpenDeliverySourceData = (deliveryStatus?: string) => {
-    let filtered = items;
-    let titleText = 'Source Data: DSP Delivery Pipeline Records';
-    let subtitleText = 'Medical device consignment line items across the delivery supply chain.';
-
-    if (deliveryStatus && deliveryStatus !== 'all') {
-      filtered = items.filter(i => (i.deliveryStatus || 'Delivered & Dispatched') === deliveryStatus);
-      titleText = `Source Data: Delivery Status — ${deliveryStatus}`;
-      subtitleText = `Consignment items currently tracked under '${deliveryStatus}'.`;
-    }
-
-    setSourceDataModal({
-      isOpen: true,
-      title: titleText,
-      subtitle: subtitleText,
-      badge: 'Delivery Pipeline Source Data',
-      mode: 'medical-device',
-      items: filtered,
-      initialStatusFilter: deliveryStatus && deliveryStatus !== 'all' ? deliveryStatus : 'all'
     });
   };
 
@@ -869,79 +826,6 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
           </div>
         </div>
 
-        {/* 3. DSP Delivery Status Graphic (Units & Line of Items Integrated Directly on Graphic) */}
-        <div 
-          onDoubleClick={() => handleOpenDeliverySourceData('all')}
-          title="Double-click graph to view underlying source data"
-          className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-6 shadow-2xl space-y-4 cursor-pointer hover:border-blue-400 transition-all relative overflow-hidden group"
-          style={{
-            backgroundImage: `linear-gradient(to bottom right, rgba(255,255,255,0.98), rgba(255,255,255,0.90)), url('/assets/aistudio/_DBA50BC6-6752-4B0C-80FB-27733FE85400__9fa3846e.png')`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center'
-          }}
-        >
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3 bg-white/80 p-3 rounded-xl shadow-2xs">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 group-hover:scale-105 transition-transform">
-                <Truck className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900">DSP Delivery Status</h3>
-              </div>
-            </div>
-            <button
-              onClick={(e) => { e.stopPropagation(); onNavigateTab('agreements'); }}
-              className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition"
-            >
-              <span>View Agreements</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="h-[280px] w-full bg-white shadow-md p-4 rounded-xl border border-slate-200" onDoubleClick={() => handleOpenDeliverySourceData('all')}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={dspDeliveryPieData}
-                  dataKey="units"
-                  nameKey="name"
-                  cx="50%"
-                  cy="46%"
-                  innerRadius={55}
-                  outerRadius={85}
-                  paddingAngle={3}
-                >
-                  {dspDeliveryPieData.map((entry, index) => (
-                    <Cell
-                      key={`cell-dsp-${index}`}
-                      fill={entry.color}
-                      className="cursor-pointer hover:opacity-80"
-                      onDoubleClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenDeliverySourceData(entry.name);
-                      }}
-                    />
-                  ))}
-                </Pie>
-                <Tooltip content={<CustomStatusTooltip />} />
-                <Legend
-                  verticalAlign="bottom"
-                  height={42}
-                  formatter={(val) => {
-                    const pData = dspDeliveryPieData.find(d => d.name === val);
-                    return (
-                      <span className="text-[11px] text-slate-700 font-medium">
-                        {val}: <strong className="text-slate-900">Qty: {formatNumber(pData?.units || 0)} Units</strong>{' '}
-                        <span className="text-cyan-700 font-semibold">(Lines: {formatNumber(pData?.lineItems || 0)} SKUs)</span>
-                      </span>
-                    );
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
         {/* 5. Receiving Data Analytics: Time Period, Program Type (RDF vs HP) & Plant with Bar Graph & Pie Chart */}
         <div className="lg:col-span-2">
           <ReceivingDataAnalyticsSection
@@ -950,6 +834,15 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
             multipleStockItems={multipleStockItems}
             onNavigateTab={onNavigateTab}
             isDashboardEmbedded={true}
+          />
+        </div>
+
+        {/* 6. Distribution Status Analytics: By Region, For Hub, By Year, RDF/HP Valuation & Unique Line of Items */}
+        <div className="lg:col-span-2">
+          <DistributionStatusAnalyticsSection
+            distributionRecords={distributionRecords || []}
+            isDashboardEmbedded={true}
+            onNavigateToDistribution={() => onNavigateTab('distribution-data')}
           />
         </div>
       </div>

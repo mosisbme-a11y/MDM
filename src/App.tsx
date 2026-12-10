@@ -3763,6 +3763,7 @@ export function App() {
               materialMasterItems={materialMasterItems}
               onUploadMultipleStockData={handleUploadMultipleStockData}
               receivingRecords={receivingDataRecords}
+              distributionRecords={distributionDataRecords}
               onUploadReceivingData={handleUploadReceivingData}
               programMdRecords={programMdRecords}
               agreementProcurementRecords={agreementProcurementRecords}
@@ -3772,6 +3773,9 @@ export function App() {
                 if (tab === 'receiving-data') {
                   setActiveTab('inventory');
                   setEpssSubTab('receiving-data');
+                } else if (tab === 'distribution-data') {
+                  setActiveTab('inventory');
+                  setEpssSubTab('distribution-data');
                 } else if (tab === 'inventory') {
                   setEpssSubTab('material-master');
                   setActiveTab('inventory');

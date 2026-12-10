@@ -55,7 +55,7 @@ import {
 } from 'recharts';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { InventorySummary, RegionDistribution, MedicalDeviceItem, AuditLogEntry, DeviceDocument, ConfirmedUploadBatch, MultipleStockRecord, ReceivingDataRecord, MaterialMasterRecord, MedicalDeviceAgreement, UploadedAgreementBatch, ProgramMdRecord, AgreementProcurementRecord, InstallationWarrantyRecord } from '../types';
+import { InventorySummary, RegionDistribution, MedicalDeviceItem, AuditLogEntry, DeviceDocument, ConfirmedUploadBatch, MultipleStockRecord, ReceivingDataRecord, DistributionDataRecord, MaterialMasterRecord, MedicalDeviceAgreement, UploadedAgreementBatch, ProgramMdRecord, AgreementProcurementRecord, InstallationWarrantyRecord } from '../types';
 import { DEFAULT_MEDICAL_DEVICE_AGREEMENTS } from '../data/defaultAgreements';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import { TotalDeliveryAgreementSection } from './TotalDeliveryAgreementSection';
@@ -69,6 +69,8 @@ import { ExpiryNotificationModal } from './ExpiryNotificationModal';
 import { DashboardAnalyticsTab } from './DashboardAnalyticsTab';
 import { getReceivingProgramType } from './ReceivingDataAnalyticsSection';
 import { parseReceivingAmount, getPositiveReceivingRecords } from '../data/defaultReceivingData';
+import { getDistributionFundStream, resolveExactDistributionRecord } from '../data/defaultDistributionData';
+import { getPlantSymbol } from './DistributionStatusAnalyticsSection';
 import { DashboardAlertsTab } from './DashboardAlertsTab';
 import { DashboardAuditTab } from './DashboardAuditTab';
 import { EpssMohWorkflowSection } from './EpssMohWorkflowSection';
@@ -94,6 +96,7 @@ interface DashboardViewProps {
   multipleStockItems?: MultipleStockRecord[];
   onUploadMultipleStockData?: (records: MultipleStockRecord[], mode?: 'append' | 'replace') => void;
   receivingRecords?: ReceivingDataRecord[];
+  distributionRecords?: DistributionDataRecord[];
   materialMasterItems: MaterialMasterRecord[];
   onUploadReceivingData?: (records: ReceivingDataRecord[], mode?: 'append' | 'replace') => void;
   programMdRecords?: ProgramMdRecord[];
@@ -138,6 +141,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   multipleStockItems = [],
   onUploadMultipleStockData,
   receivingRecords = [],
+  distributionRecords = [],
   materialMasterItems,
   onUploadReceivingData,
   programMdRecords = [],
@@ -261,6 +265,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     return f;
   }, [positiveReceivingRecords, selectedPlantList, activeStreamFilter, dashboardStartDate, dashboardEndDate, dashboardSearchQuery, dashboardWbsFilter]);
+
+  // Filtered Distribution Records synchronized with unified Dashboard Filters
+  const filteredDistributionRecords = useMemo(() => {
+    let f = (distributionRecords || []).map(resolveExactDistributionRecord);
+    if (selectedPlantList.length > 0 && !selectedPlantList.includes('all')) {
+      f = f.filter(r => matchesPlantFilter(getPlantSymbol(r.plant), r.plant));
+    }
+    if (activeStreamFilter !== 'all') {
+      f = f.filter(r => getDistributionFundStream(r) === activeStreamFilter);
+    }
+    if (dashboardStartDate) {
+      f = f.filter(r => r.deliveryDate && r.deliveryDate >= dashboardStartDate);
+    }
+    if (dashboardEndDate) {
+      f = f.filter(r => r.deliveryDate && r.deliveryDate <= dashboardEndDate);
+    }
+    if (dashboardSearchQuery.trim()) {
+      const q = dashboardSearchQuery.trim().toLowerCase();
+      f = f.filter(r =>
+        r.materialCode?.toLowerCase().includes(q) ||
+        r.materialDescr?.toLowerCase().includes(q) ||
+        r.customerName?.toLowerCase().includes(q) ||
+        r.regionDescr?.toLowerCase().includes(q) ||
+        r.plant?.toLowerCase().includes(q) ||
+        r.wbsElementDescr?.toLowerCase().includes(q) ||
+        r.podNumbers?.toLowerCase().includes(q)
+      );
+    }
+    if (dashboardWbsFilter !== 'all') {
+      f = f.filter(r => r.wbsElementDescr === dashboardWbsFilter);
+    }
+    return f;
+  }, [distributionRecords, selectedPlantList, activeStreamFilter, dashboardStartDate, dashboardEndDate, dashboardSearchQuery, dashboardWbsFilter]);
 
   // Receiving data aggregated stats for chart reporting
   const receivingStatsForExport = useMemo(() => {
@@ -2703,6 +2740,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           materialMasterItems={materialMasterItems}
           multipleStockItems={filteredMultipleStockItems}
           receivingRecords={filteredReceivingRecords}
+          distributionRecords={filteredDistributionRecords}
           installationWarrantyRecords={installationWarrantyRecords}
           sohStats={sohStats}
           warehouseReceivedStats={warehouseReceivedStats}
