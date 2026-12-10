@@ -1662,12 +1662,9 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                       <tr className="bg-slate-100 text-slate-950 font-bold italic text-xs select-none">
                         <th className="py-2 px-3 w-12 border border-slate-900 text-center">S/N</th>
                         <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Date</th>
-                        <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Ref No.</th>
                         <th className="py-2 px-3 border border-slate-900">DSP Name</th>
                         <th className="py-2 px-3 border border-slate-900">Authorized Person</th>
                         <th className="py-2 px-3 border border-slate-900">Role</th>
-                        <th className="py-2 px-3 border border-slate-900 text-right whitespace-nowrap">Regions / Qty</th>
-                        <th className="py-2 px-3 border border-slate-900 text-right whitespace-nowrap">Valuation (ETB)</th>
                         <th className="py-2 px-3 border border-slate-900 text-center">Status</th>
                         <th className="py-2 px-3 border border-slate-900 text-center">Actions</th>
                       </tr>
@@ -1675,18 +1672,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     <tbody className="font-medium text-slate-900">
                       {sentRhbDossiers.map((dossier, idx) => {
                         const isSelected = activeSentDossier?.id === dossier.id;
-                        const matrix = buildSentRhbMatrix(dossier);
-                        const regionsCount = matrix.rows.length || dossier.targetedRegions?.length || 0;
-                        const materialsCount = matrix.columns.length || dossier.totalDevices || dossier.itemsIncluded?.length || 0;
-                        const qtyCount =
-                          dossier.totalQuantity ||
-                          matrix.rows.reduce(
-                            (sum, r) => sum + matrix.columns.reduce((cs, c) => cs + (Number(r.quantities[c.id] ?? r.quantities[c.materialCode]) || 0), 0),
-                            0
-                          );
-                        const valTotal =
-                          dossier.totalValuationETB ||
-                          (dossier.itemsIncluded || []).reduce((s: number, it: any) => s + (Number(it.totalAmount) || 0), 0);
                         const dspInfo = getDossierDisplayInfo(dossier, idx);
                         return (
                           <tr
@@ -1702,12 +1687,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                             <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono text-slate-800">
                               {dossier.dateSubmitted || '-'}
                             </td>
-                            <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono font-bold text-indigo-900">
-                              <div>{dossier.dspRefNumber}</div>
-                              {dossier.officialLetterRef && (
-                                <div className="text-[10px] text-slate-500 font-normal">{dossier.officialLetterRef}</div>
-                              )}
-                            </td>
                             <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                               <div>{dossier.dspName || dspInfo.dspName || dossier.subject || dossier.dspRefNumber}</div>
                               {dossier.pdfFile?.name && (
@@ -1722,14 +1701,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                             </td>
                             <td className="py-2 px-3 border border-slate-900 text-slate-800">
                               {dossier.role || dossier.signatoryRole || dspInfo.role || '-'}
-                            </td>
-                            <td className="py-2 px-3 border border-slate-900 text-right font-mono whitespace-nowrap">
-                              <span className="font-bold">{regionsCount}</span> reg •{' '}
-                              <span className="font-bold">{materialsCount}</span> items •{' '}
-                              <span className="font-bold text-cyan-800">{formatNumber(qtyCount)}</span> qty
-                            </td>
-                            <td className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
-                              {formatCurrency(valTotal)}
                             </td>
                             <td className="py-2 px-3 border border-slate-900 text-center whitespace-nowrap">
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">

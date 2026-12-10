@@ -52,12 +52,21 @@ import {
   MultipleStockRecord,
   ReceivingDataRecord,
   DistributionDataRecord,
-  InstallationWarrantyRecord
+  InstallationWarrantyRecord,
+  ProgramMdRecord,
+  AgreementProcurementRecord,
+  CommittedDemandRecord,
+  SupplyPlanRecord,
+  ProcurementTeamRecord,
+  ContractManagementRecord,
+  HealthFacilityRecord,
+  EpssSubTab
 } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
 import { getRdfHpCategory } from './DashboardViewMultipleStockAnalytics';
 import { normalizePlantCode, EPSS_PLANT_NAMES } from './ReceivingDataAnalyticsSection';
 import { getPositiveReceivingRecords, parseReceivingAmount } from '../data/defaultReceivingData';
+import { CoreDomainAnalyticsGallery, CoreAnalysisDomainId } from './CoreDomainAnalyticsGallery';
 
 export interface UnifiedAnalysisItem {
   id: string;
@@ -97,8 +106,17 @@ interface InventoryAnalysisViewProps {
   receivingRecords?: ReceivingDataRecord[];
   distributionRecords?: DistributionDataRecord[];
   installationWarrantyRecords?: InstallationWarrantyRecord[];
+  programMdRecords?: ProgramMdRecord[];
+  agreementProcurementRecords?: AgreementProcurementRecord[];
+  committedDemandRecords?: CommittedDemandRecord[];
+  supplyPlanRecords?: SupplyPlanRecord[];
+  procurementTeamRecords?: ProcurementTeamRecord[];
+  contractManagementRecords?: ContractManagementRecord[];
+  hfListItems?: HealthFacilityRecord[];
   onSelectItem?: (item: any) => void;
   onNavigateTab?: (tab: string) => void;
+  onSelectSubTab?: (subTab: EpssSubTab) => void;
+  initialDomain?: CoreAnalysisDomainId;
 }
 
 export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
@@ -107,10 +125,19 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
   receivingRecords = [],
   distributionRecords = [],
   installationWarrantyRecords = [],
+  programMdRecords = [],
+  agreementProcurementRecords = [],
+  committedDemandRecords = [],
+  supplyPlanRecords = [],
+  procurementTeamRecords = [],
+  contractManagementRecords = [],
+  hfListItems = [],
   onSelectItem,
-  onNavigateTab
+  onNavigateTab,
+  onSelectSubTab,
+  initialDomain = 'overview'
 }) => {
-  // Navigation tabs for analytical views
+  const [activeCoreDomain, setActiveCoreDomain] = useState<CoreAnalysisDomainId>(initialDomain);
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<'abc' | 'ved' | 'aging' | 'turnover' | 'stream' | 'hubs'>('abc');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlant, setSelectedPlant] = useState('all');
@@ -664,236 +691,131 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
     downloadCSV(`EPSS_Comprehensive_Inventory_Analysis_${activeAnalysisTab.toUpperCase()}_${new Date().toISOString().split('T')[0]}.csv`, data);
   };
 
-  return (
+  const agingSummary = useMemo(() => {
+    const order: Array<'<30 Days' | '31-90 Days' | '91-180 Days' | '>180 Days (Aging)' | 'Active Stock'> = [
+      '<30 Days',
+      '31-90 Days',
+      '91-180 Days',
+      '>180 Days (Aging)',
+      'Active Stock'
+    ];
+    const map = new Map<string, { name: string; count: number; units: number; valuation: number }>();
+    order.forEach((b) => map.set(b, { name: b, count: 0, units: 0, valuation: 0 }));
+
+    agingDataset.forEach((item) => {
+      const key = item.ageBracket || 'Active Stock';
+      const cur = map.get(key) || { name: key, count: 0, units: 0, valuation: 0 };
+      cur.count += 1;
+      cur.units += item.qty;
+      cur.valuation += item.totalAmount;
+      map.set(key, cur);
+    });
+
+    return order
+      .map((k) => map.get(k)!)
+      .filter((entry) => entry.count > 0);
+  }, [agingDataset]);
+
+  const renderMultipleStockDetailedTable = () => (
     <div className="space-y-4">
-      {/* Top Executive Header */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4 text-white">
-        <div className="flex items-center gap-3.5">
-          <div className="p-3 bg-gradient-to-br from-teal-500/20 to-cyan-500/20 border border-teal-500/30 rounded-2xl text-teal-400 shadow-[0_0_15px_rgba(20,184,166,0.2)]">
-            <TrendingUp className="w-7 h-7" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="text-lg font-black tracking-wide uppercase">
-                Inventory Analytics & Stock Intelligence
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-teal-950 text-teal-300 border border-teal-700/60 font-mono">
-                Real System SOH & Intake
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-950 text-purple-300 border border-purple-700/60 font-mono">
-                RDF vs HP Valuations
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={handleExportCSV}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition flex items-center gap-2 cursor-pointer border border-slate-700 shadow-sm"
-            title="Download complete analysis dataset as CSV"
-          >
-            <Download className="w-4 h-4 text-teal-400" />
-            <span>Export CSV Report</span>
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Total Stock Valuation */}
-        <div className="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 p-4 rounded-2xl shadow-lg flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total SOH Valuation</div>
-            <div className="text-xl font-black text-white mt-1 font-mono">
-              {formatCurrency(stats.totalValuation)}
-            </div>
-            <div className="text-[10px] text-teal-400 mt-1 flex items-center gap-1 font-mono">
-              <span>{formatNumber(stats.totalUnits)} Physical Units</span>
-              <span>•</span>
-              <span>{formatNumber(stats.totalRecords)} Line Items</span>
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-400 shrink-0">
-            <CircleDollarSign className="w-5 h-5" />
-          </div>
-        </div>
-
-        {/* RDF vs HP Streams */}
-        <div className="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 p-4 rounded-2xl shadow-lg flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Fund Streams (RDF / HP)</div>
-            <div className="text-base font-black text-emerald-400 mt-1 font-mono">
-              RDF: {formatCurrency(stats.rdfValuation)} <span className="text-[10px] text-slate-400">({stats.rdfValPct}%)</span>
-            </div>
-            <div className="text-xs font-bold text-purple-400 mt-0.5 font-mono">
-              HP: {formatCurrency(stats.hpValuation)} <span className="text-[10px] text-slate-400">({stats.hpValPct}%)</span>
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 shrink-0">
-            <Layers className="w-5 h-5" />
-          </div>
-        </div>
-
-        {/* Class A High Value Capital */}
-        <div className="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 p-4 rounded-2xl shadow-lg flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Class 'A' Capital (Top 70%)</div>
-            <div className="text-xl font-black text-purple-400 mt-1 font-mono">
-              {formatCurrency(stats.classAValuation)}
-            </div>
-            <div className="text-[10px] text-slate-400 mt-1">
-              Vital Life-Support: {formatNumber(stats.vitalUnits)} Units ({formatCurrency(stats.vitalValuation)})
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 shrink-0">
-            <Zap className="w-5 h-5" />
-          </div>
-        </div>
-
-        {/* Stock Health & Stagnant Inventory */}
-        <div className="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 p-4 rounded-2xl shadow-lg flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Stock Readiness & Aging</div>
-            <div className="text-xl font-black text-emerald-400 mt-1 font-mono">
-              {stats.readyRatio}% Ready
-            </div>
-            <div className="text-[10px] text-amber-400 mt-1">
-              Aging / Stagnant: {formatNumber(stats.agingUnits)} Units (&gt;180 Days)
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shrink-0">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-        </div>
-      </div>
-
-      {/* Historical Stock Accumulation Trend (Real Quarters Only) */}
-      {realQuarterlyTrendData.length > 0 && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3 text-slate-100">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400">
-                <Activity className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-white">Historical Stock Intake Accumulation Trend</h3>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-mono bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-slate-300">
-              <span>Active Quarters:</span>
-              <strong className="text-cyan-400">{realQuarterlyTrendData.length} Quarters</strong>
-            </div>
-          </div>
-
-          <div className="h-[260px] w-full pt-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={realQuarterlyTrendData} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
-                <XAxis dataKey="quarter" stroke="#64748b" fontSize={11} tick={{ fill: '#94a3b8' }} />
-                <YAxis yAxisId="left" stroke="#38bdf8" fontSize={11} tick={{ fill: '#38bdf8' }} tickFormatter={(val) => `${(val / 1000000).toFixed(1)}M`} />
-                <YAxis yAxisId="right" orientation="right" stroke="#f59e0b" fontSize={11} tick={{ fill: '#f59e0b' }} tickFormatter={(val) => `${(val / 1000).toFixed(0)}k`} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.75rem', color: '#fff', fontSize: '12px' }}
-                  formatter={(val: any, name: any) => [
-                    name === 'Cumulative Valuation (ETB)' ? formatCurrency(Number(val)) : `${formatNumber(Number(val))} Units`,
-                    name
-                  ]}
-                />
-                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: '#cbd5e1' }} />
-                <Line yAxisId="left" type="monotone" dataKey="cumulativeValuation" name="Cumulative Valuation (ETB)" stroke="#38bdf8" strokeWidth={3} dot={{ r: 4, fill: '#38bdf8' }} activeDot={{ r: 6 }} />
-                <Line yAxisId="right" type="monotone" dataKey="cumulativeUnits" name="Cumulative Units" stroke="#f59e0b" strokeWidth={3} dot={{ r: 4, fill: '#f59e0b' }} activeDot={{ r: 6 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-
-      {/* Analysis Mode Selector Tabs & Filters */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
-        <div className="flex items-center justify-between flex-wrap gap-2.5 border-b border-slate-800 pb-3">
-          <div className="flex items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800 overflow-x-auto max-w-full">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3.5">
+        <div className="flex items-center justify-between flex-wrap gap-2.5 border-b border-slate-200 pb-3">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg overflow-x-auto max-w-full">
             <button
+              type="button"
               onClick={() => setActiveAnalysisTab('abc')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeAnalysisTab === 'abc'
-                  ? 'bg-purple-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <TrendingUp className="w-3.5 h-3.5" />
+              <TrendingUp className="w-3.5 h-3.5 text-[#4F7DF3]" />
               <span>ABC Pareto Valuation</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveAnalysisTab('ved')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeAnalysisTab === 'ved'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Zap className="w-3.5 h-3.5" />
+              <Zap className="w-3.5 h-3.5 text-rose-500" />
               <span>VED Criticality</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveAnalysisTab('aging')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeAnalysisTab === 'aging'
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="w-3.5 h-3.5 text-amber-500" />
               <span>Stock Aging</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveAnalysisTab('turnover')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeAnalysisTab === 'turnover'
-                  ? 'bg-cyan-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Truck className="w-3.5 h-3.5" />
-              <span>Movement & Turnover</span>
+              <Truck className="w-3.5 h-3.5 text-cyan-600" />
+              <span>Movement &amp; Turnover</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveAnalysisTab('stream')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeAnalysisTab === 'stream'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Layers3 className="w-3.5 h-3.5" />
+              <Layers3 className="w-3.5 h-3.5 text-emerald-600" />
               <span>RDF vs HP Streams</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveAnalysisTab('hubs')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeAnalysisTab === 'hubs'
-                  ? 'bg-teal-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Building2 className="w-3.5 h-3.5" />
+              <Building2 className="w-3.5 h-3.5 text-[#006D84]" />
               <span>Hubs Matrix</span>
             </button>
           </div>
 
-          <div className="text-xs text-slate-400 font-mono">
-            Showing <strong className="text-white">{activeDataset.length}</strong> matching records
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-500 font-mono tabular-nums">
+              Showing <strong className="text-slate-900">{formatNumber(activeDataset.length)}</strong> matching records
+            </span>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5 text-[#006D84]" />
+              <span>Export Filtered</span>
+            </button>
           </div>
         </div>
 
-        {/* Filter Controls Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-          {/* Search Query */}
           <div className="relative lg:col-span-2">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -901,46 +823,43 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
               placeholder="Search by material code, description, plant, WBS..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-teal-500 transition"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 transition"
             />
           </div>
 
-          {/* Plant / Hub Selector */}
           <div>
             <select
               value={selectedPlant}
               onChange={(e) => setSelectedPlant(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 text-xs text-white rounded-xl px-3 py-2 focus:outline-hidden focus:border-teal-500 cursor-pointer"
+              className="w-full bg-slate-50 border border-slate-200 text-xs text-slate-800 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
-              <option value="all">All Hubs & Plants ({uniquePlants.length})</option>
+              <option value="all">All Hubs &amp; Plants ({uniquePlants.length})</option>
               {uniquePlants.map(p => (
                 <option key={p} value={p}>{p} - {EPSS_PLANT_NAMES[p] || p}</option>
               ))}
             </select>
           </div>
 
-          {/* Stream Selector */}
           <div>
             <select
               value={selectedStream}
               onChange={(e) => setSelectedStream(e.target.value as any)}
-              className="w-full bg-slate-950 border border-slate-800 text-xs text-white rounded-xl px-3 py-2 focus:outline-hidden focus:border-teal-500 cursor-pointer"
+              className="w-full bg-slate-50 border border-slate-200 text-xs text-slate-800 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
-              <option value="all">All Fund Streams (RDF & HP)</option>
+              <option value="all">All Fund Streams (RDF &amp; HP)</option>
               <option value="RDF">RDF (Revolving Drug Fund)</option>
               <option value="HP">HP (Health Program / Grants)</option>
             </select>
           </div>
 
-          {/* Status Filter */}
           <div>
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 text-xs text-white rounded-xl px-3 py-2 focus:outline-hidden focus:border-teal-500 cursor-pointer"
+              className="w-full bg-slate-50 border border-slate-200 text-xs text-slate-800 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="all">All Inventory Statuses</option>
-              <option value="functional">Active & Ready</option>
+              <option value="functional">Active &amp; Ready</option>
               <option value="defective">Defective Equipment</option>
               <option value="blocked">Blocked Stock</option>
               <option value="inspection">Quality Inspection</option>
@@ -951,47 +870,44 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
         </div>
       </div>
 
-      {/* Hubs Summary View when 'hubs' Tab is active */}
       {activeAnalysisTab === 'hubs' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-            <div>
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                Plant-by-Plant Inventory & Valuation Matrix
-              </h3>
-            </div>
-            <div className="text-xs font-mono text-teal-400">
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Plant-by-Plant Inventory &amp; Valuation Matrix
+            </h3>
+            <span className="text-xs font-mono tabular-nums text-[#006D84]">
               {plantDistributionMatrix.length} Delivering Plants Active
-            </div>
+            </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-950 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
                   <th className="py-2.5 px-3">Plant Hub</th>
                   <th className="py-2.5 px-3">Hub Name</th>
-                  <th className="py-2.5 px-3 text-center">Line Items</th>
-                  <th className="py-2.5 px-3 text-center">Total Units</th>
-                  <th className="py-2.5 px-3 text-center">Unrestricted</th>
-                  <th className="py-2.5 px-3 text-center">Blocked / Insp.</th>
+                  <th className="py-2.5 px-3 text-right">Line Items</th>
+                  <th className="py-2.5 px-3 text-right">Total Units</th>
+                  <th className="py-2.5 px-3 text-right">Unrestricted</th>
+                  <th className="py-2.5 px-3 text-right">Blocked / Insp.</th>
                   <th className="py-2.5 px-3 text-right">RDF Val (ETB)</th>
                   <th className="py-2.5 px-3 text-right">HP Val (ETB)</th>
                   <th className="py-2.5 px-3 text-right">Total Valuation (ETB)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60 text-slate-300 font-mono">
+              <tbody className="divide-y divide-slate-100 text-slate-700 font-mono tabular-nums">
                 {plantDistributionMatrix.map((p) => (
-                  <tr key={p.plant} className="hover:bg-slate-800/40 transition">
-                    <td className="py-2.5 px-3 font-bold text-teal-400">{p.plant}</td>
-                    <td className="py-2.5 px-3 font-sans text-slate-200">{p.plantName}</td>
-                    <td className="py-2.5 px-3 text-center text-slate-400">{formatNumber(p.lineItems)}</td>
-                    <td className="py-2.5 px-3 text-center font-bold text-white">{formatNumber(p.totalUnits)}</td>
-                    <td className="py-2.5 px-3 text-center text-emerald-400">{formatNumber(p.unrestrictedUnits)}</td>
-                    <td className="py-2.5 px-3 text-center text-amber-400">{formatNumber(p.blockedUnits + p.inspectionUnits)}</td>
-                    <td className="py-2.5 px-3 text-right text-emerald-400">{formatCurrency(p.rdfVal)}</td>
-                    <td className="py-2.5 px-3 text-right text-purple-400">{formatCurrency(p.hpVal)}</td>
-                    <td className="py-2.5 px-3 text-right font-black text-white">{formatCurrency(p.totalValuation)}</td>
+                  <tr key={p.plant} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-2.5 px-3 font-semibold text-[#006D84]">{p.plant}</td>
+                    <td className="py-2.5 px-3 font-sans text-slate-900 font-medium">{p.plantName}</td>
+                    <td className="py-2.5 px-3 text-right text-slate-500">{formatNumber(p.lineItems)}</td>
+                    <td className="py-2.5 px-3 text-right font-semibold text-slate-900">{formatNumber(p.totalUnits)}</td>
+                    <td className="py-2.5 px-3 text-right text-emerald-700">{formatNumber(p.unrestrictedUnits)}</td>
+                    <td className="py-2.5 px-3 text-right text-amber-700">{formatNumber(p.blockedUnits + p.inspectionUnits)}</td>
+                    <td className="py-2.5 px-3 text-right text-emerald-700">{formatCurrency(p.rdfVal)}</td>
+                    <td className="py-2.5 px-3 text-right text-violet-700">{formatCurrency(p.hpVal)}</td>
+                    <td className="py-2.5 px-3 text-right font-bold text-slate-900">{formatCurrency(p.totalValuation)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1000,24 +916,23 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
         </div>
       )}
 
-      {/* Main Analysis Data Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-950 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
                 <th className="py-3 px-3.5">#</th>
                 <th className="py-3 px-3.5">Material Description</th>
                 <th className="py-3 px-3.5">Code / WBS</th>
                 <th className="py-3 px-3.5">Plant Hub</th>
                 <th className="py-3 px-3.5 text-center">Fund Stream</th>
-                <th className="py-3 px-3.5 text-center">Stock Units</th>
+                <th className="py-3 px-3.5 text-right">Stock Units</th>
                 <th className="py-3 px-3.5 text-right">Unit Price (ETB)</th>
                 <th className="py-3 px-3.5 text-right">Total Valuation (ETB)</th>
 
                 {activeAnalysisTab === 'abc' && (
                   <>
-                    <th className="py-3 px-3.5 text-center">Cumulative %</th>
+                    <th className="py-3 px-3.5 text-right">Cumulative %</th>
                     <th className="py-3 px-3.5 text-center">ABC Class</th>
                   </>
                 )}
@@ -1028,7 +943,7 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
 
                 {activeAnalysisTab === 'aging' && (
                   <>
-                    <th className="py-3 px-3.5 text-center">Holding Days</th>
+                    <th className="py-3 px-3.5 text-right">Holding Days</th>
                     <th className="py-3 px-3.5 text-center">Aging Bracket</th>
                   </>
                 )}
@@ -1043,11 +958,11 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
                 <th className="py-3 px-3.5 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 text-slate-300">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-slate-500">
-                    <Boxes className="w-8 h-8 mx-auto mb-2 opacity-30 text-slate-400" />
+                  <td colSpan={11} className="py-12 text-center text-slate-400">
+                    <Boxes className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
                     <span>No inventory records match the current filters.</span>
                   </td>
                 </tr>
@@ -1058,66 +973,62 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
                     <tr
                       key={`${item.id}-${index}`}
                       onClick={() => onSelectItem?.(item)}
-                      className="hover:bg-slate-800/40 transition cursor-pointer"
+                      className="hover:bg-slate-50/80 transition cursor-pointer"
                     >
-                      <td className="py-2.5 px-3.5 text-slate-500 font-mono text-[10px]">
+                      <td className="py-2.5 px-3.5 text-slate-400 font-mono tabular-nums text-[11px]">
                         {globalIdx}
                       </td>
                       <td className="py-2.5 px-3.5">
-                        <div className="font-bold text-white max-w-xs truncate" title={item.materialDescription}>
+                        <div className="font-semibold text-slate-900 max-w-xs truncate" title={item.materialDescription}>
                           {item.materialDescription}
                         </div>
-                        <div className="text-[10px] text-slate-400 truncate">
-                          {item.materialGroupName} • {item.manufacturer || 'Standard'}
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {item.materialGroupName} · {item.manufacturer || 'Standard'}
                         </div>
                       </td>
-                      <td className="py-2.5 px-3.5 font-mono text-cyan-400">
+                      <td className="py-2.5 px-3.5 font-mono text-[#006D84]">
                         <div>{item.material}</div>
-                        <div className="text-[10px] text-slate-500 truncate max-w-[120px]">{item.wbsElement}</div>
+                        <div className="text-[10px] text-slate-400 truncate max-w-[120px]">{item.wbsElement}</div>
                       </td>
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                        <span className="font-mono font-semibold text-slate-800">
                           {item.plant}
                         </span>
-                        <div className="text-[9px] text-slate-500 truncate max-w-[100px]">{item.plantName}</div>
+                        <div className="text-[10px] text-slate-500 truncate max-w-[110px]">{item.plantName}</div>
                       </td>
-                      <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          item.stream === 'RDF'
-                            ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                            : 'bg-purple-950 text-purple-300 border border-purple-800'
-                        }`}>
+                      <td className="py-2.5 px-3.5 text-center whitespace-nowrap font-semibold">
+                        <span className={item.stream === 'RDF' ? 'text-emerald-700' : 'text-violet-700'}>
                           {item.stream}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3.5 text-center font-mono font-bold text-white whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-semibold text-slate-900 whitespace-nowrap">
                         {formatNumber(item.qty)}
                         {item.blockedStock > 0 && (
-                          <span className="block text-[9px] text-amber-400 font-sans">
+                          <span className="block text-[10px] text-amber-600 font-sans">
                             ({item.blockedStock} blk)
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3.5 text-right font-mono text-slate-300 whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                         {formatCurrency(item.unitPrice)}
                       </td>
-                      <td className="py-2.5 px-3.5 text-right font-mono font-black text-teal-400 whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">
                         {formatCurrency(item.totalAmount)}
                       </td>
 
                       {activeAnalysisTab === 'abc' && (
                         <>
-                          <td className="py-2.5 px-3.5 text-center font-mono text-[11px] text-slate-400">
-                            {item.cumulativePct ? `${item.cumulativePct.toFixed(1)}%` : '-'}
+                          <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-[11px] text-slate-500">
+                            {item.cumulativePct ? `${item.cumulativePct.toFixed(1)}%` : '—'}
                           </td>
-                          <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
-                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono ${
+                          <td className="py-2.5 px-3.5 text-center whitespace-nowrap font-mono font-semibold">
+                            <span className={
                               item.abcCategory === 'A'
-                                ? 'bg-purple-950 text-purple-300 border border-purple-800'
+                                ? 'text-violet-700'
                                 : item.abcCategory === 'B'
-                                ? 'bg-cyan-950 text-cyan-300 border border-cyan-800'
-                                : 'bg-slate-800 text-slate-400 border border-slate-700'
-                            }`}>
+                                ? 'text-blue-600'
+                                : 'text-slate-500'
+                            }>
                               Class {item.abcCategory}
                             </span>
                           </td>
@@ -1125,14 +1036,14 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
                       )}
 
                       {activeAnalysisTab === 'ved' && (
-                        <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono ${
+                        <td className="py-2.5 px-3.5 text-center whitespace-nowrap font-semibold">
+                          <span className={
                             item.vedCategory === 'Vital'
-                              ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                              ? 'text-rose-600'
                               : item.vedCategory === 'Essential'
-                              ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                              : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                          }`}>
+                              ? 'text-amber-600'
+                              : 'text-emerald-600'
+                          }>
                             {item.vedCategory}
                           </span>
                         </td>
@@ -1140,17 +1051,17 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
 
                       {activeAnalysisTab === 'aging' && (
                         <>
-                          <td className="py-2.5 px-3.5 text-center font-mono text-[11px] text-slate-300 whitespace-nowrap">
+                          <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-[11px] text-slate-700 whitespace-nowrap">
                             {item.holdingDays !== null ? `${item.holdingDays}d` : 'Undated'}
                           </td>
-                          <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          <td className="py-2.5 px-3.5 text-center whitespace-nowrap font-medium">
+                            <span className={
                               item.ageBracket === '>180 Days (Aging)'
-                                ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                                ? 'text-rose-600'
                                 : item.ageBracket === '91-180 Days'
-                                ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                                : 'bg-slate-800 text-slate-300 border border-slate-700'
-                            }`}>
+                                ? 'text-amber-600'
+                                : 'text-slate-600'
+                            }>
                               {item.ageBracket}
                             </span>
                           </td>
@@ -1159,31 +1070,31 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
 
                       {activeAnalysisTab === 'turnover' && (
                         <>
-                          <td className="py-2.5 px-3.5 text-center font-mono text-[10px] text-slate-300 whitespace-nowrap">
-                            <span className="text-emerald-400">+{item.receivedQty}</span> / <span className="text-cyan-400">-{item.distributedQty}</span>
+                          <td className="py-2.5 px-3.5 text-center font-mono tabular-nums text-[11px] text-slate-600 whitespace-nowrap">
+                            <span className="text-emerald-700">+{item.receivedQty}</span> / <span className="text-blue-600">-{item.distributedQty}</span>
                           </td>
-                          <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          <td className="py-2.5 px-3.5 text-center whitespace-nowrap font-medium">
+                            <span className={
                               item.turnoverStatus === 'Active Turnover'
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                                ? 'text-emerald-700'
                                 : item.turnoverStatus === 'Slow Moving'
-                                ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                                : 'bg-rose-950 text-rose-300 border border-rose-800'
-                            }`}>
+                                ? 'text-amber-600'
+                                : 'text-rose-600'
+                            }>
                               {item.turnoverStatus}
                             </span>
                           </td>
                         </>
                       )}
 
-                      <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      <td className="py-2.5 px-3.5 text-center whitespace-nowrap font-medium">
+                        <span className={
                           item.operationalStatus === 'Defective'
-                            ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                            ? 'text-rose-600'
                             : item.operationalStatus === 'Needs Spare' || item.operationalStatus === 'Blocked Stock'
-                            ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                            : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                        }`}>
+                            ? 'text-amber-600'
+                            : 'text-emerald-700'
+                        }>
                           {item.operationalStatus}
                         </span>
                       </td>
@@ -1195,30 +1106,30 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
           </table>
         </div>
 
-        {/* Pagination Footer */}
-        <div className="bg-slate-950 border-t border-slate-800 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+        <div className="bg-slate-50 border-t border-slate-200 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
-              className="bg-slate-900 border border-slate-800 text-white rounded-lg px-2.5 py-1 text-xs focus:outline-hidden focus:border-teal-500 cursor-pointer"
+              className="bg-white border border-slate-200 text-slate-900 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value={25}>25</option>
               <option value={50}>50</option>
               <option value={100}>100</option>
               <option value={999999}>All ({activeDataset.length})</option>
             </select>
-            <span className="font-mono text-slate-500">
+            <span className="font-mono tabular-nums text-slate-500">
               Page {currentPage} of {totalPages} ({activeDataset.length} items)
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage <= 1}
-              className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+              className="p-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
               title="Previous Page"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -1231,12 +1142,13 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
               }
               return (
                 <button
+                  type="button"
                   key={pageNum}
                   onClick={() => setCurrentPage(pageNum)}
-                  className={`w-7 h-7 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
+                  className={`w-7 h-7 rounded-lg text-xs font-mono font-semibold transition cursor-pointer ${
                     currentPage === pageNum
-                      ? 'bg-teal-600 text-white'
-                      : 'bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-white border border-slate-800'
+                      ? 'bg-[#006D84] text-white'
+                      : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
                   }`}
                 >
                   {pageNum}
@@ -1245,9 +1157,10 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
             })}
 
             <button
+              type="button"
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages}
-              className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+              className="p-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
               title="Next Page"
             >
               <ChevronRight className="w-4 h-4" />
@@ -1256,5 +1169,30 @@ export const InventoryAnalysisView: React.FC<InventoryAnalysisViewProps> = ({
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <CoreDomainAnalyticsGallery
+      activeDomain={activeCoreDomain}
+      onChangeDomain={setActiveCoreDomain}
+      programMdRecords={programMdRecords}
+      agreementProcurementRecords={agreementProcurementRecords}
+      committedDemandRecords={committedDemandRecords}
+      supplyPlanRecords={supplyPlanRecords}
+      procurementTeamRecords={procurementTeamRecords}
+      installationWarrantyRecords={installationWarrantyRecords}
+      receivingRecords={receivingRecords}
+      positiveReceiving={positiveReceiving}
+      contractManagementRecords={contractManagementRecords}
+      hfListItems={hfListItems}
+      unifiedDataset={unifiedDataset}
+      realQuarterlyTrendData={realQuarterlyTrendData}
+      plantDistributionMatrix={plantDistributionMatrix}
+      stockStats={stats}
+      agingSummary={agingSummary}
+      onNavigateTab={onNavigateTab}
+      onSelectSubTab={onSelectSubTab}
+      renderMultipleStockDetailedTable={renderMultipleStockDetailedTable}
+    />
   );
 };

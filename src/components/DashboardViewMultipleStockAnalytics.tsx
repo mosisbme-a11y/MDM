@@ -516,12 +516,12 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
       .sort((a, b) => b.count - a.count);
   }, [filteredItems]);
 
-  // Plant-by-Plant valuation breakdown (Unrestricted, In Transit, QC, Unique Materials)
+  // Plant-by-Plant valuation breakdown (RDF Total Value, HP Total Value, Unique Line of Items)
   const msPlantBarChartData = useMemo(() => {
-    const plantVals: Record<string, { valuation: number; unrestrictedValuation: number; inTransitValuation: number; qcValuation: number; rdfValuation: number; hpValuation: number; units: number; items: MultipleStockRecord[] }> = {};
+    const plantVals: Record<string, { valuation: number; unrestrictedValuation: number; inTransitValuation: number; qcValuation: number; rdfValuation: number; rdfUnits: number; hpValuation: number; hpUnits: number; units: number; items: MultipleStockRecord[] }> = {};
     filteredItems.forEach(item => {
       const p = item.plant || 'Central HO';
-      if (!plantVals[p]) plantVals[p] = { valuation: 0, unrestrictedValuation: 0, inTransitValuation: 0, qcValuation: 0, rdfValuation: 0, hpValuation: 0, units: 0, items: [] };
+      if (!plantVals[p]) plantVals[p] = { valuation: 0, unrestrictedValuation: 0, inTransitValuation: 0, qcValuation: 0, rdfValuation: 0, rdfUnits: 0, hpValuation: 0, hpUnits: 0, units: 0, items: [] };
       const unrestrictVal = item.currentValueOfUnrestrictedStock || 0;
       const transitVal = item.valueOfBlockedStock || 0;
       const qcVal = item.valueOfStockInQualityInspection || 0;
@@ -538,8 +538,10 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
       
       if (cat === 'RDF') {
         plantVals[p].rdfValuation += val;
+        plantVals[p].rdfUnits += units;
       } else {
         plantVals[p].hpValuation += val;
+        plantVals[p].hpUnits += units;
       }
     });
     return Object.entries(plantVals)
@@ -552,13 +554,13 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
         unrestrictedValuation: data.unrestrictedValuation,
         inTransitValuation: data.inTransitValuation,
         qcValuation: data.qcValuation,
-        uniqueMaterials: new Set(data.items.map(i => i.material || i.materialDescription)).size,
+        uniqueMaterials: new Set(data.items.map(i => getUniqueItemKey(i))).size,
         rdfValuation: data.rdfValuation,
-        rdfUnits: 0,
-        rdfLineItems: data.items.filter(i => getRdfHpCategory(i) === 'RDF').length,
+        rdfUnits: data.rdfUnits,
+        rdfLineItems: new Set(data.items.filter(i => getRdfHpCategory(i) === 'RDF').map(i => getUniqueItemKey(i))).size,
         hpValuation: data.hpValuation,
-        hpUnits: 0,
-        hpLineItems: data.items.filter(i => getRdfHpCategory(i) === 'HP').length,
+        hpUnits: data.hpUnits,
+        hpLineItems: new Set(data.items.filter(i => getRdfHpCategory(i) === 'HP').map(i => getUniqueItemKey(i))).size,
         items: data.items
       }))
       .sort((a, b) => b.valuation - a.valuation);
@@ -1626,8 +1628,8 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
               }}
             >
               <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
-                <BarChart 
-                  data={msPlantBarChartData} 
+                <ComposedChart
+                  data={msPlantBarChartData}
                   margin={{ top: 20, right: 30, left: 10, bottom: 65 }}
                   onDoubleClick={(state: any) => {
                     if (Date.now() - barDoubleClickTimestampRef.current < 250) return;
@@ -1644,31 +1646,31 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                   }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                  <XAxis 
-                    dataKey="name" 
-                    tick={{ fontSize: 11, fill: '#cbd5e1', fontWeight: 600 }} 
-                    interval={0} 
-                    angle={-30} 
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 11, fill: '#cbd5e1', fontWeight: 600 }}
+                    interval={0}
+                    angle={-30}
                     textAnchor="end"
                   />
-                  <YAxis 
-                    yAxisId="left" 
-                    orientation="left" 
-                    stroke="#94a3b8" 
-                    tick={{ fontSize: 10, fill: '#94a3b8' }} 
+                  <YAxis
+                    yAxisId="left"
+                    orientation="left"
+                    stroke="#94a3b8"
+                    tick={{ fontSize: 10, fill: '#94a3b8' }}
                     tickFormatter={(val) => val >= 1e9 ? `${(val / 1e9).toFixed(1)}B` : val >= 1e6 ? `${(val / 1e6).toFixed(0)}M` : val}
                     label={{ value: 'Value (ETB)', angle: -90, position: 'insideLeft', fill: '#94a3b8', fontSize: 10 }}
                   />
-                  <YAxis 
-                    yAxisId="right" 
-                    orientation="right" 
-                    stroke="#38bdf8" 
+                  <YAxis
+                    yAxisId="right"
+                    orientation="right"
+                    stroke="#38bdf8"
                     tick={{ fontSize: 10, fill: '#38bdf8' }}
-                    label={{ value: 'Unique Materials', angle: 90, position: 'insideRight', fill: '#38bdf8', fontSize: 10 }}
+                    label={{ value: 'Unique Line of Items', angle: 90, position: 'insideRight', fill: '#38bdf8', fontSize: 10 }}
                   />
                   <Tooltip
                     formatter={(val: any, name: any) => [
-                      name === 'Unique Materials' ? `${formatNumber(Number(val))} SKUs` : formatCurrency(Number(val)),
+                      name === 'Unique Line of Items' ? `${formatNumber(Number(val))} Unique Items` : formatCurrency(Number(val)),
                       name
                     ]}
                     contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#fff', borderRadius: '0.75rem', fontSize: '11px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.5)' }}
@@ -1676,9 +1678,9 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                   <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px', color: '#e2e8f0' }} />
                   <Bar
                     yAxisId="left"
-                    dataKey="unrestrictedValuation"
-                    name="Unrestricted (ETB)"
-                    stackId="valuation"
+                    dataKey="rdfValuation"
+                    name="RDF Total Value (ETB)"
+                    stackId="fundStream"
                     fill="#10b981"
                     radius={[0, 0, 0, 0]}
                     onDoubleClick={(data: any) => {
@@ -1689,23 +1691,10 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                   />
                   <Bar
                     yAxisId="left"
-                    dataKey="inTransitValuation"
-                    name="In Transit (ETB)"
-                    stackId="valuation"
-                    fill="#d97706"
-                    radius={[0, 0, 0, 0]}
-                    onDoubleClick={(data: any) => {
-                      barDoubleClickTimestampRef.current = Date.now();
-                      handleOpenPlantSourceData(data);
-                    }}
-                    className="cursor-pointer hover:opacity-80 transition-opacity"
-                  />
-                  <Bar
-                    yAxisId="left"
-                    dataKey="qcValuation"
-                    name="In QC (ETB)"
-                    stackId="valuation"
-                    fill="#ef4444"
+                    dataKey="hpValuation"
+                    name="HP Total Value (ETB)"
+                    stackId="fundStream"
+                    fill="#8b5cf6"
                     radius={[4, 4, 0, 0]}
                     onDoubleClick={(data: any) => {
                       barDoubleClickTimestampRef.current = Date.now();
@@ -1713,8 +1702,17 @@ export const DashboardViewMultipleStockAnalytics: React.FC<MultipleStockAnalytic
                     }}
                     className="cursor-pointer hover:opacity-80 transition-opacity"
                   />
-                  <Line yAxisId="right" type="monotone" dataKey="uniqueMaterials" name="Unique Materials" stroke="#38bdf8" strokeWidth={2} dot={{ r: 4, fill: '#38bdf8' }} />
-                </BarChart>
+                  <Line
+                    yAxisId="right"
+                    type="monotone"
+                    dataKey="uniqueMaterials"
+                    name="Unique Line of Items"
+                    stroke="#38bdf8"
+                    strokeWidth={2.5}
+                    dot={{ r: 4, fill: '#38bdf8' }}
+                    activeDot={{ r: 6 }}
+                  />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           </div>

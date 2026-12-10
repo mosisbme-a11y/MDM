@@ -98,6 +98,8 @@ export const PlantSourceDataModal: React.FC<PlantSourceDataModalProps> = ({
   const summaryMetrics = useMemo(() => {
     const sourceList = activePlant ? [activePlant] : allPlants;
     let totalValuation = 0;
+    let rdfValuation = 0;
+    let hpValuation = 0;
     let unrestrictedValuation = 0;
     let inTransitValuation = 0;
     let qcValuation = 0;
@@ -105,17 +107,22 @@ export const PlantSourceDataModal: React.FC<PlantSourceDataModalProps> = ({
 
     sourceList.forEach((p) => {
       totalValuation += p.valuation || 0;
+      rdfValuation += p.rdfValuation || 0;
+      hpValuation += p.hpValuation || 0;
       unrestrictedValuation += p.unrestrictedValuation || 0;
       inTransitValuation += p.inTransitValuation || 0;
       qcValuation += p.qcValuation || 0;
       (p.items || []).forEach((item) => {
-        materialSet.add(item.material || item.materialDescription || item.id);
+        const k = (item.material || '').trim().toUpperCase() || (item.materialDescription || '').trim().toUpperCase() || item.id;
+        materialSet.add(k);
       });
     });
 
     return {
       plantCount: sourceList.length,
       totalValuation,
+      rdfValuation,
+      hpValuation,
       unrestrictedValuation,
       inTransitValuation,
       qcValuation,
@@ -227,11 +234,13 @@ export const PlantSourceDataModal: React.FC<PlantSourceDataModalProps> = ({
       const plantRows = displayedPlants.map((p, idx) => ({
         '#': idx + 1,
         'Plant Hub': p.displayName || p.name,
+        'RDF Total Value (ETB)': p.rdfValuation || 0,
+        'HP Total Value (ETB)': p.hpValuation || 0,
         'Unrestricted (ETB)': p.unrestrictedValuation || 0,
         'In Transit (ETB)': p.inTransitValuation || 0,
         'In QC (ETB)': p.qcValuation || 0,
         'Total Value (ETB)': p.valuation || 0,
-        'Unique Materials': p.uniqueMaterials || 0
+        'Unique Line of Items': p.uniqueMaterials || 0
       }));
       downloadCSV(`Stock_Analysis_Per_Plant_${dateStr}.csv`, plantRows);
       return;
@@ -346,37 +355,37 @@ export const PlantSourceDataModal: React.FC<PlantSourceDataModalProps> = ({
 
             <div className="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-2.5">
               <span className="text-[10px] text-emerald-300 uppercase tracking-wider font-bold block">
-                Unrestricted (ETB)
+                RDF Total Value (ETB)
               </span>
               <span className="text-sm sm:text-base font-black font-mono text-emerald-200 mt-0.5 block truncate">
-                {formatCurrency(summaryMetrics.unrestrictedValuation)}
+                {formatCurrency(summaryMetrics.rdfValuation)}
+              </span>
+            </div>
+
+            <div className="bg-violet-950/40 border border-violet-500/30 rounded-xl p-2.5">
+              <span className="text-[10px] text-violet-300 uppercase tracking-wider font-bold block">
+                HP Total Value (ETB)
+              </span>
+              <span className="text-sm sm:text-base font-black font-mono text-violet-200 mt-0.5 block truncate">
+                {formatCurrency(summaryMetrics.hpValuation)}
               </span>
             </div>
 
             <div className="bg-amber-950/40 border border-amber-500/30 rounded-xl p-2.5">
               <span className="text-[10px] text-amber-300 uppercase tracking-wider font-bold block">
-                In Transit (ETB)
+                Unrestricted (ETB)
               </span>
               <span className="text-sm sm:text-base font-black font-mono text-amber-200 mt-0.5 block truncate">
-                {formatCurrency(summaryMetrics.inTransitValuation)}
-              </span>
-            </div>
-
-            <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-2.5">
-              <span className="text-[10px] text-rose-300 uppercase tracking-wider font-bold block">
-                In QC (ETB)
-              </span>
-              <span className="text-sm sm:text-base font-black font-mono text-rose-200 mt-0.5 block truncate">
-                {formatCurrency(summaryMetrics.qcValuation)}
+                {formatCurrency(summaryMetrics.unrestrictedValuation)}
               </span>
             </div>
 
             <div className="bg-sky-950/40 border border-sky-500/30 rounded-xl p-2.5">
               <span className="text-[10px] text-sky-300 uppercase tracking-wider font-bold block">
-                Unique Materials
+                Unique Line of Items
               </span>
               <span className="text-sm sm:text-base font-black font-mono text-sky-200 mt-0.5 block truncate">
-                {formatNumber(summaryMetrics.uniqueMaterials)} SKUs
+                {formatNumber(summaryMetrics.uniqueMaterials)} Items
               </span>
             </div>
           </div>
@@ -455,18 +464,15 @@ export const PlantSourceDataModal: React.FC<PlantSourceDataModalProps> = ({
                       <th className="py-3 px-3 w-10 text-center border-r border-slate-200">#</th>
                       <th className="py-3 px-3 border-r border-slate-200">Plant Hub</th>
                       <th className="py-3 px-3 text-right border-r border-slate-200 text-emerald-800">
-                        Unrestricted (ETB)
+                        RDF Total Value (ETB)
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-slate-200 text-amber-800">
-                        In Transit (ETB)
-                      </th>
-                      <th className="py-3 px-3 text-right border-r border-slate-200 text-rose-800">
-                        In QC (ETB)
+                      <th className="py-3 px-3 text-right border-r border-slate-200 text-violet-800">
+                        HP Total Value (ETB)
                       </th>
                       <th className="py-3 px-3 text-right border-r border-slate-200 text-indigo-900">
                         Total Value (ETB)
                       </th>
-                      <th className="py-3 px-3 text-right text-sky-800">Unique Materials</th>
+                      <th className="py-3 px-3 text-right text-sky-800">Unique Line of Items</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 bg-white">
@@ -486,13 +492,10 @@ export const PlantSourceDataModal: React.FC<PlantSourceDataModalProps> = ({
                           {p.displayName || p.name}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono text-emerald-700 border-r border-slate-200">
-                          {formatCurrency(p.unrestrictedValuation || 0)}
+                          {formatCurrency(p.rdfValuation || 0)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono text-amber-700 border-r border-slate-200">
-                          {formatCurrency(p.inTransitValuation || 0)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono text-rose-700 border-r border-slate-200">
-                          {formatCurrency(p.qcValuation || 0)}
+                        <td className="py-2.5 px-3 text-right font-mono text-violet-700 border-r border-slate-200">
+                          {formatCurrency(p.hpValuation || 0)}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono font-black text-slate-900 border-r border-slate-200">
                           {formatCurrency(p.valuation || 0)}

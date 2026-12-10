@@ -3872,7 +3872,16 @@ export function App() {
               receivingRecords={receivingDataRecords}
               distributionRecords={distributionDataRecords}
               installationWarrantyRecords={installationWarrantyRecords}
+              programMdRecords={programMdRecords}
+              agreementProcurementRecords={agreementProcurementRecords}
+              committedDemandRecords={committedDemandRecords}
+              supplyPlanRecords={supplyPlanRecords}
+              procurementTeamRecords={procurementTeamRecords}
+              contractManagementRecords={contractManagementRecords}
+              hfListItems={hfListItems}
               onSelectItem={(item) => setSelectedDevice(item)}
+              onNavigateTab={(tab) => setActiveTab(tab as any)}
+              onSelectSubTab={(tab) => setEpssSubTab(tab)}
             />
           </motion.div>
         )}
@@ -3991,7 +4000,16 @@ export function App() {
                 receivingRecords={receivingDataRecords}
                 distributionRecords={distributionDataRecords}
                 installationWarrantyRecords={installationWarrantyRecords}
+                programMdRecords={programMdRecords}
+                agreementProcurementRecords={agreementProcurementRecords}
+                committedDemandRecords={committedDemandRecords}
+                supplyPlanRecords={supplyPlanRecords}
+                procurementTeamRecords={procurementTeamRecords}
+                contractManagementRecords={contractManagementRecords}
+                hfListItems={hfListItems}
                 onSelectItem={(item) => setSelectedDevice(item)}
+                onNavigateTab={(tab) => setActiveTab(tab as any)}
+                onSelectSubTab={(tab) => setEpssSubTab(tab)}
               />
             ) : epssSubTab === 'dsp-mgmt' ||
                epssSubTab === 'head-office-dsp' ||
@@ -4082,7 +4100,16 @@ export function App() {
                 receivingRecords={receivingDataRecords}
                 distributionRecords={distributionDataRecords}
                 installationWarrantyRecords={installationWarrantyRecords}
+                programMdRecords={programMdRecords}
+                agreementProcurementRecords={agreementProcurementRecords}
+                committedDemandRecords={committedDemandRecords}
+                supplyPlanRecords={supplyPlanRecords}
+                procurementTeamRecords={procurementTeamRecords}
+                contractManagementRecords={contractManagementRecords}
+                hfListItems={hfListItems}
                 onSelectItem={(item) => setSelectedDevice(item)}
+                onNavigateTab={(tab) => setActiveTab(tab as any)}
+                onSelectSubTab={(tab) => setEpssSubTab(tab)}
               />
             ) : epssSubTab === 'cdss-management' ||
                epssSubTab === 'cdss-procurement-status' ||

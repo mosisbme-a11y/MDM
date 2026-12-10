@@ -1343,12 +1343,9 @@ Authorized Directorate Desk`;
                       <tr className="bg-slate-100 text-slate-950 font-bold italic text-xs select-none">
                         <th className="py-2 px-3 w-12 border border-slate-900 text-center">S/N</th>
                         <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Date</th>
-                        <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Ref No.</th>
                         <th className="py-2 px-3 border border-slate-900">DSP Name</th>
                         <th className="py-2 px-3 border border-slate-900">Authorized Person</th>
                         <th className="py-2 px-3 border border-slate-900">Role</th>
-                        <th className="py-2 px-3 border border-slate-900 text-right whitespace-nowrap">Items / Qty</th>
-                        <th className="py-2 px-3 border border-slate-900 text-right whitespace-nowrap">Valuation (ETB)</th>
                         <th className="py-2 px-3 border border-slate-900 text-center">Status</th>
                         <th className="py-2 px-3 border border-slate-900 text-center">Actions</th>
                       </tr>
@@ -1356,10 +1353,6 @@ Authorized Directorate Desk`;
                     <tbody className="font-medium text-slate-900">
                       {sentDossiers.map((dossier, idx) => {
                         const isSelected = activeSentDossier?.id === dossier.id;
-                        const rowList = buildSentDossierRows(dossier);
-                        const itemCount = dossier.totalDevices || rowList.length;
-                        const qtyCount = dossier.totalQuantity || rowList.reduce((s, r) => s + r.qty, 0);
-                        const valTotal = dossier.totalValuationETB || rowList.reduce((s, r) => s + r.totalAmount, 0);
                         return (
                           <tr
                             key={dossier.id}
@@ -1373,12 +1366,6 @@ Authorized Directorate Desk`;
                             </td>
                             <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono text-slate-800">
                               {dossier.dateSubmitted || '-'}
-                            </td>
-                            <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono font-bold text-indigo-900">
-                              <div>{dossier.dspRefNumber}</div>
-                              {dossier.officialLetterRef && (
-                                <div className="text-[10px] text-slate-500 font-normal">{dossier.officialLetterRef}</div>
-                              )}
                             </td>
                             <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
                               <div>{dossier.dspName || dossier.subject || dossier.dspRefNumber}</div>
@@ -1394,13 +1381,6 @@ Authorized Directorate Desk`;
                             </td>
                             <td className="py-2 px-3 border border-slate-900 text-slate-800">
                               {dossier.role || dossier.signatoryRole || '-'}
-                            </td>
-                            <td className="py-2 px-3 border border-slate-900 text-right font-mono whitespace-nowrap">
-                              <span className="font-bold">{itemCount}</span> items •{' '}
-                              <span className="font-bold text-cyan-800">{formatNumber(qtyCount)}</span> qty
-                            </td>
-                            <td className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
-                              {formatCurrency(valTotal)}
                             </td>
                             <td className="py-2 px-3 border border-slate-900 text-center whitespace-nowrap">
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
