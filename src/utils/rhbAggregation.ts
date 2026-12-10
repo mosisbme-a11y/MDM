@@ -91,8 +91,15 @@ function normalizeEquipmentKey(name: string, code: string): string {
   return `NAME:::${cleanName}`;
 }
 
-export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbAggregationResult {
-  const submissions = (records || []).filter(isRhbSubmittedToMohRecord);
+export function aggregateRhbSubmissionsToMoh(
+  records: DspWorkflowRecord[],
+  selectedRecordIds?: string[]
+): RhbAggregationResult {
+  const allSubmissions = (records || []).filter(isRhbSubmittedToMohRecord);
+  const submissions =
+    selectedRecordIds !== undefined
+      ? allSubmissions.filter((r) => selectedRecordIds.includes(r.id))
+      : allSubmissions;
 
   const unifiedColumns: RegionBreakdownColumn[] = [];
   const keyToUnifiedColId = new Map<string, string>();
@@ -121,7 +128,7 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
     return newId;
   };
 
-  // Pass 1: Collect every single equipment column across all RHB submissions without missing any
+  // Pass 1: Collect every single equipment column across all selected RHB submissions without missing any
   submissions.forEach((rec) => {
     const matrixCols = rec.facilityMatrixData?.columns || [];
     matrixCols.forEach((col) => {
@@ -138,9 +145,9 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
     }
   });
 
-  // Pass 2: Build unified facility rows preserving every metadata & column from each RHB submission
+  // Pass 2: Build unified facility rows preserving every MOH column from each selected RHB submission (excluding Hub)
   const facilityRows: AggregatedRhbFacilityRow[] = [];
-  let hasAnyHub = false;
+  const hasAnyHub = false;
   let latestDate = '';
 
   submissions.forEach((rec) => {
@@ -178,15 +185,12 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
           }
         });
 
-        const hubVal = (row.hub || '').trim();
-        if (hubVal) hasAnyHub = true;
-
         facilityRows.push({
           id: `${rec.id}::${row.id || rIdx}`,
           region: (row.region || rec.facilityMatrixData?.region || rec.targetedRegions?.[0] || '').trim(),
           zone: (row.zone || '').trim(),
           woreda: (row.woreda || '').trim(),
-          hub: hubVal,
+          hub: '',
           healthFacility: (row.healthFacility || row.customerDescription || '').trim(),
           customerDescription: (row.customerDescription || row.healthFacility || '').trim(),
           customerId: row.customerId,
@@ -222,7 +226,7 @@ export function aggregateRhbSubmissionsToMoh(records: DspWorkflowRecord[]): RhbA
         region: regionName,
         zone: '',
         woreda: '',
-        hub: rec.itemsIncluded[0]?.plant || '',
+        hub: '',
         healthFacility: '',
         customerDescription: '',
         packages: '',

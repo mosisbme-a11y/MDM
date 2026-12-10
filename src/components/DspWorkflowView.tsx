@@ -483,6 +483,7 @@ const ALL_ETHIOPIAN_REGIONS = [
   const [showHeadOfficeSummaryMatrix, setShowHeadOfficeSummaryMatrix] = useState(false);
   const [showStageSummaryMatrix, setShowStageSummaryMatrix] = useState(false);
   const [selectedStageKey, setSelectedStageKey] = useState<string>('head-office-dsp');
+  const [selectedRhbDossierIds, setSelectedRhbDossierIds] = useState<string[]>([]);
 
 
   // Take Action modal state for EPSS to MOH requests
@@ -809,7 +810,7 @@ _Official Dossier Resend Protocol_`;
   const activeStageKey = currentStage !== 'all' ? currentStage : selectedStageKey;
 
   const liveAggregatedStage4Data = useMemo<Stage4MatrixData>(() => {
-    const agg = aggregateRhbSubmissionsToMoh(records);
+    const agg = aggregateRhbSubmissionsToMoh(records, selectedRhbDossierIds);
     return {
       date: agg.latestDate,
       region: agg.regionSummaries.length === 1 ? agg.regionSummaries[0].region : '',
@@ -825,7 +826,7 @@ _Official Dossier Resend Protocol_`;
         quantities: { ...r.quantities }
       }))
     };
-  }, [records]);
+  }, [records, selectedRhbDossierIds]);
 
   const convertStage4ToFacilityMatrix = (s4: Stage4MatrixData): RegionBreakdownMatrixData => ({
     date: s4.date || '',
@@ -2117,7 +2118,12 @@ _Official Dossier Resend Protocol_`;
           }}
         />
       ) : (currentStage === 'rhb-to-moh' || currentStage === 'rhb-breakdown-management' || currentSubStep === '3.2' || currentSubTab === 'dsp-rhb-3-2') && stage3ViewMode === 'ledger' ? (
-        <RegionalSubmittedDataView records={records} onSelectSubTab={onSelectSubTab} />
+        <RegionalSubmittedDataView
+          records={records}
+          onSelectSubTab={onSelectSubTab}
+          checkedDossierIds={selectedRhbDossierIds}
+          onChangeCheckedDossierIds={setSelectedRhbDossierIds}
+        />
       )
  : currentStage === 'moh-to-epss-ho' && stage4ViewMode === 'matrix' ? (
         <Stage4MohSubmittedMatrixTable
@@ -2441,12 +2447,19 @@ _Official Dossier Resend Protocol_`;
           onOpenSavedDrafts={() => setIsSavedDraftsManagerOpen(true)}
         />
       ) : (currentSubStep === '2.3' || currentSubTab === 'dsp-moh-2-3') ? (
-        <RegionalSubmittedDataView records={records} onSelectSubTab={onSelectSubTab} />
+        <RegionalSubmittedDataView
+          records={records}
+          onSelectSubTab={onSelectSubTab}
+          checkedDossierIds={selectedRhbDossierIds}
+          onChangeCheckedDossierIds={setSelectedRhbDossierIds}
+        />
       ) : (currentSubStep === '2.4' || currentSubTab === 'dsp-moh-2-4' || currentSubTab === 'regional-aggregator') ? (
         <RhbBreakdownAggregationView
           records={records}
           setRecords={setRecords}
           hfListItems={hfListItems}
+          selectedSubmissionIds={selectedRhbDossierIds}
+          onChangeSelectedSubmissionIds={setSelectedRhbDossierIds}
           onTriggerCloudSync={onTriggerCloudSync}
           onNavigateToSubmitToMoh={() => onSelectSubTab?.('dsp-rhb-3-2')}
           onProceedToEpss={(matrixData, summary) => {

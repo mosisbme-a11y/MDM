@@ -25,9 +25,16 @@ import { isRhbSubmittedToMohRecord, aggregateRhbSubmissionsToMoh } from '../util
 interface Props {
   records: DspWorkflowRecord[];
   onSelectSubTab?: (tab: EpssSubTab) => void;
+  checkedDossierIds?: string[];
+  onChangeCheckedDossierIds?: React.Dispatch<React.SetStateAction<string[]>>;
 }
 
-export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSubTab }) => {
+export const RegionalSubmittedDataView: React.FC<Props> = ({
+  records,
+  onSelectSubTab,
+  checkedDossierIds: controlledCheckedIds,
+  onChangeCheckedDossierIds
+}) => {
   const regionalRecords = useMemo(
     () =>
       records
@@ -37,7 +44,10 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
   );
 
   const [selectedDossierId, setSelectedDossierId] = useState<string>(() => regionalRecords[0]?.id || '');
-  const [checkedDossierIds, setCheckedDossierIds] = useState<string[]>([]);
+  const [internalCheckedIds, setInternalCheckedIds] = useState<string[]>([]);
+  const checkedDossierIds = controlledCheckedIds !== undefined ? controlledCheckedIds : internalCheckedIds;
+  const setCheckedDossierIds = onChangeCheckedDossierIds || setInternalCheckedIds;
+
   const [viewMode, setViewMode] = useState<'single' | 'consolidated'>('single');
   const [searchQuery, setSearchQuery] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -50,22 +60,24 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
   const handleResendEmail = () => {
     if (!selectedDossier) return;
     const subject = encodeURIComponent(`[RESEND] Official RHB Breakdown Dossier #${selectedDossier.dspRefNumber} - MOH Logistics Desk`);
-    const body = encodeURIComponent(`Dear EPSS & MOH Logistics Desk,\n\nResending official Regional Health Bureau Health Facility Breakdown Dossier:\n- Ref No: ${selectedDossier.dspRefNumber}\n- Subject: ${selectedDossier.dspName || selectedDossier.subject}\n- Sender: ${selectedDossier.senderOrg}\n- Signatory: ${selectedDossier.signatory} (${selectedDossier.signatoryRole})\n- Total Facilities: ${filteredSelectedRows.length}\n- Total Units: ${selectedGrandTotal}\n- Date Submitted: ${selectedDossier.dateSubmitted}\n\nBest regards,\n${selectedDossier.senderOrg}`);
+    const body = encodeURIComponent(`Dear MOH Logistics Desk,\n\nResending official Regional Health Bureau Health Facility Breakdown Dossier:\n- Ref No: ${selectedDossier.dspRefNumber}\n- Subject: ${selectedDossier.dspName || selectedDossier.subject}\n- Sender: ${selectedDossier.senderOrg}\n- Signatory: ${selectedDossier.signatory} (${selectedDossier.signatoryRole})\n- Total Facilities: ${filteredSelectedRows.length}\n- Total Units: ${selectedGrandTotal}\n- Date Submitted: ${selectedDossier.dateSubmitted}\n\nBest regards,\n${selectedDossier.senderOrg}`);
     window.location.href = `mailto:?subject=${subject}&body=${body}`;
-    showToast(`✓ Opened email client to resend dossier #${selectedDossier.dspRefNumber} to MOH & Hub Desk.`);
+    showToast(`✓ Opened email client to resend dossier #${selectedDossier.dspRefNumber}.`);
   };
 
   const handleResendWhatsApp = () => {
     if (!selectedDossier) return;
-    const text = encodeURIComponent(`*🏥 MINISTRY OF HEALTH - EPSS LOGISTICS DESK*\n*RESEND OFFICIAL RHB BREAKDOWN DOSSIER*\n*Ref No:* ${selectedDossier.dspRefNumber}\n*Region / Sender:* ${selectedDossier.senderOrg}\n*Facilities:* ${filteredSelectedRows.length} | *Units:* ${selectedGrandTotal}\n*Status:* Verified & Resent`);
+    const text = encodeURIComponent(`*🏥 MINISTRY OF HEALTH - LOGISTICS DESK*\n*RESEND OFFICIAL RHB BREAKDOWN DOSSIER*\n*Ref No:* ${selectedDossier.dspRefNumber}\n*Region / Sender:* ${selectedDossier.senderOrg}\n*Facilities:* ${filteredSelectedRows.length} | *Units:* ${selectedGrandTotal}\n*Status:* Verified & Resent`);
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-    showToast(`✓ Opened WhatsApp Web to resend dossier #${selectedDossier.dspRefNumber} to Regional Hub Desk.`);
+    showToast(`✓ Opened WhatsApp Web to resend dossier #${selectedDossier.dspRefNumber}.`);
   };
 
   useEffect(() => {
-    if (regionalRecords.length > 0 && checkedDossierIds.length === 0) {
-      setCheckedDossierIds(regionalRecords.map(r => r.id));
-    }
+    const validIds = new Set(regionalRecords.map(r => r.id));
+    setCheckedDossierIds(prev => {
+      const pruned = prev.filter(id => validIds.has(id));
+      return pruned.length === prev.length ? prev : pruned;
+    });
   }, [regionalRecords]);
 
   useEffect(() => {
@@ -109,7 +121,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
           region: selectedDossier.targetedRegions?.[0] || '',
           zone: '',
           woreda: '',
-          hub: selectedDossier.itemsIncluded[0]?.plant || '',
+          hub: '',
           healthFacility: '',
           packages: selectedDossier.itemsIncluded[0]?.budgetSource || '',
           quantities: qObj
@@ -145,10 +157,9 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
     [selectedColumnTotals]
   );
 
-  // Consolidated across checked RHB dossiers
+  // Consolidated across ONLY checked RHB dossiers
   const consolidated = useMemo(() => {
-    const subset = records.filter(r => checkedDossierIds.includes(r.id));
-    return aggregateRhbSubmissionsToMoh(subset);
+    return aggregateRhbSubmissionsToMoh(records, checkedDossierIds);
   }, [records, checkedDossierIds]);
 
   const handleExportSelectedExcel = () => {
@@ -242,7 +253,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
                   viewMode === 'consolidated' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                All RHBs Combined
+                Selected RHBs Combined ({checkedDossierIds.length})
               </button>
             </div>
 
@@ -252,7 +263,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
                 onClick={() => onSelectSubTab('dsp-moh-2-4')}
                 className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition"
               >
-                <span>Proceed to 2.4 Aggregation</span>
+                <span>Proceed to 2.4 Aggregation ({checkedDossierIds.length} Selected)</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
@@ -276,7 +287,24 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
                   <th className="p-2.5 border-r border-slate-300 italic min-w-[180px]">DSP Name</th>
                   <th className="p-2.5 border-r border-slate-300 italic min-w-[180px]">Authorized Person</th>
                   <th className="p-2.5 border-r border-slate-300 text-center w-24">View</th>
-                  <th className="p-2.5 text-center w-20">Select</th>
+                  <th className="p-2.5 text-center w-28">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={regionalRecords.length > 0 && checkedDossierIds.length === regionalRecords.length}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setCheckedDossierIds(regionalRecords.map(r => r.id));
+                          } else {
+                            setCheckedDossierIds([]);
+                          }
+                        }}
+                        className="w-4 h-4 text-amber-600 rounded border-slate-400 focus:ring-amber-500 cursor-pointer"
+                        title="Select or deselect all dossiers"
+                      />
+                      <span>Select</span>
+                    </label>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 font-medium">
@@ -558,18 +586,23 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
         </div>
       )}
 
-      {/* Optional Consolidated View Across All Submitted RHBs */}
+      {/* Optional Consolidated View Across Checked RHB Dossiers */}
       {regionalRecords.length > 0 && viewMode === 'consolidated' && (
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-              Consolidated RHB Facility Submissions ({consolidated.facilityRows.length} Facilities across{' '}
+              Aggregated Selected RHB Submissions ({checkedDossierIds.length} Selected • {consolidated.facilityRows.length} Facilities across{' '}
               {consolidated.regionSummaries.length} Regions)
             </h4>
             <span className="text-xs font-mono font-black text-amber-700">
               Grand Total: {formatNumber(consolidated.grandTotalUnits)} Units
             </span>
           </div>
+          {checkedDossierIds.length === 0 ? (
+            <div className="py-10 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs text-slate-600 font-semibold">
+              No RHB dossiers selected yet. Check one or more rows in the <strong>Select</strong> column above to aggregate only your selection.
+            </div>
+          ) : (
           <div className="overflow-x-auto border border-slate-200 rounded-xl bg-slate-50/20">
             <table className="w-full text-left border-collapse min-w-[1100px] text-[11px]">
               <thead>
@@ -634,6 +667,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({ records, onSelectSu
               </tfoot>
             </table>
           </div>
+          )}
         </div>
       )}
     </div>

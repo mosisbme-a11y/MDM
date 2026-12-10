@@ -958,37 +958,41 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                 </div>
               </div>
 
-              {/* EXACT ITEM AGGREGATION SPREADSHEET TABLE (S/N | Plant [Yellow] | Equipment Name [Peach] / SAP Code [White]) */}
-              <div className="bg-white border border-slate-400 rounded-xl shadow-md overflow-hidden">
+              {/* CLEAN SQUARE PROFESSIONAL ITEM AGGREGATION MATRIX TABLE */}
+              <div className="bg-white border border-slate-300 rounded-none shadow-sm overflow-hidden">
                 <div className="overflow-x-auto max-h-[650px] overflow-y-auto">
                   <table className="w-full text-left border-collapse select-text text-xs">
-                    <thead>
-                      {/* TIER 1 HEADER ROW: S/N | Plant (Yellow) | Equipment Description (Peach) */}
-                      <tr>
-                        <th className="bg-white text-slate-900 font-semibold border border-slate-400 py-2 px-3 text-left w-14 align-bottom">
+                    <thead className="sticky top-0 z-10">
+                      {/* TIER 1 HEADER ROW: S/N | Plant | Equipment Description */}
+                      <tr className="bg-[#0f172a] text-white">
+                        <th className="bg-[#0f172a] text-slate-300 font-bold text-[11px] uppercase tracking-wider border border-slate-700 py-2.5 px-3 text-center w-14 align-middle">
                           S/N
                         </th>
-                        <th className="bg-[#ffff00] text-slate-950 font-semibold border border-slate-400 py-2 px-3 text-left min-w-[110px] align-bottom">
+                        <th className="bg-[#1e293b] text-amber-300 font-bold text-[11px] uppercase tracking-wider border border-slate-700 py-2.5 px-3 text-left min-w-[120px] align-middle">
                           Plant
                         </th>
                         {equipmentColumns.map(col => (
                           <th
                             key={col.id}
-                            className="bg-[#fed7aa] text-slate-900 font-normal border border-slate-400 py-2 px-3 text-left min-w-[165px] leading-tight align-middle"
+                            className="bg-[#0f172a] text-slate-100 font-semibold text-[11px] border border-slate-700 py-2.5 px-3 text-left min-w-[175px] leading-snug align-middle"
                           >
                             {col.name}
                           </th>
                         ))}
                       </tr>
 
-                      {/* TIER 2 SUBHEADER ROW: Blank | Blank | SAP Material Codes */}
-                      <tr>
-                        <th className="bg-white border border-slate-400 py-1.5 px-3"></th>
-                        <th className="bg-white border border-slate-400 py-1.5 px-3"></th>
+                      {/* TIER 2 SUBHEADER ROW: SAP Material Codes */}
+                      <tr className="bg-slate-100 text-slate-700">
+                        <th className="bg-slate-100 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          #
+                        </th>
+                        <th className="bg-slate-100 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          Code
+                        </th>
                         {equipmentColumns.map(col => (
                           <th
                             key={`code-${col.id}`}
-                            className="bg-white text-slate-900 font-mono text-xs border border-slate-400 py-1.5 px-3 text-left font-normal"
+                            className="bg-slate-100 text-slate-700 font-mono text-[11px] font-semibold border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3 text-left tracking-tight"
                           >
                             {col.code}
                           </th>
@@ -998,32 +1002,39 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
                     <tbody className="text-xs text-slate-900 bg-white">
                       {filteredPlantRows.map((plantRow) => (
-                        <tr key={plantRow.plant} className="hover:bg-slate-50 transition-colors">
-                          <td className="py-1.5 px-3 border border-slate-400 text-right font-mono tabular-nums text-slate-900">
+                        <tr key={plantRow.plant} className="even:bg-slate-50/70 hover:bg-sky-50/70 transition-colors">
+                          <td className="py-2 px-3 border border-slate-200 text-center font-mono tabular-nums text-slate-500 font-medium">
                             {plantRow.sn}
                           </td>
                           <td
-                            className="py-1.5 px-3 border border-slate-400 bg-[#ffff00] font-semibold text-slate-950"
+                            className="py-2 px-3 border border-slate-200 bg-slate-50/80 font-mono font-bold text-slate-900 tracking-wide"
                             title={`${plantRow.plantName} (${plantRow.facilityCount} mapped facilities)`}
                           >
                             {plantRow.plant}
                           </td>
-                          {equipmentColumns.map(col => (
-                            <td
-                              key={`${plantRow.plant}-${col.id}`}
-                              className="py-1.5 px-3 border border-slate-400 text-right font-mono tabular-nums text-slate-900"
-                            >
-                              {formatNumber(plantRow.quantities[col.id] || 0)}
-                            </td>
-                          ))}
+                          {equipmentColumns.map(col => {
+                            const qty = plantRow.quantities[col.id] || 0;
+                            return (
+                              <td
+                                key={`${plantRow.plant}-${col.id}`}
+                                className={`py-2 px-3 border border-slate-200 text-right font-mono tabular-nums ${
+                                  qty > 0 ? 'font-semibold text-slate-900' : 'text-slate-400'
+                                }`}
+                              >
+                                {formatNumber(qty)}
+                              </td>
+                            );
+                          })}
                         </tr>
                       ))}
                     </tbody>
 
-                    <tfoot>
-                      <tr className="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-400">
-                        <td className="py-2 px-3 border border-slate-400 text-right font-mono">-</td>
-                        <td className="py-2 px-3 border border-slate-400 bg-[#fef08a] font-black text-slate-950">
+                    <tfoot className="sticky bottom-0 z-10">
+                      <tr className="bg-[#0f172a] font-bold text-white border-t-2 border-slate-700">
+                        <td className="py-2.5 px-3 border border-slate-700 text-center font-mono text-slate-400">
+                          &Sigma;
+                        </td>
+                        <td className="py-2.5 px-3 border border-slate-700 bg-[#1e293b] font-bold uppercase tracking-wider text-[11px] text-amber-300">
                           TOTAL ({filteredPlantRows.length} Plants)
                         </td>
                         {equipmentColumns.map(col => {
@@ -1031,7 +1042,9 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                           return (
                             <td
                               key={`tot-${col.id}`}
-                              className="py-2 px-3 border border-slate-400 text-right font-mono font-black text-slate-950"
+                              className={`py-2.5 px-3 border border-slate-700 text-right font-mono tabular-nums font-bold ${
+                                total > 0 ? 'text-white' : 'text-slate-400'
+                              }`}
                             >
                               {formatNumber(total)}
                             </td>

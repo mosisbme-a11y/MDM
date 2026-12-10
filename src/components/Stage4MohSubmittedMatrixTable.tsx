@@ -161,7 +161,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   // Mapping analysis & template engine modal state
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
-  const [activeTemplateTab, setActiveTemplateTab] = useState<'item-agg' | 'hf-matrix'>('item-agg');
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
 
   const handleSelectItemOneByOne = (val: string) => {
@@ -207,63 +206,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
-  };
-
-  const handleDownloadItemAggregationTemplate = (format: 'xlsx' | 'csv' = 'xlsx') => {
-    const headersRow1 = ['Hub', ...columns.map(c => c.name)];
-    const headersRow2 = ['', ...columns.map(c => c.code)];
-
-    const hubMap = new Map<string, Record<string, number>>();
-    rows.forEach(r => {
-      const h = (r.plant || '').trim();
-      if (!h) return;
-      if (!hubMap.has(h)) hubMap.set(h, {});
-      const rec = hubMap.get(h)!;
-      columns.forEach(c => {
-        rec[c.id] = (rec[c.id] || 0) + (Number(r.quantities[c.id]) || 0);
-      });
-    });
-
-    const hubRows = Array.from(hubMap.entries()).map(([hub, qMap]) => [
-      hub,
-      ...columns.map(c => qMap[c.id] ?? 0)
-    ]);
-
-    if (format === 'csv') {
-      const csvData = [
-        headersRow1,
-        headersRow2,
-        ...hubRows
-      ].map(r => r.map(c => `"${c}"`).join(',')).join('\n');
-
-      const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute('download', `Item_Aggregation_By_Hub_${new Date().toISOString().split('T')[0]}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      showToast('✓ Downloaded Item Aggregation CSV template!');
-      return;
-    }
-
-    const aoa = [
-      headersRow1,
-      headersRow2,
-      ...hubRows
-    ];
-
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [
-      { wch: 14 },
-      ...columns.map(() => ({ wch: 24 }))
-    ];
-
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Item Aggregation');
-    XLSX.writeFile(wb, `Item_Aggregation_By_Hub_Matrix_${new Date().toISOString().split('T')[0]}.xlsx`);
-    showToast('✓ Downloaded Item Aggregation Excel (.xlsx) template!');
   };
 
   const handleDownloadExactTemplate = (format: 'xlsx' | 'csv' = 'xlsx') => {
@@ -673,10 +615,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
 
           <button
             type="button"
-            onClick={() => {
-              setActiveTemplateTab('hf-matrix');
-              setShowTemplateModal(true);
-            }}
+            onClick={() => setShowTemplateModal(true)}
             className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
             title="Download blank matrix templates"
           >
@@ -1217,155 +1156,85 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
               </button>
             </div>
 
-            {/* Template Selector Tabs */}
+            {/* Template Header Bar */}
             <div className="flex items-center gap-2 p-3 bg-slate-100 border-b border-slate-200">
-              <button
-                onClick={() => setActiveTemplateTab('item-agg')}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs transition cursor-pointer ${
-                  activeTemplateTab === 'item-agg'
-                    ? 'bg-slate-900 text-amber-400 shadow-md'
-                    : 'bg-white text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
-                <span>Item Aggregation Template (by Hub)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTemplateTab('hf-matrix')}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs transition cursor-pointer ${
-                  activeTemplateTab === 'hf-matrix'
-                    ? 'bg-slate-900 text-amber-400 shadow-md'
-                    : 'bg-white text-slate-600 hover:bg-slate-200'
-                }`}
-              >
+              <div className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs bg-slate-900 text-amber-400 shadow-md">
                 <Building2 size={15} />
                 <span>Health Facility Allocation Matrix Template</span>
-              </button>
+              </div>
             </div>
 
             {/* Modal Body Preview */}
             <div className="p-6 overflow-y-auto flex-1 bg-slate-50 space-y-4">
-              {activeTemplateTab === 'item-agg' ? (
-                <div className="space-y-3">
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-medium">
-                    📌 <strong>Item Aggregation Layout:</strong> Groups equipment quantities by EPSS Distribution Hub (e.g. AA01, AD01, DI01, BD01). Column 1 (Hub) is highlighted with bright yellow fill.
-                  </div>
-
-                  <div className="border border-slate-300 rounded-2xl overflow-hidden bg-white shadow-xs">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-amber-100 border-b border-slate-300 font-bold text-xs text-slate-800">
-                          <th className="p-2 border-r border-slate-300 bg-yellow-300 text-yellow-950 font-black">Hub</th>
-                          {columns.map(c => (
-                            <th key={`tpl-agg-h1-${c.id}`} className="p-2 border-r border-slate-300">{c.name}</th>
-                          ))}
-                        </tr>
-                        <tr className="bg-amber-50 border-b border-slate-300 font-mono text-[11px] text-slate-700">
-                          <td className="p-2 border-r border-slate-300 bg-yellow-200 font-bold">Hub</td>
-                          {columns.map(c => (
-                            <td key={`tpl-agg-h2-${c.id}`} className="p-2 border-r border-slate-300 font-bold">{c.code}</td>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 bg-white font-mono text-xs">
-                        {rows.length === 0 ? (
-                          <tr>
-                            <td colSpan={columns.length + 1} className="p-4 text-center text-slate-400 italic font-sans">
-                              No matrix rows loaded yet.
-                            </td>
-                          </tr>
-                        ) : (
-                          rows.slice(0, 5).map((r, rIdx) => (
-                            <tr key={`tpl-agg-r-${r.id || rIdx}`}>
-                              <td className="p-2 border-r border-slate-200 font-bold bg-yellow-200 text-yellow-950">{r.plant || ''}</td>
-                              {columns.map(c => (
-                                <td key={`tpl-agg-c-${r.id}-${c.id}`} className="p-2 border-r border-slate-200 text-right font-bold">
-                                  {r.quantities[c.id] ?? 0}
-                                </td>
-                              ))}
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+              <div className="space-y-3">
+                <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl text-xs text-purple-900 font-medium">
+                  📌 <strong>Health Facility Allocation Matrix Layout:</strong> Two-tier equipment allocation matrix with Date, Region, Zone, Woreda, Name of health facility, List of Packages, and Equipment columns.
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl text-xs text-purple-900 font-medium">
-                    📌 <strong>Health Facility Allocation Matrix Layout:</strong> Two-tier equipment allocation matrix with Date, Region, Zone, Woreda, Name of health facility, List of Packages, and Equipment columns (without HUB column).
-                  </div>
 
-                  <div className="border border-slate-300 rounded-2xl overflow-x-auto bg-white shadow-xs">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-purple-100 border-b border-slate-300 font-bold text-xs text-slate-800">
-                          <th className="p-2 border-r border-slate-300">Date</th>
-                          <th className="p-2 border-r border-slate-300">Region</th>
-                          <th className="p-2 border-r border-slate-300">Zone</th>
-                          <th className="p-2 border-r border-slate-300">Woreda</th>
-                          <th className="p-2 border-r border-slate-300">Name of health facility</th>
-                          <th className="p-2 border-r border-slate-300 bg-purple-200/60 text-purple-950 font-bold">List of Packeges</th>
-                          {columns.map(c => (
-                            <th key={`tpl-hf-h1-${c.id}`} className="p-2 border-r border-slate-300">{c.name}</th>
-                          ))}
+                <div className="border border-slate-300 rounded-2xl overflow-x-auto bg-white shadow-xs">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-purple-100 border-b border-slate-300 font-bold text-xs text-slate-800">
+                        <th className="p-2 border-r border-slate-300">Date</th>
+                        <th className="p-2 border-r border-slate-300">Region</th>
+                        <th className="p-2 border-r border-slate-300">Zone</th>
+                        <th className="p-2 border-r border-slate-300">Woreda</th>
+                        <th className="p-2 border-r border-slate-300">Name of health facility</th>
+                        <th className="p-2 border-r border-slate-300 bg-purple-200/60 text-purple-950 font-bold">List of Packeges</th>
+                        {columns.map(c => (
+                          <th key={`tpl-hf-h1-${c.id}`} className="p-2 border-r border-slate-300">{c.name}</th>
+                        ))}
+                      </tr>
+                      <tr className="bg-purple-50 border-b border-slate-300 font-mono text-[11px] text-slate-700">
+                        <td className="p-2 border-r border-slate-300"></td>
+                        <td className="p-2 border-r border-slate-300"></td>
+                        <td className="p-2 border-r border-slate-300"></td>
+                        <td className="p-2 border-r border-slate-300"></td>
+                        <td className="p-2 border-r border-slate-300"></td>
+                        <td className="p-2 border-r border-slate-300 bg-purple-100 italic text-purple-800 text-[10px] text-center">List of Packeges</td>
+                        {columns.map(c => (
+                          <td key={`tpl-hf-h2-${c.id}`} className="p-2 border-r border-slate-300 font-bold">{c.code}</td>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 bg-white font-mono text-xs">
+                      {rows.length === 0 ? (
+                        <tr>
+                          <td colSpan={columns.length + 6} className="p-4 text-center text-slate-400 italic font-sans">
+                            No facility rows loaded yet.
+                          </td>
                         </tr>
-                        <tr className="bg-purple-50 border-b border-slate-300 font-mono text-[11px] text-slate-700">
-                          <td className="p-2 border-r border-slate-300"></td>
-                          <td className="p-2 border-r border-slate-300"></td>
-                          <td className="p-2 border-r border-slate-300"></td>
-                          <td className="p-2 border-r border-slate-300"></td>
-                          <td className="p-2 border-r border-slate-300"></td>
-                          <td className="p-2 border-r border-slate-300 bg-purple-100 italic text-purple-800 text-[10px] text-center">List of Packeges</td>
-                          {columns.map(c => (
-                            <td key={`tpl-hf-h2-${c.id}`} className="p-2 border-r border-slate-300 font-bold">{c.code}</td>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 bg-white font-mono text-xs">
-                        {rows.length === 0 ? (
-                          <tr>
-                            <td colSpan={columns.length + 6} className="p-4 text-center text-slate-400 italic font-sans">
-                              No facility rows loaded yet.
-                            </td>
+                      ) : (
+                        rows.slice(0, 5).map((r, rIdx) => (
+                          <tr key={`tpl-hf-r-${r.id || rIdx}`}>
+                            <td className="p-2 border-r border-slate-200">{r.date || internalDate}</td>
+                            <td className="p-2 border-r border-slate-200">{r.region}</td>
+                            <td className="p-2 border-r border-slate-200">{r.zone}</td>
+                            <td className="p-2 border-r border-slate-200">{r.woreda}</td>
+                            <td className="p-2 border-r border-slate-200 font-sans font-medium">{r.healthFacility}</td>
+                            <td className="p-2 border-r border-slate-200 text-center font-sans">{r.packages}</td>
+                            {columns.map(c => (
+                              <td key={`tpl-hf-c-${r.id}-${c.id}`} className="p-2 border-r border-slate-200 text-right font-bold">
+                                {r.quantities[c.id] ?? 0}
+                              </td>
+                            ))}
                           </tr>
-                        ) : (
-                          rows.slice(0, 5).map((r, rIdx) => (
-                            <tr key={`tpl-hf-r-${r.id || rIdx}`}>
-                              <td className="p-2 border-r border-slate-200">{r.date || internalDate}</td>
-                              <td className="p-2 border-r border-slate-200">{r.region}</td>
-                              <td className="p-2 border-r border-slate-200">{r.zone}</td>
-                              <td className="p-2 border-r border-slate-200">{r.woreda}</td>
-                              <td className="p-2 border-r border-slate-200 font-sans font-medium">{r.healthFacility}</td>
-                              <td className="p-2 border-r border-slate-200 text-center font-sans">{r.packages}</td>
-                              {columns.map(c => (
-                                <td key={`tpl-hf-c-${r.id}-${c.id}`} className="p-2 border-r border-slate-200 text-right font-bold">
-                                  {r.quantities[c.id] ?? 0}
-                                </td>
-                              ))}
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
-              )}
+              </div>
             </div>
             <div className="p-4 bg-white border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="text-xs text-slate-500 font-medium">
-                Select download format for active matrix template:
+                Select download format for matrix template:
               </div>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => {
-                    if (activeTemplateTab === 'item-agg') {
-                      handleDownloadItemAggregationTemplate('csv');
-                    } else {
-                      handleDownloadExactTemplate('csv');
-                    }
+                    handleDownloadExactTemplate('csv');
                     setShowTemplateModal(false);
                   }}
                   className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition cursor-pointer flex items-center gap-2"
@@ -1376,11 +1245,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                 <button
                   type="button"
                   onClick={() => {
-                    if (activeTemplateTab === 'item-agg') {
-                      handleDownloadItemAggregationTemplate('xlsx');
-                    } else {
-                      handleDownloadExactTemplate('xlsx');
-                    }
+                    handleDownloadExactTemplate('xlsx');
                     setShowTemplateModal(false);
                   }}
                   className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition shadow-lg cursor-pointer flex items-center gap-2"

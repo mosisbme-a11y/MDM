@@ -9,34 +9,27 @@ import {
   FileSpreadsheet,
   FileText,
   Filter,
-  Hospital,
-  Layers,
-  Package,
   Search,
   Send,
   Trash2,
   UserCheck,
   AlertCircle,
-  MapPin,
-  Mail,
-  MessageCircle,
-  X
+  MapPin
 } from 'lucide-react';
 import {
   DspWorkflowRecord,
-  HealthFacilityRecord,
-  RegionBreakdownColumn,
-  RegionBreakdownRow
+  HealthFacilityRecord
 } from '../types';
 import { Stage4MatrixData, Stage4Row } from './Stage4MohSubmittedMatrixTable';
 import { formatNumber } from '../utils/formatters';
-import { aggregateRhbSubmissionsToMoh } from '../utils/rhbAggregation';
-import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
+import { aggregateRhbSubmissionsToMoh, isRhbSubmittedToMohRecord } from '../utils/rhbAggregation';
 
 interface RhbBreakdownAggregationViewProps {
   records: DspWorkflowRecord[];
   setRecords: React.Dispatch<React.SetStateAction<DspWorkflowRecord[]>>;
   hfListItems?: HealthFacilityRecord[];
+  selectedSubmissionIds?: string[];
+  onChangeSelectedSubmissionIds?: React.Dispatch<React.SetStateAction<string[]>>;
   onTriggerCloudSync?: (
     successMsg: string,
     mutation: {
@@ -61,7 +54,8 @@ interface RhbBreakdownAggregationViewProps {
 export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewProps> = ({
   records,
   setRecords,
-  onTriggerCloudSync,
+  selectedSubmissionIds: controlledSelectedIds,
+  onChangeSelectedSubmissionIds,
   onNavigateToSubmitToMoh,
   onProceedToEpss
 }) => {
@@ -69,33 +63,42 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [selectedBranchDossier, setSelectedBranchDossier] = useState<DspWorkflowRecord | null>(null);
+  const [internalSelectedIds, setInternalSelectedIds] = useState<string[]>([]);
 
-  const branchDispatchedDossiers = useMemo(() => {
-    return (records || [])
-      .filter(
-        (r) =>
-          r.stage === 'branches-dsp-management' ||
-          r.subStage === '4.1' ||
-          r.stage === 'epss-to-branch'
-      )
-      .sort((a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime());
-  }, [records]);
+  const selectedIds = controlledSelectedIds !== undefined ? controlledSelectedIds : internalSelectedIds;
+  const setSelectedIds = onChangeSelectedSubmissionIds || setInternalSelectedIds;
+
+  const allSubmissions = useMemo(
+    () =>
+      (records || [])
+        .filter(isRhbSubmittedToMohRecord)
+        .sort((a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime()),
+    [records]
+  );
+
+  React.useEffect(() => {
+    const validIds = new Set(allSubmissions.map((r) => r.id));
+    setSelectedIds((prev) => {
+      const pruned = prev.filter((id) => validIds.has(id));
+      return pruned.length === prev.length ? prev : pruned;
+    });
+  }, [allSubmissions]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const aggregation = useMemo(() => aggregateRhbSubmissionsToMoh(records), [records]);
+  // Aggregate strictly the RHB submissions checked/selected by the user (and never include Hub in MOH DSP Management)
+  const aggregation = useMemo(
+    () => aggregateRhbSubmissionsToMoh(records, selectedIds),
+    [records, selectedIds]
+  );
   const {
     submissions,
     unifiedColumns,
     facilityRows,
     regionSummaries,
-    columnTotals,
-    grandTotalUnits,
-    hasAnyHub,
     latestDate
   } = aggregation;
 
@@ -113,8 +116,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
         rs.signatories.some((d) => d.toLowerCase().includes(q)) ||
         rs.zones.some((d) => d.toLowerCase().includes(q)) ||
         rs.woredas.some((d) => d.toLowerCase().includes(q)) ||
-        rs.packages.some((d) => d.toLowerCase().includes(q)) ||
-        rs.hubs.some((d) => d.toLowerCase().includes(q))
+        rs.packages.some((d) => d.toLowerCase().includes(q))
       );
     });
   }, [regionSummaries, selectedRegion, searchQuery]);
@@ -132,7 +134,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
         (row.customerDescription || '').toLowerCase().includes(q) ||
         (row.customerId || '').toLowerCase().includes(q) ||
         row.packages.toLowerCase().includes(q) ||
-        (row.hub || '').toLowerCase().includes(q) ||
         row.dspRefNumber.toLowerCase().includes(q) ||
         row.dspName.toLowerCase().includes(q) ||
         row.officialLetterRef.toLowerCase().includes(q) ||
@@ -160,12 +161,12 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
   };
 
   const handleProceed = () => {
-    if (facilityRows.length === 0 || unifiedColumns.length === 0) {
-      showToast('No RHB submissions to forward yet. Submit or upload at least one RHB breakdown first.');
+    if (filteredFacilityRows.length === 0 || unifiedColumns.length === 0) {
+      showToast('Select at least one RHB submission with facilities to forward to 2.5.');
       return;
     }
 
-    const stage4Rows: Stage4Row[] = facilityRows.map((r, idx) => ({
+    const stage4Rows: Stage4Row[] = filteredFacilityRows.map((r, idx) => ({
       id: `s4-aggr-${idx}-${Date.now()}`,
       date: r.submissionDate !== '-' ? r.submissionDate : latestDate,
       region: r.region,
@@ -176,31 +177,32 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       quantities: { ...r.quantities }
     }));
 
+    const selectedRegionsList = Array.from(new Set(filteredFacilityRows.map((r) => r.region).filter(Boolean)));
     const stage4Matrix: Stage4MatrixData = {
       date: latestDate,
-      region: regionSummaries.length === 1 ? regionSummaries[0].region : 'All Regions',
+      region: selectedRegionsList.length === 1 ? selectedRegionsList[0] : 'All Selected Regions',
       columns: unifiedColumns.map((c) => ({ id: c.id, name: c.name, code: c.code })),
       rows: stage4Rows
     };
 
     onProceedToEpss(stage4Matrix, {
-      regions: regionSummaries.map((r) => r.region),
+      regions: selectedRegionsList,
       facilityCount: stage4Rows.length,
       columnCount: unifiedColumns.length,
-      totalUnits: grandTotalUnits,
+      totalUnits: filteredGrandTotal,
       latestDate
     });
   };
 
   const handleExportExcel = () => {
-    if (facilityRows.length === 0) {
-      showToast('Nothing to export — no individual RHB submissions found.');
+    if (filteredFacilityRows.length === 0) {
+      showToast('Nothing to export — select at least one RHB submission first.');
       return;
     }
 
     const wb = XLSX.utils.book_new();
 
-    // Sheet 1: All-Region Summary Table
+    // Sheet 1: Selected Regions Summary Table (No Hub column in MOH DSP Management)
     const sumHeader1 = [
       'S/N',
       'Region',
@@ -214,7 +216,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       'Woredas Covered',
       'Health Facilities Count',
       'List of Packages',
-      ...(hasAnyHub ? ['HUB(s)'] : []),
       ...unifiedColumns.map((c) => c.name),
       'Region Total Units',
       'Status'
@@ -232,7 +233,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       '',
       '',
       '',
-      ...(hasAnyHub ? [''] : []),
       ...unifiedColumns.map((c) => c.code),
       '',
       ''
@@ -250,7 +250,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       `${rs.woredas.length} (${rs.woredas.join(', ')})`,
       rs.facilityCount,
       rs.packages.join(', ') || '',
-      ...(hasAnyHub ? [rs.hubs.join(', ') || ''] : []),
       ...unifiedColumns.map((c) => rs.columnTotals[c.id] || 0),
       rs.totalUnits,
       rs.statuses.join('; ') || ''
@@ -268,15 +267,14 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       '',
       filteredFacilityRows.length,
       '',
-      ...(hasAnyHub ? [''] : []),
       ...unifiedColumns.map((c) => filteredColumnTotals[c.id] || 0),
       filteredGrandTotal,
       ''
     ];
     const wsSummary = XLSX.utils.aoa_to_sheet([sumHeader1, sumHeader2, ...sumRows, sumTotalRow]);
-    XLSX.utils.book_append_sheet(wb, wsSummary, 'All_Region_Summary');
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Selected_Region_Summary');
 
-    // Sheet 2: Consolidated Facility Matrix (Every RHB Column)
+    // Sheet 2: Consolidated Facility Matrix (No Hub column in MOH DSP Management)
     const facHeader1 = [
       'S/N',
       'Date',
@@ -291,7 +289,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       'Name of health facility',
       'Customer ID',
       'List of Packages',
-      ...(hasAnyHub ? ['HUB'] : []),
       ...unifiedColumns.map((c) => c.name),
       'Row Total',
       'Status'
@@ -310,7 +307,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       '',
       '',
       'List of Packages',
-      ...(hasAnyHub ? [''] : []),
       ...unifiedColumns.map((c) => c.code),
       '',
       ''
@@ -329,7 +325,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       row.healthFacility,
       row.customerId || '',
       row.packages,
-      ...(hasAnyHub ? [row.hub || ''] : []),
       ...unifiedColumns.map((c) => row.quantities[c.id] || 0),
       row.rowTotal,
       row.status
@@ -348,168 +343,21 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       `${filteredFacilityRows.length} Facilities`,
       '',
       '',
-      ...(hasAnyHub ? [''] : []),
       ...unifiedColumns.map((c) => filteredColumnTotals[c.id] || 0),
       filteredGrandTotal,
       ''
     ];
     const wsFacilities = XLSX.utils.aoa_to_sheet([facHeader1, facHeader2, ...facRows, facTotalRow]);
-    XLSX.utils.book_append_sheet(wb, wsFacilities, 'All_Facilities_Matrix');
+    XLSX.utils.book_append_sheet(wb, wsFacilities, 'Selected_Facilities_Matrix');
 
     XLSX.writeFile(wb, `MOH_RHB_Breakdown_Aggregation_${new Date().toISOString().split('T')[0]}.xlsx`);
-    showToast('✓ Exported 2-sheet All-Region RHB Aggregation Workbook (.xlsx)');
+    showToast('✓ Exported Selected RHB Aggregation Workbook (.xlsx)');
   };
 
   const handleRemoveDossier = (id: string) => {
     setRecords((prev) => prev.filter((r) => r.id !== id));
+    setSelectedIds((prev) => prev.filter((sid) => sid !== id));
     showToast('Removed RHB dossier from aggregation.');
-  };
-
-  const inheritedDspName = useMemo(() => {
-    const canonical = resolveCanonicalEpssDspName(records);
-    if (canonical) return canonical;
-    const names = Array.from(
-      new Set(regionSummaries.flatMap((rs) => rs.dspNames).filter((n) => n && n !== '-'))
-    );
-    return names.length > 0 ? names.join(', ') : '';
-  }, [records, regionSummaries]);
-
-  const handleSendToBranch = () => {
-    if (facilityRows.length === 0) return;
-    const regionsList = regionSummaries.map((rs) => rs.region);
-    const branchRef = `EPSS-BR-4.1-${Date.now().toString().slice(-6)}`;
-    const today = new Date().toISOString().split('T')[0];
-
-    const branchRecord: DspWorkflowRecord = {
-      id: `dsp-branch-${Date.now()}`,
-      dspRefNumber: branchRef,
-      dspName: inheritedDspName,
-      stage: 'branches-dsp-management',
-      subStage: '4.1',
-      stageTitle: '4.1 Breakdown Received from EPSS HO',
-      status: 'Submitted & Pending',
-      totalDevices: unifiedColumns.length,
-      totalQuantity: grandTotalUnits,
-      totalValuationETB: 0,
-      targetedFacilitiesCount: facilityRows.length,
-      subject: `DSP [${inheritedDspName}]: Dispatched to EPSS Branches (${facilityRows.length} Facilities)`,
-      senderOrg: 'Ministry of Health (MOH)',
-      recipientOrg: 'EPSS Regional Branches',
-      targetedRegions: regionsList,
-      dateSubmitted: today,
-      officialLetterRef: `MOH/BR/${Date.now().toString().slice(-4)}`,
-      signatory: submissions[0]?.signatory || '',
-      signatoryRole: submissions[0]?.signatoryRole || '',
-      itemsIncluded: unifiedColumns.map((c) => ({
-        material: c.code,
-        description: c.name,
-        quantity: facilityRows.reduce((acc, row) => acc + (Number(row.quantities[c.id]) || 0), 0),
-        plant: facilityRows[0]?.hub || ''
-      })),
-      facilityMatrixData: {
-        date: latestDate || today,
-        region: regionsList.join(', '),
-        columns: unifiedColumns,
-        rows: facilityRows
-      },
-      notes: `Dispatched directly from Sub-step 2.4 Aggregation to EPSS Branches (Sub-step 4.1). Covers ${regionsList.length} regions, ${facilityRows.length} facilities, ${grandTotalUnits} total units.`
-    };
-
-    setRecords((prev) => [branchRecord, ...prev]);
-    onTriggerCloudSync?.(`Dispatched ${facilityRows.length} facility allocations to EPSS Branches (4.1)`, {
-      type: 'CREATE',
-      title: `Send to Branch (${inheritedDspName})`
-    });
-    showToast(`✓ Sent "${inheritedDspName}" (${facilityRows.length} facilities) to EPSS Branches (4.1)!`);
-  };
-
-  const handleSendViaEmail = () => {
-    if (facilityRows.length === 0) return;
-    handleExportExcel();
-    const regionsList = regionSummaries.map((rs) => rs.region).join(', ');
-    const subject = encodeURIComponent(`DSP Breakdown Dispatch: ${inheritedDspName} (${facilityRows.length} Facilities)`);
-    const body = encodeURIComponent(
-      `Dear EPSS Branch & Logistics Team,\n\n` +
-      `Please find the attached Aggregated RHB Breakdown Excel dossier:\n` +
-      `- DSP Name: ${inheritedDspName}\n` +
-      `- Regions (${regionSummaries.length}): ${regionsList}\n` +
-      `- Total Facilities: ${facilityRows.length}\n` +
-      `- Total Equipment Units: ${formatNumber(grandTotalUnits)}\n` +
-      `- Latest Date: ${latestDate}\n\n` +
-      `Best regards,\nMinistry of Health (MOH)`
-    );
-    const link = document.createElement('a');
-    link.href = `mailto:?subject=${subject}&body=${body}`;
-    link.click();
-    showToast('✓ Opened Email client & downloaded All-Region Excel attachment.');
-  };
-
-  const handleSendViaWhatsApp = () => {
-    if (facilityRows.length === 0) return;
-    handleExportExcel();
-    const regionsList = regionSummaries.map((rs) => rs.region).join(', ');
-    const text = encodeURIComponent(
-      `*Official DSP Breakdown Dispatch*\n` +
-      `• *DSP Name:* ${inheritedDspName}\n` +
-      `• *Regions (${regionSummaries.length}):* ${regionsList}\n` +
-      `• *Total Facilities:* ${facilityRows.length}\n` +
-      `• *Total Units:* ${formatNumber(grandTotalUnits)}\n` +
-      `• *Latest Date:* ${latestDate}\n\n` +
-      `_Excel dossier downloaded for attachment._`
-    );
-    const link = document.createElement('a');
-    link.href = `https://wa.me/?text=${text}`;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.click();
-    showToast('✓ Opened WhatsApp & downloaded All-Region Excel attachment.');
-  };
-
-  const handleResendBranchDossierEmail = (dossier: DspWorkflowRecord) => {
-    handleExportExcel();
-    const dspTitle = dossier.dspName || dossier.subject;
-    const subject = encodeURIComponent(`[RESEND DOSSIER] EPSS Branch Dispatch: ${dspTitle} [Ref: ${dossier.dspRefNumber}]`);
-    const body = encodeURIComponent(
-      `Dear EPSS Branch & Logistics Team,\n\n` +
-      `OFFICIAL MEDICAL EQUIPMENT DOSSIER RESEND\n` +
-      `Stage: 4. Branches DSP Management • 4.1 Dispatched Dossier\n` +
-      `Dossier: ${dspTitle}\n` +
-      `Ref Number: ${dossier.dspRefNumber}\n` +
-      `Official Letter: ${dossier.officialLetterRef || ''}\n` +
-      `Dispatch Date: ${dossier.dateSubmitted}\n` +
-      `Total Units: ${formatNumber(dossier.totalQuantity)}\n` +
-      `Target Facilities: ${dossier.targetedFacilitiesCount} Health Facilities\n` +
-      `Signatory: ${dossier.signatory}\n\n` +
-      `Note: Complete dossier allocation breakdown is attached.\n\n` +
-      `Best regards,\nMinistry of Health (MOH) / EPSS`
-    );
-    const link = document.createElement('a');
-    link.href = `mailto:?subject=${subject}&body=${body}`;
-    link.click();
-    showToast(`✓ Opened Email Composer to Resend Dossier [${dossier.dspRefNumber}]`);
-  };
-
-  const handleResendBranchDossierWhatsApp = (dossier: DspWorkflowRecord) => {
-    handleExportExcel();
-    const dspTitle = dossier.dspName || dossier.subject;
-    const text = encodeURIComponent(
-      `*FEDERAL DEMOCRATIC REPUBLIC OF ETHIOPIA*\n` +
-      `*OFFICIAL DOSSIER RESEND (EPSS BRANCH DISPATCH)*\n\n` +
-      `• *Dossier:* ${dspTitle}\n` +
-      `• *Ref:* ${dossier.dspRefNumber}\n` +
-      `• *Letter:* ${dossier.officialLetterRef || ''}\n` +
-      `• *Date:* ${dossier.dateSubmitted}\n` +
-      `• *Units:* ${formatNumber(dossier.totalQuantity)}\n` +
-      `• *Facilities:* ${dossier.targetedFacilitiesCount} HFs\n` +
-      `• *Signatory:* ${dossier.signatory}\n\n` +
-      `_Official EPSS Branch Dispatch Record_`
-    );
-    const link = document.createElement('a');
-    link.href = `https://wa.me/?text=${text}`;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.click();
-    showToast(`✓ Opened WhatsApp to Resend Dossier [${dossier.dspRefNumber}]`);
   };
 
   return (
@@ -529,6 +377,9 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
               Sub-step 2.4 • Ministry of Health Aggregation
             </span>
+            <span className="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] font-bold text-amber-200">
+              {selectedIds.length} / {allSubmissions.length} RHB Selected
+            </span>
           </div>
         </div>
 
@@ -536,17 +387,17 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
           <button
             type="button"
             onClick={handleExportExcel}
-            disabled={facilityRows.length === 0}
+            disabled={filteredFacilityRows.length === 0}
             className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition shadow-sm"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Export All-Region Excel</span>
+            <span>Export Selected Excel</span>
           </button>
 
           <button
             type="button"
             onClick={handleProceed}
-            disabled={facilityRows.length === 0}
+            disabled={filteredFacilityRows.length === 0}
             className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-md border-b-4 border-amber-700 active:border-b-0 active:translate-y-[2px] transition"
           >
             <Send className="w-3.5 h-3.5" />
@@ -555,6 +406,79 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
           </button>
         </div>
       </div>
+
+      {/* Explicit RHB Dossier Selection Panel (Only Checked Items Are Aggregated) */}
+      {allSubmissions.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-amber-600" />
+              <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                Select RHB Submissions to Aggregate ({selectedIds.length} of {allSubmissions.length} Selected)
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedIds(allSubmissions.map((r) => r.id))}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition"
+              >
+                Select All ({allSubmissions.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-[11px] font-bold cursor-pointer transition"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {allSubmissions.map((rec) => {
+              const isChecked = selectedIds.includes(rec.id);
+              const regionLabel = rec.targetedRegions?.join(', ') || rec.senderOrg || 'RHB';
+              const facCount = rec.facilityMatrixData?.rows?.length || rec.targetedFacilitiesCount || 0;
+              return (
+                <label
+                  key={rec.id}
+                  className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition cursor-pointer select-none ${
+                    isChecked
+                      ? 'bg-amber-50/70 border-amber-400 shadow-2xs'
+                      : 'bg-slate-50/60 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedIds((prev) => (prev.includes(rec.id) ? prev : [...prev, rec.id]));
+                      } else {
+                        setSelectedIds((prev) => prev.filter((id) => id !== rec.id));
+                      }
+                    }}
+                    className="mt-0.5 w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer shrink-0"
+                  />
+                  <div className="min-w-0 flex-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-slate-900 truncate">{regionLabel}</span>
+                      <span className="text-[10px] font-mono text-slate-500 shrink-0">{rec.dateSubmitted}</span>
+                    </div>
+                    <div className="text-[11px] font-semibold text-amber-900 truncate">
+                      {rec.dspName || rec.subject || rec.dspRefNumber}
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-600 mt-0.5">
+                      {rec.dspRefNumber} • {facCount} HFs • {formatNumber(rec.totalQuantity)} Units
+                    </div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Controls & View Switcher */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -569,7 +493,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             }`}
           >
             <Building2 className="w-3.5 h-3.5 text-amber-400" />
-            <span>All-Region Summary Table ({regionSummaries.length})</span>
+            <span>Selected Regions Summary ({filteredRegionSummaries.length})</span>
           </button>
 
           <button
@@ -582,7 +506,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-cyan-400" />
-            <span>All Facilities Matrix ({facilityRows.length})</span>
+            <span>Selected Facilities Matrix ({filteredFacilityRows.length})</span>
           </button>
 
         </div>
@@ -606,7 +530,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
               onChange={(e) => setSelectedRegion(e.target.value)}
               className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer focus:outline-none focus:border-amber-500"
             >
-              <option value="all">All Submitted Regions ({regionSummaries.length})</option>
+              <option value="all">All Selected Regions ({regionSummaries.length})</option>
               {regionSummaries.map((rs) => (
                 <option key={rs.region} value={rs.region}>
                   {rs.region} ({rs.facilityCount} Facilities • {formatNumber(rs.totalUnits)} Units)
@@ -618,7 +542,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       </div>
 
       {/* Empty State vs Data Tables */}
-      {submissions.length === 0 ? (
+      {allSubmissions.length === 0 ? (
         <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto">
             <AlertCircle className="w-6 h-6 text-amber-600" />
@@ -639,6 +563,29 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                 <span>Go to 3.2 Submit Breakdown to MOH</span>
               </button>
             )}
+          </div>
+        </div>
+      ) : submissions.length === 0 ? (
+        <div className="bg-white border-2 border-dashed border-amber-200 rounded-2xl p-10 text-center space-y-3">
+          <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-5 h-5 text-amber-600" />
+          </div>
+          <div className="space-y-1 max-w-md mx-auto">
+            <h3 className="text-sm font-black text-slate-900">
+              No RHB Submissions Selected Yet
+            </h3>
+            <p className="text-xs text-slate-500">
+              Check one or more RHB dossiers above (or in 2.3 Breakdown Received from RHB) to aggregate only what you select.
+            </p>
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(allSubmissions.map((r) => r.id))}
+              className="px-4 py-2 rounded-xl bg-[#0B1527] hover:bg-black text-amber-400 text-xs font-black cursor-pointer transition shadow-sm"
+            >
+              Select All ({allSubmissions.length} Submissions)
+            </button>
           </div>
         </div>
       ) : viewMode === 'region-summary' ? (
@@ -674,9 +621,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   <th className="p-2.5 border-r border-slate-700 min-w-[130px]">Woredas</th>
                   <th className="p-2.5 border-r border-slate-700 text-center min-w-[85px]">Facilities</th>
                   <th className="p-2.5 border-r border-slate-700 min-w-[110px]">List of Packages</th>
-                  {hasAnyHub && (
-                    <th className="p-2.5 border-r border-slate-700 min-w-[100px] text-center">HUB(s)</th>
-                  )}
                   {unifiedColumns.map((col) => (
                     <th
                       key={col.id}
@@ -706,9 +650,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   <th className="p-1.5 border-r border-slate-300">Woreda(s)</th>
                   <th className="p-1.5 border-r border-slate-300 text-center">HF Count</th>
                   <th className="p-1.5 border-r border-slate-300 text-center bg-blue-50 text-blue-800">Packages</th>
-                  {hasAnyHub && (
-                    <th className="p-1.5 border-r border-slate-300 text-center bg-yellow-50 text-amber-800">Plant / HUB</th>
-                  )}
                   {unifiedColumns.map((col) => (
                     <th
                       key={`code-${col.id}`}
@@ -794,11 +735,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                         ))}
                       </div>
                     </td>
-                    {hasAnyHub && (
-                      <td className="p-2.5 border-r border-slate-200 text-center bg-yellow-50/40 font-mono font-bold text-amber-900">
-                        {rs.hubs.join(', ') || ''}
-                      </td>
-                    )}
                     {unifiedColumns.map((col) => {
                       const val = rs.columnTotals[col.id] || 0;
                       return (
@@ -843,7 +779,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     {formatNumber(filteredFacilityRows.length)} HFs
                   </td>
                   <td className="p-3 border-r border-slate-300"></td>
-                  {hasAnyHub && <td className="p-3 border-r border-slate-300"></td>}
                   {unifiedColumns.map((col) => (
                     <td
                       key={`sum-tot-${col.id}`}
@@ -904,11 +839,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   <th className="p-2.5 border-r border-slate-700 bg-[#dbeafe] text-slate-900 font-bold min-w-[110px] text-center">
                     List of Packages
                   </th>
-                  {hasAnyHub && (
-                    <th className="p-2.5 border-r border-slate-700 bg-yellow-300 text-slate-900 font-black min-w-[85px] text-center">
-                      HUB
-                    </th>
-                  )}
                   {unifiedColumns.map((col) => (
                     <th
                       key={`fac-h-${col.id}`}
@@ -933,9 +863,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   <th className="p-1.5 border-r border-slate-300 bg-[#fef9c3]"></th>
                   <th className="p-1.5 border-r border-slate-300 bg-[#ffedd5] text-slate-500">Customer Description / ID</th>
                   <th className="p-1.5 border-r border-slate-300 bg-[#dbeafe] text-blue-900 text-center">List of Packages</th>
-                  {hasAnyHub && (
-                    <th className="p-1.5 border-r border-slate-300 bg-yellow-100 text-amber-900 text-center">Plant</th>
-                  )}
                   {unifiedColumns.map((col) => (
                     <th
                       key={`fac-c-${col.id}`}
@@ -967,11 +894,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     <td className="p-2 border-r border-slate-200 text-center bg-[#eff6ff] font-bold text-blue-900">
                       {row.packages}
                     </td>
-                    {hasAnyHub && (
-                      <td className="p-2 border-r border-slate-200 text-center bg-yellow-50 font-mono font-bold text-amber-900">
-                        {row.hub || ''}
-                      </td>
-                    )}
                     {unifiedColumns.map((col) => {
                       const q = Number(row.quantities[col.id]) || 0;
                       return (
@@ -999,7 +921,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
 
               <tfoot>
                 <tr className="bg-slate-100 border-t-2 border-slate-300 font-black text-slate-900">
-                  <td colSpan={hasAnyHub ? 8 : 7} className="p-3 border-r border-slate-300 text-right uppercase tracking-wider text-[11px]">
+                  <td colSpan={7} className="p-3 border-r border-slate-300 text-right uppercase tracking-wider text-[11px]">
                     Consolidated Total ({filteredFacilityRows.length} Health Facilities)
                   </td>
                   {unifiedColumns.map((col) => (
@@ -1092,201 +1014,8 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
         </div>
       )}
 
-      {/* Sent to Branch Dossier Archive (Standard 8-Column Format) */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-
-        {branchDispatchedDossiers.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">
-            No dossiers have been sent to EPSS Branches yet. Click <strong className="text-cyan-700">Send to Branch</strong> above to generate and archive a Branch dispatch dossier.
-          </div>
-        ) : (
-          <div className="overflow-x-auto bg-white">
-            <table className="w-full text-left border-collapse text-xs border border-slate-900">
-              <thead>
-                <tr className="bg-white text-xs font-bold italic text-slate-950 select-none">
-                  <th className="py-2 px-3 border border-slate-900 w-14">S/N</th>
-                  <th className="py-2 px-3 border border-slate-900 min-w-[100px]">Date</th>
-                  <th className="py-2 px-3 border border-slate-900 min-w-[180px]">DSP Name</th>
-                  <th className="py-2 px-3 border border-slate-900 min-w-[140px]">Authorized person</th>
-                  <th className="py-2 px-3 border border-slate-900 min-w-[130px]">Role</th>
-                  <th className="py-2 px-3 border border-slate-900 w-24">View</th>
-                  <th className="py-2 px-3 border border-slate-900 w-28">Action</th>
-                </tr>
-              </thead>
-              <tbody className="text-slate-900 bg-white">
-                {branchDispatchedDossiers.map((rec, idx) => (
-                  <tr key={rec.id} className="hover:bg-amber-50/40 transition">
-                    <td className="py-2 px-3 border border-slate-900 font-semibold text-slate-900">
-                      {idx + 1}
-                    </td>
-                    <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                      {rec.dateSubmitted || ''}
-                    </td>
-                    <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
-                      {rec.dspName || rec.subject || rec.dspRefNumber}
-                    </td>
-                    <td className="py-2 px-3 border border-slate-900 text-slate-900 font-medium">
-                      {rec.authorizedPerson || rec.signatory || ''}
-                    </td>
-                    <td className="py-2 px-3 border border-slate-900 text-slate-800">
-                      {rec.role || rec.signatoryRole || ''}
-                    </td>
-                    <td className="py-2 px-3 border border-slate-900">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBranchDossier(rec)}
-                        className="px-2.5 py-1 rounded bg-slate-900 hover:bg-black text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition"
-                      >
-                        <Eye className="w-3 h-3" />
-                        <span>View</span>
-                      </button>
-                    </td>
-                    <td className="py-2 px-3 border border-slate-900">
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveDossier(rec.id)}
-                        className="px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[10px] uppercase inline-flex items-center gap-1 cursor-pointer transition"
-                        title="Delete dossier"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Delete</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Branch Dossier Detail Modal */}
-      {selectedBranchDossier && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-4 bg-[#0B1527] text-white flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                  4. Branches DSP Management • 4.1 Dispatched Dossier
-                </div>
-                <h3 className="text-sm font-black mt-0.5">
-                  {selectedBranchDossier.dspName || selectedBranchDossier.subject}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleResendBranchDossierEmail(selectedBranchDossier)}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
-                  title="Resend this dossier via Email"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  <span>Resend via Email</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleResendBranchDossierWhatsApp(selectedBranchDossier)}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
-                  title="Resend this dossier via WhatsApp"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Resend via WhatsApp</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedBranchDossier(null)}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            <div className="p-5 overflow-y-auto space-y-4 text-xs">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                <div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Ref Number</div>
-                  <div className="font-mono font-bold text-slate-900 mt-0.5">{selectedBranchDossier.dspRefNumber}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Date</div>
-                  <div className="font-mono font-bold text-slate-900 mt-0.5">{selectedBranchDossier.dateSubmitted}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Authorized Person</div>
-                  <div className="font-bold text-slate-900 mt-0.5">{selectedBranchDossier.signatory}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Total Units / Facilities</div>
-                  <div className="font-mono font-bold text-emerald-700 mt-0.5">
-                    {formatNumber(selectedBranchDossier.totalQuantity)} Units • {selectedBranchDossier.targetedFacilitiesCount} HFs
-                  </div>
-                </div>
-              </div>
-
-              {selectedBranchDossier.itemsIncluded && selectedBranchDossier.itemsIncluded.length > 0 && (
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-600 uppercase">
-                        <th className="py-2 px-3 border-r border-slate-200 w-10 text-center">#</th>
-                        <th className="py-2 px-3 border-r border-slate-200">Material Code</th>
-                        <th className="py-2 px-3 border-r border-slate-200">Equipment Description</th>
-                        <th className="py-2 px-3 text-right">Total Qty</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {selectedBranchDossier.itemsIncluded.map((item, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          <td className="py-2 px-3 border-r border-slate-100 text-center font-mono text-slate-500">{idx + 1}</td>
-                          <td className="py-2 px-3 border-r border-slate-100 font-mono font-bold text-slate-700">{item.material}</td>
-                          <td className="py-2 px-3 border-r border-slate-100 font-medium text-slate-900">{item.description}</td>
-                          <td className="py-2 px-3 text-right font-mono font-black text-emerald-700">{formatNumber(item.quantity)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => handleResendBranchDossierEmail(selectedBranchDossier)}
-                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
-              >
-                <Mail className="w-3.5 h-3.5" />
-                <span>Resend via Email</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleResendBranchDossierWhatsApp(selectedBranchDossier)}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>Resend via WhatsApp</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Export Excel</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedBranchDossier(null)}
-                className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Next Step Guidance Bar */}
-      {submissions.length > 0 && (
+      {filteredFacilityRows.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-end gap-3 shadow-2xs">
           <button
             type="button"
