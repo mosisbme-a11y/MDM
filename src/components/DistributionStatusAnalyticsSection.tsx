@@ -905,7 +905,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
       </div>
 
       {/* Chart 2 & Chart 3 (2-Column Grid): For Hub & By Year */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className={`grid grid-cols-1 ${isDashboardEmbedded ? '' : 'lg:grid-cols-2'} gap-4`}>
         {/* Chart 2: For Hub */}
         <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1045,142 +1045,142 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         </div>
 
         {/* Chart 3: By Year */}
-        <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-amber-600" />
-                <span>Distribution Status by Year (Value &amp; Unique Items)</span>
-              </h4>
-              {!isDashboardEmbedded && (
+        {!isDashboardEmbedded && (
+          <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-amber-600" />
+                  <span>Distribution Status by Year (Value &amp; Unique Items)</span>
+                </h4>
                 <p className="text-[11px] text-slate-500">
                   {distributionByYearData.length} delivery years &bull; Click year bar to filter
                 </p>
+              </div>
+            </div>
+
+            <div className="w-full h-72">
+              {distributionByYearData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-slate-400 font-semibold">
+                  No yearly records available for the selected filters.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={distributionByYearData}
+                    margin={{ top: 16, right: 20, left: 6, bottom: 20 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                    <XAxis
+                      dataKey="year"
+                      tick={{ fill: '#334155', fontSize: 12, fontWeight: 700 }}
+                      axisLine={{ stroke: '#cbd5e1' }}
+                      tickLine={false}
+                    />
+                    {distStatusMetricMode !== 'unique-items' && (
+                      <YAxis
+                        yAxisId="left"
+                        tick={{ fill: '#d97706', fontSize: 10 }}
+                        axisLine={{ stroke: '#cbd5e1' }}
+                        tickLine={false}
+                        label={{ value: 'M ETB', angle: -90, position: 'insideLeft', fill: '#d97706', fontSize: 10 }}
+                      />
+                    )}
+                    {distStatusMetricMode !== 'value' && (
+                      <YAxis
+                        yAxisId="right"
+                        orientation={distStatusMetricMode === 'unique-items' ? 'left' : 'right'}
+                        allowDecimals={false}
+                        tick={{ fill: '#0284c7', fontSize: 10 }}
+                        axisLine={{ stroke: '#cbd5e1' }}
+                        tickLine={false}
+                        label={{
+                          value: 'Unique Items',
+                          angle: distStatusMetricMode === 'unique-items' ? -90 : 90,
+                          position: distStatusMetricMode === 'unique-items' ? 'insideLeft' : 'insideRight',
+                          fill: '#0284c7',
+                          fontSize: 10
+                        }}
+                      />
+                    )}
+                    <RechartsTooltip
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          const d = payload[0].payload;
+                          return (
+                            <div className="bg-slate-900 text-white p-3 rounded-xl shadow-xl border border-slate-700 text-xs space-y-1">
+                              <div className="font-bold text-amber-300 border-b border-slate-700 pb-1">
+                                Year: {d.year}
+                              </div>
+                              <div className="flex justify-between gap-4">
+                                <span className="text-slate-300">Total Value:</span>
+                                <span className="font-mono font-bold text-white">{formatCurrency(d.totalValue)}</span>
+                              </div>
+                              <div className="flex justify-between gap-4">
+                                <span className="text-sky-300">Unique Line Items:</span>
+                                <span className="font-mono font-bold text-sky-300">{formatNumber(d.uniqueItems)} items</span>
+                              </div>
+                              <div className="pt-1 border-t border-slate-800 space-y-0.5 text-[11px]">
+                                <div className="flex justify-between gap-4">
+                                  <span className="text-emerald-400">RDF ({formatNumber(d.rdfUniqueItems)} unique):</span>
+                                  <span className="font-mono font-bold text-emerald-300">{formatCompactEtb(d.rdfValue)}</span>
+                                </div>
+                                <div className="flex justify-between gap-4">
+                                  <span className="text-violet-400">HP ({formatNumber(d.hpUniqueItems)} unique):</span>
+                                  <span className="font-mono font-bold text-violet-300">{formatCompactEtb(d.hpValue)}</span>
+                                </div>
+                              </div>
+                              <div className="flex justify-between gap-4">
+                                <span className="text-slate-300">Units / Lines:</span>
+                                <span className="font-mono text-slate-200">{formatNumber(d.totalUnits)} units ({d.lineRows} lines)</span>
+                              </div>
+                              <div className="flex justify-between gap-4">
+                                <span className="text-slate-400">Coverage:</span>
+                                <span className="font-mono text-slate-300">{d.regionsCount} regions &bull; {d.hubsCount} hubs</span>
+                              </div>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ fontSize: 11, fontWeight: 700, paddingBottom: 6 }} />
+                    {distStatusMetricMode !== 'unique-items' && (
+                      <Bar
+                        yAxisId="left"
+                        name="Net Value (M ETB)"
+                        dataKey="valueInMillions"
+                        fill="#f59e0b"
+                        radius={[5, 5, 0, 0]}
+                        cursor="pointer"
+                        onClick={(data: any) => {
+                          if (data?.year) {
+                            setSelectedDeliveryYear(prev => (prev === data.year ? 'all' : data.year));
+                          }
+                        }}
+                      />
+                    )}
+                    {distStatusMetricMode !== 'value' && (
+                      <Bar
+                        yAxisId="right"
+                        name="Unique Line Items"
+                        dataKey="uniqueItems"
+                        fill="#0284c7"
+                        radius={[5, 5, 0, 0]}
+                        cursor="pointer"
+                        onClick={(data: any) => {
+                          if (data?.year) {
+                            setSelectedDeliveryYear(prev => (prev === data.year ? 'all' : data.year));
+                          }
+                        }}
+                      />
+                    )}
+                  </BarChart>
+                </ResponsiveContainer>
               )}
             </div>
           </div>
-
-          <div className="w-full h-72">
-            {distributionByYearData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400 font-semibold">
-                No yearly records available for the selected filters.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={distributionByYearData}
-                  margin={{ top: 16, right: 20, left: 6, bottom: 20 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis
-                    dataKey="year"
-                    tick={{ fill: '#334155', fontSize: 12, fontWeight: 700 }}
-                    axisLine={{ stroke: '#cbd5e1' }}
-                    tickLine={false}
-                  />
-                  {distStatusMetricMode !== 'unique-items' && (
-                    <YAxis
-                      yAxisId="left"
-                      tick={{ fill: '#d97706', fontSize: 10 }}
-                      axisLine={{ stroke: '#cbd5e1' }}
-                      tickLine={false}
-                      label={{ value: 'M ETB', angle: -90, position: 'insideLeft', fill: '#d97706', fontSize: 10 }}
-                    />
-                  )}
-                  {distStatusMetricMode !== 'value' && (
-                    <YAxis
-                      yAxisId="right"
-                      orientation={distStatusMetricMode === 'unique-items' ? 'left' : 'right'}
-                      allowDecimals={false}
-                      tick={{ fill: '#0284c7', fontSize: 10 }}
-                      axisLine={{ stroke: '#cbd5e1' }}
-                      tickLine={false}
-                      label={{
-                        value: 'Unique Items',
-                        angle: distStatusMetricMode === 'unique-items' ? -90 : 90,
-                        position: distStatusMetricMode === 'unique-items' ? 'insideLeft' : 'insideRight',
-                        fill: '#0284c7',
-                        fontSize: 10
-                      }}
-                    />
-                  )}
-                  <RechartsTooltip
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const d = payload[0].payload;
-                        return (
-                          <div className="bg-slate-900 text-white p-3 rounded-xl shadow-xl border border-slate-700 text-xs space-y-1">
-                            <div className="font-bold text-amber-300 border-b border-slate-700 pb-1">
-                              Year: {d.year}
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-slate-300">Total Value:</span>
-                              <span className="font-mono font-bold text-white">{formatCurrency(d.totalValue)}</span>
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-sky-300">Unique Line Items:</span>
-                              <span className="font-mono font-bold text-sky-300">{formatNumber(d.uniqueItems)} items</span>
-                            </div>
-                            <div className="pt-1 border-t border-slate-800 space-y-0.5 text-[11px]">
-                              <div className="flex justify-between gap-4">
-                                <span className="text-emerald-400">RDF ({formatNumber(d.rdfUniqueItems)} unique):</span>
-                                <span className="font-mono font-bold text-emerald-300">{formatCompactEtb(d.rdfValue)}</span>
-                              </div>
-                              <div className="flex justify-between gap-4">
-                                <span className="text-violet-400">HP ({formatNumber(d.hpUniqueItems)} unique):</span>
-                                <span className="font-mono font-bold text-violet-300">{formatCompactEtb(d.hpValue)}</span>
-                              </div>
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-slate-300">Units / Lines:</span>
-                              <span className="font-mono text-slate-200">{formatNumber(d.totalUnits)} units ({d.lineRows} lines)</span>
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-slate-400">Coverage:</span>
-                              <span className="font-mono text-slate-300">{d.regionsCount} regions &bull; {d.hubsCount} hubs</span>
-                            </div>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ fontSize: 11, fontWeight: 700, paddingBottom: 6 }} />
-                  {distStatusMetricMode !== 'unique-items' && (
-                    <Bar
-                      yAxisId="left"
-                      name="Net Value (M ETB)"
-                      dataKey="valueInMillions"
-                      fill="#f59e0b"
-                      radius={[5, 5, 0, 0]}
-                      cursor="pointer"
-                      onClick={(data: any) => {
-                        if (data?.year) {
-                          setSelectedDeliveryYear(prev => (prev === data.year ? 'all' : data.year));
-                        }
-                      }}
-                    />
-                  )}
-                  {distStatusMetricMode !== 'value' && (
-                    <Bar
-                      yAxisId="right"
-                      name="Unique Line Items"
-                      dataKey="uniqueItems"
-                      fill="#0284c7"
-                      radius={[5, 5, 0, 0]}
-                      cursor="pointer"
-                      onClick={(data: any) => {
-                        if (data?.year) {
-                          setSelectedDeliveryYear(prev => (prev === data.year ? 'all' : data.year));
-                        }
-                      }}
-                    />
-                  )}
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Chart 3B (Full Width): Total Valuation of RDF & HP by Year & Unique Line of Items for Each */}
