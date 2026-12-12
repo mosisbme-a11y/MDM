@@ -268,14 +268,13 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
                 <th className="py-2.5 px-3 border-r border-slate-300">Plant</th>
                 <th className="py-2.5 px-3 border-r border-slate-300">Product Type</th>
                 <th className="py-2.5 px-3 border-r border-slate-300">Product Group</th>
-                <th className="py-2.5 px-3 border-r border-slate-300 text-center">Cloud Sync</th>
                 <th className="py-2.5 px-3 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
               {paginatedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-12 text-slate-400 text-xs border-b border-slate-300">No matching records found.</td>
+                  <td colSpan={7} className="text-center py-12 text-slate-400 text-xs border-b border-slate-300">No matching records found.</td>
                 </tr>
               ) : (
                 paginatedItems.map((item, idx) => {
@@ -312,19 +311,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
                       </td>
                       <td className="py-2 px-3 font-sans text-slate-700 border-r border-b border-slate-200 whitespace-nowrap">{item.productType}</td>
                       <td className="py-2 px-3 font-sans text-slate-700 border-r border-b border-slate-200">{item.productGroup}</td>
-                      <td className="py-2 px-3 text-center border-r border-b border-slate-200 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-none text-[10px] font-bold border ${
-                            status === 'pending'
-                              ? 'bg-amber-50 border-amber-300 text-amber-800'
-                              : status === 'offline'
-                              ? 'bg-slate-100 border-slate-300 text-slate-600'
-                              : 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                          }`}
-                        >
-                          <span>{status === 'pending' ? 'Pending' : status === 'offline' ? 'Offline' : 'Synced'}</span>
-                        </span>
-                      </td>
                       <td className="py-2 px-3 text-center border-b border-slate-200 whitespace-nowrap">
                         <button onClick={() => setSelectedItemDetail(item)} className="p-1.5 rounded-none text-slate-500 hover:text-cyan-700 hover:bg-cyan-50 transition cursor-pointer border border-transparent hover:border-cyan-200" title="View details">
                             <Eye className="w-3.5 h-3.5" />
