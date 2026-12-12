@@ -2466,95 +2466,45 @@ Notes: ${dossier.notes || ''}`;
 
                   {activeSentDossier && (
                     <div className="border-2 border-slate-900 rounded-2xl overflow-hidden bg-white shadow-sm">
-                      {/* Active Sent Dossier Header */}
-                      <div className="bg-slate-900 text-white p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[10px] font-black uppercase tracking-widest text-cyan-400">
-                              SENT FACILITY BREAKDOWN DOSSIER (RHB ➔ MOH 3.2)
-                            </span>
-                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black uppercase">
-                              {activeSentDossier.status || 'Submitted & Pending'}
-                            </span>
-                          </div>
-                          <h3 className="text-base font-black uppercase text-white">
-                            {activeSentDossier.dspName || activeSentDossier.subject}
-                          </h3>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-slate-300">
-                            <span>Ref: <strong className="text-amber-300 font-mono">{activeSentDossier.dspRefNumber}</strong></span>
-                            {activeSentDossier.officialLetterRef && (
-                              <span>Letter Ref: <strong className="text-white font-mono">{activeSentDossier.officialLetterRef}</strong></span>
-                            )}
-                            <span>Date: <strong className="text-white font-mono">{activeSentDossier.dateSubmitted}</strong></span>
-                            {(activeSentDossier.authorizedPerson || activeSentDossier.signatory) && (
-                              <span>
-                                Signatory: <strong className="text-white">{activeSentDossier.authorizedPerson || activeSentDossier.signatory}</strong>
-                                {(activeSentDossier.role || activeSentDossier.signatoryRole) ? ` (${activeSentDossier.role || activeSentDossier.signatoryRole})` : ''}
-                              </span>
-                            )}
-                            {(activeSentDossier.organization || activeSentDossier.senderOrg) && (
-                              <span>Org: <strong className="text-white">{activeSentDossier.organization || activeSentDossier.senderOrg}</strong></span>
-                            )}
-                            {activeSentDossier.recipientOrg && (
-                              <span>To: <strong className="text-cyan-300">{activeSentDossier.recipientOrg}</strong></span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadSentDossierSummary(activeSentDossier)}
-                            className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Summary</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadSentDossierExcel(activeSentDossier)}
-                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <FileSpreadsheet className="w-3.5 h-3.5" />
-                            <span>Excel</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadSentDossierCSV(activeSentDossier)}
-                            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer border border-slate-700"
-                          >
-                            <Download className="w-3.5 h-3.5 text-slate-300" />
-                            <span>CSV</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => window.print()}
-                            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
-                            title="Print Sent Dossier"
-                          >
-                            <Printer className="w-4 h-4" />
-                          </button>
-                        </div>
+                      {/* Active Sent Dossier Action Bar */}
+                      <div className="bg-slate-900 text-white px-4 py-3 flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSentDossierSummary(activeSentDossier)}
+                          className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Summary</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSentDossierExcel(activeSentDossier)}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5" />
+                          <span>Excel</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSentDossierCSV(activeSentDossier)}
+                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer border border-slate-700"
+                        >
+                          <Download className="w-3.5 h-3.5 text-slate-300" />
+                          <span>CSV</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
+                          title="Print Sent Dossier"
+                        >
+                          <Printer className="w-4 h-4" />
+                        </button>
                       </div>
 
-                      {/* KPI & Search Strip */}
-                      <div className="bg-slate-50 border-b border-slate-200 p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-                          <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800 font-mono">
-                            {activeSentStats.regionsCount} {activeSentStats.regionsCount === 1 ? 'Region' : 'Regions'}
-                          </span>
-                          <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-indigo-800 font-mono">
-                            {activeSentStats.facilitiesCount} {activeSentStats.facilitiesCount === 1 ? 'Facility' : 'Facilities'}
-                          </span>
-                          <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800 font-mono">
-                            {activeSentStats.materialsCount} Materials
-                          </span>
-                          <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-cyan-800 font-mono">
-                            {formatNumber(activeSentStats.totalUnits)} Units
-                          </span>
-                        </div>
-
-                        {activeSentMatrix.rows.length > 0 && (
+                      {/* Search Strip */}
+                      {activeSentMatrix.rows.length > 0 && (
+                        <div className="bg-slate-50 border-b border-slate-200 p-3 flex items-center justify-end">
                           <div className="relative w-full md:w-72">
                             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                             <input
@@ -2565,8 +2515,8 @@ Notes: ${dossier.notes || ''}`;
                               className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-500"
                             />
                           </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
 
                       {/* Exact Transmitted Health Facility Breakdown Matrix Table */}
                       <div className="overflow-x-auto bg-white">

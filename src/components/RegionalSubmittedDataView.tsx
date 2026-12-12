@@ -3,22 +3,14 @@ import * as XLSX from 'xlsx';
 import { DspWorkflowRecord, EpssSubTab, RegionBreakdownColumn, RegionBreakdownRow } from '../types';
 import { formatNumber } from '../utils/formatters';
 import {
-  Building2,
-  Layers,
   AlertCircle,
-  FileSpreadsheet,
-  Hospital,
   Eye,
-  Check,
   Download,
   Search,
-  Calendar,
   FileText,
   ArrowRight,
-  UserCheck,
   Mail,
-  MessageCircle,
-  Send
+  MessageCircle
 } from 'lucide-react';
 import { isRhbSubmittedToMohRecord, aggregateRhbSubmissionsToMoh } from '../utils/rhbAggregation';
 
@@ -50,26 +42,18 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
 
   const [viewMode, setViewMode] = useState<'single' | 'consolidated'>('single');
   const [searchQuery, setSearchQuery] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setFeedback(msg);
-    setTimeout(() => setFeedback(null), 3500);
-  };
 
   const handleResendEmail = () => {
     if (!selectedDossier) return;
     const subject = encodeURIComponent(`[RESEND] Official RHB Breakdown Dossier #${selectedDossier.dspRefNumber} - MOH Logistics Desk`);
     const body = encodeURIComponent(`Dear MOH Logistics Desk,\n\nResending official Regional Health Bureau Health Facility Breakdown Dossier:\n- Ref No: ${selectedDossier.dspRefNumber}\n- Subject: ${selectedDossier.dspName || selectedDossier.subject}\n- Sender: ${selectedDossier.senderOrg}\n- Signatory: ${selectedDossier.signatory} (${selectedDossier.signatoryRole})\n- Total Facilities: ${filteredSelectedRows.length}\n- Total Units: ${selectedGrandTotal}\n- Date Submitted: ${selectedDossier.dateSubmitted}\n\nBest regards,\n${selectedDossier.senderOrg}`);
     window.location.href = `mailto:?subject=${subject}&body=${body}`;
-    showToast(`✓ Opened email client to resend dossier #${selectedDossier.dspRefNumber}.`);
   };
 
   const handleResendWhatsApp = () => {
     if (!selectedDossier) return;
     const text = encodeURIComponent(`*🏥 MINISTRY OF HEALTH - LOGISTICS DESK*\n*RESEND OFFICIAL RHB BREAKDOWN DOSSIER*\n*Ref No:* ${selectedDossier.dspRefNumber}\n*Region / Sender:* ${selectedDossier.senderOrg}\n*Facilities:* ${filteredSelectedRows.length} | *Units:* ${selectedGrandTotal}\n*Status:* Verified & Resent`);
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-    showToast(`✓ Opened WhatsApp Web to resend dossier #${selectedDossier.dspRefNumber}.`);
   };
 
   useEffect(() => {
@@ -210,84 +194,70 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
 
   return (
     <div className="space-y-5">
-      {/* Header Banner */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
-          <div className="hidden">
-            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2 uppercase tracking-tight">
-              <Layers className="w-5 h-5 text-amber-600" />
-              2.3 Breakdown Received from RHB (RHB ➔ MOH Exact Dossiers)
-            </h3>
-            <p className="text-xs text-slate-500 mt-1 font-medium">
-              Select any Regional Health Bureau submission below to inspect its exact Health Facility Breakdown Matrix as transmitted in Sub-step 3.2.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-100 flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-amber-600" />
-              <span className="hidden text-[11px] font-black text-amber-700 font-mono">
-                {regionalRecords.length} RHB Dossier{regionalRecords.length === 1 ? '' : 's'}
-              </span>
-            </div>
-            <div className="bg-purple-50 px-3 py-1.5 rounded-xl border border-purple-100 flex items-center gap-2">
-              <Hospital className="w-4 h-4 text-purple-600" />
-              <span className="text-[11px] font-black text-purple-700 font-mono">
-                {consolidated.facilityRows.length} Total Facilities
+      {/* RHB Submissions Table & View Controls */}
+      <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-sm">
+        <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                RHB Breakdown Dossiers
+              </h3>
+              <span className="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 font-mono text-[11px] font-bold">
+                {regionalRecords.length}
               </span>
             </div>
 
-            <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200">
+            <div className="bg-slate-200/70 p-0.5 rounded-lg flex items-center gap-0.5 border border-slate-200">
               <button
                 type="button"
                 onClick={() => setViewMode('single')}
-                className={`px-3 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                  viewMode === 'single' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                  viewMode === 'single' ? 'bg-[#0f172a] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Selected Dossier (1-to-1)
+                Single View
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('consolidated')}
-                className={`px-3 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                  viewMode === 'consolidated' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                  viewMode === 'consolidated' ? 'bg-[#0f172a] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Selected RHBs Combined ({checkedDossierIds.length})
+                Combined ({checkedDossierIds.length})
               </button>
             </div>
-
-            {onSelectSubTab && (
-              <button
-                type="button"
-                onClick={() => onSelectSubTab('dsp-moh-2-4')}
-                className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition"
-              >
-                <span>Proceed to 2.4 Aggregation ({checkedDossierIds.length} Selected)</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
           </div>
+
+          {onSelectSubTab && (
+            <button
+              type="button"
+              onClick={() => onSelectSubTab('dsp-moh-2-4')}
+              className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+            >
+              <span>Proceed to 2.4 Aggregation ({checkedDossierIds.length})</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {regionalRecords.length === 0 ? (
-          <div className="text-center py-16 bg-slate-50/50 rounded-2xl border-2 border-dashed border-slate-200 space-y-2">
-            <AlertCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm font-bold text-slate-500">No RHB breakdown dossiers submitted to MOH yet.</p>
+          <div className="text-center py-12 bg-slate-50/50 space-y-2">
+            <AlertCircle className="w-8 h-8 text-slate-300 mx-auto" />
+            <p className="text-xs font-semibold text-slate-500">No RHB breakdown dossiers submitted to MOH yet.</p>
           </div>
         ) : (
-          /* Spreadsheet Table Format matching requested columns */
-          <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white shadow-xs">
+          <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#fed7aa] text-slate-950 font-black border-b border-slate-300">
-                  <th className="p-2.5 border-r border-slate-300 text-center w-12 font-mono">S/N</th>
-                  <th className="p-2.5 border-r border-slate-300 italic min-w-[100px]">Date</th>
-                  <th className="p-2.5 border-r border-slate-300 italic min-w-[160px]">Name of Region</th>
-                  <th className="p-2.5 border-r border-slate-300 italic min-w-[180px]">DSP Name</th>
-                  <th className="p-2.5 border-r border-slate-300 italic min-w-[180px]">Authorized Person</th>
-                  <th className="p-2.5 border-r border-slate-300 text-center w-24">View</th>
-                  <th className="p-2.5 text-center w-28">
+                <tr className="bg-[#0f172a] text-white text-[11px] font-bold uppercase tracking-wider">
+                  <th className="py-2.5 px-2.5 border-r border-slate-700 text-center w-12 text-slate-300">S/N</th>
+                  <th className="py-2.5 px-3 border-r border-slate-700 min-w-[105px]">Date</th>
+                  <th className="py-2.5 px-3 border-r border-slate-700 min-w-[155px]">Region</th>
+                  <th className="py-2.5 px-3 border-r border-slate-700 min-w-[180px]">DSP Name</th>
+                  <th className="py-2.5 px-3 border-r border-slate-700 min-w-[165px]">Authorized Person</th>
+                  <th className="py-2.5 px-3 border-r border-slate-700 text-center w-24">Action</th>
+                  <th className="py-2.5 px-3 text-center w-24">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
                       <input
                         type="checkbox"
@@ -299,7 +269,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                             setCheckedDossierIds([]);
                           }
                         }}
-                        className="w-4 h-4 text-amber-600 rounded border-slate-400 focus:ring-amber-500 cursor-pointer"
+                        className="w-3.5 h-3.5 accent-amber-400 rounded cursor-pointer"
                         title="Select or deselect all dossiers"
                       />
                       <span>Select</span>
@@ -307,45 +277,53 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 font-medium">
+              <tbody className="divide-y divide-slate-200 bg-white text-slate-800">
                 {regionalRecords.map((record, idx) => {
                   const isSelected = selectedDossier?.id === record.id && viewMode === 'single';
                   const isChecked = checkedDossierIds.includes(record.id);
                   const regionName = record.targetedRegions?.join(', ') || record.senderOrg || '';
                   return (
-                    <tr 
+                    <tr
                       key={record.id}
-                      className={`transition-colors hover:bg-amber-50/50 ${isSelected ? 'bg-amber-50/80 font-bold' : idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}`}
+                      className={`transition-colors ${
+                        isSelected
+                          ? 'bg-amber-50/80'
+                          : 'even:bg-slate-50/70 hover:bg-amber-50/50'
+                      }`}
                     >
-                      <td className="p-2.5 border-r border-slate-200 text-center font-mono font-bold text-slate-600">
+                      <td className="py-2.5 px-2.5 border-r border-slate-200 text-center font-mono tabular-nums font-medium text-slate-500">
                         {idx + 1}
                       </td>
-                      <td className="p-2.5 border-r border-slate-200 font-mono text-slate-700 whitespace-nowrap">
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-[11px] text-slate-600 whitespace-nowrap">
                         {record.dateSubmitted}
                       </td>
-                      <td className="p-2.5 border-r border-slate-200 font-black text-slate-900">
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-semibold text-slate-900">
                         {regionName}
                       </td>
-                      <td className="p-2.5 border-r border-slate-200 font-bold text-amber-900">
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-semibold text-slate-800">
                         {record.dspName || record.subject || record.dspRefNumber}
                       </td>
-                      <td className="p-2.5 border-r border-slate-200 text-slate-800">
-                        {record.signatory || record.senderOrg || ''}
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
+                        {record.signatory || record.senderOrg || '—'}
                       </td>
-                      <td className="p-2.5 border-r border-slate-200 text-center">
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-center">
                         <button
                           type="button"
                           onClick={() => {
                             setSelectedDossierId(record.id);
                             setViewMode('single');
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-black text-amber-300 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer shadow-2xs"
+                          className={`px-2.5 py-1 rounded-md font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition ${
+                            isSelected
+                              ? 'bg-amber-500 text-slate-950 shadow-2xs'
+                              : 'bg-[#0f172a] hover:bg-slate-800 text-amber-300'
+                          }`}
                         >
                           <Eye className="w-3 h-3" />
-                          <span>View</span>
+                          <span>{isSelected ? 'Viewing' : 'View'}</span>
                         </button>
                       </td>
-                      <td className="p-2.5 text-center">
+                      <td className="py-2.5 px-3 text-center">
                         <input
                           type="checkbox"
                           checked={isChecked}
@@ -357,7 +335,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                             }
                             setViewMode('consolidated');
                           }}
-                          className="w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer"
+                          className="w-4 h-4 accent-amber-500 rounded border-slate-300 cursor-pointer"
                           title="Select to aggregate across regions"
                         />
                       </td>
@@ -372,43 +350,25 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
 
       {/* Selected RHB Dossier 1-to-1 Matrix Inspector */}
       {regionalRecords.length > 0 && viewMode === 'single' && selectedDossier && (
-        <div className="bg-white border-2 border-slate-900 rounded-2xl overflow-hidden shadow-xl">
-          <div className="bg-[#0B1527] text-white p-5 border-b-2 border-amber-400 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              <div className="p-3 bg-amber-400 text-slate-950 rounded-xl shrink-0">
-                <FileText className="w-5 h-5" />
+        <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-sm">
+          <div className="bg-[#0f172a] text-white px-4 py-3 border-b border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2 bg-amber-400 text-slate-950 rounded-lg shrink-0">
+                <FileText className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                    Exact RHB ➔ MOH Dossier Sent Data
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] text-white">
+                  <h4 className="text-sm font-bold text-white truncate">
+                    {selectedDossier.dspName || selectedDossier.subject}
+                  </h4>
+                  <span className="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] text-amber-300 shrink-0">
                     {selectedDossier.dspRefNumber}
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] text-amber-200">
-                    Letter: {selectedDossier.officialLetterRef}
-                  </span>
                 </div>
-                <h4 className="text-base font-black text-white mt-1">
-                  {selectedDossier.dspName || selectedDossier.subject}
-                </h4>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-300 mt-1">
-                  <span className="flex items-center gap-1">
-                    <Building2 className="w-3.5 h-3.5 text-amber-400" />
-                    Sender: <strong className="text-white">{selectedDossier.senderOrg}</strong>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    Signatory:{' '}
-                    <strong className="text-white">
-                      {selectedDossier.signatory} ({selectedDossier.signatoryRole})
-                    </strong>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-                    Date: <strong className="font-mono text-white">{selectedDossier.dateSubmitted}</strong>
-                  </span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-300 mt-0.5">
+                  <span>{selectedDossier.targetedRegions?.join(', ') || selectedDossier.senderOrg}</span>
+                  <span className="text-slate-500">•</span>
+                  <span className="font-mono">{selectedDossier.dateSubmitted}</span>
                 </div>
               </div>
             </div>
@@ -417,112 +377,112 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={handleResendEmail}
-                className="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm transition"
-                title="Resend official dossier via Email to MOH & Hub Dispatch Desk"
+                className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+                title="Resend official dossier via Email"
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>Resend Email</span>
+                <span>Email</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleResendWhatsApp}
-                className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm transition"
-                title="Resend official dossier via WhatsApp to Regional Hub Coordinators"
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+                title="Resend official dossier via WhatsApp"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>Resend WhatsApp</span>
+                <span>WhatsApp</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleExportSelectedExcel}
-                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm transition border border-slate-700"
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition border border-slate-700"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="w-3.5 h-3.5 text-amber-400" />
                 <span>Export (.xlsx)</span>
               </button>
             </div>
           </div>
 
-          <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
             <div className="relative w-full sm:w-80">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search health facility, zone, woreda, package..."
+                placeholder="Search facility, zone, woreda, package..."
                 className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-amber-500"
               />
             </div>
-            <div className="text-xs font-mono font-bold text-slate-600">
-              Showing <strong>{filteredSelectedRows.length}</strong> of {selectedRows.length} Facilities •{' '}
-              <strong className="text-amber-700">{formatNumber(selectedGrandTotal)}</strong> Units
+            <div className="flex items-center gap-2 text-xs font-mono font-bold text-slate-700">
+              <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200">
+                {filteredSelectedRows.length} Facilities
+              </span>
+              <span className="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-800">
+                {formatNumber(selectedGrandTotal)} Units
+              </span>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="font-semibold">
-                  <th className="bg-[#fed7aa] text-slate-900 border border-slate-300 py-2 px-2.5 text-center w-12">
+          <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+            <table className="w-full text-left border-collapse text-xs select-text">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-[#0f172a] text-white text-[11px] font-bold uppercase tracking-wider">
+                  <th className="bg-[#0f172a] text-slate-300 border border-slate-700 py-2.5 px-2.5 text-center w-12 align-middle">
                     S/N
                   </th>
-                  <th className="bg-[#fed7aa] text-slate-900 italic border border-slate-300 py-2 px-3 min-w-[95px]">
+                  <th className="bg-[#0f172a] text-slate-200 border border-slate-700 py-2.5 px-3 min-w-[95px] align-middle">
                     Date
                   </th>
-                  <th className="bg-[#fed7aa] text-slate-900 italic border border-slate-300 py-2 px-3 min-w-[110px]">
+                  <th className="bg-[#0f172a] text-slate-200 border border-slate-700 py-2.5 px-3 min-w-[115px] align-middle">
                     Region
                   </th>
-                  <th className="bg-[#fed7aa] text-slate-900 italic border border-slate-300 py-2 px-3 min-w-[120px]">
+                  <th className="bg-[#0f172a] text-slate-200 border border-slate-700 py-2.5 px-3 min-w-[120px] align-middle">
                     Zone
                   </th>
-                  <th className="bg-[#fed7aa] text-slate-900 italic border border-slate-300 py-2 px-3 min-w-[110px]">
+                  <th className="bg-[#0f172a] text-slate-200 border border-slate-700 py-2.5 px-3 min-w-[110px] align-middle">
                     Woreda
                   </th>
-                  <th className="bg-[#fed7aa] text-slate-900 italic border border-slate-300 py-2 px-3 min-w-[210px]">
-                    Name of health facility
+                  <th className="bg-[#0f172a] text-white border border-slate-700 py-2.5 px-3 min-w-[210px] align-middle">
+                    Health Facility
                   </th>
-                  <th className="bg-[#dbeafe] text-slate-900 italic border border-slate-300 py-2 px-3 min-w-[110px] text-center">
-                    List of Packages
-                  </th>
-                  {selectedColumns.map(col => (
-                    <th
-                      key={col.id}
-                      className="bg-[#fed7aa] text-slate-900 font-semibold border border-slate-300 py-2 px-2 text-center min-w-[135px] leading-tight"
-                    >
-                      {col.name}
-                    </th>
-                  ))}
-                  <th className="bg-[#fde047]/70 text-slate-900 font-black border border-slate-300 py-2 px-2.5 text-center min-w-[75px]">
-                    Total
-                  </th>
-                </tr>
-                <tr className="text-[11px] font-mono">
-                  <th className="bg-[#fed7aa] border border-slate-300 py-1 px-2"></th>
-                  <th className="bg-[#fed7aa] border border-slate-300 py-1 px-3"></th>
-                  <th className="bg-[#fed7aa] border border-slate-300 py-1 px-3"></th>
-                  <th className="bg-[#fed7aa] border border-slate-300 py-1 px-3"></th>
-                  <th className="bg-[#fed7aa] border border-slate-300 py-1 px-3"></th>
-                  <th className="bg-[#fed7aa] border border-slate-300 py-1 px-3"></th>
-                  <th className="bg-[#dbeafe] text-slate-800 border border-slate-300 py-1 px-3 text-center font-sans text-[10px]">
+                  <th className="bg-[#1e3a8a] text-blue-100 border border-slate-700 py-2.5 px-3 min-w-[110px] text-center align-middle">
                     Packages
                   </th>
                   {selectedColumns.map(col => (
                     <th
+                      key={col.id}
+                      className="bg-[#1e293b] text-slate-100 font-semibold normal-case tracking-normal border border-slate-700 py-2.5 px-3 text-left min-w-[145px] leading-snug align-middle"
+                    >
+                      {col.name}
+                    </th>
+                  ))}
+                  <th className="bg-[#1e293b] text-amber-300 font-bold border border-slate-700 py-2.5 px-3 text-right min-w-[85px] align-middle">
+                    Total
+                  </th>
+                </tr>
+                <tr className="bg-slate-100 text-slate-600 text-[10px] font-mono">
+                  <th className="bg-slate-100 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-2 text-center text-slate-400">
+                    #
+                  </th>
+                  <th colSpan={5} className="bg-slate-100 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3"></th>
+                  <th className="bg-blue-50/70 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3"></th>
+                  {selectedColumns.map(col => (
+                    <th
                       key={`code-${col.id}`}
-                      className="bg-white text-slate-800 border border-slate-300 py-1 px-2 text-center font-bold"
+                      className="bg-slate-100 text-indigo-700 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3 text-left font-bold tracking-tight"
                     >
                       {col.code}
                     </th>
                   ))}
-                  <th className="bg-[#fef9c3] border border-slate-300 py-1 px-2 text-center font-sans text-[10px]">
+                  <th className="bg-amber-50 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3 text-right font-sans text-[10px] font-bold uppercase text-amber-900">
                     Units
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="bg-white text-slate-800">
                 {filteredSelectedRows.map((fac, idx) => {
                   const rowTotal = selectedColumns.reduce(
                     (s, c) => s + (Number(fac.quantities?.[c.id]) || 0),
@@ -531,52 +491,66 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                   return (
                     <tr
                       key={`${selectedDossier.id}-${fac.id}-${idx}`}
-                      className={`hover:bg-amber-50/40 transition-colors ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}`}
+                      className="even:bg-slate-50/70 hover:bg-amber-50/50 transition-colors"
                     >
-                      <td className="p-2.5 border border-slate-200 text-center font-mono font-bold text-slate-500">
+                      <td className="py-2.5 px-2.5 border border-slate-200 text-center font-mono tabular-nums font-medium text-slate-500">
                         {idx + 1}
                       </td>
-                      <td className="p-2.5 border border-slate-200 font-mono text-slate-600 whitespace-nowrap">
+                      <td className="py-2.5 px-3 border border-slate-200 font-mono text-[11px] text-slate-600 whitespace-nowrap">
                         {fac.date || selectedDossier.facilityMatrixData?.date || selectedDossier.dateSubmitted}
                       </td>
-                      <td className="p-2.5 border border-slate-200 font-bold text-slate-800">{fac.region}</td>
-                      <td className="p-2.5 border border-slate-200 text-slate-600">{fac.zone || ''}</td>
-                      <td className="p-2.5 border border-slate-200 text-slate-600">{fac.woreda || ''}</td>
-                      <td className="p-2.5 border border-slate-200 font-black text-slate-900">{fac.healthFacility}</td>
-                      <td className="p-2.5 border border-slate-200 text-center bg-[#eff6ff]/60">
-                        <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 font-bold text-[10px]">
-                          {fac.packages || ''}
-                        </span>
+                      <td className="py-2.5 px-3 border border-slate-200 font-semibold text-slate-900">{fac.region}</td>
+                      <td className="py-2.5 px-3 border border-slate-200 text-slate-600">{fac.zone || ''}</td>
+                      <td className="py-2.5 px-3 border border-slate-200 text-slate-600">{fac.woreda || ''}</td>
+                      <td className="py-2.5 px-3 border border-slate-200 font-semibold text-slate-900">{fac.healthFacility}</td>
+                      <td className="py-2.5 px-3 border border-slate-200 text-center">
+                        {fac.packages ? (
+                          <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-800 font-semibold text-[10px]">
+                            {fac.packages}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
                       </td>
-                      {selectedColumns.map(col => (
-                        <td
-                          key={col.id}
-                          className="p-2.5 border border-slate-200 text-center font-mono font-black text-amber-800 bg-amber-50/10"
-                        >
-                          {formatNumber(Number(fac.quantities?.[col.id]) || 0)}
-                        </td>
-                      ))}
-                      <td className="p-2.5 border border-slate-200 text-center font-mono font-black text-slate-900 bg-amber-100/50">
+                      {selectedColumns.map(col => {
+                        const qty = Number(fac.quantities?.[col.id]) || 0;
+                        return (
+                          <td
+                            key={col.id}
+                            className={`py-2.5 px-3 border border-slate-200 text-right font-mono tabular-nums ${
+                              qty > 0 ? 'font-semibold text-slate-900' : 'text-slate-300'
+                            }`}
+                          >
+                            {formatNumber(qty)}
+                          </td>
+                        );
+                      })}
+                      <td className="py-2.5 px-3 border border-slate-200 text-right font-mono tabular-nums font-bold text-slate-900 bg-amber-50/60">
                         {formatNumber(rowTotal)}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot>
-                <tr className="bg-slate-900 text-white font-black border-t-2 border-slate-500 text-xs">
-                  <td colSpan={7} className="p-3 text-right uppercase tracking-wider font-mono text-amber-300">
-                    Total Sent by {selectedDossier.senderOrg} ({filteredSelectedRows.length} Facilities):
+              <tfoot className="sticky bottom-0 z-10">
+                <tr className="bg-[#0f172a] text-white font-bold border-t-2 border-slate-700 text-xs">
+                  <td colSpan={7} className="py-2.5 px-3 border border-slate-700 text-right uppercase tracking-wider text-[11px] text-amber-300">
+                    TOTAL ({filteredSelectedRows.length} Facilities)
                   </td>
-                  {selectedColumns.map(col => (
-                    <td
-                      key={`sum-${col.id}`}
-                      className="p-3 text-center border-r border-slate-700 font-mono text-amber-300"
-                    >
-                      {formatNumber(selectedColumnTotals[col.id] || 0)}
-                    </td>
-                  ))}
-                  <td className="p-3 text-center font-mono text-emerald-400 bg-slate-950">
+                  {selectedColumns.map(col => {
+                    const colSum = selectedColumnTotals[col.id] || 0;
+                    return (
+                      <td
+                        key={`sum-${col.id}`}
+                        className={`py-2.5 px-3 border border-slate-700 text-right font-mono tabular-nums ${
+                          colSum > 0 ? 'text-amber-300' : 'text-slate-400'
+                        }`}
+                      >
+                        {formatNumber(colSum)}
+                      </td>
+                    );
+                  })}
+                  <td className="py-2.5 px-3 border border-slate-700 text-right font-mono tabular-nums text-emerald-400 bg-[#020617]">
                     {formatNumber(selectedGrandTotal)}
                   </td>
                 </tr>
@@ -588,85 +562,156 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
 
       {/* Optional Consolidated View Across Checked RHB Dossiers */}
       {regionalRecords.length > 0 && viewMode === 'consolidated' && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-              Aggregated Selected RHB Submissions ({checkedDossierIds.length} Selected • {consolidated.facilityRows.length} Facilities across{' '}
-              {consolidated.regionSummaries.length} Regions)
-            </h4>
-            <span className="text-xs font-mono font-black text-amber-700">
-              Grand Total: {formatNumber(consolidated.grandTotalUnits)} Units
+        <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-sm">
+          <div className="bg-[#0f172a] text-white px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+                Selected RHBs Combined
+              </h4>
+              <span className="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] font-bold text-amber-300">
+                {checkedDossierIds.length} Selected • {consolidated.facilityRows.length} Facilities • {consolidated.regionSummaries.length} Regions
+              </span>
+            </div>
+            <span className="px-2.5 py-1 rounded bg-emerald-500/15 border border-emerald-400/30 text-xs font-mono font-bold text-emerald-300 tabular-nums">
+              Total: {formatNumber(consolidated.grandTotalUnits)} Units
             </span>
           </div>
           {checkedDossierIds.length === 0 ? (
-            <div className="py-10 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs text-slate-600 font-semibold">
-              No RHB dossiers selected yet. Check one or more rows in the <strong>Select</strong> column above to aggregate only your selection.
+            <div className="p-8 text-center bg-slate-50/70 text-xs text-slate-600 font-semibold">
+              Select one or more rows in the table above to view aggregated data.
             </div>
           ) : (
-          <div className="overflow-x-auto border border-slate-200 rounded-xl bg-slate-50/20">
-            <table className="w-full text-left border-collapse min-w-[1100px] text-[11px]">
-              <thead>
-                <tr className="bg-slate-100 border-b border-slate-200 text-[10px] font-black text-slate-600 uppercase tracking-tighter">
-                  <th className="p-3 border-r border-slate-200">DSP Ref</th>
-                  <th className="p-3 border-r border-slate-200">Date</th>
-                  <th className="p-3 border-r border-slate-200">Region</th>
-                  <th className="p-3 border-r border-slate-200">Zone</th>
-                  <th className="p-3 border-r border-slate-200">Woreda</th>
-                  <th className="p-3 border-r border-slate-200 min-w-[200px]">Health Facility</th>
-                  <th className="p-3 border-r border-slate-200">Package</th>
-                  {consolidated.unifiedColumns.map(col => (
-                    <th key={col.id} className="p-3 border-r border-slate-200 text-center min-w-[140px] bg-white">
-                      <div className="text-slate-900 leading-tight">{col.name}</div>
-                      <div className="text-[9px] font-mono font-normal text-slate-400 mt-1">{col.code}</div>
+            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+              <table className="w-full text-left border-collapse min-w-[1100px] text-xs select-text">
+                <thead className="sticky top-0 z-10">
+                  <tr className="bg-[#0f172a] text-white text-[11px] font-bold uppercase tracking-wider">
+                    <th className="bg-[#0f172a] text-slate-300 border border-slate-700 py-2.5 px-2.5 text-center w-12 align-middle">
+                      S/N
                     </th>
-                  ))}
-                  <th className="p-3 text-center bg-amber-100 text-amber-900">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {consolidated.facilityRows.map((fac, idx) => (
-                  <tr key={`${fac.dspRefNumber}-${fac.id}-${idx}`} className="hover:bg-amber-50/30 transition-colors bg-white">
-                    <td className="p-3 border-r border-slate-100 font-mono text-[10px] font-bold text-slate-500">
-                      {fac.dspRefNumber}
-                    </td>
-                    <td className="p-3 border-r border-slate-100 font-mono text-slate-600">{fac.submissionDate}</td>
-                    <td className="p-3 border-r border-slate-100 font-bold text-slate-800">{fac.region}</td>
-                    <td className="p-3 border-r border-slate-100 text-slate-600">{fac.zone}</td>
-                    <td className="p-3 border-r border-slate-100 text-slate-600">{fac.woreda}</td>
-                    <td className="p-3 border-r border-slate-100 font-black text-slate-900">{fac.healthFacility}</td>
-                    <td className="p-3 border-r border-slate-100">
-                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold text-[9px]">
-                        {fac.packages}
-                      </span>
-                    </td>
+                    <th className="bg-[#0f172a] text-slate-200 border border-slate-700 py-2.5 px-3 min-w-[125px] align-middle">
+                      DSP Ref
+                    </th>
+                    <th className="bg-[#0f172a] text-slate-200 border border-slate-700 py-2.5 px-3 min-w-[95px] align-middle">
+                      Date
+                    </th>
+                    <th className="bg-[#0f172a] text-slate-200 border border-slate-700 py-2.5 px-3 min-w-[115px] align-middle">
+                      Region
+                    </th>
+                    <th className="bg-[#0f172a] text-slate-200 border border-slate-700 py-2.5 px-3 min-w-[120px] align-middle">
+                      Zone
+                    </th>
+                    <th className="bg-[#0f172a] text-slate-200 border border-slate-700 py-2.5 px-3 min-w-[110px] align-middle">
+                      Woreda
+                    </th>
+                    <th className="bg-[#0f172a] text-white border border-slate-700 py-2.5 px-3 min-w-[200px] align-middle">
+                      Health Facility
+                    </th>
+                    <th className="bg-[#1e3a8a] text-blue-100 border border-slate-700 py-2.5 px-3 min-w-[100px] text-center align-middle">
+                      Packages
+                    </th>
                     {consolidated.unifiedColumns.map(col => (
-                      <td key={col.id} className="p-3 border-r border-slate-100 text-center font-black text-amber-700 font-mono bg-amber-50/10">
-                        {fac.quantities[col.id] || 0}
-                      </td>
+                      <th
+                        key={col.id}
+                        className="bg-[#1e293b] text-slate-100 font-semibold normal-case tracking-normal border border-slate-700 py-2.5 px-3 text-left min-w-[145px] leading-snug align-middle"
+                      >
+                        {col.name}
+                      </th>
                     ))}
-                    <td className="p-3 text-center font-mono font-black text-slate-900 bg-amber-50/50">
-                      {formatNumber(fac.rowTotal)}
+                    <th className="bg-[#1e293b] text-amber-300 font-bold border border-slate-700 py-2.5 px-3 text-right min-w-[85px] align-middle">
+                      Total
+                    </th>
+                  </tr>
+                  <tr className="bg-slate-100 text-slate-600 text-[10px] font-mono">
+                    <th className="bg-slate-100 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-2 text-center text-slate-400">
+                      #
+                    </th>
+                    <th colSpan={6} className="bg-slate-100 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3"></th>
+                    <th className="bg-blue-50/70 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3"></th>
+                    {consolidated.unifiedColumns.map(col => (
+                      <th
+                        key={`c-code-${col.id}`}
+                        className="bg-slate-100 text-indigo-700 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3 text-left font-bold tracking-tight"
+                      >
+                        {col.code}
+                      </th>
+                    ))}
+                    <th className="bg-amber-50 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3 text-right font-sans text-[10px] font-bold uppercase text-amber-900">
+                      Units
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white text-slate-800">
+                  {consolidated.facilityRows.map((fac, idx) => (
+                    <tr
+                      key={`${fac.dspRefNumber}-${fac.id}-${idx}`}
+                      className="even:bg-slate-50/70 hover:bg-amber-50/50 transition-colors"
+                    >
+                      <td className="py-2.5 px-2.5 border border-slate-200 text-center font-mono tabular-nums font-medium text-slate-500">
+                        {idx + 1}
+                      </td>
+                      <td className="py-2.5 px-3 border border-slate-200 font-mono text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                        {fac.dspRefNumber}
+                      </td>
+                      <td className="py-2.5 px-3 border border-slate-200 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                        {fac.submissionDate}
+                      </td>
+                      <td className="py-2.5 px-3 border border-slate-200 font-semibold text-slate-900">{fac.region}</td>
+                      <td className="py-2.5 px-3 border border-slate-200 text-slate-600">{fac.zone}</td>
+                      <td className="py-2.5 px-3 border border-slate-200 text-slate-600">{fac.woreda}</td>
+                      <td className="py-2.5 px-3 border border-slate-200 font-semibold text-slate-900">{fac.healthFacility}</td>
+                      <td className="py-2.5 px-3 border border-slate-200 text-center">
+                        {fac.packages ? (
+                          <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-800 font-semibold text-[10px]">
+                            {fac.packages}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      {consolidated.unifiedColumns.map(col => {
+                        const qty = Number(fac.quantities[col.id]) || 0;
+                        return (
+                          <td
+                            key={col.id}
+                            className={`py-2.5 px-3 border border-slate-200 text-right font-mono tabular-nums ${
+                              qty > 0 ? 'font-semibold text-slate-900' : 'text-slate-300'
+                            }`}
+                          >
+                            {formatNumber(qty)}
+                          </td>
+                        );
+                      })}
+                      <td className="py-2.5 px-3 border border-slate-200 text-right font-mono tabular-nums font-bold text-slate-900 bg-amber-50/60">
+                        {formatNumber(fac.rowTotal)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="sticky bottom-0 z-10">
+                  <tr className="bg-[#0f172a] font-bold text-white border-t-2 border-slate-700 text-xs">
+                    <td colSpan={8} className="py-2.5 px-3 border border-slate-700 text-right uppercase tracking-wider text-[11px] text-amber-300">
+                      TOTAL ({consolidated.facilityRows.length} Facilities)
+                    </td>
+                    {consolidated.unifiedColumns.map(col => {
+                      const colSum = consolidated.columnTotals[col.id] || 0;
+                      return (
+                        <td
+                          key={col.id}
+                          className={`py-2.5 px-3 border border-slate-700 text-right font-mono tabular-nums ${
+                            colSum > 0 ? 'text-amber-300' : 'text-slate-400'
+                          }`}
+                        >
+                          {formatNumber(colSum)}
+                        </td>
+                      );
+                    })}
+                    <td className="py-2.5 px-3 border border-slate-700 text-right font-mono tabular-nums text-emerald-400 bg-[#020617]">
+                      {formatNumber(consolidated.grandTotalUnits)}
                     </td>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-slate-900 font-black text-white border-t-2 border-slate-300">
-                  <td colSpan={7} className="p-3 text-right uppercase tracking-wider text-xs text-amber-300">
-                    Total Consolidated Quantity:
-                  </td>
-                  {consolidated.unifiedColumns.map(col => (
-                    <td key={col.id} className="p-3 text-center border-r border-slate-700 text-amber-300 font-mono">
-                      {formatNumber(consolidated.columnTotals[col.id] || 0)}
-                    </td>
-                  ))}
-                  <td className="p-3 text-center font-mono text-emerald-400 bg-slate-950">
-                    {formatNumber(consolidated.grandTotalUnits)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                </tfoot>
+              </table>
+            </div>
           )}
         </div>
       )}
