@@ -13,8 +13,6 @@ import {
   Truck,
   FileSpreadsheet,
   FileText,
-  ChevronDown,
-  ChevronRight,
   Eye,
   SlidersHorizontal,
   BookmarkCheck,
@@ -168,7 +166,6 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
   const [orderProcessSearch, setOrderProcessSearch] = useState('');
   const [orderProcessPlantFilter, setOrderProcessPlantFilter] = useState('all');
   const [orderProcessOverrides, setOrderProcessOverrides] = useState<Record<string, { storageLocation?: string; quantity?: number }>>({});
-  const [expandedOrderLineId, setExpandedOrderLineId] = useState<string | null>(null);
   const [showSapPreviewModal, setShowSapPreviewModal] = useState(false);
 
   // Notifications
@@ -1234,16 +1231,12 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                     <th className="py-2.5 px-3 border border-slate-700 w-16 text-center">
                       PORG
                     </th>
-                    <th className="py-2.5 px-3 border border-slate-700 min-w-[140px] text-center">
-                      SOURCE FACILITIES
-                    </th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {filteredOrderProcessItems.length > 0 ? (
                     filteredOrderProcessItems.map((item, idx) => {
-                      const isExpanded = expandedOrderLineId === item.id;
                       const lineNum = (idx + 1) * 10;
                       const hasDistinctPlantName =
                         Boolean(item.plantName) &&
@@ -1342,56 +1335,13 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                             <td className="py-2 px-2 text-center border border-slate-300 font-mono font-bold text-indigo-800 bg-indigo-50/50">
                               {item.purchasingOrg}
                             </td>
-
-                            {/* Source Facilities Breakdown Button */}
-                            <td className="py-2 px-3 border border-slate-300 text-center">
-                              <button
-                                onClick={() => setExpandedOrderLineId(isExpanded ? null : item.id)}
-                                className="px-2.5 py-1 rounded-none bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 text-slate-700 border border-slate-300 text-xs font-semibold transition inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <span>{item.contributingFacilities.length} Facilities</span>
-                                {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                              </button>
-                            </td>
                           </tr>
-
-                          {/* Accordion Drawer showing source facilities */}
-                          {isExpanded && (
-                            <tr className="bg-slate-50 border-b border-slate-300 animate-fadeIn">
-                              <td colSpan={11} className="p-3 pl-10 border border-slate-300">
-                                <div className="space-y-2 bg-white p-3 rounded-none border border-slate-300 text-xs">
-                                  <div className="font-bold text-slate-900 flex items-center justify-between border-b border-slate-200 pb-1.5">
-                                    <span>
-                                      <strong>{item.materialDescription}</strong> ({item.material}) | Plant <strong>{item.plant}</strong>
-                                      {hasDistinctPlantName ? ` (${item.plantName})` : ''}
-                                    </span>
-                                    <span className="font-mono text-blue-700 font-black">
-                                      Total: {item.quantity} Units
-                                    </span>
-                                  </div>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
-                                    {item.contributingFacilities.map((fac, fidx) => (
-                                      <div key={fidx} className="p-2 rounded-none bg-slate-50 border border-slate-300 flex items-center justify-between">
-                                        <div className="truncate mr-2">
-                                          <div className="font-semibold text-slate-900 truncate">{fac.facilityName}</div>
-                                          <div className="text-[10px] text-slate-500">{fac.region} · {fac.woreda}</div>
-                                        </div>
-                                        <span className="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded-none border border-slate-300 text-xs flex-shrink-0">
-                                          {fac.qty}
-                                        </span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
                         </React.Fragment>
                       );
                     })
                   ) : (
                     <tr>
-                      <td colSpan={11} className="py-12 text-center text-slate-400 border border-slate-300">
+                      <td colSpan={10} className="py-12 text-center text-slate-400 border border-slate-300">
                         <Truck className="w-8 h-8 mx-auto mb-2 opacity-40" />
                         <p className="font-semibold text-slate-600 text-sm">No order lines match filters.</p>
                       </td>
@@ -1408,7 +1358,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                     <td className="py-2.5 px-2 text-center font-mono font-black text-amber-300 bg-[#020617] border border-slate-700 text-sm">
                       {filteredOrderProcessItems.reduce((acc, i) => acc + i.quantity, 0)}
                     </td>
-                    <td className="py-2.5 px-3 border border-slate-700" colSpan={6}></td>
+                    <td className="py-2.5 px-3 border border-slate-700" colSpan={5}></td>
                   </tr>
                 </tfoot>
               </table>

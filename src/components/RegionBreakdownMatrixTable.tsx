@@ -237,6 +237,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const [selectedRegionFilter, setSelectedRegionFilter] = useState<string>('all');
   const [selectedZone, setSelectedZone] = useState('all');
   const [selectedPackage, setSelectedPackage] = useState('all');
+  const [selectedHubFilter, setSelectedHubFilter] = useState('all');
   const [isAutoPopulateOpen, setIsAutoPopulateOpen] = useState(false);
   const [selectedAutoRegions, setSelectedAutoRegions] = useState<string[]>([]);
   const [selectedAutoFacilityIds, setSelectedAutoFacilityIds] = useState<string[]>([]);
@@ -244,10 +245,15 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const [isAutoFacilityDropdownOpen, setIsAutoFacilityDropdownOpen] = useState(false);
   const [autoFacilityDropdownTab, setAutoFacilityDropdownTab] = useState<'all' | 'selected'>('all');
   const autoFacilityDropdownRef = useRef<HTMLDivElement | null>(null);
-  const [isEditingMode, setIsEditingMode] = useState(isEditable);
+  const isHeadOfficeHubMapMode = allowedTier === 'head-office-dsp';
+  const effectiveEditable = isEditable && !isHeadOfficeHubMapMode;
+  const [isEditingMode, setIsEditingMode] = useState(effectiveEditable);
+  useEffect(() => {
+    setIsEditingMode(effectiveEditable);
+  }, [effectiveEditable]);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const isAllowedHubContext = allowedTier !== 'moh-osp-management' && allowedTier !== 'rhb-breakdown-management';
-  const effectiveShowHubColumn = isAllowedHubContext ? showHubColumn : false;
+  const effectiveShowHubColumn = isAllowedHubContext ? (showHubColumn || isHeadOfficeHubMapMode) : false;
   const [isHubMapped, setIsHubMapped] = useState(effectiveShowHubColumn);
   useEffect(() => {
     setIsHubMapped(effectiveShowHubColumn);
@@ -322,10 +328,12 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
         hub: hubSymbol
       };
     });
+    const mappedCount = updatedRows.filter(r => Boolean(r.hub && r.hub.trim())).length;
+    const hubsCount = new Set(updatedRows.map(r => r.hub).filter(Boolean)).size;
     setRows(updatedRows);
     setIsHubMapped(true);
     notifyChange(internalDate, columns, updatedRows);
-    showToast(`✓ Mapped ${updatedRows.length} facilities to EPSS Hubs! Ready for Item Aggregation (1.3.3).`);
+    showToast(`✓ Mapped ${mappedCount} of ${updatedRows.length} entries across ${hubsCount} EPSS Hub(s).`);
     setIsAnalyzing(false);
   };
 
@@ -1169,7 +1177,7 @@ Notes: ${dossier.notes || ''}`;
   React.useEffect(() => {
     if (data) {
       if (data.date) setInternalDate(data.date);
-      if (data.columns && data.columns.length > 0) setColumns(data.columns);
+      if (Array.isArray(data.columns)) setColumns(data.columns);
       if (Array.isArray(data.rows)) setRows(data.rows);
     }
   }, [data]);
@@ -1192,20 +1200,36 @@ Notes: ${dossier.notes || ''}`;
 
   // Filtered rows
   const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return rows.filter(r => {
-      const matchSearch = 
-        r.healthFacility.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.zone.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.woreda.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.region.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchSearch =
+        !q ||
+        r.healthFacility.toLowerCase().includes(q) ||
+        r.zone.toLowerCase().includes(q) ||
+        r.woreda.toLowerCase().includes(q) ||
+        r.region.toLowerCase().includes(q) ||
+        (r.hub || '').toLowerCase().includes(q);
       
       const matchRegion = selectedRegionFilter === 'all' || r.region.toLowerCase() === selectedRegionFilter.toLowerCase();
       const matchZone = selectedZone === 'all' || r.zone.toLowerCase() === selectedZone.toLowerCase();
       const matchPkg = selectedPackage === 'all' || r.packages.toLowerCase() === selectedPackage.toLowerCase();
+      const matchHub =
+        selectedHubFilter === 'all' ||
+        (selectedHubFilter === '__unmapped__'
+          ? !r.hub || !r.hub.trim()
+          : (r.hub || '').trim().toUpperCase() === selectedHubFilter.trim().toUpperCase());
 
-      return matchSearch && matchRegion && matchZone && matchPkg;
+      return matchSearch && matchRegion && matchZone && matchPkg && matchHub;
     });
-  }, [rows, searchQuery, selectedRegionFilter, selectedZone, selectedPackage]);
+  }, [rows, searchQuery, selectedRegionFilter, selectedZone, selectedPackage, selectedHubFilter]);
+
+  const uniqueHubsInRows = useMemo(() => {
+    return Array.from(new Set(rows.map(r => (r.hub || '').trim().toUpperCase()).filter(Boolean))).sort();
+  }, [rows]);
+
+  const tableRegionsOnly = useMemo(() => {
+    return Array.from(new Set(rows.map(r => (r.region || '').trim()).filter(Boolean))).sort();
+  }, [rows]);
 
   // Effective Master HF list items (prop -> empty list)
   const masterHfItems = useMemo<HealthFacilityRecord[]>(() => {
@@ -2013,7 +2037,7 @@ Notes: ${dossier.notes || ''}`;
       )}
 
       {/* 🚨 BENCHMARK OVER-ALLOCATION ALARM BANNER */}
-      {isEditable && overAllocatedColumns.length > 0 && (
+      {effectiveEditable && overAllocatedColumns.length > 0 && (
         <div className="bg-gradient-to-r from-rose-900 via-rose-950 to-red-900 border-2 border-rose-400 rounded-2xl p-4 text-white shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3">
           <div className="flex items-start gap-3">
             <div className="p-3 bg-rose-600 text-white rounded-2xl shadow-lg shrink-0 border border-rose-400 animate-bounce">
@@ -2074,6 +2098,96 @@ Notes: ${dossier.notes || ''}`;
       )}
 
       {/* Header Bar */}
+      {isHeadOfficeHubMapMode ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">Dossier:</span>
+              <button
+                type="button"
+                onClick={() => setIsRequestModalOpen(true)}
+                className="bg-white hover:bg-amber-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-slate-900 font-bold cursor-pointer transition flex items-center gap-1.5 max-w-xs truncate"
+                title="Select 1.2 / 1.3.1 Dossier"
+              >
+                <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span className="truncate">
+                  {selectedRequestId
+                    ? (() => {
+                        const sel = scopedBreakdownRequests.find(r => r.id === selectedRequestId);
+                        if (!sel) return '-- Select 1.2 / 1.3.1 Dossier --';
+                        const info = getDossierDisplayInfo(sel);
+                        return `[${info.subStep}] ${info.dspName || sel.dspName || sel.dspRefNumber}`;
+                      })()
+                    : '-- Select 1.2 / 1.3.1 Dossier --'}
+                </span>
+                <ChevronDown className="w-3 h-3 text-slate-500 shrink-0" />
+              </button>
+            </div>
+
+            {dspProjectName && (
+              <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 text-xs">
+                <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider">DSP:</span>
+                <span className="font-black text-slate-900 truncate max-w-[240px]">{dspProjectName}</span>
+              </div>
+            )}
+
+            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-black uppercase tracking-wider">
+              Read-Only Hub Mapping
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 justify-end">
+            <button
+              type="button"
+              onClick={handleMapHfToHub}
+              disabled={isAnalyzing || rows.length === 0}
+              className={`px-5 py-2 rounded-xl font-black text-xs shadow-sm transition-all active:scale-95 cursor-pointer tracking-wider uppercase flex items-center gap-2 disabled:opacity-50 ${
+                rows.some(r => Boolean(r.hub && r.hub.trim()))
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+              }`}
+            >
+              {isAnalyzing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <MapIcon className="w-4 h-4" />}
+              <span>{rows.some(r => Boolean(r.hub && r.hub.trim())) ? 'Re-Map HF to HUB' : 'Map HF to HUB'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              title="Export mapped Hub matrix to Excel (.xlsx)"
+            >
+              <FileSpreadsheet size={14} />
+              <span>Excel (.xlsx)</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              title="Download CSV"
+            >
+              <Download size={14} className="text-amber-400" />
+              <span>CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer transition"
+              title="Print matrix"
+            >
+              <Printer size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsFullScreen(!isFullScreen)}
+              className="p-2 rounded-xl bg-white hover:bg-slate-50 text-slate-500 border border-slate-200 cursor-pointer transition"
+              title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+            >
+              {isFullScreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl border border-amber-200 shadow-2xs">
@@ -2092,7 +2206,7 @@ Notes: ${dossier.notes || ''}`;
         </div>
 
         {/* Actions Bar */}
-        {isEditable ? (
+        {effectiveEditable ? (
           <div className="relative flex flex-wrap items-center gap-2">
             {effectiveShowHubColumn && (
               <div className="flex flex-wrap items-center gap-2">
@@ -2302,6 +2416,7 @@ Notes: ${dossier.notes || ''}`;
           </div>
         )}
       </div>
+      )}
 
       {/* SENT DOSSIERS TO MOH (3.2) ARCHIVE & DETAIL VIEWER */}
       {isStep32Context && (
@@ -2678,7 +2793,7 @@ Notes: ${dossier.notes || ''}`;
 
 
       {/* Equipment Column Configurator */}
-      {isEditable && !hideEquipmentConfigurator && (
+      {effectiveEditable && !hideEquipmentConfigurator && (
         <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50/60 border border-amber-200 rounded-2xl p-3.5 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -2734,7 +2849,64 @@ Notes: ${dossier.notes || ''}`;
         </div>
         )}
       
-      {/* Region Selector & Filter Bar */}
+      {/* Filter Bar */}
+      {isHeadOfficeHubMapMode ? (
+        <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[260px]">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-700">Region:</span>
+              <select
+                value={selectedRegionFilter}
+                onChange={(e) => setSelectedRegionFilter(e.target.value)}
+                className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-semibold cursor-pointer focus:outline-none focus:border-slate-500"
+              >
+                <option value="all">All Regions ({tableRegionsOnly.length})</option>
+                {tableRegionsOnly.map(reg => (
+                  <option key={reg} value={reg}>{reg}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-700">HUB:</span>
+              <select
+                value={selectedHubFilter}
+                onChange={(e) => setSelectedHubFilter(e.target.value)}
+                className="bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs text-amber-950 font-bold cursor-pointer focus:outline-none focus:border-amber-500"
+              >
+                <option value="all">All Hubs ({uniqueHubsInRows.length})</option>
+                <option value="__unmapped__">Unmapped Only</option>
+                {uniqueHubsInRows.map(h => (
+                  <option key={h} value={h}>{h}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search size={14} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search facility, region, zone, hub..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs font-mono text-slate-600">
+            <span className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-bold text-slate-800">
+              {filteredRows.length} Facilities
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 font-bold text-amber-900">
+              {filteredRows.filter(r => Boolean(r.hub && r.hub.trim())).length} Mapped
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-bold text-emerald-800">
+              {formatNumber(grandTotalUnits)} Units
+            </span>
+          </div>
+        </div>
+      ) : (
       <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-3 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[300px]">
@@ -2753,7 +2925,7 @@ Notes: ${dossier.notes || ''}`;
               </select>
             </div>
 
-            {selectedRegionFilter !== 'all' && (
+            {effectiveEditable && selectedRegionFilter !== 'all' && (
               <button
                 type="button"
                 onClick={() => handleAutoPopulateRegionFacilities(selectedRegionFilter)}
@@ -2765,7 +2937,7 @@ Notes: ${dossier.notes || ''}`;
               </button>
             )}
 
-            {enableRhbMultiAutoPopulate && (
+            {effectiveEditable && enableRhbMultiAutoPopulate && (
               <>
                 <button
                   type="button"
@@ -2812,27 +2984,29 @@ Notes: ${dossier.notes || ''}`;
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleAddRow}
-              className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
-              title="Add a new health facility row to matrix table"
-            >
-              <Plus size={15} />
-              <span>+ Add Facility Row</span>
-            </button>
+          {effectiveEditable && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleAddRow}
+                className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
+                title="Add a new health facility row to matrix table"
+              >
+                <Plus size={15} />
+                <span>+ Add Facility Row</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handleQuickAddColumn()}
-              className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
-              title="Add a new equipment / facility column to matrix table"
-            >
-              <Plus size={15} />
-              <span>+ Add Column</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => handleQuickAddColumn()}
+                className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
+                title="Add a new equipment / facility column to matrix table"
+              >
+                <Plus size={15} />
+                <span>+ Add Column</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* RHB Multi-Select Auto-Populate Facility Drawer (Select 2+ Regions or Facilities in One + Clear All) */}
@@ -3196,9 +3370,163 @@ Notes: ${dossier.notes || ''}`;
           </div>
         )}
       </div>
+      )}
 
 
-      {/* SPREADSHEET TABLE: Matching Detailed Format */}
+      {/* SPREADSHEET TABLE */}
+      {isHeadOfficeHubMapMode ? (
+        <div className="bg-white border border-slate-300 rounded-none shadow-sm overflow-hidden">
+          <div className="overflow-x-auto max-h-[650px] overflow-y-auto">
+            <table className="w-full text-left text-xs border-collapse select-text">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-[#0f172a] text-white text-[11px] font-bold uppercase tracking-wider">
+                  <th className="py-2.5 px-3 border border-slate-700 w-12 text-center bg-[#0f172a] text-slate-300">S/N</th>
+                  <th className="py-2.5 px-3 border border-slate-700 min-w-[100px] bg-[#0f172a] text-slate-200">Date</th>
+                  <th className="py-2.5 px-3 border border-slate-700 min-w-[110px] bg-[#0f172a] text-slate-200">Region</th>
+                  <th className="py-2.5 px-3 border border-slate-700 min-w-[120px] bg-[#0f172a] text-slate-200">Zone</th>
+                  <th className="py-2.5 px-3 border border-slate-700 min-w-[90px] text-center bg-[#0f172a] text-slate-200">Woreda</th>
+                  <th className="py-2.5 px-3 border border-slate-700 min-w-[230px] bg-[#0f172a] text-slate-100">Name of health facility</th>
+                  <th className="py-2.5 px-3 border border-slate-700 min-w-[115px] text-center bg-[#1e3a8a]/80 text-blue-100">List of Packages</th>
+                  <th className="py-2.5 px-3 border border-slate-700 min-w-[115px] text-center bg-[#1e293b] text-amber-300">HUB</th>
+                  {columns.map(col => (
+                    <th
+                      key={col.id}
+                      className="py-2.5 px-3 border border-slate-700 min-w-[155px] max-w-[210px] bg-[#0f172a] text-slate-100 font-semibold normal-case leading-snug align-middle"
+                    >
+                      <div className="line-clamp-2" title={col.name}>{col.name}</div>
+                    </th>
+                  ))}
+                  <th className="py-2.5 px-3 border border-slate-700 min-w-[85px] text-right bg-[#1e293b] text-emerald-300">Total</th>
+                </tr>
+
+                <tr className="bg-slate-100 text-slate-700">
+                  <th className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 text-center text-[10px] font-semibold uppercase text-slate-400">#</th>
+                  <th className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 text-[10px] font-semibold uppercase text-slate-500">Date</th>
+                  <th className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 text-[10px] font-semibold uppercase text-slate-500">Region</th>
+                  <th className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 text-[10px] font-semibold uppercase text-slate-500">Zone</th>
+                  <th className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 text-center text-[10px] font-semibold uppercase text-slate-500">Woreda</th>
+                  <th className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 text-[10px] font-semibold uppercase text-slate-500">Health Facility</th>
+                  <th className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 text-center text-[10px] font-semibold uppercase text-blue-800 bg-blue-50">Package</th>
+                  <th className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 text-center text-[10px] font-black uppercase text-amber-900 bg-amber-50">Plant</th>
+                  {columns.map(col => (
+                    <th
+                      key={`ho-code-${col.id}`}
+                      className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 font-mono text-[11px] font-semibold text-slate-700 text-left tracking-tight bg-slate-100"
+                    >
+                      {col.code}
+                    </th>
+                  ))}
+                  <th className="py-1.5 px-3 border border-slate-300 border-b-2 border-b-slate-300 text-right text-[10px] font-bold uppercase text-emerald-800 bg-emerald-50">Units</th>
+                </tr>
+              </thead>
+
+              <tbody className="text-xs text-slate-900 bg-white">
+                {filteredRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={columns.length + 9} className="py-12 text-center text-slate-400 border border-slate-200">
+                      No rows match the current filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRows.map((row, rowIdx) => {
+                    const matchedHf = masterHfItems.find(
+                      h => (h.customerDescription && h.customerDescription.trim().toLowerCase() === (row.customerDescription || row.healthFacility || '').trim().toLowerCase()) ||
+                           (h.customer && h.customer === row.healthFacility)
+                    );
+                    const activeCustDesc = resolveFacilityNameOnly(
+                      row.healthFacility,
+                      row.customerDescription,
+                      matchedHf?.customerDescription || ''
+                    );
+                    const rowTotal = columns.reduce((sum, col) => sum + (Number(row.quantities[col.id]) || 0), 0);
+
+                    return (
+                      <tr key={row.id} className="even:bg-slate-50/70 hover:bg-sky-50/70 transition-colors">
+                        <td className="py-2 px-3 border border-slate-200 text-center font-mono tabular-nums text-slate-500 font-medium">
+                          {rowIdx + 1}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-200 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                          {row.date || internalDate || '—'}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-200 font-semibold text-slate-900">
+                          {row.region || '—'}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-200 text-slate-700">
+                          {row.zone || '—'}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-200 text-center font-mono text-slate-700">
+                          {row.woreda || '—'}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-200 font-semibold text-slate-900">
+                          {activeCustDesc || '—'}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-200 text-center font-mono font-bold text-blue-900 bg-blue-50/40">
+                          {row.packages || '—'}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-200 text-center bg-amber-50/40">
+                          {row.hub && row.hub.trim() ? (
+                            <span className="inline-block px-2 py-0.5 bg-amber-100 text-amber-950 border border-amber-300 font-mono font-black text-[11px] tracking-wide">
+                              {row.hub}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 text-[11px] font-medium">—</span>
+                          )}
+                        </td>
+                        {columns.map(col => {
+                          const qty = Number(row.quantities[col.id]) || 0;
+                          return (
+                            <td
+                              key={`${row.id}-${col.id}`}
+                              className={`py-2 px-3 border border-slate-200 text-right font-mono tabular-nums ${
+                                qty > 0 ? 'font-semibold text-slate-900' : 'text-slate-400'
+                              }`}
+                            >
+                              {formatNumber(qty)}
+                            </td>
+                          );
+                        })}
+                        <td className="py-2 px-3 border border-slate-200 text-right font-mono tabular-nums font-bold text-slate-900 bg-slate-50/80">
+                          {formatNumber(rowTotal)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+
+              <tfoot className="sticky bottom-0 z-10">
+                <tr className="bg-[#0f172a] text-white font-bold border-t-2 border-slate-700">
+                  <td className="py-2.5 px-3 border border-slate-700 text-center font-mono text-slate-400">
+                    &Sigma;
+                  </td>
+                  <td colSpan={6} className="py-2.5 px-3 border border-slate-700 uppercase tracking-wider text-[11px] text-amber-300">
+                    TOTAL ({filteredRows.length} Facilities)
+                  </td>
+                  <td className="py-2.5 px-3 border border-slate-700 text-center font-mono text-[11px] text-amber-200 bg-[#1e293b]">
+                    {new Set(filteredRows.map(r => r.hub).filter(Boolean)).size} Hubs
+                  </td>
+                  {columns.map(col => {
+                    const total = columnTotals[col.id] || 0;
+                    return (
+                      <td
+                        key={`ho-tot-${col.id}`}
+                        className={`py-2.5 px-3 border border-slate-700 text-right font-mono tabular-nums font-bold ${
+                          total > 0 ? 'text-white' : 'text-slate-400'
+                        }`}
+                      >
+                        {formatNumber(total)}
+                      </td>
+                    );
+                  })}
+                  <td className="py-2.5 px-3 border border-slate-700 text-right font-mono tabular-nums font-black text-emerald-300 bg-[#1e293b]">
+                    {formatNumber(grandTotalUnits)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      ) : (
         <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse font-sans">
@@ -3227,7 +3555,7 @@ Notes: ${dossier.notes || ''}`;
                   </div>
                 </th>
                 <th 
-                  colSpan={columns.length + 4} 
+                  colSpan={columns.length + 7} 
                   className="p-2.5 bg-slate-50 text-right text-[11px] font-mono text-slate-400 font-normal pr-4"
                 >
                   Regional Health Bureau | MOH PMD Medical Device Distribution Matrix ({selectedRegionFilter === 'all' ? 'All Regions' : selectedRegionFilter})
@@ -3289,7 +3617,7 @@ Notes: ${dossier.notes || ''}`;
                     </th>
                   );
                 })}
-                {matrixTemplateFormat !== 'item' && (
+                {effectiveEditable && matrixTemplateFormat !== 'item' && (
                   <th className="p-2 bg-indigo-50/80 border-r border-slate-300 text-center min-w-[120px]">
                     <button
                       type="button"
@@ -3329,7 +3657,7 @@ Notes: ${dossier.notes || ''}`;
                     {col.code}
                   </th>
                 ))}
-                {matrixTemplateFormat !== 'item' && (
+                {effectiveEditable && matrixTemplateFormat !== 'item' && (
                   <th className="p-2 bg-indigo-50/40 border-r border-slate-300 font-mono text-[10px] text-indigo-700 font-bold text-center">
                     New Column
                   </th>
@@ -3342,16 +3670,13 @@ Notes: ${dossier.notes || ''}`;
             <tbody className="divide-y divide-slate-200">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={(matrixTemplateFormat === 'item' ? 5 : columns.length + 8) + (isEditingMode ? 1 : 0)} className="p-8 text-center text-slate-400">
+                  <td colSpan={(matrixTemplateFormat === 'item' ? 5 : columns.length + 7 + (effectiveEditable ? 1 : 0)) + (isEditingMode ? 1 : 0)} className="p-8 text-center text-slate-400">
                     No facility rows matching the selected region or filter.
                   </td>
                 </tr>
               ) : (
                 filteredRows.map((row, rowIdx) => {
-                  // Filter facilities strictly matching row's region from HF Master Data List
                   const facilitiesInRegion = masterHfItems.filter(hf => isRegionMatch(hf.region, row.region));
-
-                  // Extract unique Zones strictly belonging to this region
                   const regionZones = Array.from(
                     new Set(
                       facilitiesInRegion
@@ -3359,8 +3684,6 @@ Notes: ${dossier.notes || ''}`;
                         .filter(Boolean)
                     )
                   ).sort();
-
-                  // Extract unique Woredas strictly belonging to this region
                   const regionWoredas = Array.from(
                     new Set(
                       facilitiesInRegion
@@ -3368,14 +3691,10 @@ Notes: ${dossier.notes || ''}`;
                         .filter(Boolean)
                     )
                   ).sort();
-
-                  // Matched HF Master Record
                   const matchedHf = masterHfItems.find(
                     h => (h.customerDescription && h.customerDescription.trim().toLowerCase() === (row.customerDescription || row.healthFacility || '').trim().toLowerCase()) ||
                          (h.customer && h.customer === row.healthFacility)
                   );
-
-                  // Prioritize exact uploaded health facility name - never display customer IDs
                   const activeCustDesc = resolveFacilityNameOnly(
                     row.healthFacility,
                     row.customerDescription,
@@ -3385,12 +3704,9 @@ Notes: ${dossier.notes || ''}`;
 
                   return (
                     <tr key={row.id} className={`transition-all duration-700 ${isRecentlyLoaded ? 'bg-amber-50/90 border-l-4 border-amber-500 shadow-2xs' : 'hover:bg-slate-50/70'}`}>
-                      {/* S/N */}
                       <td className="p-2.5 text-center font-mono font-bold text-slate-500 border-r border-slate-200">
                         {rowIdx + 1}
                       </td>
-
-                      {/* Date */}
                       <td className="p-2 text-slate-700 font-mono text-[11px] border-r border-slate-200 whitespace-nowrap">
                         {isEditingMode ? (
                           <input
@@ -3403,8 +3719,6 @@ Notes: ${dossier.notes || ''}`;
                           row.date || internalDate
                         )}
                       </td>
-
-                      {/* 1. Region */}
                       <td className="p-2.5 text-slate-800 border-r border-slate-200 font-bold min-w-[110px]">
                         {isRecentlyLoaded && (
                           <div className="mb-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-200 text-amber-900 font-mono animate-pulse">
@@ -3426,19 +3740,19 @@ Notes: ${dossier.notes || ''}`;
                         ) : (
                           <div className="flex items-center justify-between group">
                             <span className="font-bold text-slate-900">{row.region}</span>
-                            <button
-                              type="button"
-                              onClick={() => setIsEditingMode(true)}
-                              className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-amber-700 transition"
-                              title="Edit region"
-                            >
-                              <Edit3 size={11} />
-                            </button>
+                            {effectiveEditable && (
+                              <button
+                                type="button"
+                                onClick={() => setIsEditingMode(true)}
+                                className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-amber-700 transition"
+                                title="Edit region"
+                              >
+                                <Edit3 size={11} />
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>
-
-                      {/* 2. Zone (Strictly filtered for selected region) */}
                       <td className="p-2.5 text-slate-700 border-r border-slate-200 min-w-[120px]">
                         {isEditingMode ? (
                           regionZones.length > 0 ? (
@@ -3469,8 +3783,6 @@ Notes: ${dossier.notes || ''}`;
                           <span className="text-slate-600 font-normal">{row.zone}</span>
                         )}
                       </td>
-
-                      {/* 3. Woreda (Strictly filtered for selected region) */}
                       <td className="p-2.5 text-slate-700 border-r border-slate-200 font-mono min-w-[80px]">
                         {isEditingMode ? (
                           regionWoredas.length > 0 ? (
@@ -3501,8 +3813,6 @@ Notes: ${dossier.notes || ''}`;
                           <span className="text-slate-600 font-mono">{row.woreda}</span>
                         )}
                       </td>
-
-                      {/* 4. Customer Description / Name of health facility */}
                       <td className="p-2.5 text-slate-900 border-r border-slate-200 min-w-[250px] bg-white">
                         {isEditingMode ? (
                           facilitiesInRegion.length > 0 ? (
@@ -3544,20 +3854,20 @@ Notes: ${dossier.notes || ''}`;
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-bold text-slate-900">{activeCustDesc}</span>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => setIsEditingMode(true)}
-                                className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-amber-700 transition"
-                                title="Edit facility name"
-                              >
-                                <Edit3 size={11} />
-                              </button>
+                              {effectiveEditable && (
+                                <button
+                                  type="button"
+                                  onClick={() => setIsEditingMode(true)}
+                                  className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-amber-700 transition"
+                                  title="Edit facility name"
+                                >
+                                  <Edit3 size={11} />
+                                </button>
+                              )}
                             </div>
                           </div>
                         )}
                       </td>
-
-                      {/* 5. List of Packeges */}
                       <td className="p-2.5 border-r border-slate-200 font-mono font-bold text-center bg-[#dbeafe]/30 text-blue-900">
                         {isEditingMode ? (
                           <select
@@ -3577,15 +3887,11 @@ Notes: ${dossier.notes || ''}`;
                           row.packages
                         )}
                       </td>
-
-                      {/* 6. HUB Column (Auto-inserted when Map HF to Hub is clicked) */}
                       {effectiveShowHubColumn && isHubMapped && (
                         <td className="p-2.5 text-center font-mono font-black border-r border-slate-200 bg-amber-100/70 text-amber-950 min-w-[90px]">
                           {row.hub || ''}
                         </td>
                       )}
-
-                      {/* Equipment Quantity Cells (Only if not ITEM AGGREGATION mode) */}
                       {matrixTemplateFormat !== 'item' && columns.map(col => {
                         const qty = row.quantities[col.id];
                         const colTotal = columnTotals[col.id] || 0;
@@ -3623,14 +3929,11 @@ Notes: ${dossier.notes || ''}`;
                           </td>
                         );
                       })}
-
-                      {/* Quick Add Column placeholder cell (Only if not ITEM AGGREGATION mode) */}
-                      {matrixTemplateFormat !== 'item' && (
+                      {effectiveEditable && matrixTemplateFormat !== 'item' && (
                         <td className="p-2 border-r border-slate-200 text-center bg-slate-50/20 text-slate-300 font-mono text-[10px]">
                           -
                         </td>
                       )}
-
                       {isEditingMode && (
                         <td className="p-2 text-center">
                           <button
@@ -3647,20 +3950,21 @@ Notes: ${dossier.notes || ''}`;
                 })
               )}
 
-              {/* Inline Add Facility Row Button Row */}
-              <tr className="bg-amber-50/20 hover:bg-amber-50/40 transition-colors">
-                <td colSpan={(matrixTemplateFormat === 'item' ? 5 : columns.length + 9) + (isEditingMode ? 1 : 0)} className="p-2.5 text-center">
-                  <button
-                    type="button"
-                    onClick={handleAddRow}
-                    className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
-                    title="Click to append a new health facility row to matrix table"
-                  >
-                    <Plus size={14} />
-                    <span>+ Add Facility Row</span>
-                  </button>
-                </td>
-              </tr>
+              {effectiveEditable && (
+                <tr className="bg-amber-50/20 hover:bg-amber-50/40 transition-colors">
+                  <td colSpan={(matrixTemplateFormat === 'item' ? 5 : columns.length + 9) + (isEditingMode ? 1 : 0)} className="p-2.5 text-center">
+                    <button
+                      type="button"
+                      onClick={handleAddRow}
+                      className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+                      title="Click to append a new health facility row to matrix table"
+                    >
+                      <Plus size={14} />
+                      <span>+ Add Facility Row</span>
+                    </button>
+                  </td>
+                </tr>
+              )}
             </tbody>
 
             {/* Total Footer Row */}
@@ -3700,7 +4004,7 @@ Notes: ${dossier.notes || ''}`;
                     {columnTotals[col.id] || 0}
                   </td>
                 ))}
-                {matrixTemplateFormat !== 'item' && (
+                {effectiveEditable && matrixTemplateFormat !== 'item' && (
                   <td className="p-2.5 border-r border-slate-300 text-center font-mono text-indigo-700 font-bold text-[11px] bg-indigo-50/30">
                     -
                   </td>
@@ -3711,6 +4015,7 @@ Notes: ${dossier.notes || ''}`;
           </table>
         </div>
       </div>
+      )}
 
 
               {/* MODAL 1: SEND TO MOH (DIRECT INSTITUTIONAL TRANSMITTAL & ITEM CONFIRMATION) */}
@@ -4269,10 +4574,12 @@ Notes: ${dossier.notes || ''}`;
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-black text-slate-900">Select Breakdown Request Source Data</h3>
+                    <h3 className="text-base font-black text-slate-900">
+                      {isHeadOfficeHubMapMode ? 'Select EPSS DSP Dossier (1.2 / 1.3.1)' : 'Select Breakdown Request Source Data'}
+                    </h3>
                     {hierarchyScopeTitle && (
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-orange-50 text-orange-800 border border-orange-200">
-                        Isolated: {hierarchyScopeTitle}
+                        {hierarchyScopeTitle}
                       </span>
                     )}
                   </div>

@@ -76,7 +76,6 @@ import { DspRequestMohTemplateView } from './DspRequestMohTemplateView';
 import { DspReceivedFromMohView } from './DspReceivedFromMohView';
 import { DspBreakdownReceivedFromMohView } from './DspBreakdownReceivedFromMohView';
 import { DspBreakdownMohToRhbView } from './DspBreakdownMohToRhbView';
-import { MappingBreakdownView } from './MappingBreakdownView';
 import { DossierFacilityMatrixDetailsTable } from './DossierFacilityMatrixDetailsTable';
 import { StageSourceDataModal } from './StageSourceDataModal';
 import { SavedDraftsManagerModal } from './SavedDraftsManagerModal';
@@ -477,7 +476,6 @@ const ALL_ETHIOPIAN_REGIONS = [
   const [stage3ViewMode, setStage3ViewMode] = useState<'matrix' | 'ledger'>('matrix');
   const [stage4ViewMode, setStage4ViewMode] = useState<'matrix' | 'ledger'>('matrix');
   const [stage5ViewMode, setStage5ViewMode] = useState<'hub-aggregation' | 'ledger'>('hub-aggregation');
-  const [stage131ViewMode, setStage131ViewMode] = useState<'matrix' | 'tools'>('matrix');
   const [stageFilter, setStageFilter] = useState('all');
   const [inspectStageInfo, setInspectStageInfo] = useState<{ stageKey: string; stageTitle: string } | null>(null);
   const [showHeadOfficeSummaryMatrix, setShowHeadOfficeSummaryMatrix] = useState(false);
@@ -2258,33 +2256,10 @@ _Official Dossier Resend Protocol_`;
         />
       ) : (currentSubStep === '1.3.1' || (currentSubTab as string) === 'dsp-ho-1-3-1' || (currentSubTab as string) === 'map-hf-hub') ? (
         <div className="space-y-4">
-          {/* Sub-view toggle bar: Matrix Template (Official) vs Master Facility & Mapping Engine */}
           <div className="flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-2.5 shadow-2xs">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setStage131ViewMode('matrix')}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition cursor-pointer ${
-                  stage131ViewMode === 'matrix'
-                    ? 'bg-slate-900 text-white shadow-md'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                }`}
-              >
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
-                <span>Map HF to HUB Matrix Table</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setStage131ViewMode('tools')}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition cursor-pointer ${
-                  stage131ViewMode === 'tools'
-                    ? 'bg-slate-900 text-white shadow-md'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                }`}
-              >
-                <FileSpreadsheet className="w-4 h-4 text-cyan-400" />
-                <span>Master Facility & Mapping Engine</span>
-              </button>
+            <div className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-md">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+              <span>Map HF to HUB Matrix Table</span>
             </div>
 
             <button
@@ -2300,47 +2275,34 @@ _Official Dossier Resend Protocol_`;
             </button>
           </div>
 
-          {stage131ViewMode === 'matrix' ? (
-            <RegionBreakdownMatrixTable
-              key="ho-131-hub-map-matrix"
-              data={activeStage131MatrixData}
-              hfListItems={hfListItems}
-              isEditable={true}
-              showHubColumn={true}
-              isHubMappedInitially={true}
-              breakdownRequests={hoMapScopedRecords}
-              dspSourceRecords={records}
-              dsp22Rows={dsp22Rows}
-              allowedTier="head-office-dsp"
-              allowedSubStages={['1.2', '1.3.1']}
-              hierarchyScopeTitle="1. Head Office DSP Management (1.2 & 1.3.1 Only)"
-              selectedBreakdownRequestId={activeStage131Record?.id || ''}
-              onSelectBreakdownRequest={(reqId) => {
-                const req = hoMapScopedRecords.find(r => r.id === reqId);
-                if (req) {
-                  setSelectedRecord(req);
-                }
-              }}
-              onProceedToAggregation={() => {
-                onSelectSubTab?.('dsp-ho-1-3-3');
-              }}
-              onUpdateData={commitStage131MappedData}
-              title="Map HF to EPSS Hub — Health Facility Breakdown Matrix"
-              subtitle=""
-            />
-          ) : (
-            <MappingBreakdownView 
-              hfListItems={hfListItems} 
-              onUploadHFData={(items, mode) => {
-                if (mode === 'replace') {
-                  setHfListItems?.(items);
-                } else {
-                  setHfListItems?.(prev => [...prev, ...items]);
-                }
-              }}
-              isAdmin={true}
-            />
-          )}
+          <RegionBreakdownMatrixTable
+            key="ho-131-hub-map-matrix"
+            data={activeStage131MatrixData}
+            hfListItems={hfListItems}
+            isEditable={false}
+            hideEquipmentConfigurator={true}
+            showHubColumn={true}
+            isHubMappedInitially={true}
+            breakdownRequests={hoMapScopedRecords}
+            dspSourceRecords={records}
+            dsp22Rows={dsp22Rows}
+            allowedTier="head-office-dsp"
+            allowedSubStages={['1.2', '1.3.1']}
+            hierarchyScopeTitle="1. Head Office DSP Management (1.2 & 1.3.1 Only)"
+            selectedBreakdownRequestId={activeStage131Record?.id || ''}
+            onSelectBreakdownRequest={(reqId) => {
+              const req = hoMapScopedRecords.find(r => r.id === reqId);
+              if (req) {
+                setSelectedRecord(req);
+              }
+            }}
+            onProceedToAggregation={() => {
+              onSelectSubTab?.('dsp-ho-1-3-3');
+            }}
+            onUpdateData={commitStage131MappedData}
+            title="Map HF to EPSS Hub"
+            subtitle=""
+          />
         </div>
       ) : (currentSubStep === '1.3.2' || (currentSubTab as string) === 'dsp-ho-1-3-2' || (currentSubTab as string) === 'send-dsp-hub') ? (
         <Stage6EpssBranchDispatchView
