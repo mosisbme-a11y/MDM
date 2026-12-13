@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, User, Eye, EyeOff, ArrowRight, KeyRound } from 'lucide-react';
+import { Lock, User, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { AuthUser } from '../types';
 import { EPSSLogo } from './EPSSLogo';
 import { ThemeSelector, THEMES } from './ThemeSelector';
@@ -47,6 +47,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, currentTheme, onT
       } else {
         setErrorMessage(result.error || 'Sign in failed.');
       }
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Unexpected error during sign in. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -75,15 +77,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, currentTheme, onT
 
           {/* Inner Form Card */}
           <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 text-left shadow-inner space-y-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-blue-700 font-bold text-xs uppercase tracking-wider">
-                <KeyRound size={15} />
-                <span>AUTHORIZED USER SIGN IN</span>
-              </div>
-              <p className="text-xs text-slate-500 font-medium">
-                Sign in with your administrator-issued email and password.
-              </p>
-            </div>
 
             {!isSupabaseConfigured && (
               <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
@@ -106,6 +99,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, currentTheme, onT
                   </div>
                   <input
                     type="email"
+                    name="email"
+                    autoComplete="email"
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
@@ -123,6 +118,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, currentTheme, onT
                   </div>
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -155,7 +152,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, currentTheme, onT
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3 px-6 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-bold text-sm shadow-lg shadow-blue-500/25 transition-all transform active:scale-98 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-3 px-6 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-bold text-sm shadow-lg shadow-blue-500/25 transition-all transform active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <span>{isLoading ? 'Signing In...' : 'Sign In'}</span>
                 <ArrowRight size={16} />

@@ -48,7 +48,7 @@ import { DspWorkflowRecord, EpssSubTab, MultipleStockRecord } from '../types';
 import { pushCentralMasterData } from '../utils/centralSyncService';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
-import { getAccessToken } from '../utils/googleWorkspace';
+import { getAccessToken, encodeMimeToBase64Url, encodeMimeSubject } from '../utils/googleWorkspace';
 import { getDossierDisplayInfo, resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
 
 const TODAY_ISO_DATE = new Date().toISOString().split('T')[0];
@@ -1207,7 +1207,18 @@ Authorized Directorate Desk`;
     try {
       handleDownloadExcel();
       const token = await getAccessToken();
-      if (token) {
+      if (token && emailTo.trim().includes('@')) {
+        const mimeLines = [
+          `To: ${emailTo.trim()}`,
+          emailCc.trim().includes('@') ? `Cc: ${emailCc.trim()}` : null,
+          `Subject: ${encodeMimeSubject(emailSubject)}`,
+          'MIME-Version: 1.0',
+          'Content-Type: text/plain; charset="UTF-8"',
+          'Content-Transfer-Encoding: 8bit',
+          '',
+          emailBodyText
+        ].filter((line): line is string => line !== null).join('\r\n');
+
         const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
           method: 'POST',
           headers: {
@@ -1215,13 +1226,7 @@ Authorized Directorate Desk`;
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            raw: btoa(
-              `To: ${emailTo}\r\n` +
-              `Cc: ${emailCc}\r\n` +
-              `Subject: ${emailSubject}\r\n` +
-              `Content-Type: text/plain; charset=utf-8\r\n\r\n` +
-              emailBodyText
-            )
+            raw: encodeMimeToBase64Url(mimeLines)
           })
         });
         if (res.ok) {

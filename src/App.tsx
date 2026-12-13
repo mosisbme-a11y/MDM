@@ -3498,10 +3498,9 @@ export function App() {
   const navTheme = getHeaderNavThemeById(headerNavThemeId);
 
   return (
-    <div className={`min-h-screen flex font-sans transition-colors duration-500 relative ${isMediaTheme ? 'bg-transparent' : activeTheme.bgClass} text-slate-900 ${
+    <div className={`min-h-screen flex font-sans transition-colors duration-500 relative ${isMediaTheme ? 'bg-[#f4f7fb]' : activeTheme.bgClass} text-slate-900 ${
       fontScale === 'maximize' ? 'text-xl' : fontScale === 'large' ? 'text-lg' : fontScale === 'compact' ? 'text-xs' : 'text-base'
     }`}>
-      <BackgroundRenderer themeId={theme} />
 
       {/* Vertical System Sidebar Navigation (when in vertical layout mode) */}
       {systemLayout === 'vertical' && (
@@ -3552,7 +3551,7 @@ export function App() {
       )}
 
       {/* Main Content & Top Header Area */}
-      <div className={`relative z-10 flex-1 flex flex-col min-w-0 min-h-screen ${isMediaTheme ? 'bg-transparent' : 'bg-[#f3f6fa]'} transition-all duration-300 ${
+      <div className={`relative z-10 flex-1 flex flex-col min-w-0 min-h-screen ${isMediaTheme ? 'bg-[#f3f6fa]' : 'bg-transparent'} transition-all duration-300 ${
         systemLayout === 'vertical' ? (isSidebarCollapsed ? 'md:pl-20' : 'md:pl-76') : ''
       }`}>
         <SupabaseSyncBadge />
@@ -3745,8 +3744,8 @@ export function App() {
       {/* Main Container */}
       <main className={`flex-1 w-full px-4 sm:px-6 lg:px-8 pt-6 pb-12 min-w-0 ${
         isMediaTheme
-          ? 'bg-transparent'
-          : 'bg-[#f5f7fa] bg-[radial-gradient(rgba(15,23,42,0.055)_1px,transparent_1px),linear-gradient(180deg,rgba(255,255,255,0.88)_0%,rgba(244,247,251,0.72)_45%,rgba(232,238,246,0.65)_100%)] [background-size:24px_24px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
+          ? 'bg-[#f4f7fb] bg-[radial-gradient(rgba(15,23,42,0.055)_1px,transparent_1px),linear-gradient(180deg,rgba(248,250,252,0.96)_0%,rgba(241,245,249,0.92)_52%,rgba(230,237,246,0.9)_100%)] [background-size:22px_22px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
+          : 'bg-white/45 bg-[radial-gradient(rgba(15,23,42,0.04)_1px,transparent_1px)] [background-size:22px_22px] border-t border-slate-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
       }`}>
         {/* Confirmed Multi-Dataset Ingestion Status Banner for current Navigation Bar */}
         {confirmedBatches.length > 0 && (

@@ -89,3 +89,30 @@ export const clearCachedAccessToken = () => {
 export const logout = async () => {
   clearCachedAccessToken();
 };
+
+export function encodeMimeToBase64Url(mimeText: string): string {
+  const bytes = new TextEncoder().encode(mimeText);
+  const CHUNK_SIZE = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+    const slice = bytes.subarray(i, Math.min(i + CHUNK_SIZE, bytes.length));
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+export function encodeMimeSubject(subject: string): string {
+  if (/^[\x20-\x7E]*$/.test(subject)) {
+    return subject;
+  }
+  const bytes = new TextEncoder().encode(subject);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return `=?UTF-8?B?${btoa(binary)}?=`;
+}
+

@@ -27,7 +27,7 @@ import {
 import { MultipleStockRecord, HealthFacilityRecord } from '../types';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import { loadGmailTemplates, formatGmailSubject, formatGmailBody } from '../utils/gmailTemplates';
-import { getAccessToken, googleSignIn, clearCachedAccessToken } from '../utils/googleWorkspace';
+import { getAccessToken, googleSignIn, clearCachedAccessToken, encodeMimeToBase64Url, encodeMimeSubject } from '../utils/googleWorkspace';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import JSZip from 'jszip';
@@ -470,16 +470,20 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
     const recipients = to.split(',').map(e => e.trim()).filter(e => e.includes('@'));
     const ccList = cc.split(',').map(e => e.trim()).filter(e => e.includes('@'));
 
+    if (recipients.length === 0) {
+      throw new Error('At least one valid recipient email address is required to send via Gmail.');
+    }
+
     let emailParts = [
       `To: ${recipients.join(', ')}`,
       ccList.length > 0 ? `Cc: ${ccList.join(', ')}` : null,
-      `Subject: ${subject}`,
+      `Subject: ${encodeMimeSubject(subject)}`,
       'MIME-Version: 1.0',
       `Content-Type: multipart/mixed; boundary="${boundary}"`,
       '',
       `--${boundary}`,
       'Content-Type: text/plain; charset="UTF-8"',
-      'Content-Transfer-Encoding: 7bit',
+      'Content-Transfer-Encoding: 8bit',
       '',
       body,
       ''
@@ -502,10 +506,7 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
     emailParts.push(`--${boundary}--`);
 
     const email = emailParts.join('\r\n');
-    const encodedEmail = btoa(unescape(encodeURIComponent(email)))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
+    const encodedEmail = encodeMimeToBase64Url(email);
 
     const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
       method: 'POST',
@@ -541,15 +542,15 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
     const ccList = cc.split(',').map(e => e.trim()).filter(e => e.includes('@'));
 
     let emailParts = [
-      `To: ${recipients.join(', ')}`,
+      recipients.length > 0 ? `To: ${recipients.join(', ')}` : null,
       ccList.length > 0 ? `Cc: ${ccList.join(', ')}` : null,
-      `Subject: ${subject}`,
+      `Subject: ${encodeMimeSubject(subject)}`,
       'MIME-Version: 1.0',
       `Content-Type: multipart/mixed; boundary="${boundary}"`,
       '',
       `--${boundary}`,
       'Content-Type: text/plain; charset="UTF-8"',
-      'Content-Transfer-Encoding: 7bit',
+      'Content-Transfer-Encoding: 8bit',
       '',
       body,
       ''
@@ -572,10 +573,7 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
     emailParts.push(`--${boundary}--`);
 
     const email = emailParts.join('\r\n');
-    const encodedEmail = btoa(unescape(encodeURIComponent(email)))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
+    const encodedEmail = encodeMimeToBase64Url(email);
 
     const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
       method: 'POST',
