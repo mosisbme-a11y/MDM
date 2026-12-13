@@ -572,6 +572,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
           </div>
         </div>
 
+
         {/* 2. Installation & Warranty Overview (Neon Brushed Navy UI matching reference) */}
         <div
           className="lg:col-span-2 rounded-2xl p-[2px] shadow-[0_0_28px_rgba(34,211,238,0.22),0_0_32px_rgba(236,72,153,0.16)]"

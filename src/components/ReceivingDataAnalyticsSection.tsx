@@ -971,177 +971,179 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
 
       {isAnalyticsExpanded && (
         <>
-      {/* 1. Header & Controls Card */}
-      <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-indigo-950 text-white p-5 rounded-2xl shadow-md border border-teal-800/40 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div className="p-3 bg-teal-600/30 text-teal-300 border border-teal-500/30 rounded-xl shadow-inner shrink-0">
-              <PackageCheck className="w-6 h-6 text-teal-400" />
-            </div>
-            <div>
-              <h3 className="text-base sm:text-lg font-black tracking-tight text-white">
-                Goods Receipt by Time Period, Program Type (RDF vs HP) & Plant
-              </h3>
-            </div>
-          </div>
-
-          {/* Quick Actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            {onNavigateTab && (
-              <button
-                type="button"
-                onClick={() => onNavigateTab('receiving-data')}
-                className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                title="View full 22-column SAP goods receipt ledger"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>Receiving Ledger</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </button>
-            )}
-
-            {/* Export Charts as PNG Button */}
-            <button
-              type="button"
-              onClick={() => setIsExportModalOpen(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-teal-500 via-teal-600 to-indigo-600 hover:from-teal-400 hover:to-indigo-500 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
-              title="Download current bar and pie chart visualizations as a PNG image for reporting"
-            >
-              <Download className="w-3.5 h-3.5 text-white" />
-              <span>Export Charts</span>
-              <span className="px-1.5 py-0.2 rounded-md bg-white/20 text-[9px] font-mono uppercase font-bold tracking-wider">
-                PNG
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportAnalyticsCSV}
-              className="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
-              title="Export aggregated analytics data to CSV"
-            >
-              <Download className="w-3.5 h-3.5 text-teal-400" />
-              <span>Export CSV</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 2. Multi-Filter Toolbar */}
-        <div className="bg-slate-900/80 border border-teal-800/50 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Filter 1: Time Period Preset */}
-            <div className="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1">
-              <Calendar className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-              <span className="text-[11px] font-semibold text-slate-300">Time:</span>
-              <select
-                value={timePreset}
-                onChange={(e) => setTimePreset(e.target.value as any)}
-                className="bg-transparent text-white font-medium text-xs focus:outline-hidden cursor-pointer"
-              >
-                <option value="all" className="bg-slate-900 text-white">All Time</option>
-                <option value="last-30" className="bg-slate-900 text-white">Last 30 Days</option>
-                <option value="last-90" className="bg-slate-900 text-white">Last 90 Days</option>
-                <option value="ytd" className="bg-slate-900 text-white">Year to Date (2026)</option>
-                <option value="custom" className="bg-slate-900 text-white">Custom Range...</option>
-              </select>
-            </div>
-
-            {/* Custom Date Pickers (if selected) */}
-            {timePreset === 'custom' && (
-              <div className="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2 py-1">
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="bg-transparent text-white text-xs focus:outline-hidden"
-                  title="Start Date"
-                />
-                <span className="text-slate-400">-</span>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="bg-transparent text-white text-xs focus:outline-hidden"
-                  title="End Date"
-                />
+      {/* 1. Header & Controls Card (Hidden when embedded on dashboard) */}
+      {!isDashboardEmbedded && (
+        <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-indigo-950 text-white p-5 rounded-2xl shadow-md border border-teal-800/40 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="p-3 bg-teal-600/30 text-teal-300 border border-teal-500/30 rounded-xl shadow-inner shrink-0">
+                <PackageCheck className="w-6 h-6 text-teal-400" />
               </div>
-            )}
-
-            {/* Filter 2: Program Type (RDF vs Health Program) */}
-            <div className="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1">
-              <Layers className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-              <span className="text-[11px] font-semibold text-slate-300">Program:</span>
-              <select
-                value={programFilter}
-                onChange={(e) => setProgramFilter(e.target.value as any)}
-                className="bg-transparent text-white font-medium text-xs focus:outline-hidden cursor-pointer"
-              >
-                <option value="all" className="bg-slate-900 text-white">All Programs (RDF & HP)</option>
-                <option value="RDF" className="bg-slate-900 text-white">Revolving Drug Fund (RDF) Only</option>
-                <option value="HP" className="bg-slate-900 text-white">Health Program (HP) Only</option>
-              </select>
+              <div>
+                <h3 className="text-base sm:text-lg font-black tracking-tight text-white">
+                  Goods Receipt by Time Period, Program Type (RDF vs HP) & Plant
+                </h3>
+              </div>
             </div>
 
-            {/* Filter 3: Plant Hub */}
-            <div className="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1">
-              <Building2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <span className="text-[11px] font-semibold text-slate-300">Plant:</span>
-              <select
-                value={plantFilter}
-                onChange={(e) => setPlantFilter(e.target.value)}
-                className="bg-transparent text-white font-medium text-xs focus:outline-hidden cursor-pointer max-w-[160px] truncate"
+            {/* Quick Actions */}
+            <div className="flex flex-wrap items-center gap-2">
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('receiving-data')}
+                  className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  title="View full 22-column SAP goods receipt ledger"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Receiving Ledger</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+              )}
+
+              {/* Export Charts as PNG Button */}
+              <button
+                type="button"
+                onClick={() => setIsExportModalOpen(true)}
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-teal-500 via-teal-600 to-indigo-600 hover:from-teal-400 hover:to-indigo-500 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+                title="Download current bar and pie chart visualizations as a PNG image for reporting"
               >
-                <option value="all" className="bg-slate-900 text-white">All Plants ({availablePlants.length})</option>
-                {availablePlants.map(p => (
-                  <option key={p} value={p} className="bg-slate-900 text-white">
-                    {p} - {EPSS_PLANT_NAMES[p] || 'Plant'}
-                  </option>
-                ))}
-              </select>
+                <Download className="w-3.5 h-3.5 text-white" />
+                <span>Export Charts</span>
+                <span className="px-1.5 py-0.2 rounded-md bg-white/20 text-[9px] font-mono uppercase font-bold tracking-wider">
+                  PNG
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportAnalyticsCSV}
+                className="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+                title="Export aggregated analytics data to CSV"
+              >
+                <Download className="w-3.5 h-3.5 text-teal-400" />
+                <span>Export CSV</span>
+              </button>
             </div>
           </div>
 
-          {/* Metric Switcher & Visual Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-slate-400">Metric:</span>
-            <div className="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
-              <button
-                type="button"
-                onClick={() => setMetricMode('value')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
-                  metricMode === 'value'
-                    ? 'bg-teal-500 text-slate-950 shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                Valuation (ETB)
-              </button>
-              <button
-                type="button"
-                onClick={() => setMetricMode('quantity')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
-                  metricMode === 'quantity'
-                    ? 'bg-teal-500 text-slate-950 shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                Quantity (Units)
-              </button>
-              <button
-                type="button"
-                onClick={() => setMetricMode('dual')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
-                  metricMode === 'dual'
-                    ? 'bg-teal-500 text-slate-950 shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                Dual Axis
-              </button>
+          {/* 2. Multi-Filter Toolbar */}
+          <div className="bg-slate-900/80 border border-teal-800/50 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Filter 1: Time Period Preset */}
+              <div className="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1">
+                <Calendar className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                <span className="text-[11px] font-semibold text-slate-300">Time:</span>
+                <select
+                  value={timePreset}
+                  onChange={(e) => setTimePreset(e.target.value as any)}
+                  className="bg-transparent text-white font-medium text-xs focus:outline-hidden cursor-pointer"
+                >
+                  <option value="all" className="bg-slate-900 text-white">All Time</option>
+                  <option value="last-30" className="bg-slate-900 text-white">Last 30 Days</option>
+                  <option value="last-90" className="bg-slate-900 text-white">Last 90 Days</option>
+                  <option value="ytd" className="bg-slate-900 text-white">Year to Date (2026)</option>
+                  <option value="custom" className="bg-slate-900 text-white">Custom Range...</option>
+                </select>
+              </div>
+
+              {/* Custom Date Pickers (if selected) */}
+              {timePreset === 'custom' && (
+                <div className="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2 py-1">
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="bg-transparent text-white text-xs focus:outline-hidden"
+                    title="Start Date"
+                  />
+                  <span className="text-slate-400">-</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="bg-transparent text-white text-xs focus:outline-hidden"
+                    title="End Date"
+                  />
+                </div>
+              )}
+
+              {/* Filter 2: Program Type (RDF vs Health Program) */}
+              <div className="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1">
+                <Layers className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                <span className="text-[11px] font-semibold text-slate-300">Program:</span>
+                <select
+                  value={programFilter}
+                  onChange={(e) => setProgramFilter(e.target.value as any)}
+                  className="bg-transparent text-white font-medium text-xs focus:outline-hidden cursor-pointer"
+                >
+                  <option value="all" className="bg-slate-900 text-white">All Programs (RDF & HP)</option>
+                  <option value="RDF" className="bg-slate-900 text-white">Revolving Drug Fund (RDF) Only</option>
+                  <option value="HP" className="bg-slate-900 text-white">Health Program (HP) Only</option>
+                </select>
+              </div>
+
+              {/* Filter 3: Plant Hub */}
+              <div className="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1">
+                <Building2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span className="text-[11px] font-semibold text-slate-300">Plant:</span>
+                <select
+                  value={plantFilter}
+                  onChange={(e) => setPlantFilter(e.target.value)}
+                  className="bg-transparent text-white font-medium text-xs focus:outline-hidden cursor-pointer max-w-[160px] truncate"
+                >
+                  <option value="all" className="bg-slate-900 text-white">All Plants ({availablePlants.length})</option>
+                  {availablePlants.map(p => (
+                    <option key={p} value={p} className="bg-slate-900 text-white">
+                      {p} - {EPSS_PLANT_NAMES[p] || 'Plant'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Metric Switcher & Visual Controls */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] text-slate-400">Metric:</span>
+              <div className="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setMetricMode('value')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                    metricMode === 'value'
+                      ? 'bg-teal-500 text-slate-950 shadow-xs'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Valuation (ETB)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMetricMode('quantity')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                    metricMode === 'quantity'
+                      ? 'bg-teal-500 text-slate-950 shadow-xs'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Quantity (Units)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMetricMode('dual')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                    metricMode === 'dual'
+                      ? 'bg-teal-500 text-slate-950 shadow-xs'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Dual Axis
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* 3. KPI Summary Scorecard */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
