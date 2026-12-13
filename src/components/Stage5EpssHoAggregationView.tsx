@@ -9,7 +9,6 @@ import {
   Sparkles,
   ArrowRight,
   Layers,
-  RefreshCw,
   Truck,
   FileSpreadsheet,
   FileText,
@@ -223,7 +222,6 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
   // Search & Filters for Order Process
   const [orderProcessSearch, setOrderProcessSearch] = useState('');
   const [orderProcessPlantFilter, setOrderProcessPlantFilter] = useState('all');
-  const [orderProcessOverrides, setOrderProcessOverrides] = useState<Record<string, { storageLocation?: string; quantity?: number }>>({});
   const [showSapPreviewModal, setShowSapPreviewModal] = useState(false);
 
   // Notifications
@@ -509,7 +507,6 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
       ...prev,
       [currentDossier.id]: snapshot
     }));
-    setOrderProcessOverrides({});
     setOrderProcessPlantFilter('all');
     setOrderProcessSearch('');
 
@@ -531,15 +528,12 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
       return [];
     }
 
-    return activeCommittedOrderSnapshot.lines.map(line => {
-      const override = orderProcessOverrides[line.id];
-      return {
-        ...line,
-        quantity: override?.quantity !== undefined ? override.quantity : line.quantity,
-        storageLocation: override?.storageLocation || line.storageLocation || '0001'
-      };
-    });
-  }, [activeCommittedOrderSnapshot, orderProcessOverrides]);
+    return activeCommittedOrderSnapshot.lines.map(line => ({
+      ...line,
+      quantity: line.quantity,
+      storageLocation: line.storageLocation || '0001'
+    }));
+  }, [activeCommittedOrderSnapshot]);
 
   const orderProcessPlantSummaries = useMemo(() => {
     const map = new Map<string, { code: string; name: string; totalQuantity: number }>();
@@ -754,114 +748,101 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
   };
 
   // 8. ORDER PROCESS ACTIONS:
-  // 8A. Copy SAP STO Table (Clipboard TSV ready for SAP ME21N)
+  // 8A. Copy Order Process Table (Clipboard TSV matching exact table columns and order)
   const handleCopySapClipboard = () => {
-    // Columns exactly matching user request:
-    // I  Material  Quantity  Plant  Stor.Location  PGr  SPlt  POrg
-    const headers = ['I', 'Material', 'Quantity', 'Plant', 'Stor.Location', 'PGr', 'SPlt', 'POrg'];
-    const rows = filteredOrderProcessItems.map(item => [
+    // Exact table columns in exact table display order:
+    // # | I | MATERIAL | DESCRIPTION | QUANTITY | PLANT | STOR.LOCATION | PGR | SPLT | PORG
+    const headers = ['#', 'I', 'MATERIAL', 'DESCRIPTION', 'QUANTITY', 'PLANT', 'STOR.LOCATION', 'PGR', 'SPLT', 'PORG'];
+    const rows = filteredOrderProcessItems.map((item, idx) => [
+      (idx + 1) * 10,
       item.itemCategory,    // 'U'
-      item.material,        // code of item
-      item.quantity,        // summary quantity
-      item.plant,           // Mapped HUB code
-      item.storageLocation, // Stor.Location (0001)
-      item.purchasingGroup, // 'HP4'
-      item.supplyingPlant,  // 'HO01'
-      item.purchasingOrg    // 'HP02'
+      item.material,        // Material code
+      item.materialDescription,
+      item.quantity,        // Quantity
+      item.plant,           // Plant code
+      item.storageLocation, // Stor.Location
+      item.purchasingGroup, // PGR
+      item.supplyingPlant,  // SPLT
+      item.purchasingOrg    // PORG
     ]);
 
     const tsvContent = [headers.join('\t'), ...rows.map(r => r.join('\t'))].join('\n');
     navigator.clipboard.writeText(tsvContent).then(() => {
       setNotification({
         type: 'success',
-        message: `Copied ${filteredOrderProcessItems.length} SAP STO lines to clipboard (I=U, PGr=HP4, SPlt=HO01, POrg=HP02). Paste (Ctrl+V) directly into SAP ME21N table!`
+        message: `Copied ${filteredOrderProcessItems.length} Order Process lines to clipboard matching exact table columns and order!`
       });
     }).catch(() => {
       setShowSapPreviewModal(true);
     });
   };
 
-  // 8B. Export Order Process Excel (.xlsx)
+  // 8B. Export Order Process Excel (.xlsx) - Exact table columns and order only
   const handleExportOrderProcessExcel = () => {
     if (!currentDossier) return;
 
-    // Exact required columns:
-    // I | Material | Quantity | Plant | Stor.Location | PGr | SPlt | POrg
+    // Exact table columns matching the table order on screen without adding extra columns:
+    // # | I | MATERIAL | DESCRIPTION | QUANTITY | PLANT | STOR.LOCATION | PGR | SPLT | PORG
     const headers = [
+      '#',
       'I',
-      'Material',
-      'Quantity',
-      'Plant',
-      'Stor.Location',
-      'PGr',
-      'SPlt',
-      'POrg',
-      'Material Description',
-      'Plant Name (Mapped HUB)',
-      'Source Facilities Count'
+      'MATERIAL',
+      'DESCRIPTION',
+      'QUANTITY',
+      'PLANT',
+      'STOR.LOCATION',
+      'PGR',
+      'SPLT',
+      'PORG'
     ];
 
-    const rows = filteredOrderProcessItems.map(item => [
-      item.itemCategory,    // Auto U
-      item.material,        // Material code
-      item.quantity,        // Summary quantity
-      item.plant,           // Mapped HUB
-      item.storageLocation, // Stor.Location
-      item.purchasingGroup, // Auto HP4
-      item.supplyingPlant,  // Auto HO01
-      item.purchasingOrg,   // Auto HP02
+    const rows = filteredOrderProcessItems.map((item, idx) => [
+      (idx + 1) * 10,
+      item.itemCategory,
+      item.material,
       item.materialDescription,
-      item.plantName,
-      item.contributingFacilities.length
+      item.quantity,
+      item.plant,
+      item.storageLocation,
+      item.purchasingGroup,
+      item.supplyingPlant,
+      item.purchasingOrg
     ]);
 
-    const totalRow = [
-      'TOTAL',
-      `${filteredOrderProcessItems.length} STO Lines`,
-      filteredOrderProcessItems.reduce((sum, item) => sum + item.quantity, 0),
-      `${Array.from(new Set(filteredOrderProcessItems.map(i => i.plant))).length} Plants`,
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      ''
-    ];
-
-    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows, totalRow]);
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     ws['!cols'] = [
+      { wch: 8 },  // #
       { wch: 6 },  // I
-      { wch: 18 }, // Material
-      { wch: 12 }, // Quantity
-      { wch: 10 }, // Plant
-      { wch: 14 }, // Stor.Location
-      { wch: 8 },  // PGr
-      { wch: 8 },  // SPlt
-      { wch: 8 },  // POrg
-      { wch: 32 }, // Material Description
-      { wch: 24 }, // Plant Name
-      { wch: 18 }  // Source Facilities
+      { wch: 18 }, // MATERIAL
+      { wch: 34 }, // DESCRIPTION
+      { wch: 12 }, // QUANTITY
+      { wch: 12 }, // PLANT
+      { wch: 16 }, // STOR.LOCATION
+      { wch: 10 }, // PGR
+      { wch: 10 }, // SPLT
+      { wch: 10 }  // PORG
     ];
 
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'SAP_STO_Order_Process');
-    XLSX.writeFile(wb, `EPSS_SAP_Order_Process_${currentDossier.dspRefNumber.replace(/[\/\\]/g, '_')}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, 'Order_Process');
+    XLSX.writeFile(wb, `EPSS_Order_Process_${currentDossier.dspRefNumber.replace(/[\/\\]/g, '_')}.xlsx`);
 
     setNotification({
       type: 'success',
-      message: 'Exported SAP Order Process (STO) spreadsheet (.xlsx) successfully!'
+      message: 'Exported Order Process table (.xlsx) matching exact table columns and order!'
     });
   };
 
-  // 8C. Export Order Process CSV
+  // 8C. Export Order Process CSV - Exact table columns and order only
   const handleExportOrderProcessCSV = () => {
     if (!currentDossier) return;
 
-    const headers = ['I', 'Material', 'Quantity', 'Plant', 'Stor.Location', 'PGr', 'SPlt', 'POrg'];
-    const rows = filteredOrderProcessItems.map(item => [
+    const headers = ['#', 'I', 'MATERIAL', 'DESCRIPTION', 'QUANTITY', 'PLANT', 'STOR.LOCATION', 'PGR', 'SPLT', 'PORG'];
+    const rows = filteredOrderProcessItems.map((item, idx) => [
+      (idx + 1) * 10,
       `"${item.itemCategory}"`,
       `"${item.material}"`,
+      `"${item.materialDescription.replace(/"/g, '""')}"`,
       item.quantity,
       `"${item.plant}"`,
       `"${item.storageLocation}"`,
@@ -875,14 +856,14 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `EPSS_SAP_Order_Process_${currentDossier.dspRefNumber.replace(/[\/\\]/g, '_')}.csv`);
+    link.setAttribute('download', `EPSS_Order_Process_${currentDossier.dspRefNumber.replace(/[\/\\]/g, '_')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
 
     setNotification({
       type: 'success',
-      message: 'Exported SAP Order Process to CSV successfully!'
+      message: 'Exported Order Process CSV matching exact table columns and order!'
     });
   };
 
@@ -1255,15 +1236,6 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                       );
                     })}
                   </select>
-
-                  <button
-                    onClick={() => setOrderProcessOverrides({})}
-                    className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
-                    title="Reset any manual edits to summary quantities or storage locations"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    <span>Reset Edits</span>
-                  </button>
                 </div>
 
             {/* Quick Actions */}
@@ -1388,24 +1360,11 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                               </div>
                             </td>
 
-                            {/* 3. Quantity (Summary Quantity, Editable) */}
-                            <td className="py-1.5 px-2 text-center border border-slate-300 bg-amber-50/50">
-                              <input
-                                type="number"
-                                min={0}
-                                value={item.quantity}
-                                onChange={(e) => {
-                                  const val = parseInt(e.target.value) || 0;
-                                  setOrderProcessOverrides(prev => ({
-                                    ...prev,
-                                    [item.id]: {
-                                      ...prev[item.id],
-                                      quantity: val
-                                    }
-                                  }));
-                                }}
-                                className="w-16 text-center font-mono font-black text-xs text-amber-950 bg-white border border-amber-500 rounded-none px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-amber-600"
-                              />
+                            {/* 3. Quantity (Aggregated Quantity, Read-Only) */}
+                            <td className="py-2 px-3 text-center border border-slate-300 bg-amber-50/40">
+                              <span className="font-mono font-black text-xs text-amber-950">
+                                {formatNumber(item.quantity)}
+                              </span>
                             </td>
 
                             {/* 4. Plant (Mapped HUB — single clean label, no double label) */}
@@ -1422,22 +1381,11 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                               </div>
                             </td>
 
-                            {/* 5. Stor.Location (Default 0001, Editable) */}
-                            <td className="py-1.5 px-2 text-center border border-slate-300">
-                              <input
-                                type="text"
-                                value={item.storageLocation}
-                                onChange={(e) => {
-                                  setOrderProcessOverrides(prev => ({
-                                    ...prev,
-                                    [item.id]: {
-                                      ...prev[item.id],
-                                      storageLocation: e.target.value
-                                    }
-                                  }));
-                                }}
-                                className="w-16 text-center font-mono font-semibold text-xs text-slate-900 bg-white border border-slate-300 rounded-none px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-blue-600"
-                              />
+                            {/* 5. Stor.Location (Default 0001, Read-Only) */}
+                            <td className="py-2 px-3 text-center border border-slate-300 bg-slate-50/50">
+                              <span className="font-mono font-bold text-xs text-slate-800">
+                                {item.storageLocation || '0001'}
+                              </span>
                             </td>
 
                             {/* 6. PGR (Auto HP4) */}
@@ -1619,10 +1567,12 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
             <div className="bg-slate-900 text-emerald-400 p-3 rounded-xl font-mono text-xs overflow-x-auto max-h-72 border border-slate-700">
               <pre className="whitespace-pre">
-                {['I', 'Material', 'Quantity', 'Plant', 'Stor.Location', 'PGr', 'SPlt', 'POrg'].join('\t') + '\n'}
-                {filteredOrderProcessItems.map(item => [
+                {['#', 'I', 'MATERIAL', 'DESCRIPTION', 'QUANTITY', 'PLANT', 'STOR.LOCATION', 'PGR', 'SPLT', 'PORG'].join('\t') + '\n'}
+                {filteredOrderProcessItems.map((item, idx) => [
+                  (idx + 1) * 10,
                   item.itemCategory,
                   item.material,
+                  item.materialDescription,
                   item.quantity,
                   item.plant,
                   item.storageLocation,
