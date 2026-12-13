@@ -410,6 +410,7 @@ export interface DspWorkflowViewProps {
   hfListItems?: HealthFacilityRecord[];
   setHfListItems?: React.Dispatch<React.SetStateAction<HealthFacilityRecord[]>>;
   dspRecords?: DspWorkflowRecord[];
+  allDspRecords?: DspWorkflowRecord[];
   setDspRecords?: React.Dispatch<React.SetStateAction<DspWorkflowRecord[]>>;
   dsp22Columns?: any[];
   dsp22Rows?: any[];
@@ -438,6 +439,7 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
   hfListItems = [],
   setHfListItems,
   dspRecords = [],
+  allDspRecords,
   setDspRecords,
   dsp22Columns = [],
   dsp22Rows = [],
@@ -1505,8 +1507,9 @@ _Official Dossier Resend Protocol_`;
             notes: `DSP Name: ${resolvedDspName}. Stored inside DSP Received from EPSS (Sub-step 2.1) with exact ${exactColumns.length} columns from Request Ref ${refNum}.`
           };
 
-          const nextRecords = [newRecord11, receivedRecord21, ...records];
-          setRecords(nextRecords);
+          const fullSource = allDspRecords || records;
+          const nextRecords = [newRecord11, receivedRecord21, ...fullSource];
+          setRecords(prev => [newRecord11, receivedRecord21, ...prev]);
 
           try {
             const templateRowsSnapshot = exactRows.map((row, idx) => ({
@@ -2129,8 +2132,9 @@ _Official Dossier Resend Protocol_`;
           }).length}
           onOpenSavedDrafts={() => setIsSavedDraftsManagerOpen(true)}
           onDeleteRecord={(recordId) => {
-            const nextRecords = records.filter(r => r.id !== recordId);
-            setRecords(nextRecords);
+            const fullSource = allDspRecords || records;
+            const nextRecords = fullSource.filter(r => r.id !== recordId);
+            setRecords(prev => prev.filter(r => r.id !== recordId));
             if (selectedRecord?.id === recordId) {
               setSelectedRecord(null);
             }

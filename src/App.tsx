@@ -23,7 +23,9 @@ import {
   Building2,
   Wrench,
   BarChart2,
-  FileSpreadsheet
+  FileSpreadsheet,
+  MapPin,
+  ShieldCheck
 } from 'lucide-react';
 import { QuickScanInput } from './components/QuickScanInput';
 import { Header } from './components/Header';
@@ -88,6 +90,18 @@ import {
 import { LoginView } from './components/LoginView';
 import { SupabaseSyncBadge } from './components/SupabaseSyncBadge';
 import { restoreSession, signOut as supabaseSignOut, onSignedOut } from './utils/authService';
+import {
+  resolveUserAccessScope,
+  scopeItems,
+  scopeMultipleStock,
+  scopeReceiving,
+  scopeDistribution,
+  scopeHealthFacilities,
+  scopeDspRecords,
+  scopeNoBkdItems,
+  scopeInstallationRecords,
+  getScopePendingTaskSummary
+} from './utils/accessScope';
 import { inventoryData } from './data/inventoryData';
 // purged default stock and medical device constants
 import {
@@ -215,7 +229,8 @@ export function App() {
     };
   }, []);
 
-  const isAdmin = Boolean(currentUser !== null);
+  const userAccessScope = useMemo(() => resolveUserAccessScope(currentUser), [currentUser]);
+  const isAdmin = userAccessScope.isAdmin;
 
 
 
@@ -294,8 +309,14 @@ export function App() {
       'Gambella', 'Harari', 'Oromia', 'Sidama', 'Somali', 'South Ethiopia', 'South West Ethiopia', 'Tigray'
     ];
     stdRegions.forEach(r => set.add(r));
-    return Array.from(set).filter(Boolean).sort();
-  }, [items]);
+    const list = Array.from(set).filter(Boolean).sort();
+    if (!userAccessScope.isNational && userAccessScope.regions.length > 0) {
+      return list.filter(r =>
+        userAccessScope.regions.some(ur => r.toLowerCase().includes(ur.toLowerCase()) || ur.toLowerCase().includes(r.toLowerCase()))
+      );
+    }
+    return list;
+  }, [items, userAccessScope]);
 
   const [noBkdItems, setNoBkdItems] = useState<NoBkdItem[]>([]);
 
@@ -2539,9 +2560,47 @@ export function App() {
   // Global Search Query across all views (filters by material description, material code, or batch number)
   const [globalSearchQuery, setGlobalSearchQuery] = useState<string>('');
 
+  // Role-Based Hub & Regional Access Scoped Views (read-only projections; underlying cloud state remains intact)
+  const scopedItems = useMemo(
+    () => scopeItems(items, userAccessScope, hfListItems),
+    [items, userAccessScope, hfListItems]
+  );
+  const scopedMultipleStockItems = useMemo(
+    () => scopeMultipleStock(multipleStockItems, userAccessScope),
+    [multipleStockItems, userAccessScope]
+  );
+  const scopedReceivingRecords = useMemo(
+    () => scopeReceiving(receivingDataRecords, userAccessScope),
+    [receivingDataRecords, userAccessScope]
+  );
+  const scopedDistributionRecords = useMemo(
+    () => scopeDistribution(distributionDataRecords, userAccessScope),
+    [distributionDataRecords, userAccessScope]
+  );
+  const scopedHfListItems = useMemo(
+    () => scopeHealthFacilities(hfListItems, userAccessScope),
+    [hfListItems, userAccessScope]
+  );
+  const scopedDspRecords = useMemo(
+    () => scopeDspRecords(dspRecords, userAccessScope),
+    [dspRecords, userAccessScope]
+  );
+  const scopedNoBkdItems = useMemo(
+    () => scopeNoBkdItems(noBkdItems, userAccessScope),
+    [noBkdItems, userAccessScope]
+  );
+  const scopedInstallationRecords = useMemo(
+    () => scopeInstallationRecords(installationWarrantyRecords, userAccessScope),
+    [installationWarrantyRecords, userAccessScope]
+  );
+  const scopedPendingTasks = useMemo(
+    () => getScopePendingTaskSummary(scopedDspRecords, scopedNoBkdItems, scopedInstallationRecords),
+    [scopedDspRecords, scopedNoBkdItems, scopedInstallationRecords]
+  );
+
   // Filtered medical device inventory based on the global search query
   const filteredItems = useMemo<MedicalDeviceItem[]>(() => {
-    let result = items;
+    let result = scopedItems;
 
     // 1. Global Search Query Filter
     const q = globalSearchQuery.trim().toLowerCase();
@@ -2611,7 +2670,7 @@ export function App() {
     }
 
     return result;
-  }, [items, globalSearchQuery, dashboardPlantFilter, dashboardRegionFilter, dashboardGroupFilter, selectedStatusFilter, dashboardStreamFilter, dashboardStartDate, dashboardEndDate, dashboardWbsFilter]);
+  }, [scopedItems, globalSearchQuery, dashboardPlantFilter, dashboardRegionFilter, dashboardGroupFilter, selectedStatusFilter, dashboardStreamFilter, dashboardStartDate, dashboardEndDate, dashboardWbsFilter]);
 
   // EPSS Central Stockpile / Master SOH Items
   const epssFilteredItems = useMemo(() => {
@@ -2643,9 +2702,9 @@ export function App() {
     });
   }, [filteredItems]);
 
-  // Master baseline calculations
-  const totalValuation = items.reduce((sum, item) => sum + (Number(item.totalAmount) || 0), 0);
-  const totalUnits = items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+  // Master baseline calculations (scoped to user's assigned hub/region or national)
+  const totalValuation = scopedItems.reduce((sum, item) => sum + (Number(item.totalAmount) || 0), 0);
+  const totalUnits = scopedItems.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
 
   // Dynamic calculations for the filtered set
   const filteredValuation = useMemo(() => {
@@ -2664,14 +2723,14 @@ export function App() {
   const displayedUnitsCount = isGlobalSearchActive ? filteredUnits : totalUnits;
 
   const availablePlants = useMemo(() => {
-    const plants = new Set(items.map(i => i.plantName || i.plant).filter(Boolean));
+    const plants = new Set(scopedItems.map(i => i.plantName || i.plant).filter(Boolean));
     return Array.from(plants).sort().map(p => ({ code: p, name: p }));
-  }, [items]);
+  }, [scopedItems]);
 
   const availableGroups = useMemo(() => {
-    const groups = new Set(items.map(i => i.materialGroupName || i.materialType).filter(Boolean));
+    const groups = new Set(scopedItems.map(i => i.materialGroupName || i.materialType).filter(Boolean));
     return Array.from(groups).sort();
-  }, [items]);
+  }, [scopedItems]);
 
   const dynamicSummary = useMemo(() => {
     // Pure Real Data Summary - Derived exclusively from uploaded records (Never use hardcoded mock objects)
@@ -2834,8 +2893,8 @@ export function App() {
     });
 
     // If master inventory items are not yet uploaded, populate plant distributions and categories from real Multiple Stock records
-    if (plantMap.size === 0 && multipleStockItems.length > 0) {
-      multipleStockItems.forEach(item => {
+    if (plantMap.size === 0 && scopedMultipleStockItems.length > 0) {
+      scopedMultipleStockItems.forEach(item => {
         const q = (Number(item.unrestrictedStock) || 0) + (Number(item.stockInQualityInspection) || 0) + (Number(item.blockedStock) || 0);
         const amt = (Number(item.currentValueOfUnrestrictedStock) || 0) + (Number(item.valueOfBlockedStock) || 0) + (Number(item.valueOfStockInQualityInspection) || 0);
         if (!plantMap.has(item.plant)) {
@@ -2885,14 +2944,14 @@ export function App() {
     
     sum.plants = Array.from(plantMap.values());
     sum.plantCount = sum.plants.length;
-    sum.noBkdCount = noBkdItems.length;
+    sum.noBkdCount = scopedNoBkdItems.length;
 
     const bkdStatus: Record<string, number> = {
       'Pending': 0,
       'Approved': 0,
       'Rejected': 0
     };
-    noBkdItems.forEach(item => {
+    scopedNoBkdItems.forEach(item => {
       const s = item.mohApprovalStatus || 'Pending';
       bkdStatus[s] = (bkdStatus[s] || 0) + 1;
     });
@@ -2912,18 +2971,18 @@ export function App() {
     sum.dspUnits = dspUnits;
 
     return sum;
-  }, [filteredItems, filteredUnits, filteredValuation, noBkdItems, multipleStockItems]);
+  }, [filteredItems, filteredUnits, filteredValuation, scopedNoBkdItems, scopedMultipleStockItems]);
 
   // Enriched No-Breakdown items with authentic SAP batch numbers mapped from inventory
   const enrichedNoBkdItems = useMemo<NoBkdItem[]>(() => {
     const itemMap = new Map<string, { batch: string; expiryDate: string }>();
-    items.forEach((item) => {
+    scopedItems.forEach((item) => {
       if (item.material && item.batch && !itemMap.has(item.material)) {
         itemMap.set(item.material, { batch: item.batch, expiryDate: item.expiryDate });
       }
     });
 
-    return (noBkdItems || []).map((item: any, idx: number) => {
+    return (scopedNoBkdItems || []).map((item: any, idx: number) => {
       const match = itemMap.get(item.code);
       const fallbackBatch = item.code.includes('OXCL')
         ? '29841'
@@ -2939,7 +2998,7 @@ export function App() {
         expiryDate: item.expiryDate || match?.expiryDate || '31.12.2029'
       };
     });
-  }, [items, noBkdItems]);
+  }, [scopedItems, scopedNoBkdItems]);
 
   // Filtered No-Breakdown items according to the global search query
   const filteredEnrichedNoBkdItems = useMemo<NoBkdItem[]>(() => {
@@ -3533,8 +3592,8 @@ export function App() {
           searchQuery={globalSearchQuery}
           onSearchChange={setGlobalSearchQuery}
           matchedCount={filteredItems.length}
-          totalItemsCount={items.length}
-          items={items}
+          totalItemsCount={scopedItems.length}
+          items={scopedItems}
           onSelectItem={(item) => setSelectedDevice(item)}
           epssSubTab={epssSubTab}
           onSelectEpssSubTab={handleSelectSubTab}
@@ -3608,7 +3667,7 @@ export function App() {
             searchQuery={globalSearchQuery}
             onSearchChange={setGlobalSearchQuery}
             matchedCount={filteredItems.length}
-            totalItemsCount={items.length}
+            totalItemsCount={scopedItems.length}
             onDetectAutoPullAll={() => handleDetectAutoAndPullAll(true)}
             isDetectingPulling={isDetectingPulling}
             currentTheme={theme}
@@ -3625,7 +3684,7 @@ export function App() {
             onToggleSystemLayout={() => setSystemLayout(prev => prev === 'vertical' ? 'horizontal' : 'vertical')}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={() => setIsSidebarCollapsed(prev => !prev)}
-            items={items}
+            items={scopedItems}
             onSelectItem={(item) => setSelectedDevice(item)}
             epssSubTab={epssSubTab}
             onSelectEpssSubTab={handleSelectSubTab}
@@ -3747,6 +3806,64 @@ export function App() {
           ? 'bg-[#f4f7fb] bg-[radial-gradient(rgba(15,23,42,0.055)_1px,transparent_1px),linear-gradient(180deg,rgba(248,250,252,0.96)_0%,rgba(241,245,249,0.92)_52%,rgba(230,237,246,0.9)_100%)] [background-size:22px_22px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
           : 'bg-white/45 bg-[radial-gradient(rgba(15,23,42,0.04)_1px,transparent_1px)] [background-size:22px_22px] border-t border-slate-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
       }`}>
+        {/* Role-Based Hub & Regional Access Scope Banner */}
+        {!userAccessScope.isNational && (
+          <div className="mb-4 rounded-2xl bg-white/95 border border-indigo-200/90 shadow-xs px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 shrink-0">
+                <MapPin className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-extrabold text-slate-900 uppercase tracking-tight">
+                    {userAccessScope.scopeType === 'region' ? 'Regional Health Bureau Scoped View' : 'EPSS Branch Hub Scoped View'}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold">
+                    {userAccessScope.assignedLabel}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold">
+                    Role: {userAccessScope.roleLabel}
+                  </span>
+                  {userAccessScope.plantCodes.length > 0 && (
+                    <span className="text-[11px] font-mono text-slate-500">
+                      Plants: {userAccessScope.plantCodes.join(', ')}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Showing {scopedItems.length.toLocaleString()} master items, {scopedMultipleStockItems.length.toLocaleString()} stock lines, {scopedHfListItems.length.toLocaleString()} facilities, and {scopedDistributionRecords.length.toLocaleString()} distributions assigned to your scope.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold">
+                <span>Pending Tasks: {scopedPendingTasks.totalPendingTasks}</span>
+                <span className="text-amber-700 font-medium">
+                  ({scopedPendingTasks.pendingDspCount} DSP · {scopedPendingTasks.pendingNoBkdCount} No-BKD · {scopedPendingTasks.pendingInstallationCount} Install)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('inventory');
+                  setEpssSubTab(userAccessScope.scopeType === 'region' ? 'dsp-submitted-rhb-moh' : 'dsp-submitted-epss-branch');
+                }}
+                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer shadow-xs"
+              >
+                Open My Tasks
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('hubs')}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold transition cursor-pointer"
+              >
+                My Hub View
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Confirmed Multi-Dataset Ingestion Status Banner for current Navigation Bar */}
         {confirmedBatches.length > 0 && (
           <ConfirmedDataNavBanner
@@ -3781,15 +3898,21 @@ export function App() {
             <DashboardView
               summary={dynamicSummary}
               regionDistribution={dynamicSummary.plants as any}
-              multipleStockItems={multipleStockItems}
+              multipleStockItems={scopedMultipleStockItems}
               materialMasterItems={materialMasterItems}
               onUploadMultipleStockData={handleUploadMultipleStockData}
-              receivingRecords={receivingDataRecords}
-              distributionRecords={distributionDataRecords}
+              receivingRecords={scopedReceivingRecords}
+              distributionRecords={scopedDistributionRecords}
               onUploadReceivingData={handleUploadReceivingData}
               programMdRecords={programMdRecords}
               agreementProcurementRecords={agreementProcurementRecords}
-              installationWarrantyRecords={installationWarrantyRecords}
+              installationWarrantyRecords={scopedInstallationRecords}
+              hfListItems={scopedHfListItems}
+              dspRecords={scopedDspRecords}
+              noBkdItems={scopedNoBkdItems}
+              accessScope={userAccessScope}
+              currentUser={currentUser}
+              onExportToast={(msg) => setToastMessage(msg)}
               isSidebarCollapsed={isSidebarCollapsed}
               onNavigateTab={(tab) => {
                 if (tab === 'receiving-data') {
@@ -3820,7 +3943,7 @@ export function App() {
               isSyncing={isSyncing}
               spreadsheetTitle={spreadsheetTitle}
               selectedSheetTabs={selectedSheetTabs}
-              items={items}
+              items={scopedItems}
               language={language}
               auditLogs={auditLogs}
               onOpenThresholdConfig={() => setIsThresholdConfigModalOpen(true)}
@@ -3860,7 +3983,7 @@ export function App() {
               onSelectSubTab={(tab) => setEpssSubTab(tab)}
               items={epssFilteredItems}
               onSelectItem={(item) => setSelectedDevice(item)}
-              records={installationWarrantyRecords}
+              records={scopedInstallationRecords}
               onUploadRecords={handleUploadInstallationWarrantyData}
               onClearRecords={handleClearInstallationWarrantyData}
               onAddRecord={handleAddInstallationWarrantyRecord}
@@ -3894,17 +4017,17 @@ export function App() {
           <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
             <InventoryAnalysisView
               items={epssFilteredItems}
-              multipleStockItems={multipleStockItems}
-              receivingRecords={receivingDataRecords}
-              distributionRecords={distributionDataRecords}
-              installationWarrantyRecords={installationWarrantyRecords}
+              multipleStockItems={scopedMultipleStockItems}
+              receivingRecords={scopedReceivingRecords}
+              distributionRecords={scopedDistributionRecords}
+              installationWarrantyRecords={scopedInstallationRecords}
               programMdRecords={programMdRecords}
               agreementProcurementRecords={agreementProcurementRecords}
               committedDemandRecords={committedDemandRecords}
               supplyPlanRecords={supplyPlanRecords}
               procurementTeamRecords={procurementTeamRecords}
               contractManagementRecords={contractManagementRecords}
-              hfListItems={hfListItems}
+              hfListItems={scopedHfListItems}
               onSelectItem={(item) => setSelectedDevice(item)}
               onNavigateTab={(tab) => setActiveTab(tab as any)}
               onSelectSubTab={(tab) => setEpssSubTab(tab)}
@@ -3987,7 +4110,7 @@ export function App() {
             ) : epssSubTab === 'hf-list' ? (
               <div id="view-hf-master-list" className="w-full">
                 <HFListView
-                  items={hfListItems}
+                  items={scopedHfListItems}
                   onClearAllHFData={handleClearHfData}
                   onUploadHFData={handleUploadHfData}
                   onAddFacility={handleAddSingleFacility}
@@ -3998,7 +4121,7 @@ export function App() {
             ) : epssSubTab === 'multiple-stock' || epssSubTab === 'inventory-mgmt' || epssSubTab === 'master' ? (
               <div id="view-multiple-stock" className="flex-1 w-full min-w-0 max-w-full">
                 <MultipleStockView
-                  items={multipleStockItems}
+                  items={scopedMultipleStockItems}
                   onUploadMultipleStockData={handleUploadMultipleStockData}
                   onClearAllMultipleStockData={handleClearMultipleStockData}
                   onAddMultipleStockItem={handleAddSingleMultipleStockItem}
@@ -4011,8 +4134,8 @@ export function App() {
             ) : epssSubTab === 'receiving-data' ? (
               <ReceivingDataView
                 items={epssFilteredItems}
-                multipleStockItems={multipleStockItems}
-                receivingRecords={receivingDataRecords}
+                multipleStockItems={scopedMultipleStockItems}
+                receivingRecords={scopedReceivingRecords}
                 onUploadReceivingData={handleUploadReceivingData}
                 onClearReceivingData={handleClearReceivingData}
                 onSelectItem={(item) => setSelectedDevice(item as any)}
@@ -4022,17 +4145,17 @@ export function App() {
             ) : epssSubTab === 'inventory-analysis' ? (
               <InventoryAnalysisView
                 items={epssFilteredItems}
-                multipleStockItems={multipleStockItems}
-                receivingRecords={receivingDataRecords}
-                distributionRecords={distributionDataRecords}
-                installationWarrantyRecords={installationWarrantyRecords}
+                multipleStockItems={scopedMultipleStockItems}
+                receivingRecords={scopedReceivingRecords}
+                distributionRecords={scopedDistributionRecords}
+                installationWarrantyRecords={scopedInstallationRecords}
                 programMdRecords={programMdRecords}
                 agreementProcurementRecords={agreementProcurementRecords}
                 committedDemandRecords={committedDemandRecords}
                 supplyPlanRecords={supplyPlanRecords}
                 procurementTeamRecords={procurementTeamRecords}
                 contractManagementRecords={contractManagementRecords}
-                hfListItems={hfListItems}
+                hfListItems={scopedHfListItems}
                 onSelectItem={(item) => setSelectedDevice(item)}
                 onNavigateTab={(tab) => setActiveTab(tab as any)}
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
@@ -4054,16 +4177,17 @@ export function App() {
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
                 items={epssFilteredItems}
                 onSelectItem={(item) => setSelectedDevice(item)}
-                multipleStockItems={multipleStockItems}
+                multipleStockItems={scopedMultipleStockItems}
                 setMultipleStockItems={setMultipleStockItems}
-                distributionRecords={distributionDataRecords}
-                receivingRecords={receivingDataRecords}
+                distributionRecords={scopedDistributionRecords}
+                receivingRecords={scopedReceivingRecords}
                 onAddDocument={handleAddDocument}
                 userId={getActiveUserId()}
-                hfListItems={hfListItems}
+                hfListItems={scopedHfListItems}
                 setHfListItems={setHfListItems}
                 onTriggerCloudSync={triggerCloudSyncToast}
-                dspRecords={dspRecords}
+                dspRecords={scopedDspRecords}
+                allDspRecords={dspRecords}
                 setDspRecords={setDspRecords}
                 dsp22Columns={dsp22Columns}
                 dsp22Rows={dsp22Rows}
@@ -4097,7 +4221,7 @@ export function App() {
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
                 items={epssFilteredItems}
                 onSelectItem={(item) => setSelectedDevice(item)}
-                records={installationWarrantyRecords}
+                records={scopedInstallationRecords}
                 onUploadRecords={handleUploadInstallationWarrantyData}
                 onClearRecords={handleClearInstallationWarrantyData}
                 onAddRecord={handleAddInstallationWarrantyRecord}
@@ -4122,17 +4246,17 @@ export function App() {
             ) : epssSubTab === 'outbound-analysis' ? (
               <InventoryAnalysisView
                 items={epssFilteredItems}
-                multipleStockItems={multipleStockItems}
-                receivingRecords={receivingDataRecords}
-                distributionRecords={distributionDataRecords}
-                installationWarrantyRecords={installationWarrantyRecords}
+                multipleStockItems={scopedMultipleStockItems}
+                receivingRecords={scopedReceivingRecords}
+                distributionRecords={scopedDistributionRecords}
+                installationWarrantyRecords={scopedInstallationRecords}
                 programMdRecords={programMdRecords}
                 agreementProcurementRecords={agreementProcurementRecords}
                 committedDemandRecords={committedDemandRecords}
                 supplyPlanRecords={supplyPlanRecords}
                 procurementTeamRecords={procurementTeamRecords}
                 contractManagementRecords={contractManagementRecords}
-                hfListItems={hfListItems}
+                hfListItems={scopedHfListItems}
                 onSelectItem={(item) => setSelectedDevice(item)}
                 onNavigateTab={(tab) => setActiveTab(tab as any)}
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
@@ -4158,8 +4282,8 @@ export function App() {
               />
             ) : epssSubTab === 'distribution-data' ? (
               <DistributionDataView
-                distributionRecords={distributionDataRecords}
-                receivingRecords={receivingDataRecords}
+                distributionRecords={scopedDistributionRecords}
+                receivingRecords={scopedReceivingRecords}
                 onUploadDistributionData={handleUploadDistributionData}
                 onClearDistributionData={handleClearDistributionData}
                 onUploadReceivingData={handleUploadReceivingData}
@@ -4167,9 +4291,9 @@ export function App() {
               />
             ) : epssSubTab === 'regional-aggregator' ? (
               <RegionalDataAggregator
-                hfListItems={hfListItems}
-                multipleStockItems={multipleStockItems}
-                dspRecords={dspRecords}
+                hfListItems={scopedHfListItems}
+                multipleStockItems={scopedMultipleStockItems}
+                dspRecords={scopedDspRecords}
                 currentUser={currentUser}
               />
             ) : (
@@ -4191,7 +4315,7 @@ export function App() {
             id="tab-view-mapping-breakdown"
           >
             <MappingBreakdownView
-              hfListItems={hfListItems}
+              hfListItems={scopedHfListItems}
               onUploadHFData={handleUploadHfData}
               isAdmin={isAdmin}
               matrixData={mappingBreakdownMatrix}
@@ -4219,6 +4343,7 @@ export function App() {
               onFontScaleChange={setFontScale}
               userId={getActiveUserId()}
               currentUser={currentUser}
+              isAdmin={isAdmin}
               items={items}
               hfListItems={hfListItems}
               materialMasterItems={materialMasterItems}
@@ -4388,9 +4513,10 @@ export function App() {
             id="tab-view-hubs"
           >
             <HubsView
-              items={items}
+              items={scopedItems}
               onSelectItem={(item) => setSelectedDevice(item)}
               isAdmin={isAdmin}
+              accessScope={userAccessScope}
             />
           </motion.div>
         )}

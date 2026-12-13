@@ -115,8 +115,15 @@ import {
   addAuthorizedUser,
   deleteAuthorizedUser,
   resetUserPassword,
+  updateAuthorizedUser,
   AuthorizedUser
 } from '../utils/userManager';
+import {
+  ACCESS_ROLE_PRESETS,
+  ASSIGNABLE_HUB_LABELS,
+  ASSIGNABLE_REGION_LABELS,
+  resolveUserAccessScope
+} from '../utils/accessScope';
 
 interface SettingsViewProps {
   language: Language;
@@ -130,6 +137,7 @@ interface SettingsViewProps {
   onFontScaleChange: (scale: 'normal' | 'large' | 'compact' | 'maximize') => void;
   userId?: string;
   currentUser?: AuthUser | null;
+  isAdmin?: boolean;
   items?: MedicalDeviceItem[];
   hfListItems?: HealthFacilityRecord[];
   materialMasterItems?: MaterialMasterRecord[];
@@ -185,6 +193,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onFontScaleChange,
   userId,
   currentUser = null,
+  isAdmin = false,
   items = [],
   hfListItems = [],
   materialMasterItems = [],
@@ -267,10 +276,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isRunningDiag, setIsRunningDiag] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const hasAdminAccess = Boolean(
+    isAdmin ||
+      currentUser?.isAdmin ||
+      currentUser?.role?.toLowerCase().trim() === 'admin' ||
+      currentUser?.role?.toLowerCase().includes('system admin')
+  );
+
   // User Access & Credential Management State
   const [usersList, setUsersList] = useState<AuthorizedUser[]>([]);
   const [usersError, setUsersError] = useState<string | null>(null);
   const reloadUsers = async () => {
+    if (!hasAdminAccess) return;
     try {
       setUsersList(await fetchAuthorizedUsers());
       setUsersError(null);
@@ -279,15 +296,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
   useEffect(() => {
-    reloadUsers();
-  }, []);
+    if (hasAdminAccess) {
+      reloadUsers();
+    }
+  }, [hasAdminAccess]);
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
-  const [newUserRole, setNewUserRole] = useState('Biomedical Officer');
-  const [newUserHub, setNewUserHub] = useState('Central Hub (HO01)');
+  const [newUserRole, setNewUserRole] = useState('EPSS Branch Hub Manager');
+  const [newUserHub, setNewUserHub] = useState('Hawassa Hub (Sidama)');
   const [isNewUserAdmin, setIsNewUserAdmin] = useState(false);
+
+  const [editingUser, setEditingUser] = useState<AuthorizedUser | null>(null);
+  const [editUserName, setEditUserName] = useState('');
+  const [editUserRole, setEditUserRole] = useState('');
+  const [editUserHub, setEditUserHub] = useState('All Hubs & Warehouses (National)');
+  const [editUserIsAdmin, setEditUserIsAdmin] = useState(false);
+  const [editUserIsActive, setEditUserIsActive] = useState(true);
+  const [isSavingUserEdit, setIsSavingUserEdit] = useState(false);
 
   const [resetModalUserId, setResetModalUserId] = useState<string | null>(null);
   const [assignedPasswordInput, setAssignedPasswordInput] = useState('');
@@ -317,12 +344,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const handleSectionSelect = (e: Event) => {
       const customEvent = e as CustomEvent<SettingsSection>;
       if (customEvent.detail) {
+        if (!hasAdminAccess && (customEvent.detail === 'users' || customEvent.detail === 'upload-center')) {
+          setActiveSection('general');
+          return;
+        }
         setActiveSection(customEvent.detail);
       }
     };
     window.addEventListener('epss_select_settings_section', handleSectionSelect);
     return () => window.removeEventListener('epss_select_settings_section', handleSectionSelect);
-  }, []);
+  }, [hasAdminAccess]);
+
+  useEffect(() => {
+    if (!hasAdminAccess && (activeSection === 'users' || activeSection === 'upload-center')) {
+      setActiveSection('general');
+    }
+  }, [hasAdminAccess, activeSection]);
 
   const triggerSuccess = (msg: string) => {
     setSuccessMessage(msg);
@@ -516,6 +553,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const handleOpenEditUser = (u: AuthorizedUser) => {
+    setEditingUser(u);
+    setEditUserName(u.name || '');
+    setEditUserRole(u.role || 'Viewer');
+    setEditUserHub(u.hub || 'All Hubs & Warehouses (National)');
+    setEditUserIsAdmin(Boolean(u.isAdmin));
+    setEditUserIsActive(u.isActive !== false);
+  };
+
+  const handleSaveUserEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setIsSavingUserEdit(true);
+    try {
+      await updateAuthorizedUser(editingUser.id, {
+        name: editUserName.trim(),
+        role: editUserRole.trim(),
+        hub: editUserHub.trim(),
+        isAdmin: editUserIsAdmin,
+        isActive: editUserIsActive
+      });
+      await reloadUsers();
+      setEditingUser(null);
+      triggerSuccess('User role & regional/hub scope updated');
+    } catch (err: any) {
+      alert(err?.message || 'Could not update user access.');
+    } finally {
+      setIsSavingUserEdit(false);
+    }
+  };
+
+  const allAssignableHubs = Array.from(new Set([...REGIONAL_HUBS.filter(h => !h.includes('All Hubs')), ...ASSIGNABLE_HUB_LABELS]));
+
   // Section tabs configuration
   const sections = [
     {
@@ -561,18 +631,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       icon: Clock,
       desc: language === 'am' ? 'የፋይል ጭነት ታሪክ' : 'Audit history of master data uploads'
     },
-    {
-      id: 'users',
-      label: language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User & Access Management',
-      icon: User,
-      desc: language === 'am' ? 'የግል ኢሜይል እና የአስተዳዳሪ የይለፍ ቃሎች' : 'Manage users, individual email login & passwords'
-    },
-    {
-      id: 'upload-center',
-      label: language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center',
-      icon: Upload,
-      desc: language === 'am' ? 'ሁሉም የፋይል ጭነት አዝራሮች እና መሳሪያዎች' : 'Centralized master data, stock & distribution file upload center'
-    }
+    ...(hasAdminAccess
+      ? [
+          {
+            id: 'users',
+            label: language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User & Access Management',
+            icon: User,
+            desc: language === 'am' ? 'የግል ኢሜይል እና የአስተዳዳሪ የይለፍ ቃሎች' : 'Manage users, individual email login & passwords'
+          },
+          {
+            id: 'upload-center',
+            label: language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center',
+            icon: Upload,
+            desc: language === 'am' ? 'ሁሉም የፋይል ጭነት አዝራሮች እና መሳሪያዎች' : 'Centralized master data, stock & distribution file upload center'
+          }
+        ]
+      : [])
   ];
 
   return (
@@ -1992,7 +2066,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: 8. USER & ACCESS MANAGEMENT */}
-      {activeSection === 'users' && (
+      {activeSection === 'users' && hasAdminAccess && (
         <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
             <div className="flex items-center gap-3">
@@ -2001,14 +2075,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  {language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User Access & Credential Management'}
+                  {language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User Access & Role-Based Hub/Regional Scoping'}
                 </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Assign users to National HQ, a Regional Health Bureau (RHB), or an EPSS Branch Hub to scope their dashboard and tasks automatically.
+                </p>
               </div>
             </div>
 
             <button
               onClick={() => setIsAddUserModalOpen(true)}
-              className="px-4 py-2.5 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm"
+              className="px-4 py-2.5 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>{language === 'am' ? 'አዲስ ተጠቃሚ ጨምር' : 'Add Authorized User'}</span>
@@ -2021,7 +2098,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
           <div className="grid grid-cols-1 gap-3">
-            {usersList.map((u) => (
+            {usersList.map((u) => {
+              const userScope = resolveUserAccessScope({
+                id: u.id,
+                username: u.username,
+                name: u.name,
+                email: u.email,
+                role: u.role,
+                hub: u.hub,
+                isAdmin: u.isAdmin
+              });
+              return (
               <div key={u.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${u.isAdmin ? 'bg-[#0b6fb8] text-white' : 'bg-white text-cyan-700 border border-slate-300'}`}>
@@ -2039,11 +2126,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           {u.role}
                         </span>
                       )}
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                        userScope.isNational
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : userScope.scopeType === 'region'
+                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}>
+                        {userScope.isNational
+                          ? 'National Scope'
+                          : userScope.scopeType === 'region'
+                          ? `RHB Scope: ${userScope.regions.join(', ') || userScope.assignedLabel}`
+                          : `Hub Scope: ${userScope.assignedLabel}`}
+                      </span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-slate-500 mt-1 flex-wrap">
                       <span>Email: <strong className="text-slate-800">{u.email}</strong></span>
                       <span>•</span>
-                      <span>Hub: <strong className="text-slate-800">{u.hub}</strong></span>
+                      <span>Assignment: <strong className="text-slate-800">{u.hub || 'All Hubs & Warehouses (National)'}</strong></span>
+                      {userScope.plantCodes.length > 0 && !userScope.isNational && (
+                        <>
+                          <span>•</span>
+                          <span>Plants: <strong className="font-mono text-slate-700">{userScope.plantCodes.join(', ')}</strong></span>
+                        </>
+                      )}
                       {!u.isActive && (
                         <>
                           <span>•</span>
@@ -2054,7 +2160,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-end md:self-center">
+                <div className="flex items-center gap-2 self-end md:self-center flex-wrap">
+                  <button
+                    onClick={() => handleOpenEditUser(u)}
+                    className="px-3 py-1.5 bg-white hover:bg-indigo-50 text-indigo-700 text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer border border-indigo-200 shadow-xs"
+                    title="Edit role, hub or regional scope"
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Edit Scope / Role</span>
+                  </button>
+
                   <button
                     onClick={() => {
                       setResetModalUserId(u.id);
@@ -2078,15 +2193,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
 
       {/* Add User Modal */}
       {isAddUserModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4 my-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <User className="w-5 h-5 text-cyan-700" />
@@ -2100,29 +2216,58 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleCreateUser} className="space-y-4">
+            <form onSubmit={handleCreateUser} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={newUserName}
-                  onChange={(e) => setNewUserName(e.target.value)}
-                  placeholder="e.g. Dr. Abebe Kebede"
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Access Role Preset</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {ACCESS_ROLE_PRESETS.map(preset => {
+                    const isSelected = newUserRole.toLowerCase() === preset.roleValue.toLowerCase();
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setNewUserRole(preset.roleValue);
+                          setIsNewUserAdmin(preset.defaultIsAdmin);
+                          setNewUserHub(preset.defaultHub);
+                        }}
+                        className={`text-left px-2.5 py-2 rounded-xl border text-[11px] transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-cyan-50 border-cyan-400 text-cyan-900 font-bold'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <div>{preset.label}</div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Individual Email Username</label>
-                <input
-                  type="email"
-                  required
-                  value={newUserEmail}
-                  onChange={(e) => setNewUserEmail(e.target.value)}
-                  placeholder="e.g. abebe@epss.gov.et"
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={newUserName}
+                    onChange={(e) => setNewUserName(e.target.value)}
+                    placeholder="e.g. Dr. Abebe Kebede"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Individual Email Username</label>
+                  <input
+                    type="email"
+                    required
+                    value={newUserEmail}
+                    onChange={(e) => setNewUserEmail(e.target.value)}
+                    placeholder="e.g. abebe@epss.gov.et"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
+                  />
+                </div>
               </div>
 
               <div>
@@ -2135,36 +2280,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={newUserPassword}
                   onChange={(e) => setNewUserPassword(e.target.value)}
                   placeholder="At least 8 characters"
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600 font-mono"
-                />
-                <p className="text-[10px] text-slate-500 mt-1">
-                  This password is created and given by the admin only for the user to access via the system link.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Role / Designation</label>
-                <input
-                  type="text"
-                  value={newUserRole}
-                  onChange={(e) => setNewUserRole(e.target.value)}
-                  placeholder="e.g. Regional Biomedical Officer"
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600 font-mono"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Location</label>
-                <select
-                  value={newUserHub}
-                  onChange={(e) => setNewUserHub(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
-                >
-                  {REGIONAL_HUBS.map(h => (
-                    <option key={h} value={h}>{h}</option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Role / Designation</label>
+                  <input
+                    type="text"
+                    value={newUserRole}
+                    onChange={(e) => setNewUserRole(e.target.value)}
+                    placeholder="e.g. RHB Biomedical Officer"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Region Scope</label>
+                  <select
+                    value={newUserHub}
+                    onChange={(e) => setNewUserHub(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
+                  >
+                    <optgroup label="National Access">
+                      <option value="All Hubs & Warehouses (National)">All Hubs & Warehouses (National)</option>
+                    </optgroup>
+                    <optgroup label="Regional Health Bureaus (RHB)">
+                      {ASSIGNABLE_REGION_LABELS.map(r => (
+                        <option key={r} value={r}>{r}</option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="EPSS Branch Hubs & Warehouses">
+                      {allAssignableHubs.map(h => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
               </div>
+
+              {(() => {
+                const previewScope = resolveUserAccessScope({
+                  id: 'preview',
+                  username: 'preview',
+                  name: newUserName || 'Preview',
+                  email: newUserEmail || 'user@epss.gov.et',
+                  role: newUserRole,
+                  hub: newUserHub,
+                  isAdmin: isNewUserAdmin
+                });
+                return (
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+                    <span className="font-bold text-slate-800">Effective Access Scope: </span>
+                    {previewScope.isNational
+                      ? 'Full National Data (All Hubs & Regions)'
+                      : `${previewScope.assignedLabel}${previewScope.plantCodes.length ? ` • Plants: ${previewScope.plantCodes.join(', ')}` : ''}${previewScope.regions.length ? ` • Region(s): ${previewScope.regions.join(', ')}` : ''}`}
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center gap-2 pt-1">
                 <input
@@ -2175,7 +2349,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="w-4 h-4 rounded bg-slate-50 border-slate-300 text-cyan-600 focus:ring-cyan-500"
                 />
                 <label htmlFor="isAdminCheckbox" className="text-xs text-slate-700 cursor-pointer">
-                  Grant System Admin privileges
+                  Grant System Admin privileges (overrides hub/regional restriction)
                 </label>
               </div>
 
@@ -2192,6 +2366,165 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0b6fb8] hover:bg-[#095d9b] transition cursor-pointer shadow-sm"
                 >
                   Create & Assign Password
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit User Role & Access Scope Modal */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4 my-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Sliders className="w-5 h-5 text-indigo-600" />
+                <span>Edit Access Scope & Role</span>
+              </h3>
+              <button
+                onClick={() => setEditingUser(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveUserEdit} className="space-y-3.5">
+              <div className="text-xs text-slate-500">
+                Account: <strong className="text-slate-800">{editingUser.email}</strong>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editUserName}
+                  onChange={(e) => setEditUserName(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Quick Role Preset</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {ACCESS_ROLE_PRESETS.map(preset => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setEditUserRole(preset.roleValue);
+                        setEditUserIsAdmin(preset.defaultIsAdmin);
+                        if (preset.defaultIsAdmin) {
+                          setEditUserHub('All Hubs & Warehouses (National)');
+                        } else if (preset.id === 'rhb' && !editUserHub.startsWith('Region:')) {
+                          setEditUserHub(preset.defaultHub);
+                        } else if (preset.id === 'hub' && (editUserHub.includes('All Hubs') || editUserHub.startsWith('Region:'))) {
+                          setEditUserHub(preset.defaultHub);
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[11px] font-semibold cursor-pointer transition"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Role / Designation</label>
+                  <input
+                    type="text"
+                    required
+                    value={editUserRole}
+                    onChange={(e) => setEditUserRole(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Region Scope</label>
+                  <select
+                    value={editUserHub}
+                    onChange={(e) => setEditUserHub(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
+                  >
+                    <optgroup label="National Access">
+                      <option value="All Hubs & Warehouses (National)">All Hubs & Warehouses (National)</option>
+                    </optgroup>
+                    <optgroup label="Regional Health Bureaus (RHB)">
+                      {ASSIGNABLE_REGION_LABELS.map(r => (
+                        <option key={r} value={r}>{r}</option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="EPSS Branch Hubs & Warehouses">
+                      {allAssignableHubs.map(h => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
+              </div>
+
+              {(() => {
+                const previewScope = resolveUserAccessScope({
+                  id: editingUser.id,
+                  username: editingUser.username,
+                  name: editUserName || editingUser.name,
+                  email: editingUser.email,
+                  role: editUserRole,
+                  hub: editUserHub,
+                  isAdmin: editUserIsAdmin
+                });
+                return (
+                  <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-[11px] text-indigo-900">
+                    <span className="font-bold">Effective Data Scope: </span>
+                    {previewScope.isNational
+                      ? 'National (All Hubs & Regions)'
+                      : `${previewScope.assignedLabel}${previewScope.plantCodes.length ? ` • Plants: ${previewScope.plantCodes.join(', ')}` : ''}${previewScope.regions.length ? ` • Region(s): ${previewScope.regions.join(', ')}` : ''}`}
+                  </div>
+                );
+              })()}
+
+              <div className="flex flex-col gap-2 pt-1">
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editUserIsAdmin}
+                    disabled={editingUser.id === userId}
+                    onChange={(e) => setEditUserIsAdmin(e.target.checked)}
+                    className="w-4 h-4 rounded bg-slate-50 border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                  />
+                  <span>Grant System Admin privileges</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editUserIsActive}
+                    disabled={editingUser.id === userId}
+                    onChange={(e) => setEditUserIsActive(e.target.checked)}
+                    className="w-4 h-4 rounded bg-slate-50 border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span>Account Active (user can sign in)</span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setEditingUser(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingUserEdit}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 transition cursor-pointer shadow-sm"
+                >
+                  {isSavingUserEdit ? 'Saving...' : 'Save Access Changes'}
                 </button>
               </div>
             </form>

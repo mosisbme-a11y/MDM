@@ -17,11 +17,13 @@ import {
 } from 'lucide-react';
 import { MedicalDeviceItem } from '../types';
 import { formatCurrency, formatNumber } from '../utils/formatters';
+import { UserAccessScope } from '../utils/accessScope';
 
 interface HubsViewProps {
   items: MedicalDeviceItem[];
   onSelectItem?: (item: MedicalDeviceItem) => void;
   isAdmin?: boolean;
+  accessScope?: UserAccessScope;
 }
 
 // 20 Standard EPSS Branches / Hubs Registry
@@ -48,15 +50,29 @@ const EPSS_HUBS_REGISTRY = [
   { code: 'SH02', name: 'Shire', region: 'Tigray', manager: 'Gebre Tsadkan', phone: '+251 34 111 2233' }
 ];
 
-export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, isAdmin = false }) => {
+export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, isAdmin = false, accessScope }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRegion, setSelectedRegion] = useState<string>('All');
   const [selectedHubCode, setSelectedHubCode] = useState<string | null>(null);
   const [stockFilter, setStockFilter] = useState<'all' | 'high' | 'low' | 'empty'>('all');
 
+  const scopedHubRegistry = useMemo(() => {
+    if (!accessScope || accessScope.isNational) return EPSS_HUBS_REGISTRY;
+    return EPSS_HUBS_REGISTRY.filter(hub => {
+      const codeMatch = accessScope.plantCodes.some(c => c.toUpperCase() === hub.code.toUpperCase());
+      const kwMatch = accessScope.plantKeywords.some(kw =>
+        hub.name.toLowerCase().includes(kw) || hub.code.toLowerCase().includes(kw)
+      );
+      const regMatch = accessScope.regions.some(r =>
+        hub.region.toLowerCase().includes(r.toLowerCase()) || r.toLowerCase().includes(hub.region.toLowerCase())
+      );
+      return accessScope.scopeType === 'region' ? (regMatch || codeMatch) : (codeMatch || kwMatch);
+    });
+  }, [accessScope]);
+
   // Compute dynamic stats per hub
   const hubsData = useMemo(() => {
-    return EPSS_HUBS_REGISTRY.map((hub) => {
+    return scopedHubRegistry.map((hub) => {
       // Find all inventory items allocated to this hub
       const hubItems = items.filter((item) => {
         const itemPlant = (item.plant || '').toUpperCase();
@@ -85,12 +101,12 @@ export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, is
         itemsList: hubItems
       };
     });
-  }, [items]);
+  }, [items, scopedHubRegistry]);
 
   // Extract unique regions for filter
   const regions = useMemo(() => {
-    return ['All', ...Array.from(new Set(EPSS_HUBS_REGISTRY.map((h) => h.region)))];
-  }, []);
+    return ['All', ...Array.from(new Set(scopedHubRegistry.map((h) => h.region)))];
+  }, [scopedHubRegistry]);
 
   // Filter hubs list
   const filteredHubs = useMemo(() => {
