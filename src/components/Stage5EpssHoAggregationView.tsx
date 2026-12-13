@@ -962,30 +962,6 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-3 px-4 shadow-sm">
         {/* Dossier Picker */}
         <div className="flex flex-wrap items-center gap-3">
-          {viewTab === 'order-process' && (
-            <>
-              <span className="text-xs font-bold text-slate-700 flex-shrink-0">
-                Proceeded Aggregation Dossier:
-              </span>
-              {stage5Dossiers.length > 0 ? (
-                <select
-                  value={selectedDossierId}
-                  onChange={(e) => setSelectedDossierId(e.target.value)}
-                  className="bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-900 rounded-xl px-3 py-1.5 focus:outline-none focus:border-blue-500 cursor-pointer shadow-sm max-w-sm truncate"
-                >
-                  {stage5Dossiers.map(d => (
-                    <option key={d.id} value={d.id}>
-                      {resolveCanonicalEpssDspName(records, d) || d.dspRefNumber} ({d.targetedFacilitiesCount} HFs)
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-3 py-1 rounded-lg border border-amber-200">
-                  No aggregated items proceeded from 1.3.3 Item Aggregation yet.
-                </span>
-              )}
-            </>
-          )}
           {viewTab === 'aggregated-matrix' && stage5Dossiers.length === 0 && (
             <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-3 py-1 rounded-lg border border-amber-200">
               No mapped data from 1.3.1 Map HF to Hub yet.
@@ -998,33 +974,6 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
             </div>
           )}
         </div>
-
-        {/* Active Step Indicator (Order Process view only) */}
-        {viewTab === 'order-process' && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (onNavigateToItemAggregation) {
-                  onNavigateToItemAggregation();
-                } else {
-                  setViewTab('aggregated-matrix');
-                }
-              }}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-slate-600" />
-              <span>Back to 1.3.3 Item Aggregation</span>
-            </button>
-            <div className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap bg-blue-600 text-white shadow-sm">
-              <Truck className="w-3.5 h-3.5" />
-              <span>1.3.4 ORDER PROCESS (SAP STO)</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-white/20 text-white">
-                {orderProcessItems.length}
-              </span>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* ============================================================================
@@ -1287,38 +1236,9 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
             </div>
           ) : (
             <>
-              {/* Proceeded Aggregation Scope Callout */}
-              <div className="bg-blue-50/80 border border-blue-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-700 text-white font-bold">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Proceeded Aggregation Scope</span>
-                  </span>
-                  <span className="font-semibold text-slate-800">
-                    {activeCommittedOrderSnapshot.plantSummaries.length} Aggregated Plants ({activeCommittedOrderSnapshot.selectedPlants.join(', ')})
-                  </span>
-                  <span className="text-slate-500">•</span>
-                  <span className="font-mono font-bold text-blue-900">
-                    {orderProcessItems.length} STO Lines • {formatNumber(orderProcessItems.reduce((acc, i) => acc + i.quantity, 0))} Units
-                  </span>
-                </div>
-              </div>
-
               {/* Order Process Toolbar */}
               <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row items-center justify-between gap-3 shadow-sm">
                 <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-                  {/* Search */}
-                  <div className="relative w-full sm:w-64">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="Search Material code, Plant, Hub..."
-                      value={orderProcessSearch}
-                      onChange={(e) => setOrderProcessSearch(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition-all"
-                    />
-                  </div>
-
                   {/* Plant Filter (strictly scoped to proceeded aggregated plants) */}
                   <select
                     value={orderProcessPlantFilter}
