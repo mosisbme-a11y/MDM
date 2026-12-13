@@ -37,7 +37,8 @@ import {
   Package,
   Users,
   Server,
-  Send
+  Send,
+  RotateCcw
 } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -112,6 +113,7 @@ interface HeaderProps {
   isAdmin?: boolean;
   fileCount?: number;
   onOpenActiveServerDataModal?: () => void;
+  onOpenRestoreModal?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -174,7 +176,8 @@ export const Header: React.FC<HeaderProps> = ({
   availablePlants,
   availableGroups,
   receivingAlertCount = 0,
-  onOpenActiveServerDataModal
+  onOpenActiveServerDataModal,
+  onOpenRestoreModal
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [isSheetDropdownOpen, setIsSheetDropdownOpen] = useState(false);
@@ -376,6 +379,18 @@ export const Header: React.FC<HeaderProps> = ({
                 <Server className="w-3.5 h-3.5 text-emerald-300 animate-pulse" />
                 <span className="hidden sm:inline">Activated Server Data</span>
                 <span className="sm:hidden">Active Data</span>
+              </button>
+            )}
+
+            {onOpenRestoreModal && (
+              <button
+                onClick={onOpenRestoreModal}
+                className="text-[11px] text-cyan-200 hover:text-white font-semibold flex items-center gap-1.5 px-2.5 py-1 bg-gradient-to-r from-cyan-800/80 to-blue-800/80 hover:from-cyan-700 hover:to-blue-700 border border-cyan-400/40 rounded-lg shadow-sm transition-all cursor-pointer"
+                title="Open System Restore, JSON Backup & Factory Reset modal"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-cyan-300" />
+                <span className="hidden sm:inline">System Restore & Reset</span>
+                <span className="sm:hidden">Restore</span>
               </button>
             )}
           </div>

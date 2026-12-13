@@ -89,6 +89,7 @@ interface Stage5EpssHoAggregationViewProps {
   setRecords: React.Dispatch<React.SetStateAction<DspWorkflowRecord[]>>;
   hfListItems: HealthFacilityRecord[];
   setHfListItems?: React.Dispatch<React.SetStateAction<HealthFacilityRecord[]>>;
+  preferredDossierId?: string;
   initialTab?: 'aggregated-matrix' | 'order-process';
   onNavigateToMapHfToHub?: () => void;
   onProceedToOrderProcess?: () => void;
@@ -107,41 +108,67 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
   setRecords,
   hfListItems = [],
   setHfListItems,
+  preferredDossierId,
   initialTab = 'aggregated-matrix',
   onNavigateToMapHfToHub,
   onProceedToOrderProcess,
   onTriggerCloudSync
 }) => {
+  const isValidMappedHub = (hub?: string) => {
+    const h = (hub || '').trim().toUpperCase();
+    return Boolean(h && h !== 'HO01' && !h.includes('HEAD'));
+  };
+
   // Strictly isolated to Head Office DSP Management (1.3.1 Map HF to Hub / 1.3.3 / 1.3.4) — excludes MOH 2.x, RHB 3.x, Branch 4.x
   const stage5Dossiers = useMemo(() => {
     return records.filter(r => {
       if (!isDossierInTier(r, 'head-office-dsp')) return false;
+      if (preferredDossierId && r.id === preferredDossierId) return true;
       const sub = canonicalizeSubStage(r.subStage, r.stage);
       return (
         r.hubAggregationData?.mappedFromMapHfToHub === true ||
         (r.hubAggregationData?.status === 'Mapped & Ready' &&
           Array.isArray(r.hubAggregationData?.allocations) &&
-          r.hubAggregationData.allocations.length > 0 &&
+          r.hubAggregationData.allocations.some((a: any) => isValidMappedHub(a.hubCode)) &&
           Array.isArray(r.hubAggregationData?.columns) &&
           r.hubAggregationData.columns.length > 0) ||
         ((sub === '1.3.1' || sub === '1.3' || sub === '1.3.3' || sub === '1.3.4') &&
-          Boolean(r.facilityMatrixData?.rows?.some(row => Boolean(row.hub && row.hub.trim() && row.hub !== 'HO01'))))
+          Boolean(r.facilityMatrixData?.rows?.some(row => isValidMappedHub(row.hub))))
       );
     });
-  }, [records]);
+  }, [records, preferredDossierId]);
 
-  // Selected Dossier State
+  const lastSyncedPreferredIdRef = React.useRef<string | undefined>(undefined);
+
+  // Selected Dossier State (locks onto current 1.3.1 Map HF to Hub dossier)
   const [selectedDossierId, setSelectedDossierId] = useState<string>(() => {
+    if (preferredDossierId && stage5Dossiers.some(d => d.id === preferredDossierId)) {
+      lastSyncedPreferredIdRef.current = preferredDossierId;
+      return preferredDossierId;
+    }
     return stage5Dossiers[0]?.id || '';
   });
 
   React.useEffect(() => {
+    if (
+      preferredDossierId &&
+      preferredDossierId !== lastSyncedPreferredIdRef.current &&
+      stage5Dossiers.some(d => d.id === preferredDossierId)
+    ) {
+      lastSyncedPreferredIdRef.current = preferredDossierId;
+      setSelectedDossierId(preferredDossierId);
+      return;
+    }
     if (stage5Dossiers.length > 0 && !stage5Dossiers.some(d => d.id === selectedDossierId)) {
-      setSelectedDossierId(stage5Dossiers[0].id);
+      const nextId =
+        preferredDossierId && stage5Dossiers.some(d => d.id === preferredDossierId)
+          ? preferredDossierId
+          : stage5Dossiers[0].id;
+      setSelectedDossierId(nextId);
     } else if (stage5Dossiers.length === 0 && selectedDossierId !== '') {
       setSelectedDossierId('');
     }
-  }, [stage5Dossiers, selectedDossierId]);
+  }, [stage5Dossiers, selectedDossierId, preferredDossierId]);
 
   // Current selected dossier
   const currentDossier = useMemo(() => {
@@ -191,7 +218,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     if (
       currentDossier.facilityMatrixData?.columns &&
       currentDossier.facilityMatrixData.columns.length > 0 &&
-      currentDossier.facilityMatrixData.rows?.some(row => Boolean(row.hub && row.hub.trim() && row.hub !== 'HO01'))
+      currentDossier.facilityMatrixData.rows?.some(row => isValidMappedHub(row.hub))
     ) {
       return currentDossier.facilityMatrixData.columns.map(c => ({
         id: c.id,
@@ -202,27 +229,26 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     return [];
   }, [currentDossier]);
 
-  // Mapped Health Facility Allocations strictly from 1.3.1 Map HF to Hub (no hardcoded fake rows)
+  // Mapped Health Facility Allocations strictly from 1.3.1 Map HF to Hub (no hardcoded fake rows or unmapped guesses)
   const allocations: Stage5AllocationItem[] = useMemo(() => {
     if (!currentDossier) return [];
+    if (
+      currentDossier.hubAggregationData?.mappedFromMapHfToHub === true &&
+      Array.isArray(currentDossier.hubAggregationData.allocations)
+    ) {
+      return currentDossier.hubAggregationData.allocations.filter((a: any) => isValidMappedHub(a.hubCode));
+    }
     if (currentDossier.hubAggregationData?.allocations && currentDossier.hubAggregationData.allocations.length > 0) {
-      return currentDossier.hubAggregationData.allocations;
+      return currentDossier.hubAggregationData.allocations.filter((a: any) => isValidMappedHub(a.hubCode));
     }
 
-    const mappedRows = (currentDossier.facilityMatrixData?.rows || []).filter(
-      row => Boolean(row.hub && row.hub.trim() && row.hub !== 'HO01')
+    const mappedRows = (currentDossier.facilityMatrixData?.rows || []).filter(row =>
+      isValidMappedHub(row.hub)
     );
 
     if (mappedRows.length > 0) {
       return mappedRows.map((r: any, idx: number) => {
-        const match = mapFacilityToHub(
-          r.healthFacility || r.customerDescription || '',
-          r.region || '',
-          r.zone || '',
-          r.woreda || '',
-          hfListItems
-        );
-        const hubCode = (r.hub || '').trim();
+        const hubCode = (r.hub || '').trim().toUpperCase();
         const hubInfo = getHubByCode(hubCode);
         const quantities = r.quantities || {};
         const totalQty = Object.values(quantities).reduce((acc: number, val: any) => acc + (Number(val) || 0), 0) as number;
@@ -230,16 +256,14 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
         return {
           id: r.id || `alloc-s5-${idx}`,
           healthFacility: r.healthFacility || r.customerDescription || '',
-          region: r.region || match.region || '',
-          zone: r.zone || match.zone || '',
-          woreda: r.woreda || match.woreda || '',
+          region: r.region || hubInfo?.region || '',
+          zone: r.zone || '',
+          woreda: r.woreda || '',
           packages: r.packages || '',
           hubCode,
-          hubName: hubInfo?.name || match.hubName || hubCode,
-          masterCustomerCode: match.masterCustomerCode,
-          masterFacilityName: match.masterFacilityName,
-          matchMethod: match.matchMethod,
-          matchConfidence: match.matchConfidence,
+          hubName: hubInfo?.name || hubCode,
+          matchMethod: 'manual-override',
+          matchConfidence: 100,
           quantities,
           totalQty
         };
@@ -247,7 +271,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     }
 
     return [];
-  }, [currentDossier, hfListItems]);
+  }, [currentDossier]);
 
   // Item Aggregation grouped strictly by Plant (Mapped Hub from 1.3.1 Map HF to Hub)
   const plantAggregatedRows = useMemo(() => {

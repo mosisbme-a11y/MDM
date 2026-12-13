@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Lock, User, Eye, EyeOff, ArrowRight, KeyRound } from 'lucide-react';
 import { AuthUser } from '../types';
 import { EPSSLogo } from './EPSSLogo';
-import { ThemeSelector } from './ThemeSelector';
+import { ThemeSelector, THEMES } from './ThemeSelector';
 import { signInWithPassword } from '../utils/authService';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { CentralSyncStatus } from '../utils/centralSyncService';
@@ -21,6 +21,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, currentTheme, onT
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  const activeTheme = THEMES.find(t => t.id === currentTheme);
+  const isMediaTheme = activeTheme?.type === 'image' || activeTheme?.type === 'video';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,8 +54,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, currentTheme, onT
 
   return (
     <div 
-      className="min-h-screen flex flex-col justify-center items-center py-8 px-4 relative overflow-hidden bg-cover bg-center bg-no-repeat font-sans"
-      style={{ backgroundImage: 'url("/assets/aistudio/image_dc93253b.png")' }}
+      className={`min-h-screen flex flex-col justify-center items-center py-8 px-4 relative overflow-hidden bg-cover bg-center bg-no-repeat font-sans ${isMediaTheme ? 'bg-transparent' : (activeTheme?.bgClass || 'bg-gradient-to-br from-sky-100 via-cyan-50 to-teal-100')}`}
     >
       {/* Theme selector floating top right */}
       <div className="absolute top-4 right-4 z-30">

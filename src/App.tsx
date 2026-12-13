@@ -46,6 +46,7 @@ import { LowStockConfigModal } from './components/LowStockConfigModal';
 import { MultipleDataUploadModal } from './components/MultipleDataUploadModal';
 import { UploadAllVisibleSqlModal } from './components/UploadAllVisibleSqlModal';
 import { ActiveServerDataModal } from './components/ActiveServerDataModal';
+import { RestoreSystemModal } from './components/RestoreSystemModal';
 import { ConfirmedDataNavBanner } from './components/ConfirmedDataNavBanner';
 import { HFListView } from './components/HFListView';
 // purged synthetic health facilities
@@ -163,12 +164,13 @@ const BackgroundRenderer: React.FC<{ themeId: string }> = ({ themeId }) => {
   if (!activeTheme || activeTheme.type === 'color') return null;
 
   return (
-    <div className="fixed inset-0 z-[-1] overflow-hidden pointer-events-none">
+    <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
       {activeTheme.type === 'image' && activeTheme.source && (
         <img
           src={activeTheme.source}
-          className="w-full h-full object-cover opacity-20 transition-opacity duration-1000"
+          className="w-full h-full object-cover opacity-100 transition-all duration-700"
           alt="background"
+          referrerPolicy="no-referrer"
         />
       )}
       {activeTheme.type === 'video' && activeTheme.source && (
@@ -178,11 +180,9 @@ const BackgroundRenderer: React.FC<{ themeId: string }> = ({ themeId }) => {
           muted
           loop
           playsInline
-          className="w-full h-full object-cover opacity-20 transition-opacity duration-1000"
+          className="w-full h-full object-cover opacity-100 transition-opacity duration-700"
         />
       )}
-      {/* Overlay to ensure readability */}
-      <div className="absolute inset-0 bg-white/70 backdrop-blur-2xs" />
     </div>
   );
 };
@@ -232,6 +232,7 @@ export function App() {
   const [isCdssDropdownOpen, setIsCdssDropdownOpen] = useState(false);
   const [isUploadAllVisibleModalOpen, setIsUploadAllVisibleModalOpen] = useState(false);
   const [isActiveServerDataModalOpen, setIsActiveServerDataModalOpen] = useState(false);
+  const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
   const cdssDropdownRef = useRef<HTMLDivElement>(null);
 
   // Global Dashboard Filters
@@ -836,7 +837,15 @@ export function App() {
   };
 
   const [theme, setTheme] = useState<string>(() => {
-    return 'classic';
+    try {
+      const saved = localStorage.getItem('epss_bg_theme');
+      if (saved && THEMES.some(t => t.id === saved)) {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'biomedical-color-hd';
   });
 
   const [headerNavThemeId, setHeaderNavThemeId] = useState<HeaderNavThemeId>('professional-white');
@@ -2369,6 +2378,11 @@ export function App() {
 
   const handleThemeChange = (newThemeId: string) => {
     setTheme(newThemeId);
+    try {
+      localStorage.setItem('epss_bg_theme', newThemeId);
+    } catch {
+      // ignore
+    }
     if (newThemeId === 'midnight-lab' || newThemeId === 'tech-video') {
       setIsDarkMode(true);
     } else {
@@ -3463,24 +3477,28 @@ export function App() {
 
   if (!currentUser) {
     const activeTheme = THEMES.find(t => t.id === theme) || THEMES[0];
+    const isMediaTheme = activeTheme.type === 'image' || activeTheme.type === 'video';
     return (
-      <div className="min-h-screen flex flex-col font-sans transition-colors duration-500 relative bg-slate-50 text-slate-900">
+      <div className={`min-h-screen flex flex-col font-sans transition-colors duration-500 relative ${isMediaTheme ? 'bg-transparent' : activeTheme.bgClass} text-slate-900`}>
         <BackgroundRenderer themeId={theme} />
-        <LoginView 
-          onLogin={handleLogin} 
-          currentTheme={theme}
-          onThemeChange={handleThemeChange}
-          syncStatus={centralSyncStatus}
-        />
+        <div className="relative z-10 flex-1 flex flex-col">
+          <LoginView 
+            onLogin={handleLogin} 
+            currentTheme={theme}
+            onThemeChange={handleThemeChange}
+            syncStatus={centralSyncStatus}
+          />
+        </div>
       </div>
     );
   }
 
   const activeTheme = THEMES.find(t => t.id === theme) || THEMES[0];
+  const isMediaTheme = activeTheme.type === 'image' || activeTheme.type === 'video';
   const navTheme = getHeaderNavThemeById(headerNavThemeId);
 
   return (
-    <div className={`min-h-screen flex font-sans transition-colors duration-500 relative bg-slate-50 text-slate-900 ${
+    <div className={`min-h-screen flex font-sans transition-colors duration-500 relative ${isMediaTheme ? 'bg-transparent' : activeTheme.bgClass} text-slate-900 ${
       fontScale === 'maximize' ? 'text-xl' : fontScale === 'large' ? 'text-lg' : fontScale === 'compact' ? 'text-xs' : 'text-base'
     }`}>
       <BackgroundRenderer themeId={theme} />
@@ -3534,7 +3552,7 @@ export function App() {
       )}
 
       {/* Main Content & Top Header Area */}
-      <div className={`flex-1 flex flex-col min-w-0 min-h-screen bg-[#f3f6fa] transition-all duration-300 ${
+      <div className={`relative z-10 flex-1 flex flex-col min-w-0 min-h-screen ${isMediaTheme ? 'bg-transparent' : 'bg-[#f3f6fa]'} transition-all duration-300 ${
         systemLayout === 'vertical' ? (isSidebarCollapsed ? 'md:pl-20' : 'md:pl-76') : ''
       }`}>
         <SupabaseSyncBadge />
@@ -3639,6 +3657,7 @@ export function App() {
             isAdmin={isAdmin}
             fileCount={fileCount}
             onOpenActiveServerDataModal={() => setIsActiveServerDataModalOpen(true)}
+            onOpenRestoreModal={() => setIsRestoreModalOpen(true)}
           />
         ) : (
           /* Mobile-only compact top bar for vertical layout */
@@ -3724,7 +3743,11 @@ export function App() {
       )}
 
       {/* Main Container */}
-      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 pt-6 pb-12 min-w-0 bg-[#f5f7fa] bg-[radial-gradient(rgba(15,23,42,0.055)_1px,transparent_1px),linear-gradient(180deg,rgba(255,255,255,0.88)_0%,rgba(244,247,251,0.72)_45%,rgba(232,238,246,0.65)_100%)] [background-size:24px_24px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+      <main className={`flex-1 w-full px-4 sm:px-6 lg:px-8 pt-6 pb-12 min-w-0 ${
+        isMediaTheme
+          ? 'bg-transparent'
+          : 'bg-[#f5f7fa] bg-[radial-gradient(rgba(15,23,42,0.055)_1px,transparent_1px),linear-gradient(180deg,rgba(255,255,255,0.88)_0%,rgba(244,247,251,0.72)_45%,rgba(232,238,246,0.65)_100%)] [background-size:24px_24px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
+      }`}>
         {/* Confirmed Multi-Dataset Ingestion Status Banner for current Navigation Bar */}
         {confirmedBatches.length > 0 && (
           <ConfirmedDataNavBanner
@@ -4376,7 +4399,7 @@ export function App() {
       </main>
 
       {/* Application Footer */}
-      <footer className="mt-0 border-t border-slate-200 bg-white py-5 text-xs text-slate-500">
+      <footer className={`mt-0 border-t py-5 text-xs text-slate-600 ${isMediaTheme ? 'bg-white/80 backdrop-blur-md border-white/60' : 'bg-white border-slate-200'}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="hidden">
             <span className="font-semibold text-slate-800">EPSS@2026</span>
@@ -4483,6 +4506,14 @@ export function App() {
       <ActiveServerDataModal
         isOpen={isActiveServerDataModalOpen}
         onClose={() => setIsActiveServerDataModalOpen(false)}
+      />
+
+      {/* System Restore, Backup & Factory Reset Modal */}
+      <RestoreSystemModal
+        isOpen={isRestoreModalOpen}
+        onClose={() => setIsRestoreModalOpen(false)}
+        language={language}
+        onTriggerSuccess={(msg) => setToastMessage(msg)}
       />
 
     </div>

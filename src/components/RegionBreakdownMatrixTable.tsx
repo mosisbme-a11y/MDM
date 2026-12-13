@@ -193,6 +193,7 @@ interface RegionBreakdownMatrixTableProps {
   savedDraftsCount?: number;
   hideEquipmentConfigurator?: boolean;
   onDeleteRecord?: (recordId: string) => void;
+  onVisibleMatrixChange?: (visibleMatrix: RegionBreakdownMatrixData) => void;
 }
 
 export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProps> = ({
@@ -218,7 +219,8 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   onOpenSavedDrafts,
   savedDraftsCount = 0,
   hideEquipmentConfigurator = false,
-  onDeleteRecord
+  onDeleteRecord,
+  onVisibleMatrixChange
 }) => {
   const scopedBreakdownRequests = useMemo(() => {
     return (breakdownRequests || []).filter((r: DspWorkflowRecord) => {
@@ -1080,6 +1082,33 @@ Notes: ${dossier.notes || ''}`;
       return;
     }
 
+    if (matched.stage4MatrixData) {
+      const s4 = matched.stage4MatrixData;
+      const convertedCols: RegionBreakdownColumn[] = (s4.columns || []).map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        code: c.code
+      }));
+      const convertedRows: RegionBreakdownRow[] = (s4.rows || []).map((r: any, idx: number) => ({
+        id: r.id || `mhf-s4-${idx}`,
+        date: r.date || s4.date || internalDate,
+        region: r.region || '',
+        zone: r.zone || '',
+        woreda: r.woreda || '',
+        healthFacility: r.healthFacility || '',
+        packages: r.packages || '',
+        hub: r.plant || '',
+        quantities: { ...(r.quantities || {}) }
+      }));
+      setInternalDate(s4.date || internalDate);
+      if (convertedCols.length > 0) setColumns(convertedCols);
+      setRows(convertedRows);
+      setItemBenchmarks({});
+      setRecentlyLoadedToken(Date.now());
+      showToast(`✨ Loaded exact facility matrix from Request: ${matched.dspRefNumber || matched.subject}`);
+      return;
+    }
+
     if (matched.itemsIncluded && matched.itemsIncluded.length > 0) {
       const newCols: RegionBreakdownColumn[] = matched.itemsIncluded.map((item: any, idx: number) => ({
         id: `col-req-${idx}-${item.material}`,
@@ -1222,6 +1251,17 @@ Notes: ${dossier.notes || ''}`;
       return matchSearch && matchRegion && matchZone && matchPkg && matchHub;
     });
   }, [rows, searchQuery, selectedRegionFilter, selectedZone, selectedPackage, selectedHubFilter]);
+
+  useEffect(() => {
+    if (onVisibleMatrixChange) {
+      onVisibleMatrixChange({
+        date: internalDate,
+        region: selectedRegionFilter !== 'all' ? selectedRegionFilter : (filteredRows[0]?.region || ''),
+        columns,
+        rows: filteredRows
+      });
+    }
+  }, [onVisibleMatrixChange, internalDate, selectedRegionFilter, columns, filteredRows]);
 
   const uniqueHubsInRows = useMemo(() => {
     return Array.from(new Set(rows.map(r => (r.hub || '').trim().toUpperCase()).filter(Boolean))).sort();
@@ -2228,32 +2268,7 @@ Notes: ${dossier.notes || ''}`;
                   <button
                     type="button"
                     onClick={() => {
-                      const mappedRows = rows.map(row => {
-                        const mapping = mapFacilityToHub(
-                          row.healthFacility || row.customerDescription || '',
-                          row.region || '',
-                          row.zone || '',
-                          row.woreda || '',
-                          hfListItems
-                        );
-                        const cleanFacilityName = resolveFacilityNameOnly(
-                          row.healthFacility,
-                          row.customerDescription,
-                          mapping.masterFacilityName
-                        );
-                        const hasValidHub = row.hub && row.hub !== 'HO01' && !row.hub.includes('HEAD');
-                        return {
-                          ...row,
-                          healthFacility: cleanFacilityName,
-                          customerDescription: cleanFacilityName,
-                          hub: hasValidHub
-                            ? row.hub
-                            : (mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD')) ? mapping.hubCode : ''
-                        };
-                      });
-                      setRows(mappedRows);
-                      setIsHubMapped(true);
-                      notifyChange(internalDate, columns, mappedRows);
+                      notifyChange(internalDate, columns, rows);
                       onProceedToAggregation();
                     }}
                     className="px-5 py-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow-xl transition-all active:scale-95 cursor-pointer tracking-wider uppercase flex items-center gap-2 border border-amber-300"

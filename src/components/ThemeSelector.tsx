@@ -1,5 +1,8 @@
 import React from 'react';
 import { Palette, Check, Sun, Moon, Droplets, Layout, Image as ImageIcon, Video } from 'lucide-react';
+import biomedicalLabBg from '../assets/images/image_bae38d12_1797102669922.jpg';
+import biomedicalColorBg from '../assets/images/biomedical_color_bg_1797148793777.jpg';
+import clinicalNightLabBg from '../assets/images/login_background_1797143532273.jpg';
 
 export interface ThemeOption {
   id: string;
@@ -13,53 +16,71 @@ export interface ThemeOption {
 
 export const THEMES: ThemeOption[] = [
   {
+    id: 'biomedical-color-hd',
+    name: 'Biomedical Color Studio',
+    bgClass: 'bg-sky-950',
+    icon: ImageIcon,
+    description: 'High-resolution full-color biomedical lab & imaging suite',
+    type: 'image',
+    source: biomedicalColorBg
+  },
+  {
+    id: 'bae38d12-facility',
+    name: 'Biomedical Engineering Lab',
+    bgClass: 'bg-slate-900',
+    icon: ImageIcon,
+    description: 'Modern medical equipment engineering & calibration lab',
+    type: 'image',
+    source: biomedicalLabBg
+  },
+  {
+    id: 'hospital-view',
+    name: 'Clinical Command Center',
+    bgClass: 'bg-slate-950',
+    icon: ImageIcon,
+    description: 'High-contrast sapphire diagnostic command workstation',
+    type: 'image',
+    source: clinicalNightLabBg
+  },
+  {
+    id: 'medical-blue',
+    name: 'Ocean Sapphire & Teal',
+    bgClass: 'bg-gradient-to-br from-sky-100 via-cyan-50 to-teal-100',
+    icon: Droplets,
+    description: 'Vivid clinical sapphire blue and emerald teal palette',
+    type: 'color'
+  },
+  {
     id: 'warm-taupe',
-    name: 'Warm Gray & Bronze',
-    bgClass: 'bg-stone-100',
+    name: 'Amber Gold & Sandstone',
+    bgClass: 'bg-gradient-to-br from-amber-100 via-stone-100 to-orange-100',
     icon: Palette,
-    description: 'Sophisticated warm gray and bronze brown tones',
+    description: 'Warm amber, champagne, and bronze gradient tone',
     type: 'color'
   },
   {
     id: 'classic',
-    name: 'Classic Slate',
-    bgClass: 'bg-slate-100',
+    name: 'Indigo Horizon',
+    bgClass: 'bg-gradient-to-br from-indigo-100 via-slate-100 to-sky-100',
     icon: Layout,
-    description: 'Professional enterprise grayscale',
-    type: 'color'
-  },
-  {
-    id: 'medical-blue',
-    name: 'Medical Blue',
-    bgClass: 'bg-blue-50/50',
-    icon: Droplets,
-    description: 'Calm healthcare atmosphere',
+    description: 'Clean indigo and cool silver enterprise gradient',
     type: 'color'
   },
   {
     id: 'clean-white',
-    name: 'Clean White',
+    name: 'Pure Clinical White',
     bgClass: 'bg-white',
     icon: Sun,
-    description: 'High-contrast clinical look',
+    description: 'Crisp minimalist white surface',
     type: 'color'
   },
   {
     id: 'midnight-lab',
-    name: 'Executive Slate',
-    bgClass: 'bg-slate-100',
+    name: 'Emerald & Slate',
+    bgClass: 'bg-gradient-to-br from-emerald-100 via-teal-50 to-slate-200',
     icon: Moon,
-    description: 'Crisp executive clinical mode',
+    description: 'Fresh emerald and slate executive palette',
     type: 'color'
-  },
-  {
-    id: 'hospital-view',
-    name: 'Modern Clinic',
-    bgClass: 'bg-slate-100',
-    icon: ImageIcon,
-    description: 'High-quality medical facility image',
-    type: 'image',
-    source: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&q=80&w=2053'
   },
   {
     id: 'tech-video',
@@ -109,7 +130,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ currentTheme, onTh
           <div className="p-3 border-b border-slate-100 bg-slate-50">
             <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Select Background Theme</h3>
           </div>
-          <div className="p-1">
+          <div className="p-1 max-h-96 overflow-y-auto">
             {THEMES.map((theme) => {
               const Icon = theme.icon;
               const isSelected = currentTheme === theme.id;

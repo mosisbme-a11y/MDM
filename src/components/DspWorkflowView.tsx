@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Send,
   FileText,
@@ -984,6 +984,12 @@ _Official Dossier Resend Protocol_`;
     );
   }, [selectedRecord, records]);
 
+  const latest131VisibleMatrixRef = useRef<RegionBreakdownMatrixData | null>(null);
+
+  useEffect(() => {
+    latest131VisibleMatrixRef.current = null;
+  }, [activeStage131Record?.id]);
+
   const activeStage131MatrixData = useMemo<RegionBreakdownMatrixData>(() => {
     if (activeStage131Record?.facilityMatrixData) {
       return activeStage131Record.facilityMatrixData;
@@ -999,7 +1005,10 @@ _Official Dossier Resend Protocol_`;
     };
   }, [activeStage131Record]);
 
-  const commitStage131MappedData = (updated: RegionBreakdownMatrixData) => {
+  const commitStage131MappedData = (
+    updated: RegionBreakdownMatrixData,
+    aggregationSubset?: RegionBreakdownMatrixData
+  ): DspWorkflowRecord => {
     const cleanNameOnly = (primary?: string, secondary?: string, fallback?: string) => {
       const strip = (v?: string) =>
         (v || '').replace(/\s*\[ID:\s*[^\]]*\]/gi, '').replace(/\s*\(ID:\s*[^)]*\)/gi, '').replace(/\s+#\d+\b/g, '').trim();
@@ -1013,38 +1022,33 @@ _Official Dossier Resend Protocol_`;
       return a || b || c || '';
     };
 
-    const newAllocations = updated.rows.map((r, idx) => {
-      const match = mapFacilityToHub(
-        r.healthFacility || r.customerDescription || '',
-        r.region || '',
-        r.zone || '',
-        r.woreda || '',
-        hfListItems
-      );
-      const hubCode =
-        r.hub && r.hub.trim() && r.hub !== 'HO01' && !r.hub.includes('HEAD')
-          ? r.hub.trim()
-          : match.hubCode && match.hubCode !== 'HO01'
-          ? match.hubCode
-          : '';
-      const hubInfo = hubCode ? getHubByCode(hubCode) : undefined;
+    const isValidMappedHub = (hub?: string) => {
+      const h = (hub || '').trim().toUpperCase();
+      return Boolean(h && h !== 'HO01' && !h.includes('HEAD'));
+    };
+
+    const rowsForAggregation = (aggregationSubset?.rows || updated.rows).filter(r =>
+      isValidMappedHub(r.hub)
+    );
+
+    const newAllocations = rowsForAggregation.map((r, idx) => {
+      const hubCode = (r.hub || '').trim().toUpperCase();
+      const hubInfo = getHubByCode(hubCode);
       const quantities = r.quantities || {};
       const totalQty = Object.values(quantities).reduce((acc: number, val: any) => acc + (Number(val) || 0), 0) as number;
-      const facilityName = cleanNameOnly(r.healthFacility, r.customerDescription, match.masterFacilityName);
+      const facilityName = cleanNameOnly(r.healthFacility, r.customerDescription);
 
       return {
         id: r.id || `alloc-s5-${idx}`,
         healthFacility: facilityName,
-        region: r.region || match.region || '',
-        zone: r.zone || match.zone || '',
-        woreda: r.woreda || match.woreda || '',
+        region: r.region || hubInfo?.region || '',
+        zone: r.zone || '',
+        woreda: r.woreda || '',
         packages: r.packages || '',
         hubCode,
-        hubName: hubInfo?.name || match.hubName || hubCode,
-        masterCustomerCode: match.masterCustomerCode,
-        masterFacilityName: match.masterFacilityName,
-        matchMethod: match.matchMethod,
-        matchConfidence: match.matchConfidence,
+        hubName: hubInfo?.name || hubCode,
+        matchMethod: 'manual-override' as const,
+        matchConfidence: 100,
         quantities,
         totalQty
       };
@@ -1052,32 +1056,54 @@ _Official Dossier Resend Protocol_`;
 
     const normalizedMatrix: RegionBreakdownMatrixData = {
       ...updated,
-      rows: updated.rows.map((r, idx) => ({
-        ...r,
-        healthFacility: newAllocations[idx]?.healthFacility || cleanNameOnly(r.healthFacility, r.customerDescription),
-        customerDescription: newAllocations[idx]?.healthFacility || cleanNameOnly(r.customerDescription, r.healthFacility),
-        hub: newAllocations[idx]?.hubCode || r.hub || ''
-      }))
+      rows: updated.rows.map(r => {
+        const facilityName = cleanNameOnly(r.healthFacility, r.customerDescription);
+        const preservedHub = isValidMappedHub(r.hub) ? (r.hub || '').trim().toUpperCase() : '';
+        return {
+          ...r,
+          healthFacility: facilityName,
+          customerDescription: facilityName,
+          hub: preservedHub
+        };
+      })
     };
 
     const totalQty = newAllocations.reduce((sum, a) => sum + a.totalQty, 0);
     const regions = Array.from(new Set(newAllocations.map(a => a.region).filter(Boolean)));
-    const is131Source =
-      activeStage131Record &&
-      (activeStage131Record.stage === 'epss-ho-aggregation' ||
-        canonicalizeSubStage(activeStage131Record.subStage, activeStage131Record.stage) === '1.3.1');
+    const activeSub = activeStage131Record
+      ? canonicalizeSubStage(activeStage131Record.subStage, activeStage131Record.stage)
+      : '';
 
-    const targetId = is131Source
-      ? activeStage131Record!.id
-      : records.find(r => r.id === 'dsp-ho-1-3-1-mapped')?.id ||
-        records.find(r => r.stage === 'epss-ho-aggregation' && canonicalizeSubStage(r.subStage, r.stage) === '1.3.1')?.id;
+    const linked131From12 =
+      activeStage131Record && activeSub === '1.2'
+        ? records.find(
+            r =>
+              isDossierInTier(r, 'head-office-dsp') &&
+              canonicalizeSubStage(r.subStage, r.stage) === '1.3.1' &&
+              (r.id === `${activeStage131Record.id}-map-131` ||
+                (Boolean(activeStage131Record.dspRefNumber) &&
+                  r.dspRefNumber === activeStage131Record.dspRefNumber))
+          )
+        : undefined;
 
-    const baseRec = targetId ? records.find(r => r.id === targetId) : undefined;
+    const baseRec: DspWorkflowRecord | undefined =
+      activeStage131Record && activeSub === '1.3.1'
+        ? activeStage131Record
+        : linked131From12 ||
+          (activeStage131Record && activeSub === '1.2'
+            ? {
+                ...activeStage131Record,
+                id: `${activeStage131Record.id}-map-131`,
+                stage: 'head-office-dsp',
+                subStage: '1.3.1',
+                stageTitle: '1.3.1 Map HF to Hub'
+              }
+            : records.find(r => r.id === 'dsp-ho-1-3-1-mapped'));
 
     const nextRecord: DspWorkflowRecord = baseRec
       ? {
           ...baseRec,
-          stage: 'epss-ho-aggregation',
+          stage: 'head-office-dsp',
           subStage: '1.3.1',
           facilityMatrixData: normalizedMatrix,
           targetedRegions: regions.length > 0 ? regions : baseRec.targetedRegions,
@@ -1088,7 +1114,7 @@ _Official Dossier Resend Protocol_`;
             dossierId: baseRec.id,
             dspRefNumber: baseRec.dspRefNumber,
             generatedDate: new Date().toISOString().split('T')[0],
-            status: 'Mapped & Ready',
+            status: newAllocations.length > 0 ? 'Mapped & Ready' : 'Draft',
             mappedFromMapHfToHub: true,
             columns: normalizedMatrix.columns,
             allocations: newAllocations
@@ -1097,12 +1123,12 @@ _Official Dossier Resend Protocol_`;
       : {
           id: 'dsp-ho-1-3-1-mapped',
           dspRefNumber: `EPSS/MAP-HUB/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
-          stage: 'epss-ho-aggregation',
+          stage: 'head-office-dsp',
           subStage: '1.3.1',
           stageTitle: '1.3.1 Map HF to Hub',
           senderOrg: 'EPSS Head Office (Supply Planning)',
           recipientOrg: 'EPSS Branch Hubs',
-          subject: `Map HF to Hub Allocation (${newAllocations.length} Facilities across ${new Set(newAllocations.map(a => a.hubCode).filter(Boolean)).size} Plants)`,
+          subject: `Map HF to Hub Allocation (${newAllocations.length} Mapped Facilities across ${new Set(newAllocations.map(a => a.hubCode).filter(Boolean)).size} Plants)`,
           status: 'Endorsed & Approved',
           dateSubmitted: normalizedMatrix.date || new Date().toISOString().split('T')[0],
           totalDevices: normalizedMatrix.columns.length,
@@ -1124,7 +1150,7 @@ _Official Dossier Resend Protocol_`;
             dossierId: 'dsp-ho-1-3-1-mapped',
             dspRefNumber: `EPSS/MAP-HUB/${new Date().getFullYear()}`,
             generatedDate: new Date().toISOString().split('T')[0],
-            status: 'Mapped & Ready',
+            status: newAllocations.length > 0 ? 'Mapped & Ready' : 'Draft',
             mappedFromMapHfToHub: true,
             columns: normalizedMatrix.columns,
             allocations: newAllocations
@@ -1142,6 +1168,7 @@ _Official Dossier Resend Protocol_`;
     });
 
     setSelectedRecord(nextRecord);
+    return nextRecord;
   };
 
   const stagesList = [
@@ -1729,6 +1756,13 @@ _Official Dossier Resend Protocol_`;
           if (sub.subTab === 'dsp-rhb-3-2') {
             setStage3ViewMode('matrix');
           }
+          if (
+            currentSubStep === '1.3.1' &&
+            (sub.subTab === 'dsp-ho-1-3-3' || sub.subTab === 'dsp-ho-1-3-4')
+          ) {
+            const visibleSubset = latest131VisibleMatrixRef.current || activeStage131MatrixData;
+            commitStage131MappedData(activeStage131MatrixData, visibleSubset);
+          }
           onSelectSubTab?.(sub.subTab);
         }}
       />
@@ -2265,7 +2299,8 @@ _Official Dossier Resend Protocol_`;
             <button
               type="button"
               onClick={() => {
-                commitStage131MappedData(activeStage131MatrixData);
+                const visibleSubset = latest131VisibleMatrixRef.current || activeStage131MatrixData;
+                commitStage131MappedData(activeStage131MatrixData, visibleSubset);
                 onSelectSubTab?.('dsp-ho-1-3-3');
               }}
               className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5 shadow-xs"
@@ -2296,10 +2331,15 @@ _Official Dossier Resend Protocol_`;
                 setSelectedRecord(req);
               }
             }}
+            onVisibleMatrixChange={(vis) => {
+              latest131VisibleMatrixRef.current = vis;
+            }}
             onProceedToAggregation={() => {
+              const visibleSubset = latest131VisibleMatrixRef.current || activeStage131MatrixData;
+              commitStage131MappedData(activeStage131MatrixData, visibleSubset);
               onSelectSubTab?.('dsp-ho-1-3-3');
             }}
-            onUpdateData={commitStage131MappedData}
+            onUpdateData={(updated) => commitStage131MappedData(updated)}
             title="Map HF to EPSS Hub"
             subtitle=""
           />
@@ -2315,6 +2355,7 @@ _Official Dossier Resend Protocol_`;
       ) : (currentSubStep === '1.3.3' || (currentSubTab as string) === 'dsp-ho-1-3-3' || (currentSubTab as string) === 'item-aggregation' || (currentStage === 'epss-ho-aggregation' && stage5ViewMode === 'hub-aggregation')) ? (
         <Stage5EpssHoAggregationView
           initialTab="aggregated-matrix"
+          preferredDossierId={activeStage131Record?.id || selectedRecord?.id}
           records={records}
           setRecords={setRecords}
           hfListItems={hfListItems}
@@ -2326,6 +2367,7 @@ _Official Dossier Resend Protocol_`;
       ) : (currentSubStep === '1.3.4' || (currentSubTab as string) === 'dsp-ho-1-3-4' || (currentSubTab as string) === 'order-process') ? (
         <Stage5EpssHoAggregationView
           initialTab="order-process"
+          preferredDossierId={activeStage131Record?.id || selectedRecord?.id}
           records={records}
           setRecords={setRecords}
           hfListItems={hfListItems}
@@ -2336,6 +2378,7 @@ _Official Dossier Resend Protocol_`;
         />
       ) : (currentStage === 'epss-ho-aggregation' && stage5ViewMode === 'hub-aggregation') ? (
         <Stage5EpssHoAggregationView
+          preferredDossierId={activeStage131Record?.id || selectedRecord?.id}
           records={records}
           setRecords={setRecords}
           hfListItems={hfListItems}
