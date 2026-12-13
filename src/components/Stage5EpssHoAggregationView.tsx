@@ -84,6 +84,21 @@ export interface OrderProcessLineItem {
   }[];
 }
 
+export interface CommittedOrderProcessSnapshot {
+  dossierId: string;
+  dspRefNumber: string;
+  dspName: string;
+  proceededAt: string;
+  selectedPlants: string[];
+  plantSummaries: {
+    plant: string;
+    plantName: string;
+    facilityCount: number;
+    totalQty: number;
+  }[];
+  lines: OrderProcessLineItem[];
+}
+
 interface Stage5EpssHoAggregationViewProps {
   records: DspWorkflowRecord[];
   setRecords: React.Dispatch<React.SetStateAction<DspWorkflowRecord[]>>;
@@ -92,7 +107,8 @@ interface Stage5EpssHoAggregationViewProps {
   preferredDossierId?: string;
   initialTab?: 'aggregated-matrix' | 'order-process';
   onNavigateToMapHfToHub?: () => void;
-  onProceedToOrderProcess?: () => void;
+  onNavigateToItemAggregation?: () => void;
+  onProceedToOrderProcess?: (proceededDossier?: DspWorkflowRecord) => void;
   onTriggerCloudSync?: (
     successMsg: string,
     mutation: {
@@ -111,6 +127,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
   preferredDossierId,
   initialTab = 'aggregated-matrix',
   onNavigateToMapHfToHub,
+  onNavigateToItemAggregation,
   onProceedToOrderProcess,
   onTriggerCloudSync
 }) => {
@@ -119,8 +136,18 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     return Boolean(h && h !== 'HO01' && !h.includes('HEAD'));
   };
 
+  // View Mode: 'aggregated-matrix' | 'order-process'
+  const [viewTab, setViewTab] = useState<'aggregated-matrix' | 'order-process'>(initialTab);
+  const [showContributingFacilities, setShowContributingFacilities] = useState(false);
+
+  React.useEffect(() => {
+    if (initialTab) {
+      setViewTab(initialTab);
+    }
+  }, [initialTab]);
+
   // Strictly isolated to Head Office DSP Management (1.3.1 Map HF to Hub / 1.3.3 / 1.3.4) — excludes MOH 2.x, RHB 3.x, Branch 4.x
-  const stage5Dossiers = useMemo(() => {
+  const mappedStage5Dossiers = useMemo(() => {
     return records.filter(r => {
       if (!isDossierInTier(r, 'head-office-dsp')) return false;
       if (preferredDossierId && r.id === preferredDossierId) return true;
@@ -137,6 +164,19 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
       );
     });
   }, [records, preferredDossierId]);
+
+  const [localCommittedByDossier, setLocalCommittedByDossier] = useState<Record<string, CommittedOrderProcessSnapshot>>({});
+
+  // When inside Order Process (1.3.4), only expose dossiers that have been explicitly proceeded from Item Aggregation (1.3.3)
+  const stage5Dossiers = useMemo(() => {
+    if (viewTab === 'order-process') {
+      return mappedStage5Dossiers.filter(d => {
+        const snapshot = d.hubAggregationData?.committedOrderProcess || localCommittedByDossier[d.id];
+        return Boolean(snapshot && Array.isArray(snapshot.lines) && snapshot.lines.length > 0);
+      });
+    }
+    return mappedStage5Dossiers;
+  }, [mappedStage5Dossiers, viewTab, localCommittedByDossier]);
 
   const lastSyncedPreferredIdRef = React.useRef<string | undefined>(undefined);
 
@@ -175,19 +215,10 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     return stage5Dossiers.find(d => d.id === selectedDossierId) || stage5Dossiers[0] || null;
   }, [stage5Dossiers, selectedDossierId]);
 
-  // View Mode: 'aggregated-matrix' | 'order-process'
-  const [viewTab, setViewTab] = useState<'aggregated-matrix' | 'order-process'>(initialTab);
-  const [showContributingFacilities, setShowContributingFacilities] = useState(false);
-
-  React.useEffect(() => {
-    if (initialTab) {
-      setViewTab(initialTab);
-    }
-  }, [initialTab]);
-
   // Search & Filters for Matrix
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedHubFilter, setSelectedHubFilter] = useState<string>('all');
+  const [deselectedPlantsByDossier, setDeselectedPlantsByDossier] = useState<Record<string, string[]>>({});
 
   // Search & Filters for Order Process
   const [orderProcessSearch, setOrderProcessSearch] = useState('');
@@ -338,85 +369,194 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     });
   }, [plantAggregatedRows, searchQuery, selectedHubFilter]);
 
+  const deselectedSetForCurrentDossier = useMemo(() => {
+    const key = currentDossier?.id || '__default__';
+    return new Set(deselectedPlantsByDossier[key] || []);
+  }, [deselectedPlantsByDossier, currentDossier?.id]);
+
+  // Exact aggregated plant rows currently selected for Order Process handoff
+  const selectedAggregatedPlantRows = useMemo(() => {
+    return filteredPlantRows.filter(pr => !deselectedSetForCurrentDossier.has(pr.plant));
+  }, [filteredPlantRows, deselectedSetForCurrentDossier]);
+
+  const togglePlantAggregationSelection = (plantCode: string) => {
+    const key = currentDossier?.id || '__default__';
+    setDeselectedPlantsByDossier(prev => {
+      const current = new Set(prev[key] || []);
+      if (current.has(plantCode)) {
+        current.delete(plantCode);
+      } else {
+        current.add(plantCode);
+      }
+      return { ...prev, [key]: Array.from(current) };
+    });
+  };
+
+  const toggleSelectAllFilteredPlants = () => {
+    const key = currentDossier?.id || '__default__';
+    const allFilteredSelected =
+      filteredPlantRows.length > 0 &&
+      filteredPlantRows.every(pr => !deselectedSetForCurrentDossier.has(pr.plant));
+
+    setDeselectedPlantsByDossier(prev => {
+      const next = new Set(prev[key] || []);
+      if (allFilteredSelected) {
+        filteredPlantRows.forEach(pr => next.add(pr.plant));
+      } else {
+        filteredPlantRows.forEach(pr => next.delete(pr.plant));
+      }
+      return { ...prev, [key]: Array.from(next) };
+    });
+  };
+
   // Unique regions
   const uniqueRegions = useMemo(() => {
     return Array.from(new Set(allocations.map(a => a.region).filter(Boolean))).sort();
   }, [allocations]);
 
-  // ============================================================================
-  // ORDER PROCESS ENGINE (SAP STO Transfer Order Generation)
-  // Summarizes allocations by Receiving Plant (Mapped HUB) and Material (code of item)
-  // Columns: I (Auto U), Material (code of item), Quantity (summary), Plant (Mapped HUB),
-  //          Stor.Location (default 0001), PGr (Auto HP4), SPlt (Auto HO01), POrg (Auto HP02)
-  // ============================================================================
-  const orderProcessItems: OrderProcessLineItem[] = useMemo(() => {
-    // Map of key `${hubCode}__${materialCode}`
-    const map = new Map<string, {
-      hubCode: string;
-      hubName: string;
-      materialCode: string;
-      materialName: string;
-      totalQty: number;
-      facilities: { facilityName: string; region: string; zone: string; woreda: string; qty: number }[];
-    }>();
+  // Committed snapshot strictly produced by clicking "Proceed to Order Process (1.3.4)" in Item Aggregation
+  const activeCommittedOrderSnapshot: CommittedOrderProcessSnapshot | null = useMemo(() => {
+    if (!currentDossier) return null;
+    const saved = currentDossier.hubAggregationData?.committedOrderProcess as CommittedOrderProcessSnapshot | undefined;
+    const local = localCommittedByDossier[currentDossier.id];
+    const snapshot = saved?.lines?.length ? saved : local?.lines?.length ? local : null;
+    return snapshot;
+  }, [currentDossier, localCommittedByDossier]);
 
-    allocations.forEach(alloc => {
-      const hubCode = (alloc.hubCode || '').trim();
-      if (!hubCode) return;
-      const hubInfo = getHubByCode(hubCode);
-      const hubName = hubInfo?.name || alloc.hubName || hubCode;
-
-      equipmentColumns.forEach(col => {
-        const qty = Number(alloc.quantities[col.id]) || 0;
-        if (qty > 0) {
-          const key = `${hubCode}__${col.code}`;
-          if (!map.has(key)) {
-            map.set(key, {
-              hubCode,
-              hubName,
-              materialCode: col.code,
-              materialName: col.name,
-              totalQty: 0,
-              facilities: []
-            });
-          }
-          const entry = map.get(key)!;
-          entry.totalQty += qty;
-          entry.facilities.push({
-            facilityName: alloc.healthFacility,
-            region: alloc.region,
-            zone: alloc.zone,
-            woreda: alloc.woreda,
-            qty
-          });
-        }
-      });
-    });
+  // Build SAP STO lines exclusively from the proceeded aggregated plant matrix rows
+  const buildOrderProcessSnapshot = (): CommittedOrderProcessSnapshot | null => {
+    if (!currentDossier || selectedAggregatedPlantRows.length === 0) return null;
 
     const lines: OrderProcessLineItem[] = [];
-    map.forEach((entry, key) => {
-      const lineId = `sto-${key}`;
-      const override = orderProcessOverrides[lineId];
+    selectedAggregatedPlantRows.forEach(plantRow => {
+      equipmentColumns.forEach(col => {
+        const aggregatedQty = Number(plantRow.quantities[col.id]) || 0;
+        if (aggregatedQty <= 0) return;
 
-      lines.push({
-        id: lineId,
-        itemCategory: 'U', // under I column You fill Auto U
-        material: entry.materialCode, // Material means code of item
-        materialDescription: entry.materialName,
-        quantity: override?.quantity !== undefined ? override.quantity : entry.totalQty, // quantity is summery
-        plant: entry.hubCode, // Plant is Mapped HUB
-        plantName: entry.hubName,
-        storageLocation: override?.storageLocation || '0001', // Stor.Location
-        purchasingGroup: 'HP4', // under PGr Column you fill auto HP4
-        supplyingPlant: 'HO01', // under SPlt Column you fill auto HO01
-        purchasingOrg: 'HP02',  // under POrg Column you fill auto HP02
-        contributingFacilities: entry.facilities
+        const key = `${plantRow.plant}__${col.code}`;
+        const contributingFacilities = plantRow.facilities
+          .map(fac => ({
+            facilityName: fac.healthFacility,
+            region: fac.region,
+            zone: fac.zone,
+            woreda: fac.woreda,
+            qty: Number(fac.quantities[col.id]) || 0
+          }))
+          .filter(f => f.qty > 0);
+
+        lines.push({
+          id: `sto-${key}`,
+          itemCategory: 'U',
+          material: col.code,
+          materialDescription: col.name,
+          quantity: aggregatedQty,
+          plant: plantRow.plant,
+          plantName: plantRow.plantName,
+          storageLocation: '0001',
+          purchasingGroup: 'HP4',
+          supplyingPlant: 'HO01',
+          purchasingOrg: 'HP02',
+          contributingFacilities
+        });
       });
     });
 
-    // Sort by Plant (Mapped Hub) then Material code
-    return lines.sort((a, b) => a.plant.localeCompare(b.plant) || a.material.localeCompare(b.material));
-  }, [allocations, equipmentColumns, orderProcessOverrides]);
+    lines.sort((a, b) => a.plant.localeCompare(b.plant) || a.material.localeCompare(b.material));
+    if (lines.length === 0) return null;
+
+    const canonicalDspName =
+      resolveCanonicalEpssDspName(records, currentDossier) || currentDossier.dspName || currentDossier.dspRefNumber;
+
+    return {
+      dossierId: currentDossier.id,
+      dspRefNumber: currentDossier.dspRefNumber,
+      dspName: canonicalDspName,
+      proceededAt: new Date().toISOString(),
+      selectedPlants: selectedAggregatedPlantRows.map(pr => pr.plant),
+      plantSummaries: selectedAggregatedPlantRows.map(pr => ({
+        plant: pr.plant,
+        plantName: pr.plantName,
+        facilityCount: pr.facilityCount,
+        totalQty: equipmentColumns.reduce((sum, col) => sum + (Number(pr.quantities[col.id]) || 0), 0)
+      })),
+      lines
+    };
+  };
+
+  const handleProceedToOrderProcessClick = () => {
+    if (!currentDossier) return;
+    const snapshot = buildOrderProcessSnapshot();
+    if (!snapshot || snapshot.lines.length === 0) {
+      setNotification({
+        type: 'warning',
+        message: 'Select at least one aggregated plant with non-zero item quantities before proceeding to Order Process.'
+      });
+      return;
+    }
+
+    const updatedDossier: DspWorkflowRecord = {
+      ...currentDossier,
+      hubAggregationData: {
+        ...(currentDossier.hubAggregationData || {}),
+        columns: equipmentColumns,
+        allocations,
+        committedOrderProcess: snapshot,
+        orderProcessLines: snapshot.lines
+      }
+    };
+
+    setLocalCommittedByDossier(prev => ({
+      ...prev,
+      [currentDossier.id]: snapshot
+    }));
+    setOrderProcessOverrides({});
+    setOrderProcessPlantFilter('all');
+    setOrderProcessSearch('');
+
+    setRecords(prev => prev.map(r => (r.id === currentDossier.id ? updatedDossier : r)));
+
+    if (onProceedToOrderProcess) {
+      onProceedToOrderProcess(updatedDossier);
+    } else {
+      setViewTab('order-process');
+    }
+  };
+
+  // ============================================================================
+  // ORDER PROCESS ENGINE (SAP STO Transfer Order Generation)
+  // Populated STRICTLY from what was aggregated & proceeded in 1.3.3 Item Aggregation
+  // ============================================================================
+  const orderProcessItems: OrderProcessLineItem[] = useMemo(() => {
+    if (!activeCommittedOrderSnapshot || !Array.isArray(activeCommittedOrderSnapshot.lines)) {
+      return [];
+    }
+
+    return activeCommittedOrderSnapshot.lines.map(line => {
+      const override = orderProcessOverrides[line.id];
+      return {
+        ...line,
+        quantity: override?.quantity !== undefined ? override.quantity : line.quantity,
+        storageLocation: override?.storageLocation || line.storageLocation || '0001'
+      };
+    });
+  }, [activeCommittedOrderSnapshot, orderProcessOverrides]);
+
+  const orderProcessPlantSummaries = useMemo(() => {
+    const map = new Map<string, { code: string; name: string; totalQuantity: number }>();
+    orderProcessItems.forEach(item => {
+      const existing = map.get(item.plant);
+      if (existing) {
+        existing.totalQuantity += item.quantity;
+      } else {
+        map.set(item.plant, {
+          code: item.plant,
+          name: item.plantName || item.plant,
+          totalQuantity: item.quantity
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.code.localeCompare(b.code));
+  }, [orderProcessItems]);
 
   // Filtered Order Process items
   const filteredOrderProcessItems = useMemo(() => {
@@ -566,12 +706,15 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
   const handleExportExcel = () => {
     if (!currentDossier || plantAggregatedRows.length === 0) return;
 
+    const exportPlantRows = selectedAggregatedPlantRows.length > 0 ? selectedAggregatedPlantRows : filteredPlantRows;
+    const exportPlantCodes = new Set(exportPlantRows.map(r => r.plant));
+
     const wb = XLSX.utils.book_new();
 
     // Sheet 1: Exact Item Aggregation by Plant format
     const aggRow1 = ['S/N', 'Plant', ...equipmentColumns.map(c => c.name)];
     const aggRow2 = ['', '', ...equipmentColumns.map(c => c.code)];
-    const aggDataRows = filteredPlantRows.map(r => [
+    const aggDataRows = exportPlantRows.map(r => [
       r.sn,
       r.plant,
       ...equipmentColumns.map(c => r.quantities[c.id] || 0)
@@ -588,15 +731,17 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
     // Sheet 2: Source Mapped Facilities from 1.3.1 Map HF to Hub
     const srcRow1 = ['Region', 'Zone', 'Woreda', 'Name of health facility', 'List of Packages', 'Plant', ...equipmentColumns.map(c => c.name)];
     const srcRow2 = ['', '', '', '', 'List of Packages', 'Plant', ...equipmentColumns.map(c => c.code)];
-    const srcDataRows = allocations.map(item => [
-      item.region,
-      item.zone,
-      item.woreda,
-      item.healthFacility,
-      item.packages,
-      item.hubCode,
-      ...equipmentColumns.map(c => item.quantities[c.id] || 0)
-    ]);
+    const srcDataRows = allocations
+      .filter(item => exportPlantCodes.has((item.hubCode || '').trim().toUpperCase()))
+      .map(item => [
+        item.region,
+        item.zone,
+        item.woreda,
+        item.healthFacility,
+        item.packages,
+        item.hubCode,
+        ...equipmentColumns.map(c => item.quantities[c.id] || 0)
+      ]);
     const wsSource = XLSX.utils.aoa_to_sheet([srcRow1, srcRow2, ...srcDataRows]);
     XLSX.utils.book_append_sheet(wb, wsSource, 'Source_Map_HF_to_Hub');
 
@@ -813,24 +958,35 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
         </div>
       )}
 
-      {/* Control Bar: Dossier Selector + Format Switcher */}
+      {/* Control Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-3 px-4 shadow-sm">
         {/* Dossier Picker */}
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs font-bold text-slate-700 flex-shrink-0">Stage 5 Dossier:</span>
-          {stage5Dossiers.length > 0 ? (
-            <select
-              value={selectedDossierId}
-              onChange={(e) => setSelectedDossierId(e.target.value)}
-              className="bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-900 rounded-xl px-3 py-1.5 focus:outline-none focus:border-blue-500 cursor-pointer shadow-sm max-w-sm truncate"
-            >
-              {stage5Dossiers.map(d => (
-                <option key={d.id} value={d.id}>
-                  {resolveCanonicalEpssDspName(records, d) || d.dspRefNumber} ({d.targetedFacilitiesCount} HFs)
-                </option>
-              ))}
-            </select>
-          ) : (
+          {viewTab === 'order-process' && (
+            <>
+              <span className="text-xs font-bold text-slate-700 flex-shrink-0">
+                Proceeded Aggregation Dossier:
+              </span>
+              {stage5Dossiers.length > 0 ? (
+                <select
+                  value={selectedDossierId}
+                  onChange={(e) => setSelectedDossierId(e.target.value)}
+                  className="bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-900 rounded-xl px-3 py-1.5 focus:outline-none focus:border-blue-500 cursor-pointer shadow-sm max-w-sm truncate"
+                >
+                  {stage5Dossiers.map(d => (
+                    <option key={d.id} value={d.id}>
+                      {resolveCanonicalEpssDspName(records, d) || d.dspRefNumber} ({d.targetedFacilitiesCount} HFs)
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-3 py-1 rounded-lg border border-amber-200">
+                  No aggregated items proceeded from 1.3.3 Item Aggregation yet.
+                </span>
+              )}
+            </>
+          )}
+          {viewTab === 'aggregated-matrix' && stage5Dossiers.length === 0 && (
             <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-3 py-1 rounded-lg border border-amber-200">
               No mapped data from 1.3.1 Map HF to Hub yet.
             </span>
@@ -843,37 +999,32 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
           )}
         </div>
 
-        {/* View Mode Tabs */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto">
-          <button
-            onClick={() => setViewTab('aggregated-matrix')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-              viewTab === 'aggregated-matrix'
-                ? 'bg-[#0B1527] text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-400" />
-            <span>Item Aggregation (By Plant)</span>
-          </button>
-
-          <button
-            onClick={() => setViewTab('order-process')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-              viewTab === 'order-process'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Truck className="w-3.5 h-3.5" />
-            <span>ORDER PROCESS (SAP STO)</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-              viewTab === 'order-process' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-800'
-            }`}>
-              {orderProcessItems.length}
-            </span>
-          </button>
-        </div>
+        {/* Active Step Indicator (Order Process view only) */}
+        {viewTab === 'order-process' && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (onNavigateToItemAggregation) {
+                  onNavigateToItemAggregation();
+                } else {
+                  setViewTab('aggregated-matrix');
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-slate-600" />
+              <span>Back to 1.3.3 Item Aggregation</span>
+            </button>
+            <div className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap bg-blue-600 text-white shadow-sm">
+              <Truck className="w-3.5 h-3.5" />
+              <span>1.3.4 ORDER PROCESS (SAP STO)</span>
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-white/20 text-white">
+                {orderProcessItems.length}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ============================================================================
@@ -905,78 +1056,21 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
               )}
             </div>
           ) : (
-            <>
-              {/* Compact Summary & Action Toolbar */}
-              <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-sm">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0B1527] text-white text-xs font-bold">
-                    <span className="w-2 h-2 rounded-full bg-amber-400" />
-                    <span>Sourced strictly from 1.3.1 Map HF to Hub</span>
-                    <span className="text-amber-300 font-mono">
-                      ({plantAggregatedRows.length} Plants • {allocations.length} Mapped HFs • {formatNumber(stats.totalUnits)} Units)
-                    </span>
-                  </div>
-
-                  <div className="relative w-full sm:w-56">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="Filter Plant..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-
-                  <select
-                    value={selectedHubFilter}
-                    onChange={(e) => setSelectedHubFilter(e.target.value)}
-                    className="bg-white border border-slate-200 text-xs text-slate-700 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-500 cursor-pointer"
-                  >
-                    <option value="all">All Mapped Plants ({plantAggregatedRows.length})</option>
-                    {plantAggregatedRows.map(pr => (
-                      <option key={pr.plant} value={pr.plant}>
-                        {pr.plant} - {pr.plantName} ({pr.facilityCount} HFs)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setShowContributingFacilities(!showContributingFacilities)}
-                    className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>{showContributingFacilities ? 'Hide Source HFs' : `Source HFs (${allocations.length})`}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleExportExcel}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Export Excel (.xlsx)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onProceedToOrderProcess) {
-                        onProceedToOrderProcess();
-                      } else {
-                        setViewTab('order-process');
-                      }
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Truck className="w-3.5 h-3.5" />
-                    <span>Proceed to Order Process (1.3.4)</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+            <div className="space-y-3">
+              <div className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-end shadow-sm">
+                <button
+                  type="button"
+                  onClick={handleProceedToOrderProcessClick}
+                  disabled={selectedAggregatedPlantRows.length === 0}
+                  className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-black text-xs uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Truck className="w-3.5 h-3.5" />
+                  <span>
+                    Proceed to Order Process (1.3.4)
+                    {filteredPlantRows.length > 0 ? ` • ${selectedAggregatedPlantRows.length} Plants` : ''}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               {/* CLEAN SQUARE PROFESSIONAL ITEM AGGREGATION MATRIX TABLE */}
@@ -984,8 +1078,20 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                 <div className="overflow-x-auto max-h-[650px] overflow-y-auto">
                   <table className="w-full text-left border-collapse select-text text-xs">
                     <thead className="sticky top-0 z-10">
-                      {/* TIER 1 HEADER ROW: S/N | Plant | Equipment Description */}
+                      {/* TIER 1 HEADER ROW: Select | S/N | Plant | Equipment Description */}
                       <tr className="bg-[#0f172a] text-white">
+                        <th className="bg-[#0f172a] border border-slate-700 py-2.5 px-2.5 text-center w-10 align-middle">
+                          <input
+                            type="checkbox"
+                            checked={
+                              filteredPlantRows.length > 0 &&
+                              filteredPlantRows.every(pr => !deselectedSetForCurrentDossier.has(pr.plant))
+                            }
+                            onChange={toggleSelectAllFilteredPlants}
+                            title="Select or deselect all visible aggregated plants for Order Process"
+                            className="w-3.5 h-3.5 accent-amber-400 cursor-pointer rounded"
+                          />
+                        </th>
                         <th className="bg-[#0f172a] text-slate-300 font-bold text-[11px] uppercase tracking-wider border border-slate-700 py-2.5 px-3 text-center w-14 align-middle">
                           S/N
                         </th>
@@ -1004,6 +1110,9 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
                       {/* TIER 2 SUBHEADER ROW: SAP Material Codes */}
                       <tr className="bg-slate-100 text-slate-700">
+                        <th className="bg-slate-100 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-2 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          Inc.
+                        </th>
                         <th className="bg-slate-100 border border-slate-300 border-b-2 border-b-slate-300 py-1.5 px-3 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                           #
                         </th>
@@ -1022,44 +1131,65 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                     </thead>
 
                     <tbody className="text-xs text-slate-900 bg-white">
-                      {filteredPlantRows.map((plantRow) => (
-                        <tr key={plantRow.plant} className="even:bg-slate-50/70 hover:bg-sky-50/70 transition-colors">
-                          <td className="py-2 px-3 border border-slate-200 text-center font-mono tabular-nums text-slate-500 font-medium">
-                            {plantRow.sn}
-                          </td>
-                          <td
-                            className="py-2 px-3 border border-slate-200 bg-slate-50/80 font-mono font-bold text-slate-900 tracking-wide"
-                            title={`${plantRow.plantName} (${plantRow.facilityCount} mapped facilities)`}
+                      {filteredPlantRows.map((plantRow) => {
+                        const isSelected = !deselectedSetForCurrentDossier.has(plantRow.plant);
+                        return (
+                          <tr
+                            key={plantRow.plant}
+                            className={`transition-colors ${
+                              isSelected
+                                ? 'even:bg-slate-50/70 hover:bg-sky-50/70'
+                                : 'bg-slate-100/70 opacity-50'
+                            }`}
                           >
-                            {plantRow.plant}
-                          </td>
-                          {equipmentColumns.map(col => {
-                            const qty = plantRow.quantities[col.id] || 0;
-                            return (
-                              <td
-                                key={`${plantRow.plant}-${col.id}`}
-                                className={`py-2 px-3 border border-slate-200 text-right font-mono tabular-nums ${
-                                  qty > 0 ? 'font-semibold text-slate-900' : 'text-slate-400'
-                                }`}
-                              >
-                                {formatNumber(qty)}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
+                            <td className="py-2 px-2.5 border border-slate-200 text-center">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => togglePlantAggregationSelection(plantRow.plant)}
+                                className="w-3.5 h-3.5 accent-amber-500 cursor-pointer rounded"
+                              />
+                            </td>
+                            <td className="py-2 px-3 border border-slate-200 text-center font-mono tabular-nums text-slate-500 font-medium">
+                              {plantRow.sn}
+                            </td>
+                            <td
+                              className="py-2 px-3 border border-slate-200 bg-slate-50/80 font-mono font-bold text-slate-900 tracking-wide"
+                              title={`${plantRow.plantName} (${plantRow.facilityCount} mapped facilities)`}
+                            >
+                              {plantRow.plant}
+                            </td>
+                            {equipmentColumns.map(col => {
+                              const qty = plantRow.quantities[col.id] || 0;
+                              return (
+                                <td
+                                  key={`${plantRow.plant}-${col.id}`}
+                                  className={`py-2 px-3 border border-slate-200 text-right font-mono tabular-nums ${
+                                    qty > 0 ? 'font-semibold text-slate-900' : 'text-slate-400'
+                                  }`}
+                                >
+                                  {formatNumber(qty)}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
                     </tbody>
 
                     <tfoot className="sticky bottom-0 z-10">
                       <tr className="bg-[#0f172a] font-bold text-white border-t-2 border-slate-700">
+                        <td className="py-2.5 px-2 border border-slate-700 text-center font-mono text-amber-300 text-[10px]">
+                          {selectedAggregatedPlantRows.length}/{filteredPlantRows.length}
+                        </td>
                         <td className="py-2.5 px-3 border border-slate-700 text-center font-mono text-slate-400">
                           &Sigma;
                         </td>
                         <td className="py-2.5 px-3 border border-slate-700 bg-[#1e293b] font-bold uppercase tracking-wider text-[11px] text-amber-300">
-                          TOTAL ({filteredPlantRows.length} Plants)
+                          TOTAL ({selectedAggregatedPlantRows.length} Selected)
                         </td>
                         {equipmentColumns.map(col => {
-                          const total = filteredPlantRows.reduce((sum, r) => sum + (r.quantities[col.id] || 0), 0);
+                          const total = selectedAggregatedPlantRows.reduce((sum, r) => sum + (r.quantities[col.id] || 0), 0);
                           return (
                             <td
                               key={`tot-${col.id}`}
@@ -1115,7 +1245,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
       )}
@@ -1126,50 +1256,95 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
           ============================================================================ */}
       {viewTab === 'order-process' && (
         <div className="space-y-4">
-          {/* SAP STO Context Callout */}
-          <div className="hidden"></div>
-
-          {/* Order Process Toolbar */}
-          <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row items-center justify-between gap-3 shadow-sm">
-            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-              {/* Search */}
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search Material code, Plant, Hub..."
-                  value={orderProcessSearch}
-                  onChange={(e) => setOrderProcessSearch(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition-all"
-                />
+          {!activeCommittedOrderSnapshot || orderProcessItems.length === 0 ? (
+            <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center mx-auto">
+                <Truck className="w-6 h-6 text-blue-600" />
               </div>
-
-              {/* Plant Filter */}
-              <select
-                value={orderProcessPlantFilter}
-                onChange={(e) => setOrderProcessPlantFilter(e.target.value)}
-                className="bg-white border border-slate-200 text-xs text-slate-700 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-blue-500 cursor-pointer shadow-sm"
-              >
-                <option value="all">All Receiving Plants / Hubs ({hubSummaries.length})</option>
-                {hubSummaries.map(({ hub, totalQuantity }) => {
-                  const hasDistinctName = hub.name && hub.name.trim().toUpperCase() !== hub.code.trim().toUpperCase();
-                  return (
-                    <option key={hub.code} value={hub.code}>
-                      {hasDistinctName ? `${hub.code} - ${hub.name}` : hub.code} ({totalQuantity} units)
-                    </option>
-                  );
-                })}
-              </select>
-
+              <div className="space-y-1 max-w-lg mx-auto">
+                <h3 className="text-base font-black text-slate-900">
+                  No Aggregated Items Proceeded to Order Process Yet
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Aggregate items by Plant in 1.3.3 Item Aggregation and click &ldquo;Proceed to Order Process (1.3.4)&rdquo; to load only your aggregated items here.
+                </p>
+              </div>
               <button
-                onClick={() => setOrderProcessOverrides({})}
-                className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
-                title="Reset any manual edits to summary quantities or storage locations"
+                type="button"
+                onClick={() => {
+                  if (onNavigateToItemAggregation) {
+                    onNavigateToItemAggregation();
+                  } else {
+                    setViewTab('aggregated-matrix');
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#0B1527] hover:bg-black text-amber-400 font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer shadow-md transition"
               >
-                <RefreshCw className="w-3 h-3" />
-                <span>Re-sync from Matrix</span>
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>Go to 1.3.3 Item Aggregation</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
+          ) : (
+            <>
+              {/* Proceeded Aggregation Scope Callout */}
+              <div className="bg-blue-50/80 border border-blue-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-700 text-white font-bold">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Proceeded Aggregation Scope</span>
+                  </span>
+                  <span className="font-semibold text-slate-800">
+                    {activeCommittedOrderSnapshot.plantSummaries.length} Aggregated Plants ({activeCommittedOrderSnapshot.selectedPlants.join(', ')})
+                  </span>
+                  <span className="text-slate-500">•</span>
+                  <span className="font-mono font-bold text-blue-900">
+                    {orderProcessItems.length} STO Lines • {formatNumber(orderProcessItems.reduce((acc, i) => acc + i.quantity, 0))} Units
+                  </span>
+                </div>
+              </div>
+
+              {/* Order Process Toolbar */}
+              <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row items-center justify-between gap-3 shadow-sm">
+                <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+                  {/* Search */}
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search Material code, Plant, Hub..."
+                      value={orderProcessSearch}
+                      onChange={(e) => setOrderProcessSearch(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition-all"
+                    />
+                  </div>
+
+                  {/* Plant Filter (strictly scoped to proceeded aggregated plants) */}
+                  <select
+                    value={orderProcessPlantFilter}
+                    onChange={(e) => setOrderProcessPlantFilter(e.target.value)}
+                    className="bg-white border border-slate-200 text-xs text-slate-700 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-blue-500 cursor-pointer shadow-sm"
+                  >
+                    <option value="all">All Aggregated Plants ({orderProcessPlantSummaries.length})</option>
+                    {orderProcessPlantSummaries.map((plant) => {
+                      const hasDistinctName = plant.name && plant.name.trim().toUpperCase() !== plant.code.trim().toUpperCase();
+                      return (
+                        <option key={plant.code} value={plant.code}>
+                          {hasDistinctName ? `${plant.code} - ${plant.name}` : plant.code} ({plant.totalQuantity} units)
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  <button
+                    onClick={() => setOrderProcessOverrides({})}
+                    className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                    title="Reset any manual edits to summary quantities or storage locations"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Reset Edits</span>
+                  </button>
+                </div>
 
             {/* Quick Actions */}
             <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
@@ -1388,6 +1563,8 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
               </table>
             </div>
           </div>
+          </>
+          )}
         </div>
       )}
 

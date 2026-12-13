@@ -2356,6 +2356,22 @@ _Official Dossier Resend Protocol_`;
           onSelectSubTab={onSelectSubTab}
           onTriggerCloudSync={onTriggerCloudSync}
         />
+      ) : (currentSubStep === '1.3.4' || (currentSubTab as string) === 'dsp-ho-1-3-4' || (currentSubTab as string) === 'order-process') ? (
+        <Stage5EpssHoAggregationView
+          initialTab="order-process"
+          preferredDossierId={selectedRecord?.id || activeStage131Record?.id}
+          records={records}
+          setRecords={setRecords}
+          hfListItems={hfListItems}
+          setHfListItems={setHfListItems}
+          onNavigateToMapHfToHub={() => onSelectSubTab?.('dsp-ho-1-3-1')}
+          onNavigateToItemAggregation={() => onSelectSubTab?.('dsp-ho-1-3-3')}
+          onProceedToOrderProcess={(proceededDossier) => {
+            if (proceededDossier) setSelectedRecord(proceededDossier);
+            onSelectSubTab?.('dsp-ho-1-3-4');
+          }}
+          onTriggerCloudSync={onTriggerCloudSync}
+        />
       ) : (currentSubStep === '1.3.3' || (currentSubTab as string) === 'dsp-ho-1-3-3' || (currentSubTab as string) === 'item-aggregation' || (currentStage === 'epss-ho-aggregation' && stage5ViewMode === 'hub-aggregation')) ? (
         <Stage5EpssHoAggregationView
           initialTab="aggregated-matrix"
@@ -2365,19 +2381,11 @@ _Official Dossier Resend Protocol_`;
           hfListItems={hfListItems}
           setHfListItems={setHfListItems}
           onNavigateToMapHfToHub={() => onSelectSubTab?.('dsp-ho-1-3-1')}
-          onProceedToOrderProcess={() => onSelectSubTab?.('dsp-ho-1-3-4')}
-          onTriggerCloudSync={onTriggerCloudSync}
-        />
-      ) : (currentSubStep === '1.3.4' || (currentSubTab as string) === 'dsp-ho-1-3-4' || (currentSubTab as string) === 'order-process') ? (
-        <Stage5EpssHoAggregationView
-          initialTab="order-process"
-          preferredDossierId={activeStage131Record?.id || selectedRecord?.id}
-          records={records}
-          setRecords={setRecords}
-          hfListItems={hfListItems}
-          setHfListItems={setHfListItems}
-          onNavigateToMapHfToHub={() => onSelectSubTab?.('dsp-ho-1-3-1')}
-          onProceedToOrderProcess={() => onSelectSubTab?.('dsp-ho-1-3-4')}
+          onNavigateToItemAggregation={() => onSelectSubTab?.('dsp-ho-1-3-3')}
+          onProceedToOrderProcess={(proceededDossier) => {
+            if (proceededDossier) setSelectedRecord(proceededDossier);
+            onSelectSubTab?.('dsp-ho-1-3-4');
+          }}
           onTriggerCloudSync={onTriggerCloudSync}
         />
       ) : (currentStage === 'epss-ho-aggregation' && stage5ViewMode === 'hub-aggregation') ? (
@@ -2388,7 +2396,11 @@ _Official Dossier Resend Protocol_`;
           hfListItems={hfListItems}
           setHfListItems={setHfListItems}
           onNavigateToMapHfToHub={() => onSelectSubTab?.('dsp-ho-1-3-1')}
-          onProceedToOrderProcess={() => onSelectSubTab?.('dsp-ho-1-3-4')}
+          onNavigateToItemAggregation={() => onSelectSubTab?.('dsp-ho-1-3-3')}
+          onProceedToOrderProcess={(proceededDossier) => {
+            if (proceededDossier) setSelectedRecord(proceededDossier);
+            onSelectSubTab?.('dsp-ho-1-3-4');
+          }}
           onTriggerCloudSync={onTriggerCloudSync}
         />
       ) : (currentStage === 'epss-to-branch' || currentSubStep === '4.1' || currentSubTab === 'dsp-branches-4-1') ? (
