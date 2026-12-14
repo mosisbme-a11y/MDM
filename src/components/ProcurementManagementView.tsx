@@ -4,11 +4,13 @@ import {
   ShoppingBag,
   Layers,
   ShieldCheck,
-  Send
+  Send,
+  Landmark
 } from 'lucide-react';
 import {
   MedicalDeviceItem,
   ProgramMdRecord,
+  MohMdRecord,
   AgreementProcurementRecord,
   NationalSpecRecord,
   ProcurementTeamRecord,
@@ -21,8 +23,9 @@ import { TotalDeliveryAgreementSection } from './TotalDeliveryAgreementSection';
 import { MdCdssManagementView } from './MdCdssManagementView';
 import { NationalSpecView } from './NationalSpecView';
 import { ProcurementTeamView } from './ProcurementTeamView';
+import { MohMdView } from './MohMdView';
 
-export type ProcurementSubTabKey = 'hp' | 'cdss' | 'agreement' | 'national-spec' | 'procurement-team';
+export type ProcurementSubTabKey = 'hp' | 'moh-md' | 'cdss' | 'agreement' | 'national-spec' | 'procurement-team';
 
 interface ProcurementManagementViewProps {
   currentSubTab: ProcurementSubTabKey;
@@ -37,6 +40,12 @@ interface ProcurementManagementViewProps {
   onAddProgramMdRecord?: (record: ProgramMdRecord) => void;
   onUpdateProgramMdRecord?: (record: ProgramMdRecord) => void;
   onDeleteProgramMdRecord?: (id: string) => void;
+  mohMdRecords?: MohMdRecord[];
+  onUploadMohMdData?: (records: MohMdRecord[], mode?: 'append' | 'replace', files?: { name: string; url: string }[]) => void;
+  onClearMohMdData?: () => void;
+  onAddMohMdRecord?: (record: MohMdRecord) => void;
+  onUpdateMohMdRecord?: (record: MohMdRecord) => void;
+  onDeleteMohMdRecord?: (id: string) => void;
   agreementProcurementRecords: AgreementProcurementRecord[];
   onUploadAgreementProcurementData?: (records: AgreementProcurementRecord[], mode?: 'append' | 'replace', files?: { name: string; url: string }[]) => void;
   onClearAgreementProcurementData?: () => void;
@@ -78,6 +87,12 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   onAddProgramMdRecord,
   onUpdateProgramMdRecord,
   onDeleteProgramMdRecord,
+  mohMdRecords = [],
+  onUploadMohMdData,
+  onClearMohMdData,
+  onAddMohMdRecord,
+  onUpdateMohMdRecord,
+  onDeleteMohMdRecord,
   agreementProcurementRecords,
   onUploadAgreementProcurementData,
   onClearAgreementProcurementData,
@@ -108,6 +123,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   // Normalize active tab
   const activeKey: ProcurementSubTabKey =
     currentSubTab === 'hp' ||
+    currentSubTab === 'moh-md' ||
     currentSubTab === 'cdss' ||
     currentSubTab === 'agreement' ||
     currentSubTab === 'national-spec' ||
@@ -118,8 +134,8 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   const subTabsConfig = [
     {
       id: 'hp' as const,
-      label: 'Program MD',
-      fullTitle: 'Program Medical Devices Requisitions',
+      label: 'MD Agreement',
+      fullTitle: 'MD Agreement Requisitions & Purchase Orders',
       desc: '10-column requisitions & SAP purchase orders',
       icon: Building2,
       count: programMdRecords.length,
@@ -128,6 +144,19 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
       activeCardClass: 'bg-amber-50/90 border-amber-500 text-amber-950 ring-2 ring-amber-400/30 shadow-sm',
       inactiveCardClass: 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50',
       iconClass: 'text-amber-500'
+    },
+    {
+      id: 'moh-md' as const,
+      label: 'MOH MD',
+      fullTitle: 'MOH Medical Devices Procurement & Requisitions',
+      desc: 'Ministry of Health medical devices requisitions & purchase orders',
+      icon: Landmark,
+      count: mohMdRecords.length,
+      countLabel: `${formatNumber(mohMdRecords.length)} rows`,
+      accentBg: 'bg-indigo-600',
+      activeCardClass: 'bg-indigo-50/90 border-indigo-500 text-indigo-950 ring-2 ring-indigo-400/30 shadow-sm',
+      inactiveCardClass: 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50',
+      iconClass: 'text-indigo-600'
     },
     {
       id: 'cdss' as const,
@@ -187,6 +216,8 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
     onSelectSubTab(tabId);
     if (tabId === 'hp') {
       onSelectEpssSubTab?.('hp-procurement-request-list' as any);
+    } else if (tabId === 'moh-md') {
+      onSelectEpssSubTab?.('moh-md' as any);
     } else if (tabId === 'cdss') {
       onSelectEpssSubTab?.('cdss-procurement-status');
     } else if (tabId === 'agreement') {
@@ -208,8 +239,8 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
           </h2>
         </div>
 
-        {/* 5-Item Sub-Bar Buttons Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
+        {/* 6-Item Sub-Bar Buttons Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {subTabsConfig.map((tab) => {
             const Icon = tab.icon;
             const isCurrent = activeKey === tab.id;
@@ -243,7 +274,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
 
       {/* Distinct Sub-Module Views — Completely Isolated */}
 
-      {/* 1. Program MD */}
+      {/* 1. MD Agreement */}
       {activeKey === 'hp' && (
         <div className="animate-in fade-in duration-150">
           <TotalDeliveryAgreementSection
@@ -265,6 +296,28 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
             onUpdateAgreementProcurementRecord={onUpdateAgreementProcurementRecord}
             onDeleteAgreementProcurementRecord={onDeleteAgreementProcurementRecord}
             onSelectItem={onSelectItem}
+          />
+        </div>
+      )}
+
+      {/* 2. MOH MD */}
+      {activeKey === 'moh-md' && (
+        <div className="animate-in fade-in duration-150">
+          <MohMdView
+            records={mohMdRecords}
+            onClearData={onClearMohMdData}
+            onAddRecord={onAddMohMdRecord}
+            onUpdateRecord={onUpdateMohMdRecord}
+            onDeleteRecord={onDeleteMohMdRecord}
+            onNavigateToUploadCenter={
+              onNavigateTab
+                ? () => {
+                    onNavigateTab('defective');
+                    setTimeout(() => window.dispatchEvent(new CustomEvent('epss:open-upload-center')), 30);
+                  }
+                : undefined
+            }
+            isAdmin={isAdmin}
           />
         </div>
       )}

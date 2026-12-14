@@ -202,6 +202,24 @@ export interface ProgramMdRecord {
   sourceFile?: string;
 }
 
+export interface MohMdRecord {
+  id: string;
+  sn: string | number;             // S/N
+  po: string;                      // PO
+  itemDescription: string;         // Item Description
+  unit: string;                    // Unit
+  unitFobPrice: number;            // Unit FOB Price
+  quantity: number;                // Quantity
+  totalPrice: number;              // Total Price
+  currency: string;                // Currency
+  bidder: string;                  // Bidder
+  budgetSource: string;            // Budget Source
+  currentStatus: string;           // Current Status
+  year: string | number;           // Year
+  uploadedAt?: string;
+  sourceFile?: string;
+}
+
 export interface AgreementAttachment {
   id: string;
   fileName: string;
@@ -360,6 +378,7 @@ export type EpssSubTab =
   | 'procurement'
   | 'national-spec'
   | 'procurement-team'
+  | 'moh-md'
   | 'regional-aggregator'
   | 'mapping-breakdown';
 

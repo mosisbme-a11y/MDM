@@ -6,6 +6,7 @@ import {
   MaterialMasterRecord,
   HealthFacilityRecord,
   ProgramMdRecord,
+  MohMdRecord,
   SupplyPlanRecord,
   CommittedDemandRecord,
   DonationReceivingRecord,
@@ -45,6 +46,7 @@ export interface CentralMasterDataCounts {
   installationWarranty?: number;
   nationalSpec?: number;
   procurementTeam?: number;
+  mohMd?: number;
 }
 
 export interface CentralMasterData {
@@ -73,6 +75,7 @@ export interface CentralMasterData {
   installationWarrantyRecords?: InstallationWarrantyRecord[];
   nationalSpecRecords?: NationalSpecRecord[];
   procurementTeamRecords?: ProcurementTeamRecord[];
+  mohMdRecords?: MohMdRecord[];
   categoryThresholds?: Record<string, CategoryThreshold>;
   dspReceivedMohRows?: any[];
   dspReceivedEpssRows?: any[];
@@ -150,6 +153,7 @@ const ARRAY_FIELDS = [
   'installationWarrantyRecords',
   'nationalSpecRecords',
   'procurementTeamRecords',
+  'mohMdRecords',
   'dspReceivedMohRows',
   'dspReceivedEpssRows',
   'dsp22Columns',

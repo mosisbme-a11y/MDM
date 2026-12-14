@@ -101,8 +101,8 @@ export interface SidebarProps {
   onSelectItem?: (item: MedicalDeviceItem) => void;
   epssSubTab?: EpssSubTab;
   onSelectEpssSubTab?: (subTab: EpssSubTab) => void;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
+  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
+  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
   confirmedBatches?: ConfirmedUploadBatch[];
   headerNavThemeId: HeaderNavThemeId;
   onHeaderNavThemeChange: (themeId: HeaderNavThemeId) => void;
@@ -925,12 +925,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {/* Sub-Navigation strictly nested inside PROCUREMENT MANAGEMENT */}
                 {item.id === 'procurement-management' && isProcurementMgmtOpen && !isCollapsed && (
                   <div className={`ml-4 pl-3 border-l-2 ${navTheme.sidebarBorder} space-y-1 py-1`}>
-                    {/* 1. Program MD */}
+                    {/* 1. MD Agreement */}
                     <button
                       onClick={() => {
                         setActiveTab('procurement-management');
                         onSelectDeliverySubTab?.('hp');
-                        onSelectEpssSubTab?.('hp-procurement-request-list');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                         activeTab === 'procurement-management' && deliverySubTab === 'hp'
@@ -940,7 +939,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       <div className="flex items-center gap-2 truncate">
                         <Building2 className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                        <span className="truncate">Program MD</span>
+                        <span className="truncate">MD Agreement</span>
+                      </div>
+                    </button>
+
+                    {/* 1b. MOH MD */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('procurement-management');
+                        onSelectDeliverySubTab?.('moh-md');
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'procurement-management' && deliverySubTab === 'moh-md'
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <Landmark className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
+                        <span className="truncate">MOH MD</span>
                       </div>
                     </button>
 

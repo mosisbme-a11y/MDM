@@ -124,6 +124,7 @@ import {
   ReceivingDataRecord,
   DistributionDataRecord,
   ProgramMdRecord,
+  MohMdRecord,
   NationalSpecRecord,
   ProcurementTeamRecord,
   SupplyPlanRecord,
@@ -242,7 +243,7 @@ export function App() {
     setEpssSubTab(subTab);
   };
 
-  const [deliverySubTab, setDeliverySubTab] = useState<'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team'>('cdss');
+  const [deliverySubTab, setDeliverySubTab] = useState<'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team'>('cdss');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
   const [isCdssDropdownOpen, setIsCdssDropdownOpen] = useState(false);
   const [isUploadAllVisibleModalOpen, setIsUploadAllVisibleModalOpen] = useState(false);
@@ -281,9 +282,9 @@ export function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Ensure Program MD (hp) is not active in Inbound Operation (delivery) tab
+  // Ensure MD Agreement (hp) and MOH MD (moh-md) are not active in Inbound Operation (delivery) tab
   useEffect(() => {
-    if (activeTab === 'delivery' && deliverySubTab === 'hp') {
+    if (activeTab === 'delivery' && (deliverySubTab === 'hp' || deliverySubTab === 'moh-md')) {
       setDeliverySubTab('cdss');
     }
   }, [activeTab, deliverySubTab]);
@@ -432,6 +433,7 @@ export function App() {
       if (centralData.confirmedBatches !== undefined) setConfirmedBatches(centralData.confirmedBatches);
       if (centralData.categoryThresholds !== undefined) setCategoryThresholds(centralData.categoryThresholds);
       if (centralData.programMdRecords !== undefined) setProgramMdRecords(centralData.programMdRecords);
+      if (centralData.mohMdRecords !== undefined) setMohMdRecords(centralData.mohMdRecords);
       if (centralData.nationalSpecRecords !== undefined) setNationalSpecRecords(centralData.nationalSpecRecords);
       if (centralData.procurementTeamRecords !== undefined) setProcurementTeamRecords(centralData.procurementTeamRecords);
       if (centralData.agreementProcurementRecords !== undefined) setAgreementProcurementRecords(centralData.agreementProcurementRecords);
@@ -568,6 +570,14 @@ export function App() {
           });
           return changed ? Array.from(map.values()) : prev;
         });
+      }
+
+      if (remoteData.mohMdRecords !== undefined) {
+        if (remoteData.mohMdRecords.length === 0 && /clear/i.test(remoteData.updateKind || '')) {
+          setMohMdRecords([]);
+        } else if (remoteData.mohMdRecords.length > 0) {
+          setMohMdRecords(remoteData.mohMdRecords);
+        }
       }
 
       if (remoteData.nationalSpecRecords !== undefined) {
@@ -1068,6 +1078,113 @@ export function App() {
     triggerCloudSyncToast(`Deleted Program MD record.`, {
       type: 'DELETE',
       title: `Delete Program MD Record`
+    });
+  };
+
+  // Dedicated MOH MD Dataset (12-column schema, independent of MD Agreement)
+  const [mohMdRecords, setMohMdRecords] = useState<MohMdRecord[]>([]);
+
+  const handleUploadMohMdData = (newRecords: MohMdRecord[], mode: 'append' | 'replace' = 'append', files?: { name: string, url: string }[]) => {
+    const processedRecords = newRecords.map(rec => ({
+      ...rec,
+      po: rec.po ? String(rec.po).trim() : '',
+      bidder: rec.bidder ? String(rec.bidder).trim() : '',
+      unitFobPrice: typeof rec.unitFobPrice === 'number' ? rec.unitFobPrice : Number(rec.unitFobPrice) || 0,
+      quantity: typeof rec.quantity === 'number' ? rec.quantity : Number(rec.quantity) || 0,
+      totalPrice: typeof rec.totalPrice === 'number' ? rec.totalPrice : Number(rec.totalPrice) || 0,
+      currency: rec.currency ? String(rec.currency).trim().toUpperCase() : 'USD'
+    }));
+    const updated = mode === 'replace' ? processedRecords : [...processedRecords, ...mohMdRecords];
+    setMohMdRecords(updated);
+    pushCentralMasterData({
+      mohMdRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: `Upload MOH MD (${processedRecords.length} Records)`
+    });
+    if (files && files.length > 0) {
+      files.forEach(file => {
+        recordMasterDataLog({
+          type: 'Agreement',
+          fileName: file.name,
+          fileUrl: file.url,
+          rowCount: processedRecords.length,
+          uploadedAt: new Date().toISOString(),
+          status: 'Success'
+        });
+      });
+    } else {
+      recordMasterDataLog({
+        type: 'Agreement',
+        fileName: 'MOH MD Direct Entry',
+        rowCount: processedRecords.length,
+        uploadedAt: new Date().toISOString(),
+        status: 'Success'
+      });
+    }
+    triggerCloudSyncToast(
+      `✓ Successfully saved ${processedRecords.length} MOH MD records (Total: ${updated.length}).`,
+      {
+        type: 'CREATE',
+        title: `Upload ${processedRecords.length} MOH MD Records`,
+        payload: processedRecords
+      }
+    );
+  };
+
+  const handleClearMohMdData = () => {
+    setMohMdRecords([]);
+    pushCentralMasterData({
+      mohMdRecords: [],
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: 'Clear MOH MD Records'
+    });
+    triggerCloudSyncToast('All MOH MD records have been removed.', {
+      type: 'DELETE',
+      title: 'Clear MOH MD Records'
+    });
+  };
+
+  const handleAddMohMdRecord = (record: MohMdRecord) => {
+    const updated = [record, ...mohMdRecords];
+    setMohMdRecords(updated);
+    pushCentralMasterData({
+      mohMdRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: `Add MOH MD: ${record.po || record.itemDescription || 'Requisition'}`
+    });
+    triggerCloudSyncToast(`Added MOH MD record for PO ${record.po}.`, {
+      type: 'CREATE',
+      title: `Add MOH MD: ${record.po}`,
+      payload: record
+    });
+  };
+
+  const handleUpdateMohMdRecord = (record: MohMdRecord) => {
+    const updated = mohMdRecords.map(r => r.id === record.id ? record : r);
+    setMohMdRecords(updated);
+    pushCentralMasterData({
+      mohMdRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: `Update MOH MD: ${record.po || record.itemDescription}`
+    });
+    triggerCloudSyncToast(`Updated MOH MD record for PO ${record.po}.`, {
+      type: 'UPDATE',
+      title: `Update MOH MD: ${record.po}`,
+      payload: record
+    });
+  };
+
+  const handleDeleteMohMdRecord = (id: string) => {
+    const updated = mohMdRecords.filter(r => r.id !== id);
+    setMohMdRecords(updated);
+    pushCentralMasterData({
+      mohMdRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: `Delete MOH MD: ${id}`
+    });
+    triggerCloudSyncToast('Deleted MOH MD record.', {
+      type: 'DELETE',
+      title: 'Delete MOH MD Record'
     });
   };
 
@@ -4050,6 +4167,12 @@ export function App() {
               onAddProgramMdRecord={handleAddProgramMdRecord}
               onUpdateProgramMdRecord={handleUpdateProgramMdRecord}
               onDeleteProgramMdRecord={handleDeleteProgramMdRecord}
+              mohMdRecords={mohMdRecords}
+              onUploadMohMdData={handleUploadMohMdData}
+              onClearMohMdData={handleClearMohMdData}
+              onAddMohMdRecord={handleAddMohMdRecord}
+              onUpdateMohMdRecord={handleUpdateMohMdRecord}
+              onDeleteMohMdRecord={handleDeleteMohMdRecord}
               agreementProcurementRecords={agreementProcurementRecords}
               onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
               onClearAgreementProcurementData={handleClearAgreementProcurementData}
@@ -4369,6 +4492,7 @@ export function App() {
               installationWarrantyRecords={installationWarrantyRecords}
               contractManagementRecords={contractManagementRecords}
               programMdRecords={programMdRecords}
+              mohMdRecords={mohMdRecords}
               nationalSpecRecords={nationalSpecRecords}
               agreementProcurementRecords={agreementProcurementRecords}
               documents={documents}
@@ -4385,6 +4509,7 @@ export function App() {
               onUploadInstallationWarrantyData={handleUploadInstallationWarrantyData}
               onUploadContractManagementData={handleUploadContractManagementData}
               onUploadProgramMdData={handleUploadProgramMdData}
+              onUploadMohMdData={handleUploadMohMdData}
               onUploadNationalSpecData={handleUploadNationalSpecData}
               onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
               onUploadBatches={handleUploadBatches}

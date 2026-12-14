@@ -48,7 +48,8 @@ import {
   ShoppingBag,
   Wrench,
   ClipboardList,
-  Send
+  Send,
+  Landmark
 } from 'lucide-react';
 import { Language } from '../utils/localization';
 import {
@@ -67,6 +68,7 @@ import {
   InstallationWarrantyRecord,
   ContractManagementRecord,
   ProgramMdRecord,
+  MohMdRecord,
   NationalSpecRecord,
   AgreementProcurementRecord,
   DeviceDocument,
@@ -89,6 +91,7 @@ import { DonationReceivingUploadModal } from './DonationReceivingUploadModal';
 import { InstallationWarrantyUploadModal } from './InstallationWarrantyUploadModal';
 import { ContractManagementUploadModal } from './ContractManagementUploadModal';
 import { ProgramMdAgreementUploadModal } from './ProgramMdAgreementUploadModal';
+import { MohMdUploadModal } from './MohMdUploadModal';
 import { NationalSpecUploadModal } from './NationalSpecUploadModal';
 import { AgreementProcurementUploadModal } from './AgreementProcurementUploadModal';
 import { DocumentArchiveUploadModal } from './DocumentArchiveUploadModal';
@@ -150,6 +153,7 @@ interface SettingsViewProps {
   installationWarrantyRecords?: InstallationWarrantyRecord[];
   contractManagementRecords?: ContractManagementRecord[];
   programMdRecords?: ProgramMdRecord[];
+  mohMdRecords?: MohMdRecord[];
   nationalSpecRecords?: NationalSpecRecord[];
   agreementProcurementRecords?: AgreementProcurementRecord[];
   documents?: DeviceDocument[];
@@ -166,6 +170,7 @@ interface SettingsViewProps {
   onUploadInstallationWarrantyData?: (records: InstallationWarrantyRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
   onUploadContractManagementData?: (records: ContractManagementRecord[], mode?: 'append' | 'replace', fileName?: string) => void;
   onUploadProgramMdData?: (records: ProgramMdRecord[], mode?: 'append' | 'replace', files?: { name: string; url: string }[]) => void;
+  onUploadMohMdData?: (records: MohMdRecord[], mode?: 'append' | 'replace', files?: { name: string; url: string }[]) => void;
   onUploadNationalSpecData?: (records: NationalSpecRecord[], mode: 'append' | 'replace', fileName?: string) => void;
   onUploadAgreementProcurementData?: (records: AgreementProcurementRecord[], mode?: 'append' | 'replace') => void;
   onUploadBatches?: (batches: any[], confirmedBatch?: any) => void;
@@ -206,6 +211,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   installationWarrantyRecords = [],
   contractManagementRecords = [],
   programMdRecords = [],
+  mohMdRecords = [],
   nationalSpecRecords = [],
   agreementProcurementRecords = [],
   documents = [],
@@ -222,6 +228,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUploadInstallationWarrantyData,
   onUploadContractManagementData,
   onUploadProgramMdData,
+  onUploadMohMdData,
   onUploadNationalSpecData,
   onUploadAgreementProcurementData,
   onUploadBatches,
@@ -255,6 +262,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isInstallationUploadOpen, setIsInstallationUploadOpen] = useState(false);
   const [isContractMgmtUploadOpen, setIsContractMgmtUploadOpen] = useState(false);
   const [isProgramMdUploadOpen, setIsProgramMdUploadOpen] = useState(false);
+  const [isMohMdUploadOpen, setIsMohMdUploadOpen] = useState(false);
   const [isNationalSpecUploadOpen, setIsNationalSpecUploadOpen] = useState(false);
   const [isAgreementProcurementUploadOpen, setIsAgreementProcurementUploadOpen] = useState(false);
   const [isDocumentArchiveUploadOpen, setIsDocumentArchiveUploadOpen] = useState(false);
@@ -265,6 +273,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isMappingBreakdownUploadOpen, setIsMappingBreakdownUploadOpen] = useState(false);
   const masterInventoryInputRef = useRef<HTMLInputElement>(null);
   const [uploadCenterSearch, setUploadCenterSearch] = useState('');
+
+  useEffect(() => {
+    const handleOpenUploadCenter = () => setActiveSection('upload-center');
+    window.addEventListener('epss:open-upload-center', handleOpenUploadCenter);
+    return () => window.removeEventListener('epss:open-upload-center', handleOpenUploadCenter);
+  }, []);
 
   useEffect(() => {
     setSettings(prev => (prev.fontScale === fontScale ? prev : { ...prev, fontScale }));
@@ -2755,7 +2769,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               },
               {
                 groupTitle: 'Supply Plan, Agreements, Contracts & Installation',
-                groupBadge: '8 Upload Tools',
+                groupBadge: '9 Upload Tools',
                 cards: [
                   {
                     id: 'supply-plan',
@@ -2803,14 +2817,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   },
                   {
                     id: 'program-md-agreement',
-                    title: 'Agreement File & HP / Program MD Upload (10-Column)',
-                    targetView: 'Program MD Management',
+                    title: 'Agreement File & MD Agreement Upload (10-Column)',
+                    targetView: 'MD Agreement Management',
                     countLabel: `${programMdRecords.length.toLocaleString()} records`,
-                    desc: 'Upload 10-column Agreement / HP Program MD spreadsheet (SAP PO, Item Description, Unit, Qty, Delivery ETB, Supplier, Device Owner).',
-                    buttonLabel: 'Upload Agreement / HP MD',
+                    desc: 'Upload 10-column MD Agreement spreadsheet (SAP PO, Item Description, Unit, Qty, Delivery ETB, Supplier, Device Owner).',
+                    buttonLabel: 'Upload MD Agreement',
                     icon: Package,
                     color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
                     action: () => setIsProgramMdUploadOpen(true)
+                  },
+                  {
+                    id: 'moh-md-upload',
+                    title: 'MOH MD Procurement Upload (12-Column)',
+                    targetView: 'Procurement Management -> MOH MD',
+                    countLabel: `${mohMdRecords.length.toLocaleString()} records`,
+                    desc: 'Upload 12-column MOH MD spreadsheet (S/N, PO, Item Description, Unit, Unit FOB Price, Quantity, Total Price, Currency, Bidder, Budget Source, Current Status, Year).',
+                    buttonLabel: 'Upload MOH MD',
+                    icon: Landmark,
+                    color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+                    action: () => setIsMohMdUploadOpen(true)
                   },
                   {
                     id: 'national-spec',
@@ -3144,7 +3169,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onUploadProgramMdData={(records, mode, files) => {
             onUploadProgramMdData?.(records, mode, files);
             setIsProgramMdUploadOpen(false);
-            triggerSuccess(`Successfully uploaded ${records.length} Agreement / Program MD records`);
+            triggerSuccess(`Successfully uploaded ${records.length} MD Agreement records`);
+          }}
+        />
+      )}
+
+      {isMohMdUploadOpen && (
+        <MohMdUploadModal
+          isOpen={isMohMdUploadOpen}
+          onClose={() => setIsMohMdUploadOpen(false)}
+          onUploadMohMdData={(records, mode, files) => {
+            onUploadMohMdData?.(records, mode, files);
+            setIsMohMdUploadOpen(false);
+            triggerSuccess(`Successfully uploaded ${records.length} MOH MD records`);
           }}
         />
       )}

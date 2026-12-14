@@ -85,8 +85,8 @@ interface HeaderProps {
   onSelectItem?: (item: MedicalDeviceItem) => void;
   epssSubTab?: EpssSubTab;
   onSelectEpssSubTab?: (subTab: EpssSubTab) => void;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
+  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
+  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
   confirmedBatches?: ConfirmedUploadBatch[];
   headerNavThemeId: HeaderNavThemeId;
   onHeaderNavThemeChange: (themeId: HeaderNavThemeId) => void;
@@ -554,7 +554,8 @@ export const Header: React.FC<HeaderProps> = ({
             {(activeTab === 'procurement-management' || activeTab === 'procurement') && onSelectDeliverySubTab && (
               <div className="flex items-center gap-1.5 pl-3 border-l border-slate-700 shrink-0 flex-wrap">
                 {[
-                  { id: 'hp', label: 'Program MD', icon: Building2, activeClass: 'bg-amber-600/30 text-amber-300 border-amber-500/50' },
+                  { id: 'hp', label: 'MD Agreement', icon: Building2, activeClass: 'bg-amber-600/30 text-amber-300 border-amber-500/50' },
+                  { id: 'moh-md', label: 'MOH MD', icon: Landmark, activeClass: 'bg-indigo-600/30 text-indigo-300 border-indigo-500/50' },
                   { id: 'cdss', label: 'CDSS', icon: ShoppingBag, activeClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/50' },
                   { id: 'agreement', label: 'Agreement', icon: Layers, activeClass: 'bg-blue-600/30 text-blue-300 border-blue-500/50' },
                   { id: 'national-spec', label: 'National Spec', icon: ShieldCheck, activeClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50' },
@@ -568,6 +569,7 @@ export const Header: React.FC<HeaderProps> = ({
                       onClick={() => {
                         onSelectDeliverySubTab(sub.id as any);
                         if (sub.id === 'hp') onSelectEpssSubTab?.('hp-procurement-request-list' as any);
+                        else if (sub.id === 'moh-md') onSelectEpssSubTab?.('moh-md' as any);
                         else if (sub.id === 'cdss') onSelectEpssSubTab?.('cdss-procurement-status');
                         else if (sub.id === 'agreement') onSelectEpssSubTab?.('agreement-list-facility');
                         else if (sub.id === 'national-spec') onSelectEpssSubTab?.('national-spec' as any);

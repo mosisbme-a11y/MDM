@@ -1145,7 +1145,8 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
         </div>
       )}
 
-      {/* 3. KPI Summary Scorecard */}
+      {/* 3. KPI Summary Scorecard (Hidden when embedded on dashboard) */}
+      {!isDashboardEmbedded && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Total Receiving Valuation */}
         <div
@@ -1256,6 +1257,7 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
           </div>
         </div>
       </div>
+      )}
 
       {/* 4. Main Chart: Smart Bar Graph */}
       <div
