@@ -143,6 +143,7 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [isTransmitModalOpen, setIsTransmitModalOpen] = useState(false);
   const [isTransmitModalFullView, setIsTransmitModalFullView] = useState(true);
+  const [isFullScreen, setIsFullScreen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isStockImportModalOpen, setIsStockImportModalOpen] = useState(false);
 
@@ -1111,7 +1112,7 @@ Authorized Directorate Desk`;
   };
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 border border-slate-700 animate-fade-in text-xs font-bold">
@@ -1207,7 +1208,10 @@ Authorized Directorate Desk`;
             {/* Send to MOH (Direct Institutional Transmittal) */}
             <button
               type="button"
-              onClick={() => setIsTransmitModalOpen(true)}
+              onClick={() => {
+                setIsTransmitModalFullView(true);
+                setIsTransmitModalOpen(true);
+              }}
               disabled={selectedRowIds.length === 0}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all border-b-4 active:border-b-0 active:translate-y-[4px] ${
                 selectedRowIds.length === 0
@@ -1270,6 +1274,16 @@ Authorized Directorate Desk`;
               title="Add Material Row"
             >
               <Plus className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFullScreen(prev => !prev)}
+              className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 cursor-pointer transition flex items-center gap-1 text-xs font-bold shadow-xs"
+              title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+            >
+              {isFullScreen ? <Minimize2 className="w-4 h-4 text-amber-600" /> : <Maximize2 className="w-4 h-4 text-slate-600" />}
+              <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
             </button>
 
             {/* Validation / Status Indicator */}
@@ -2339,13 +2353,13 @@ Authorized Directorate Desk`;
         </div>
       )}
 
-      {/* MODAL 3: SEND TO MOH (DIRECT INSTITUTIONAL TRANSMITTAL) WITH FULL SCREEN & CONFIRMATION CRITERIA */}
+      {/* MODAL 3: SEND TO MOH (DIRECT INSTITUTIONAL TRANSMITTAL) WITH FULL SCREEN & COMPLETE TABLE VIEW */}
       {isTransmitModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-0 md:p-3 overflow-hidden">
+        <div className={`fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center overflow-hidden ${isTransmitModalFullView ? 'p-0' : 'p-2 md:p-4'}`}>
           <div className={`bg-white shadow-2xl border border-slate-200 flex flex-col transition-all duration-200 overflow-hidden ${
             isTransmitModalFullView 
               ? 'fixed inset-0 w-screen h-screen rounded-none z-50 p-4 md:p-6' 
-              : 'w-full max-w-4xl max-h-[92vh] rounded-2xl p-5 md:p-6 animate-scale-in'
+              : 'w-full max-w-6xl max-h-[92vh] rounded-2xl p-5 md:p-6 animate-scale-in'
           }`}>
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 shrink-0">
@@ -2367,26 +2381,14 @@ Authorized Directorate Desk`;
                     <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
                       Send DSP Request to MOH
                     </h3>
-                    <span className="hidden">
-                      Sub-step 1.1 ➔ 2.1
-                    </span>
-                    <span className="hidden">
-                      EPSS Head Office
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-100 text-amber-900 border border-amber-200">
+                      {itemsToSend.length} {itemsToSend.length === 1 ? 'Item' : 'Items'} • {formatNumber(sentTotals.totalQty)} Units
                     </span>
                   </div>
-                  <p className="hidden">
-                    Official Institutional Quota Allocation & Transmittal to MOH PMD Directorate
-                  </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Confirmation Criteria Summary Badge */}
-                <div className="hidden">
-                  <ShieldCheck className={`w-3.5 h-3.5 ${verifiedCriteriaCount === criteriaList.length ? 'text-emerald-600' : 'text-amber-600'}`} />
-                  <span className="hidden">{verifiedCriteriaCount} of {criteriaList.length} Criteria Met</span>
-                </div>
-
                 {/* Full Screen Toggle Button */}
                 <button
                   type="button"
@@ -2419,605 +2421,304 @@ Authorized Directorate Desk`;
               </div>
             </div>
 
-            {/* Modal Scrollable Body */}
-            <div className="flex-1 overflow-y-auto pr-1 my-2 space-y-4">
-              {isTransmitModalFullView ? (
-                /* FULL SCREEN DUAL-COLUMN WORKSTATION LAYOUT */
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 h-full">
-                  {/* LEFT / MAIN COLUMN (8 cols): DSP Name, Stats, Table, Letter */}
-                  <div className="lg:col-span-8 flex flex-col gap-4 overflow-y-auto pr-1">
-                    {/* DSP Name Input Card */}
-                    <div className="p-4 bg-amber-50/80 border border-amber-200 rounded-2xl space-y-2 shadow-xs">
-                      <div className="flex items-center justify-between">
-                        <label className="flex items-center gap-1.5 text-xs font-black text-amber-950 uppercase tracking-wide">
-                          <ShieldCheck className="w-4 h-4 text-amber-600" />
-                          <span>DSP Name</span>
-                        </label>
-                        {dspName.trim() ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            Registered Clean Name
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 animate-pulse">
-                            <AlertCircle className="w-3 h-3 text-rose-600" />
-                            Required
-                          </span>
-                        )}
-                      </div>
-                      <input 
-                        type="text"
-                        placeholder="Enter Official DSP Project Name (e.g. MCH Support 2026)"
-                        value={dspName}
-                        onChange={(e) => setDspName(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-white border border-amber-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 placeholder-amber-900/40 shadow-xs"
-                      />
+            {/* Modal Scrollable Body — Full Width Unclipped Layout */}
+            <div className="flex-1 overflow-y-auto pr-1 my-3 space-y-4">
+              {/* Top Strip: DSP Name + Covering Letter */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                {/* DSP Name Input Card */}
+                <div className="lg:col-span-7 p-3.5 bg-amber-50/80 border border-amber-200 rounded-2xl space-y-2 shadow-xs flex flex-col justify-between">
+                  <div className="flex items-center justify-between">
+                    <label className="flex items-center gap-1.5 text-xs font-black text-amber-950 uppercase tracking-wide">
+                      <ShieldCheck className="w-4 h-4 text-amber-600" />
+                      <span>DSP Name</span>
+                    </label>
+                    {dspName.trim() ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        Registered Clean Name
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 animate-pulse">
+                        <AlertCircle className="w-3 h-3 text-rose-600" />
+                        Required
+                      </span>
+                    )}
+                  </div>
+                  <input 
+                    type="text"
+                    placeholder="Enter Official DSP Project Name (e.g. MCH Support 2026)"
+                    value={dspName}
+                    onChange={(e) => setDspName(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-white border border-amber-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 placeholder-amber-900/40 shadow-xs"
+                  />
+                </div>
+
+                {/* Official Covering Letter Status */}
+                <div className="lg:col-span-5 p-3.5 bg-white border border-slate-200 rounded-2xl flex items-center justify-between gap-3 shadow-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`p-2 rounded-xl shrink-0 ${uploadedLetterFile ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                      <Paperclip className="w-4 h-4" />
                     </div>
-
-                    {/* Full 10-Column Spreadsheet Table */}
-                    <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-3 shadow-xs flex-1 flex flex-col">
-
-                      <div className="max-h-96 overflow-y-auto overflow-x-auto border border-emerald-200 rounded-xl shadow-inner bg-white">
-                        {customUploadCols ? (
-                          <table className="w-full text-[10px] text-left border-collapse min-w-[780px]">
-                            <thead className="bg-emerald-100/90 text-emerald-950 uppercase font-black sticky top-0 z-10 shadow-xs text-[9px] tracking-wider">
-                              <tr>
-                                {customUploadCols.map((col) => (
-                                  <th key={col} className="p-2 border-r border-emerald-200 whitespace-nowrap">
-                                    {col}
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-emerald-100">
-                              {itemsToSend.map((r) => (
-                                <tr key={r.id} className="hover:bg-slate-50 transition-colors">
-                                  {customUploadCols.map((col) => (
-                                    <td key={`${r.id}-${col}`} className="p-2 border-r border-emerald-100 whitespace-nowrap text-slate-800">
-                                      {String(r.rawRowData?.[col] ?? '')}
-                                    </td>
-                                  ))}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        ) : (
-                        <table className="w-full text-[10px] text-left border-collapse min-w-[920px]">
-                          <thead className="bg-emerald-100/90 text-emerald-950 uppercase font-black sticky top-0 z-10 shadow-xs text-[9px] tracking-wider">
-                            <tr>
-                              <th className="p-2 border-r border-emerald-200 w-10 text-center">S/N</th>
-                              <th className="p-2 border-r border-emerald-200 w-28">Material</th>
-                              <th className="p-2 border-r border-emerald-200 min-w-[170px]">Material Description</th>
-                              <th className="p-2 border-r border-emerald-200 w-20 text-center">Qty</th>
-                              <th className="p-2 border-r border-emerald-200 w-28 text-right">Total Amount</th>
-                              <th className="p-2 border-r border-emerald-200 w-28">Valuation Type Desc</th>
-                              <th className="p-2 border-r border-emerald-200 w-28">WBS Element</th>
-                              <th className="p-2 border-r border-emerald-200 w-24 text-center">Budget Source</th>
-                              <th className="p-2 border-r border-emerald-200 w-24 text-center">Request Date</th>
-                              <th className="p-2 w-24 text-center">DSP request to</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-emerald-100">
-                            {itemsToSend.map((r, idx) => (
-                              <tr key={r.id} className="hover:bg-slate-50 transition-colors">
-                                <td className="p-2 border-r border-emerald-100 text-center font-mono text-slate-500 font-bold">{r.srNo || idx + 1}</td>
-                                <td className="p-2 border-r border-emerald-100 font-mono font-bold text-slate-800">{r.material}</td>
-                                <td className="p-2 border-r border-emerald-100">
-                                  <input 
-                                    type="text"
-                                    value={r.materialDescription}
-                                    onChange={(e) => {
-                                      const val = e.target.value;
-                                      setTemplateRows(prev => prev.map(row => row.id === r.id ? { ...row, materialDescription: val } : row));
-                                    }}
-                                    className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[10px] font-medium focus:outline-none focus:border-amber-400"
-                                  />
-                                </td>
-                                <td className="p-2 border-r border-emerald-100 text-center">
-                                  <input 
-                                    type="number"
-                                    value={r.qty}
-                                    onChange={(e) => {
-                                      const val = parseInt(e.target.value) || 0;
-                                      setTemplateRows(prev => prev.map(row => {
-                                        if (row.id === r.id) {
-                                          const unitPrice = row.qty > 0 ? row.totalAmount / row.qty : 350000;
-                                          return { ...row, qty: val, totalAmount: val * unitPrice };
-                                        }
-                                        return row;
-                                      }));
-                                    }}
-                                    className="w-16 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono font-black text-center text-cyan-900 focus:outline-none focus:border-amber-400"
-                                  />
-                                </td>
-                                <td className="p-2 border-r border-emerald-100 text-right">
-                                  <input 
-                                    type="number"
-                                    value={r.totalAmount}
-                                    onChange={(e) => {
-                                      const val = parseFloat(e.target.value) || 0;
-                                      setTemplateRows(prev => prev.map(row => row.id === r.id ? { ...row, totalAmount: val } : row));
-                                    }}
-                                    className="w-24 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono font-black text-right text-emerald-700 focus:outline-none focus:border-amber-400"
-                                  />
-                                </td>
-                                <td className="p-2 border-r border-emerald-100 text-slate-600 text-[9px]">{r.valuationTypeDesc}</td>
-                                <td className="p-2 border-r border-emerald-100 font-mono text-slate-600 text-[9px]">{r.wbsElement}</td>
-                                <td className="p-2 border-r border-emerald-100 text-center text-slate-800 font-bold text-[9px]">{r.budgetSource}</td>
-                                <td className="p-2 border-r border-emerald-100 text-center font-mono text-slate-600 text-[9px]">{r.requestDate || TODAY_ISO_DATE}</td>
-                                <td className="p-2 text-center text-emerald-800 font-black text-[9px]">{r.dspRequestTo || ''}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                        )}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        {uploadedLetterFile ? `Attached: ${uploadedLetterFile.name}` : 'Official Covering Letter (Optional)'}
                       </div>
-                    </div>
-
-                    {/* Official Covering Letter Status */}
-                    <div className="p-3.5 bg-white border border-slate-200 rounded-2xl flex items-center justify-between gap-3 shadow-xs">
-                      <div className="flex items-center gap-2.5">
-                        <div className={`p-2 rounded-xl ${uploadedLetterFile ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
-                          <Paperclip className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-slate-900">
-                            {uploadedLetterFile ? `Attached: ${uploadedLetterFile.name}` : 'Official Covering Letter (Optional / Recommended)'}
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            {uploadedLetterFile ? `${Math.round(uploadedLetterFile.size / 1024)} KB • Attached to DSP Transmittal` : 'Attach signed PDF or DOC official request transmittal memo'}
-                          </div>
-                        </div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        {uploadedLetterFile ? `${Math.round(uploadedLetterFile.size / 1024)} KB • Attached to DSP Transmittal` : 'Attach signed PDF or DOC official request memo'}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => letterInputRef.current?.click()}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer shrink-0"
-                      >
-                        {uploadedLetterFile ? 'Replace Letter' : 'Upload Letter'}
-                      </button>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => letterInputRef.current?.click()}
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer shrink-0"
+                  >
+                    {uploadedLetterFile ? 'Replace Letter' : 'Upload Letter'}
+                  </button>
+                </div>
+              </div>
 
-                  {/* RIGHT / SIDEBAR COLUMN (4 cols): Confirmation Criteria, Signatory, Transmit Action */}
-                  <div className="lg:col-span-4 flex flex-col gap-4 overflow-y-auto pr-1">
-                    {/* CONFIRMATION CRITERIA SECTION (CORE USER REQUIREMENT) */}
-                    <div className="hidden">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="p-2 rounded-xl bg-indigo-50 text-indigo-700">
-                            <ClipboardCheck className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">Confirmation Criteria</h4>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleVerifyAllCriteria}
-                          className="text-[10px] font-black text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition cursor-pointer border border-indigo-100"
-                        >
-                          Verify All
-                        </button>
-                      </div>
+              {/* FULL-WIDTH, UNCLIPPED SPREADSHEET TABLE */}
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-3 shadow-xs w-full">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+                    <span className="text-xs font-black uppercase tracking-wide text-emerald-950">
+                      Complete DSP Request Table ({itemsToSend.length} Materials)
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-cyan-800 font-mono">
+                      Total Qty: {formatNumber(sentTotals.totalQty)} Units
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 font-mono">
+                      Total Amount: {formatCurrency(sentTotals.totalValuation)}
+                    </span>
+                  </div>
+                </div>
 
-                      {/* Criteria Progress Bar */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between items-center text-[10px] font-black">
-                          <span className="text-slate-500 uppercase tracking-wider">Compliance Status</span>
-                          <span className={verifiedCriteriaCount === criteriaList.length ? 'text-emerald-700' : 'text-amber-700'}>
-                            {verifiedCriteriaCount} of {criteriaList.length} Verified ({Math.round((verifiedCriteriaCount / criteriaList.length) * 100)}%)
-                          </span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div 
-                            className={`h-full transition-all duration-300 rounded-full ${
-                              verifiedCriteriaCount === criteriaList.length ? 'bg-emerald-500' : 'bg-amber-500'
-                            }`}
-                            style={{ width: `${(verifiedCriteriaCount / criteriaList.length) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* List of Confirmation Criteria */}
-                      <div className="space-y-2">
-                        {criteriaList.map((crit) => (
-                          <div 
-                            key={crit.id}
-                            onClick={() => handleToggleCriterion(crit.id)}
-                            className={`p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
-                              crit.isVerified 
-                                ? 'bg-emerald-50/50 border-emerald-200 text-emerald-950' 
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-amber-300'
-                            }`}
-                          >
-                            <div className="flex items-start gap-2">
-                              {crit.isVerified ? (
-                                <CheckSquare className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
-                              ) : (
-                                <Square className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                              )}
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="font-black text-[11px] truncate">{crit.title}</span>
-                                  {crit.required && (
-                                    <span className="text-[9px] uppercase font-bold text-amber-700 bg-amber-100/70 px-1.5 py-0.2 rounded shrink-0">
-                                      Required
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-[10px] text-slate-500 leading-tight mt-0.5">{crit.desc}</p>
-                                <div className="mt-1 flex items-center gap-1 font-mono text-[9px] text-slate-600 font-bold truncate">
-                                  <span>•</span>
-                                  <span className={crit.isVerified ? 'text-emerald-700' : 'text-slate-500'}>
-                                    {crit.details}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
+                <div className="w-full overflow-x-auto border border-emerald-200 rounded-xl shadow-inner bg-white">
+                  {customUploadCols ? (
+                    <table className="w-full text-xs text-left border-collapse">
+                      <thead className="bg-emerald-100/90 text-emerald-950 uppercase font-black sticky top-0 z-10 shadow-xs text-[10px] tracking-wider">
+                        <tr>
+                          {customUploadCols.map((col) => (
+                            <th key={col} className="py-2.5 px-3 border-r border-emerald-200 whitespace-nowrap">
+                              {col}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-emerald-100">
+                        {itemsToSend.map((r) => (
+                          <tr key={r.id} className="hover:bg-slate-50 transition-colors">
+                            {customUploadCols.map((col) => (
+                              <td key={`${r.id}-${col}`} className="py-2 px-3 border-r border-emerald-100 whitespace-nowrap text-slate-800 font-medium">
+                                {String(r.rawRowData?.[col] ?? '')}
+                              </td>
+                            ))}
+                          </tr>
                         ))}
-                      </div>
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="w-full text-xs text-left border-collapse min-w-[1040px]">
+                      <thead className="bg-emerald-100/90 text-emerald-950 uppercase font-black sticky top-0 z-10 shadow-xs text-[10px] tracking-wider">
+                        <tr>
+                          <th className="py-2.5 px-2.5 border-r border-emerald-200 w-12 text-center">S/N</th>
+                          <th className="py-2.5 px-3 border-r border-emerald-200 w-32">Material</th>
+                          <th className="py-2.5 px-3 border-r border-emerald-200 min-w-[220px]">Material Description</th>
+                          <th className="py-2.5 px-3 border-r border-emerald-200 w-24 text-center">Qty</th>
+                          <th className="py-2.5 px-3 border-r border-emerald-200 w-32 text-right">Total Amount</th>
+                          <th className="py-2.5 px-3 border-r border-emerald-200 min-w-[140px]">Valuation Type Desc</th>
+                          <th className="py-2.5 px-3 border-r border-emerald-200 min-w-[140px]">WBS Element</th>
+                          <th className="py-2.5 px-3 border-r border-emerald-200 w-28 text-center">Budget Source</th>
+                          <th className="py-2.5 px-3 border-r border-emerald-200 w-28 text-center">Request Date</th>
+                          <th className="py-2.5 px-3 w-28 text-center">DSP request to</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-emerald-100">
+                        {itemsToSend.map((r, idx) => (
+                          <tr key={r.id} className="hover:bg-slate-50 transition-colors">
+                            <td className="py-2 px-2.5 border-r border-emerald-100 text-center font-mono text-slate-500 font-bold">{r.srNo || idx + 1}</td>
+                            <td className="py-2 px-3 border-r border-emerald-100 font-mono font-bold text-slate-800 whitespace-nowrap">{r.material}</td>
+                            <td className="py-2 px-3 border-r border-emerald-100">
+                              <input 
+                                type="text"
+                                value={r.materialDescription}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setTemplateRows(prev => prev.map(row => row.id === r.id ? { ...row, materialDescription: val } : row));
+                                }}
+                                className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-medium focus:outline-none focus:border-amber-400"
+                              />
+                            </td>
+                            <td className="py-2 px-3 border-r border-emerald-100 text-center">
+                              <input 
+                                type="number"
+                                value={r.qty}
+                                onChange={(e) => {
+                                  const val = parseInt(e.target.value) || 0;
+                                  setTemplateRows(prev => prev.map(row => {
+                                    if (row.id === r.id) {
+                                      const unitPrice = row.qty > 0 ? row.totalAmount / row.qty : 350000;
+                                      return { ...row, qty: val, totalAmount: val * unitPrice };
+                                    }
+                                    return row;
+                                  }));
+                                }}
+                                className="w-20 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-mono font-black text-center text-cyan-900 focus:outline-none focus:border-amber-400"
+                              />
+                            </td>
+                            <td className="py-2 px-3 border-r border-emerald-100 text-right">
+                              <input 
+                                type="number"
+                                value={r.totalAmount}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  setTemplateRows(prev => prev.map(row => row.id === r.id ? { ...row, totalAmount: val } : row));
+                                }}
+                                className="w-28 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-mono font-black text-right text-emerald-700 focus:outline-none focus:border-amber-400"
+                              />
+                            </td>
+                            <td className="py-2 px-3 border-r border-emerald-100 text-slate-700 text-[11px]">{r.valuationTypeDesc}</td>
+                            <td className="py-2 px-3 border-r border-emerald-100 font-mono text-slate-700 text-[11px] whitespace-nowrap">{r.wbsElement}</td>
+                            <td className="py-2 px-3 border-r border-emerald-100 text-center text-slate-800 font-bold text-[11px]">{r.budgetSource}</td>
+                            <td className="py-2 px-3 border-r border-emerald-100 text-center font-mono text-slate-600 text-[11px] whitespace-nowrap">{r.requestDate || TODAY_ISO_DATE}</td>
+                            <td className="py-2 px-3 text-center text-emerald-800 font-black text-[11px] whitespace-nowrap">{r.dspRequestTo || ''}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot className="bg-slate-900 text-white font-black text-xs">
+                        <tr>
+                          <td colSpan={3} className="py-2.5 px-3 text-right uppercase tracking-wider text-amber-400 font-mono">
+                            Total Transmittal ({itemsToSend.length} Materials):
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-mono text-cyan-300">
+                            {formatNumber(sentTotals.totalQty)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-emerald-400">
+                            {formatCurrency(sentTotals.totalValuation)}
+                          </td>
+                          <td colSpan={5} className="py-2.5 px-3 text-slate-300 font-normal text-[11px]">
+                            Destination: <strong className="text-white">MOH PMD Directorate</strong>
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  )}
+                </div>
+              </div>
+
+              {/* Bottom Strip: Authorized Institutional Signatory & Transmittal Action */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                {/* Authorized Institutional Signatory Card */}
+                <div className="lg:col-span-8 p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-3 shadow-xs">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                    <h4 className="text-[11px] font-black text-slate-900 uppercase tracking-wide">
+                      Authorized Institutional Signatory
+                    </h4>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                        Authorized Person Name *
+                      </label>
+                      <input 
+                        type="text"
+                        placeholder="e.g. Dr. Solomon Abebe"
+                        value={manualSignatoryName}
+                        onChange={(e) => setManualSignatoryName(e.target.value)}
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
+                      />
                     </div>
-
-                    {/* Authorized Institutional Signatory Card */}
-                    <div className="p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-3 shadow-xs">
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                        <div>
-                          <h4 className="text-[11px] font-black text-slate-900 uppercase tracking-wide">
-                            Authorized Institutional Signatory
-                          </h4>
-                        </div>
-                      </div>
-                      
-                      <div className="space-y-2.5">
-                        <div className="space-y-1">
-                          <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                            Authorized Person Name *
-                          </label>
-                          <input 
-                            type="text"
-                            placeholder="e.g. Dr. Solomon Abebe"
-                            value={manualSignatoryName}
-                            onChange={(e) => setManualSignatoryName(e.target.value)}
-                            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                            Official Role / Title *
-                          </label>
-                          <input 
-                            type="text"
-                            placeholder="e.g. Director General"
-                            value={manualSignatoryRole}
-                            onChange={(e) => setManualSignatoryRole(e.target.value)}
-                            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                            Organization *
-                          </label>
-                          <div className="flex items-center gap-1.5">
-                            <input 
-                              type="text"
-                              placeholder="e.g. EPSS"
-                              value={manualOrganization}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                const upper = val.trim().toUpperCase();
-                                if (upper === 'MOH' || upper === 'RHB') return;
-                                setManualOrganization(val);
-                              }}
-                              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
-                            />
-                            <div className="flex gap-1 shrink-0">
-                              {(['EPSS', 'MOH', 'RHB'] as const).map((org) => {
-                                const isInactive = org === 'MOH' || org === 'RHB';
-                                return (
-                                  <button
-                                    key={org}
-                                    type="button"
-                                    disabled={isInactive}
-                                    onClick={() => {
-                                      if (!isInactive) setManualOrganization(org);
-                                    }}
-                                    title={isInactive ? `${org} is Inactive in EPSS Section` : `Select ${org}`}
-                                    className={`px-2 py-1 text-[10px] font-black rounded-lg border transition ${
-                                      isInactive
-                                        ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-45 cursor-not-allowed line-through'
-                                        : manualOrganization === org
-                                          ? 'bg-indigo-600 text-white border-indigo-700 cursor-pointer'
-                                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 cursor-pointer'
-                                    }`}
-                                  >
-                                    {org}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                    <div className="space-y-1">
+                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                        Official Role / Title *
+                      </label>
+                      <input 
+                        type="text"
+                        placeholder="e.g. Director General"
+                        value={manualSignatoryRole}
+                        onChange={(e) => setManualSignatoryRole(e.target.value)}
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
+                      />
                     </div>
-
-                    {/* Transmittal Action Box */}
-                    <div className="p-4 bg-slate-900 text-white rounded-2xl space-y-3 shadow-xl">
-                      <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="text-slate-400">Destination</span>
-                        <span className="text-amber-300">MOH PMD Directorate</span>
-                      </div>
-
-                      <div className="flex items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setIsTransmitModalOpen(false)}
-                          className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer text-center"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleTransmitDspRequest}
-                          className="flex-2 py-2.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-md bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer"
-                        >
-                          <Send className="w-3.5 h-3.5" />
-                          <span>Confirm Transmittal</span>
-                        </button>
+                    <div className="space-y-1">
+                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                        Organization *
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input 
+                          type="text"
+                          placeholder="e.g. EPSS"
+                          value={manualOrganization}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const upper = val.trim().toUpperCase();
+                            if (upper === 'MOH' || upper === 'RHB') return;
+                            setManualOrganization(val);
+                          }}
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
+                        />
+                        <div className="flex gap-1 shrink-0">
+                          {(['EPSS', 'MOH', 'RHB'] as const).map((org) => {
+                            const isInactive = org === 'MOH' || org === 'RHB';
+                            return (
+                              <button
+                                key={org}
+                                type="button"
+                                disabled={isInactive}
+                                onClick={() => {
+                                  if (!isInactive) setManualOrganization(org);
+                                }}
+                                title={isInactive ? `${org} is Inactive in EPSS Section` : `Select ${org}`}
+                                className={`px-2 py-1 text-[10px] font-black rounded-lg border transition ${
+                                  isInactive
+                                    ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-45 cursor-not-allowed line-through'
+                                    : manualOrganization === org
+                                      ? 'bg-indigo-600 text-white border-indigo-700 cursor-pointer'
+                                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 cursor-pointer'
+                                }`}
+                              >
+                                {org}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              ) : (
-                /* NORMAL DIALOG LAYOUT */
-                <div className="space-y-4 text-xs">
-                  {/* DSP Name Input Card */}
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
-                    <label className="flex items-center gap-1.5 text-[11px] font-black text-amber-900 uppercase">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      DSP Name
-                    </label>
-                    <input 
-                      type="text"
-                      placeholder="Enter Official DSP Project Name (e.g. MCH Support 2026)"
-                      value={dspName}
-                      onChange={(e) => setDspName(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 placeholder-amber-900/30"
-                    />
+
+                {/* Transmittal Action Box */}
+                <div className="lg:col-span-4 p-4 bg-slate-900 text-white rounded-2xl flex flex-col justify-between gap-3 shadow-xl">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="text-slate-400">Destination</span>
+                    <span className="text-amber-300">MOH PMD Directorate</span>
                   </div>
 
-                  {/* Payload Details */}
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <div className="flex justify-between items-center text-slate-500 font-bold uppercase text-[10px]">
-                      <span>Payload Details</span>
-                      <span className="text-amber-600 font-mono font-bold">PROGRAM (HP) DEDICATED</span>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                      <div>
-                        <span className="text-slate-400 block text-[10px]">TOTAL ITEMS</span>
-                        <span className="font-bold text-slate-900">{itemsToSend.length} Materials</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[10px]">REQUESTED UNITS</span>
-                        <span className="font-bold text-cyan-800">{formatNumber(sentTotals.totalQty)} Units</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[10px]">TOTAL VALUATION</span>
-                        <span className="font-black text-emerald-700">{formatCurrency(sentTotals.totalValuation)}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[10px]">DESTINATION</span>
-                        <span className="font-bold text-slate-900">MOH PMD Directorate</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Confirmation Criteria Section in Normal View */}
-                  <div className="hidden">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <ClipboardCheck className="w-4 h-4 text-indigo-600" />
-                        <h4 className="text-[11px] font-black text-slate-900 uppercase">Confirmation Criteria</h4>
-                        <span className="text-[10px] text-slate-500">({verifiedCriteriaCount}/{criteriaList.length})</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleVerifyAllCriteria}
-                        className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
-                      >
-                        Verify All
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {criteriaList.map((crit) => (
-                        <div 
-                          key={crit.id}
-                          onClick={() => handleToggleCriterion(crit.id)}
-                          className={`p-2 rounded-lg border text-xs cursor-pointer flex items-center gap-2 ${
-                            crit.isVerified 
-                              ? 'bg-emerald-50/50 border-emerald-200 text-emerald-950 font-bold' 
-                              : 'bg-slate-50 border-slate-200 text-slate-700'
-                          }`}
-                        >
-                          {crit.isVerified ? (
-                            <CheckSquare className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          ) : (
-                            <Square className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          )}
-                          <span className="text-[11px] truncate">{crit.title}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Transmit Payload Preview Table */}
-                  <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 space-y-3">
-                    <div className="max-h-64 overflow-y-auto border border-emerald-200 rounded-lg shadow-inner bg-white">
-                      <table className="w-full text-[10px] text-left border-collapse">
-                        <thead className="bg-emerald-100 text-emerald-900 uppercase font-bold sticky top-0 z-10 shadow-xs">
-                          <tr>
-                            <th className="p-2 border-r border-emerald-200 w-8">#</th>
-                            <th className="p-2 border-r border-emerald-200 min-w-[120px]">Description & Qty</th>
-                            <th className="p-2 text-right">Valuation (ETB)</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-emerald-100">
-                          {itemsToSend.map((r, idx) => (
-                            <tr key={r.id} className="hover:bg-slate-50 transition-colors">
-                              <td className="p-2 border-r border-emerald-100 text-center font-mono text-slate-400">{idx + 1}</td>
-                              <td className="p-2 border-r border-emerald-100 space-y-1.5">
-                                <input 
-                                  type="text"
-                                  value={r.materialDescription}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    setTemplateRows(prev => prev.map(row => row.id === r.id ? { ...row, materialDescription: val } : row));
-                                  }}
-                                  className="w-full px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[10px] font-medium focus:outline-none focus:border-amber-400"
-                                />
-                                <div className="flex items-center gap-2">
-                                  <span className="text-slate-400 font-bold uppercase text-[9px]">QTY:</span>
-                                  <input 
-                                    type="number"
-                                    value={r.qty}
-                                    onChange={(e) => {
-                                      const val = parseInt(e.target.value) || 0;
-                                      setTemplateRows(prev => prev.map(row => {
-                                        if (row.id === r.id) {
-                                          const unitPrice = row.qty > 0 ? row.totalAmount / row.qty : 350000;
-                                          return { ...row, qty: val, totalAmount: val * unitPrice };
-                                        }
-                                        return row;
-                                      }));
-                                    }}
-                                    className="w-16 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono font-bold focus:outline-none focus:border-amber-400"
-                                  />
-                                </div>
-                              </td>
-                              <td className="p-2">
-                                <div className="flex flex-col items-end gap-1">
-                                  <input 
-                                    type="number"
-                                    value={r.totalAmount}
-                                    onChange={(e) => {
-                                      const val = parseFloat(e.target.value) || 0;
-                                      setTemplateRows(prev => prev.map(row => row.id === r.id ? { ...row, totalAmount: val } : row));
-                                    }}
-                                    className="w-24 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono font-black text-right text-emerald-700 focus:outline-none focus:border-amber-400"
-                                  />
-                                  <span className="text-[9px] text-slate-400 font-mono">
-                                    (Unit: {formatCurrency(r.qty > 0 ? r.totalAmount / r.qty : 0)})
-                                  </span>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Manual Signatory Input Section */}
-                  <div className="p-3.5 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-3">
-                    <div className="flex items-center gap-2 mb-1">
-                      <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                      <h4 className="text-[11px] font-black text-slate-900 uppercase tracking-wide">Authorized Institutional Signatory</h4>
-                    </div>
-                    
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Authorized Person Name *</label>
-                        <input 
-                          type="text"
-                          placeholder="Authorized person name"
-                          value={manualSignatoryName}
-                          onChange={(e) => setManualSignatoryName(e.target.value)}
-                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Official Role / Title *</label>
-                        <input 
-                          type="text"
-                          placeholder="Official role or title"
-                          value={manualSignatoryRole}
-                          onChange={(e) => setManualSignatoryRole(e.target.value)}
-                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Organization *</label>
-                        <div className="flex items-center gap-1.5">
-                          <input 
-                            type="text"
-                            placeholder="Organization"
-                            value={manualOrganization}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              const upper = val.trim().toUpperCase();
-                              if (upper === 'MOH' || upper === 'RHB') return;
-                              setManualOrganization(val);
-                            }}
-                            className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
-                          />
-                          <div className="flex gap-1 shrink-0">
-                            {(['EPSS', 'MOH', 'RHB'] as const).map((org) => {
-                              const isInactive = org === 'MOH' || org === 'RHB';
-                              return (
-                                <button
-                                  key={org}
-                                  type="button"
-                                  disabled={isInactive}
-                                  onClick={() => {
-                                    if (!isInactive) setManualOrganization(org);
-                                  }}
-                                  title={isInactive ? `${org} is Inactive in EPSS Section` : `Select ${org}`}
-                                  className={`px-1.5 py-1 text-[10px] font-black rounded-lg border transition ${
-                                    isInactive
-                                      ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-45 cursor-not-allowed line-through'
-                                      : manualOrganization === org
-                                        ? 'bg-indigo-600 text-white border-indigo-700 cursor-pointer'
-                                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 cursor-pointer'
-                                  }`}
-                                >
-                                  {org}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Footer Buttons in Normal View */}
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setIsTransmitModalOpen(false)}
-                      className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition cursor-pointer"
+                      className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer text-center"
                     >
                       Cancel
                     </button>
                     <button
                       type="button"
                       onClick={handleTransmitDspRequest}
-                      disabled={!dspName.trim() || !manualSignatoryName.trim() || !manualSignatoryRole.trim()}
-                      className={`px-5 py-2 rounded-xl font-black transition-all flex items-center gap-1.5 shadow-md ${
-                        dspName.trim() && manualSignatoryName.trim() && manualSignatoryRole.trim()
-                          ? 'bg-slate-900 hover:bg-black text-amber-300 cursor-pointer' 
-                          : 'bg-slate-200 text-slate-400 cursor-not-allowed grayscale'
-                      }`}
+                      className="flex-2 py-2.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-md bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer"
                     >
-                      <Send className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Confirm Transmittal to MOH</span>
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Confirm Transmittal</span>
                     </button>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
           </div>
         </div>

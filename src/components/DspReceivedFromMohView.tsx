@@ -19,7 +19,9 @@ import {
   Printer,
   Trash2,
   ChevronDown,
-  MapPin
+  MapPin,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { DspWorkflowRecord, EpssSubTab, MultipleStockRecord } from '../types';
@@ -100,6 +102,7 @@ export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
 
   const [selectedDossierId, setSelectedDossierId] = useState<string>('');
   const [showArchiveMatrix, setShowArchiveMatrix] = useState(true);
+  const [isFullScreen, setIsFullScreen] = useState(false);
   const prevTopDossierIdRef = React.useRef<string>('');
 
   useEffect(() => {
@@ -615,7 +618,7 @@ Attachment: ${folder.letterFileName}`;
     : mohMatrixData.rows.length > 0 || (activeRecord?.itemsIncluded?.length || 0) > 0;
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 border border-slate-700 animate-fade-in text-xs font-bold">
@@ -710,14 +713,14 @@ Attachment: ${folder.letterFileName}`;
       {/* ===================================================================== */}
       {is21 ? (
         <div className="space-y-4">
-          {/* Collapsed-by-default Archive Bar */}
+          {/* Archive Bar */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setShowArchiveMatrix(!showArchiveMatrix)}
-              className="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 transition flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer text-left"
-            >
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="w-full px-4 py-3 bg-slate-50 flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
+              <button
+                type="button"
+                onClick={() => setShowArchiveMatrix(!showArchiveMatrix)}
+                className="flex items-center gap-2 flex-wrap text-left cursor-pointer hover:opacity-80 transition"
+              >
                 <FolderArchive className="w-4 h-4 text-amber-600" />
                 <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
                   DSP DOSSIER ARCHIVE (RECEIVED FROM EPSS)
@@ -725,13 +728,28 @@ Attachment: ${folder.letterFileName}`;
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800">
                   {receivedRecords.length} Dossiers
                 </span>
-              </div>
+              </button>
 
-              <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
-                <span>{showArchiveMatrix ? 'Hide Matrix' : 'View Matrix'}</span>
-                <ChevronDown className={`w-4 h-4 transition-transform ${showArchiveMatrix ? 'rotate-180' : ''}`} />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsFullScreen(prev => !prev)}
+                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1 cursor-pointer shadow-xs transition"
+                  title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+                >
+                  {isFullScreen ? <Minimize2 className="w-3.5 h-3.5 text-amber-600" /> : <Maximize2 className="w-3.5 h-3.5 text-slate-600" />}
+                  <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowArchiveMatrix(!showArchiveMatrix)}
+                  className="flex items-center gap-1.5 text-slate-500 font-bold cursor-pointer hover:text-slate-800 transition"
+                >
+                  <span>{showArchiveMatrix ? 'Hide Matrix' : 'View Matrix'}</span>
+                  <ChevronDown className={`w-4 h-4 transition-transform ${showArchiveMatrix ? 'rotate-180' : ''}`} />
+                </button>
               </div>
-            </button>
+            </div>
 
             {showArchiveMatrix && (
               <div className="p-4 border-t border-slate-200 space-y-4">
@@ -1110,6 +1128,16 @@ Attachment: ${folder.letterFileName}`;
                   <span>Upload Covering Letter</span>
                 </label>
 
+                <button
+                  type="button"
+                  onClick={() => setIsFullScreen(prev => !prev)}
+                  className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+                  title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+                >
+                  {isFullScreen ? <Minimize2 className="w-3.5 h-3.5 text-amber-600" /> : <Maximize2 className="w-3.5 h-3.5 text-slate-600" />}
+                  <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
+                </button>
+
                 {receivedRecords.length > 0 && (
                   <button
                     type="button"
@@ -1393,7 +1421,7 @@ Attachment: ${folder.letterFileName}`;
 
               {/* TWO-TIER HEALTH FACILITY BREAKDOWN MATRIX TABLE */}
               {mohMatrixData.rows.length > 0 ? (
-                <div className="overflow-x-auto max-h-[600px] overflow-y-auto bg-white">
+                <div className="overflow-x-auto bg-white">
                   <table className="w-full text-left border-collapse select-text text-xs">
                     <thead className="sticky top-0 z-10">
                       <tr className="font-bold">

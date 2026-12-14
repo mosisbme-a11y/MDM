@@ -22,7 +22,9 @@ import {
   Share2,
   Archive,
   FolderArchive,
-  Package
+  Package,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { MultipleStockRecord, HealthFacilityRecord } from '../types';
 import { formatCurrency, formatNumber } from '../utils/formatters';
@@ -87,6 +89,7 @@ export const DSPRequestModal: React.FC<DSPRequestModalProps> = ({ isOpen, onClos
   const [dspName, setDspName] = useState('');
 
   // Dedicated Dispatch Receipt & Dialog State
+  const [isFullScreen, setIsFullScreen] = useState(true);
   const [showEmailDataPreview, setShowEmailDataPreview] = useState(false);
   const [showShareOptions, setShowShareOptions] = useState(false);
 
@@ -1254,8 +1257,10 @@ TRANSMISSION METRICS:
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-6xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden text-slate-900">
+    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm overflow-y-auto ${isFullScreen ? 'p-0' : 'p-4'}`}>
+      <div className={`bg-white border border-slate-200 flex flex-col shadow-2xl overflow-hidden text-slate-900 transition-all duration-200 ${
+        isFullScreen ? 'w-screen h-screen max-w-none max-h-none rounded-none' : 'rounded-3xl w-full max-w-6xl max-h-[92vh]'
+      }`}>
         
         {/* Header */}
         <div className="px-6 py-5 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
@@ -1294,6 +1299,24 @@ TRANSMISSION METRICS:
               <Paperclip size={14} className="text-amber-600" />
               <span>{attachment ? `Letter Attached (${attachment.name.length > 15 ? attachment.name.slice(0, 15) + '...' : attachment.name})` : 'Upload Letter'}</span>
             </label>
+            <button
+              type="button"
+              onClick={() => setIsFullScreen(prev => !prev)}
+              className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-black flex items-center gap-1.5 cursor-pointer transition border border-indigo-200"
+              title={isFullScreen ? 'Normal View' : 'Full Screen'}
+            >
+              {isFullScreen ? (
+                <>
+                  <Minimize2 className="w-4 h-4 text-indigo-600" />
+                  <span className="uppercase text-[11px]">Normal View</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-4 h-4 text-indigo-600" />
+                  <span className="uppercase text-[11px]">Full Screen</span>
+                </>
+              )}
+            </button>
             <button 
               onClick={onClose} 
               className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl cursor-pointer transition-colors"

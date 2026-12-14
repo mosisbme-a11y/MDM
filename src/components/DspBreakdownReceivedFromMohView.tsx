@@ -12,7 +12,9 @@ import {
   Inbox,
   Eye,
   Mail,
-  MessageCircle
+  MessageCircle,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import {
@@ -89,6 +91,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [checkedDossierIds, setCheckedDossierIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isFullScreen, setIsFullScreen] = useState(false);
 
   const selectedDossier = useMemo(() => {
     return (
@@ -417,7 +420,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 border border-slate-700 text-xs font-bold">
@@ -599,6 +602,15 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                   />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsFullScreen(prev => !prev)}
+                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+                  title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+                >
+                  {isFullScreen ? <Minimize2 className="w-4 h-4 text-amber-600" /> : <Maximize2 className="w-4 h-4 text-slate-600" />}
+                  <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
+                </button>
               </div>
             </div>
 
@@ -824,9 +836,9 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                             {matrixColumns.map(col => (
                               <th
                                 key={col.id}
-                                className="p-2.5 bg-[#fed7aa] text-slate-900 border-r border-slate-300 font-semibold min-w-[150px] leading-tight"
+                                className="p-2.5 bg-[#fed7aa] text-slate-900 border-r border-slate-300 font-semibold min-w-[155px] leading-tight"
                               >
-                                <div className="line-clamp-2" title={col.name}>
+                                <div title={col.name}>
                                   {col.name}
                                 </div>
                               </th>

@@ -10,7 +10,9 @@ import {
   FileText,
   ArrowRight,
   Mail,
-  MessageCircle
+  MessageCircle,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { isRhbSubmittedToMohRecord, aggregateRhbSubmissionsToMoh } from '../utils/rhbAggregation';
 
@@ -42,6 +44,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
 
   const [viewMode, setViewMode] = useState<'single' | 'consolidated'>('single');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isFullScreen, setIsFullScreen] = useState(false);
 
   const handleResendEmail = () => {
     if (!selectedDossier) return;
@@ -193,7 +196,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* RHB Submissions Table & View Controls */}
       <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-sm">
         <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -229,16 +232,27 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
             </div>
           </div>
 
-          {onSelectSubTab && (
+          <div className="flex flex-wrap items-center gap-2">
+            {onSelectSubTab && (
+              <button
+                type="button"
+                onClick={() => onSelectSubTab('dsp-moh-2-4')}
+                className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+              >
+                <span>Proceed to 2.4 Aggregation ({checkedDossierIds.length})</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => onSelectSubTab('dsp-moh-2-4')}
-              className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+              onClick={() => setIsFullScreen(prev => !prev)}
+              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+              title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
             >
-              <span>Proceed to 2.4 Aggregation ({checkedDossierIds.length})</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              {isFullScreen ? <Minimize2 className="w-4 h-4 text-amber-600" /> : <Maximize2 className="w-4 h-4 text-slate-600" />}
+              <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
             </button>
-          )}
+          </div>
         </div>
 
         {regionalRecords.length === 0 ? (
@@ -426,7 +440,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+          <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs select-text">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#0f172a] text-white text-[11px] font-bold uppercase tracking-wider">
@@ -581,7 +595,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
               Select one or more rows in the table above to view aggregated data.
             </div>
           ) : (
-            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+            <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[1100px] text-xs select-text">
                 <thead className="sticky top-0 z-10">
                   <tr className="bg-[#0f172a] text-white text-[11px] font-bold uppercase tracking-wider">

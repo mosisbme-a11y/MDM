@@ -295,6 +295,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
 
   // Action Modals State: Send TO MOH, Via Email, WhatsApp
   const [isTransmitModalOpen, setIsTransmitModalOpen] = useState(false);
+  const [isTransmitModalFullView, setIsTransmitModalFullView] = useState(true);
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [isSubmitDropdownOpen, setIsSubmitDropdownOpen] = useState(false);
@@ -2067,7 +2068,7 @@ Notes: ${dossier.notes || ''}`;
 
 
   return (
-    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-50 bg-slate-100 p-6 overflow-y-auto' : ''}`}>
+    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-100 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* Toast Alert */}
       {toastMessage && (
         <div className="fixed top-5 right-5 z-50 bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in">
@@ -2330,6 +2331,7 @@ Notes: ${dossier.notes || ''}`;
                     onClick={() => {
                       setIsSubmitDropdownOpen(false);
                       setTransmittalDestination(activeHubMapped ? 'EPSS' : 'MOH');
+                      setIsTransmitModalFullView(true);
                       setIsTransmitModalOpen(true);
                     }}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left transition cursor-pointer text-xs group"
@@ -3391,7 +3393,7 @@ Notes: ${dossier.notes || ''}`;
       {/* SPREADSHEET TABLE */}
       {isHeadOfficeHubMapMode ? (
         <div className="bg-white border border-slate-300 rounded-none shadow-sm overflow-hidden">
-          <div className="overflow-x-auto max-h-[650px] overflow-y-auto">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse select-text">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#0f172a] text-white text-[11px] font-bold uppercase tracking-wider">
@@ -3406,9 +3408,9 @@ Notes: ${dossier.notes || ''}`;
                   {columns.map(col => (
                     <th
                       key={col.id}
-                      className="py-2.5 px-3 border border-slate-700 min-w-[155px] max-w-[210px] bg-[#0f172a] text-slate-100 font-semibold normal-case leading-snug align-middle"
+                      className="py-2.5 px-3 border border-slate-700 min-w-[160px] bg-[#0f172a] text-slate-100 font-semibold normal-case leading-snug align-middle"
                     >
-                      <div className="line-clamp-2" title={col.name}>{col.name}</div>
+                      <div title={col.name}>{col.name}</div>
                     </th>
                   ))}
                   <th className="py-2.5 px-3 border border-slate-700 min-w-[85px] text-right bg-[#1e293b] text-emerald-300">Total</th>
@@ -3614,7 +3616,7 @@ Notes: ${dossier.notes || ''}`;
                   return (
                     <th 
                       key={col.id} 
-                      className={`p-2.5 border-r border-slate-300 font-semibold text-left min-w-[160px] max-w-[200px] leading-tight transition-colors ${
+                      className={`p-2.5 border-r border-slate-300 font-semibold text-left min-w-[160px] leading-tight transition-colors ${
                         isOver 
                           ? 'bg-rose-200 text-rose-950 border-rose-400 font-black shadow-inner' 
                           : 'bg-[#fed7aa] text-slate-900'
@@ -3628,7 +3630,7 @@ Notes: ${dossier.notes || ''}`;
                         </span>
                         <span className="text-[10px] font-mono text-slate-700 font-bold">{total}</span>
                       </div>
-                      <div className="line-clamp-2" title={col.name}>{col.name}</div>
+                      <div title={col.name}>{col.name}</div>
                     </th>
                   );
                 })}
@@ -4033,46 +4035,85 @@ Notes: ${dossier.notes || ''}`;
       )}
 
 
-              {/* MODAL 1: SEND TO MOH (DIRECT INSTITUTIONAL TRANSMITTAL & ITEM CONFIRMATION) */}
+      {/* MODAL 1: SEND TO MOH (DIRECT INSTITUTIONAL TRANSMITTAL & FULL MATRIX CONFIRMATION) */}
       {isTransmitModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-2xl border border-slate-200 space-y-4 animate-scale-in max-h-[90vh] flex flex-col">
+        <div className={`fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center overflow-hidden ${isTransmitModalFullView ? 'p-0' : 'p-3 md:p-5'}`}>
+          <div className={`bg-white shadow-2xl border border-slate-200 flex flex-col transition-all duration-200 overflow-hidden ${
+            isTransmitModalFullView
+              ? 'fixed inset-0 w-screen h-screen rounded-none z-50 p-4 md:p-6'
+              : 'rounded-2xl max-w-6xl w-full p-5 md:p-6 animate-scale-in max-h-[92vh]'
+          }`}>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsTransmitModalOpen(false)}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+                  title="Back to Matrix"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back</span>
+                </button>
                 <div className="p-2 rounded-xl bg-slate-900 text-amber-400">
                   <Send className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900">Send Region Breakdown Matrix to MOH</h3>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm md:text-base font-black text-slate-900 uppercase tracking-tight">
+                    Send Region Breakdown Matrix to MOH
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-100 text-amber-900 border border-amber-200">
+                    {filteredRows.length} Facilities • {columns.length} Equipment • {formatNumber(grandTotalUnits)} Units
+                  </span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsTransmitModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsTransmitModalFullView(prev => !prev)}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-black flex items-center gap-1.5 cursor-pointer transition border border-indigo-200"
+                  title={isTransmitModalFullView ? 'Restore normal dialog window' : 'Maximize to full screen'}
+                >
+                  {isTransmitModalFullView ? (
+                    <>
+                      <Minimize2 className="w-4 h-4 text-indigo-600" />
+                      <span className="uppercase text-[11px]">Normal View</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="w-4 h-4 text-indigo-600" />
+                      <span className="uppercase text-[11px]">Full Screen</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsTransmitModalOpen(false)}
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
-                <label className="flex items-center gap-1.5 text-[11px] font-black text-amber-900 uppercase">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  DSP Project Name <span className="text-[9px] text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded ml-1 font-mono">Auto-Filled &amp; Locked from EPSS</span>
-                </label>
-                <input 
-                  type="text"
-                  value={dspProjectName}
-                  readOnly
-                  disabled
-                  placeholder="Auto-filled from EPSS DSP Request to MOH"
-                  className="w-full px-3 py-2 border rounded-lg text-xs font-bold bg-slate-100 border-slate-300 text-slate-800 cursor-not-allowed"
-                />
-              </div>
+            <div className="flex-1 overflow-y-auto space-y-4 pr-1 my-3">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                <div className="lg:col-span-5 p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2 flex flex-col justify-between">
+                  <label className="flex items-center gap-1.5 text-[11px] font-black text-amber-900 uppercase flex-wrap">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>DSP Project Name</span>
+                    <span className="text-[9px] text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded font-mono">Auto-Filled &amp; Locked from EPSS</span>
+                  </label>
+                  <input 
+                    type="text"
+                    value={dspProjectName}
+                    readOnly
+                    disabled
+                    placeholder="Auto-filled from EPSS DSP Request to MOH"
+                    className="w-full px-3 py-2 border rounded-lg text-xs font-bold bg-slate-100 border-slate-300 text-slate-800 cursor-not-allowed"
+                  />
+                </div>
 
-              <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="lg:col-span-7 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 flex flex-col justify-between">
                   <div className="flex justify-between items-center text-slate-500 font-bold uppercase text-[10px]">
                     <span>Matrix Transmittal Payload Summary</span>
                     <span className="text-amber-600 font-mono font-bold">{selectedRegionFilter === 'all' ? 'All Regions' : selectedRegionFilter}</span>
@@ -4096,12 +4137,9 @@ Notes: ${dossier.notes || ''}`;
                     </div>
                   </div>
                 </div>
+              </div>
 
-                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 flex items-center gap-1.5 font-bold text-xs">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Linked with MOH PMD Health Facility Master Data</span>
-                </div>
-
+              <div className="space-y-4 text-xs">
                 {/* SELECTED EQUIPMENT ITEM CONFIRMATION TABLE */}
                 <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
                   <div className="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between">
@@ -4114,7 +4152,7 @@ Notes: ${dossier.notes || ''}`;
                     </span>
                   </div>
 
-                  <div className="max-h-56 overflow-y-auto">
+                  <div className="w-full overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead className="bg-slate-100 text-slate-700 font-bold text-[11px] sticky top-0 border-b border-slate-200">
                         <tr>
@@ -4171,6 +4209,120 @@ Notes: ${dossier.notes || ''}`;
                           </td>
                         </tr>
                       </tfoot>
+                    </table>
+                  </div>
+                </div>
+
+                {/* FULL REGIONAL HEALTH FACILITY BREAKDOWN MATRIX TABLE */}
+                <div className="border border-slate-900 rounded-xl overflow-hidden bg-white shadow-2xs">
+                  <div className="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                      <span className="text-xs font-black uppercase tracking-wide">
+                        Full Health Facility Breakdown Matrix Table ({filteredRows.length} Facilities)
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono font-bold text-slate-300">
+                      Complete Column &amp; Facility View
+                    </span>
+                  </div>
+
+                  <div className="w-full overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-amber-400 text-slate-950 font-black uppercase text-[10px] border-b-2 border-slate-900">
+                          <th className="py-2 px-2.5 border-r border-slate-900 text-center w-10">S/N</th>
+                          <th className="py-2 px-3 border-r border-slate-900 whitespace-nowrap">Region</th>
+                          <th className="py-2 px-3 border-r border-slate-900 whitespace-nowrap">Zone</th>
+                          <th className="py-2 px-3 border-r border-slate-900 whitespace-nowrap">Woreda</th>
+                          <th className="py-2 px-3 border-r border-slate-900 min-w-[200px]">Name of Health Facility</th>
+                          {activeHubMapped && (
+                            <th className="py-2 px-3 border-r border-slate-900 whitespace-nowrap">EPSS Hub</th>
+                          )}
+                          {columns.map((col) => (
+                            <th key={col.id} className="py-2 px-2.5 border-r border-slate-900 text-center min-w-[115px]">
+                              <div className="leading-tight">{col.name}</div>
+                              {col.code && (
+                                <div className="text-[9px] font-mono font-bold text-slate-800 mt-0.5">{col.code}</div>
+                              )}
+                            </th>
+                          ))}
+                          <th className="py-2 px-3 text-right whitespace-nowrap bg-amber-300">Row Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 text-[11px]">
+                        {filteredRows.length === 0 ? (
+                          <tr>
+                            <td colSpan={(activeHubMapped ? 7 : 6) + columns.length} className="py-6 text-center text-slate-400 italic">
+                              No health facility rows in this breakdown matrix.
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredRows.map((row, rIdx) => {
+                            const rowSum = columns.reduce((s, c) => s + (Number(row.quantities[c.id]) || 0), 0);
+                            return (
+                              <tr key={row.id} className="hover:bg-amber-50/40 transition-colors">
+                                <td className="py-2 px-2.5 border-r border-slate-200 text-center font-mono font-bold text-slate-500">
+                                  {rIdx + 1}
+                                </td>
+                                <td className="py-2 px-3 border-r border-slate-200 font-bold text-slate-800 whitespace-nowrap">
+                                  {row.region || '-'}
+                                </td>
+                                <td className="py-2 px-3 border-r border-slate-200 text-slate-700 whitespace-nowrap">
+                                  {row.zone || '-'}
+                                </td>
+                                <td className="py-2 px-3 border-r border-slate-200 text-slate-700 whitespace-nowrap">
+                                  {row.woreda || '-'}
+                                </td>
+                                <td className="py-2 px-3 border-r border-slate-200 font-semibold text-slate-900">
+                                  {row.healthFacility || row.customerDescription || '-'}
+                                </td>
+                                {activeHubMapped && (
+                                  <td className="py-2 px-3 border-r border-slate-200 font-mono font-bold text-indigo-800 whitespace-nowrap">
+                                    {row.hub || '-'}
+                                  </td>
+                                )}
+                                {columns.map((col) => {
+                                  const qty = Number(row.quantities[col.id]) || 0;
+                                  return (
+                                    <td
+                                      key={`${row.id}-${col.id}`}
+                                      className={`py-2 px-2.5 border-r border-slate-200 text-center font-mono ${
+                                        qty > 0 ? 'font-black text-emerald-800 bg-emerald-50/40' : 'text-slate-300'
+                                      }`}
+                                    >
+                                      {formatNumber(qty)}
+                                    </td>
+                                  );
+                                })}
+                                <td className="py-2 px-3 text-right font-mono font-black text-slate-900 bg-slate-50">
+                                  {formatNumber(rowSum)}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                      {filteredRows.length > 0 && (
+                        <tfoot>
+                          <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-900">
+                            <td colSpan={activeHubMapped ? 6 : 5} className="py-2.5 px-3 text-right uppercase tracking-wider text-amber-400">
+                              Grand Total ({filteredRows.length} Facilities):
+                            </td>
+                            {columns.map((col) => {
+                              const colSum = filteredRows.reduce((s, r) => s + (Number(r.quantities[col.id]) || 0), 0);
+                              return (
+                                <td key={`tot-${col.id}`} className="py-2.5 px-2.5 text-center font-mono text-cyan-300 border-l border-slate-700">
+                                  {formatNumber(colSum)}
+                                </td>
+                              );
+                            })}
+                            <td className="py-2.5 px-3 text-right font-mono text-emerald-400 border-l border-slate-700">
+                              {formatNumber(grandTotalUnits)}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      )}
                     </table>
                   </div>
                 </div>

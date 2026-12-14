@@ -40,7 +40,9 @@ import {
   BarChart3,
   TrendingUp,
   GitMerge,
-  Activity
+  Activity,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import {
   FunnelChart,
@@ -483,6 +485,7 @@ const ALL_ETHIOPIAN_REGIONS = [
   const [inspectStageInfo, setInspectStageInfo] = useState<{ stageKey: string; stageTitle: string } | null>(null);
   const [showHeadOfficeSummaryMatrix, setShowHeadOfficeSummaryMatrix] = useState(false);
   const [showStageSummaryMatrix, setShowStageSummaryMatrix] = useState(false);
+  const [isLedgerFullScreen, setIsLedgerFullScreen] = useState(false);
   const [selectedStageKey, setSelectedStageKey] = useState<string>('head-office-dsp');
   const [selectedRhbDossierIds, setSelectedRhbDossierIds] = useState<string[]>([]);
 
@@ -1352,71 +1355,6 @@ _Official Dossier Resend Protocol_`;
 
   return (
     <div className="space-y-4">
-      {/* Top Workflow Header */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-indigo-600 flex items-center justify-center text-white shadow-sm">
-            <Activity className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-black text-slate-900 tracking-tight">DSP Management</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                {activeStageObj.label}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              National Medical Equipment Distribution Service Protocol • 4-Tier Interconnected Workflow
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {currentStage === 'moh-to-epss' && (
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Request DSP (EPSS to MOH)</span>
-            </button>
-          )}
-          {currentStage === 'moh-to-rhb' && (
-            <button
-              onClick={() => setIsBreakdownModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Breakdown Request (MOH to Region)</span>
-            </button>
-          )}
-          {currentStage === 'rhb-to-moh' && (
-            <button
-              onClick={() => setIsRegionBreakdownModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Submit Region Breakdown (Region to MOH)</span>
-            </button>
-          )}
-          {currentStage === 'epss-ho-aggregation' && (
-            <button
-              onClick={() => setStage5ViewMode('hub-aggregation')}
-              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md"
-            >
-              <GitMerge className="w-3.5 h-3.5 text-emerald-200" />
-              <span>Map HF to Hub (HF Master)</span>
-            </button>
-          )}
-          <button
-            onClick={handleExportCSV}
-            className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-slate-200 shadow-sm"
-          >
-            <Download className="w-3.5 h-3.5 text-amber-500" />
-            <span>Export DSP Dossier</span>
-          </button>
-        </div>
-      </div>
       <DSPRequestModal 
         isOpen={isCreateModalOpen} 
         onClose={() => setIsCreateModalOpen(false)} 
@@ -2738,7 +2676,7 @@ _Official Dossier Resend Protocol_`;
 
       {/* Mechanism 1: Request Items & Order Process Master Table */}
 
-        <div className={currentStage === 'moh-osp-management' ? 'hidden' : 'bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm'}>
+        <div className={currentStage === 'moh-osp-management' ? 'hidden' : `${isLedgerFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : 'bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm'}`}>
           {currentStage === 'head-office-dsp' ? (
             <>
               <button
@@ -2785,6 +2723,15 @@ _Official Dossier Resend Protocol_`;
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Export Summary CSV</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsLedgerFullScreen(prev => !prev)}
+                      className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                      title={isLedgerFullScreen ? 'Exit full screen' : 'Expand full screen'}
+                    >
+                      {isLedgerFullScreen ? <Minimize2 className="w-3.5 h-3.5 text-amber-600" /> : <Maximize2 className="w-3.5 h-3.5 text-slate-600" />}
+                      <span>{isLedgerFullScreen ? 'Exit Full' : 'Expand'}</span>
                     </button>
                   </div>
 
@@ -2902,6 +2849,15 @@ _Official Dossier Resend Protocol_`;
                       <span>Export Summary CSV</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setIsLedgerFullScreen(prev => !prev)}
+                    className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                    title={isLedgerFullScreen ? 'Exit full screen' : 'Expand full screen'}
+                  >
+                    {isLedgerFullScreen ? <Minimize2 className="w-3.5 h-3.5 text-amber-600" /> : <Maximize2 className="w-3.5 h-3.5 text-slate-600" />}
+                    <span>{isLedgerFullScreen ? 'Exit Full' : 'Expand'}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowStageSummaryMatrix(!showStageSummaryMatrix)}

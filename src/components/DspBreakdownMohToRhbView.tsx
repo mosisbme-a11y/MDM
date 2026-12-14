@@ -169,6 +169,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [isEpssDossierModalOpen, setIsEpssDossierModalOpen] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
   
   const [selectedNewRegion, setSelectedNewRegion] = useState<string>('');
   const [newRowBudgetSource, setNewRowBudgetSource] = useState<string>('');
@@ -1437,7 +1438,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
   };
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* Toast Notification */}
       {toastMessage && (
         <div
@@ -1598,6 +1599,16 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
             >
               <Send className="w-3.5 h-3.5" />
               <span className="uppercase">Submit to RHBs</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFullScreen(prev => !prev)}
+              className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+              title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+            >
+              {isFullScreen ? <Minimize2 className="w-4 h-4 text-amber-300" /> : <Maximize2 className="w-4 h-4 text-white" />}
+              <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
             </button>
           </div>
         </div>
@@ -3222,7 +3233,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                         <th className="py-2 px-2.5 text-center border-r border-black w-24 bg-orange-400 text-white uppercase text-[10px]">Budget</th>
                         {columns.map(col => (
                           <th key={`conf-col-${col.id}`} className="py-2 px-2.5 text-center border-r border-black min-w-[150px] bg-orange-100 font-bold text-[11px] leading-tight">
-                            <div className="line-clamp-2" title={col.description}>{col.description}</div>
+                            <div title={col.description}>{col.description}</div>
                           </th>
                         ))}
                         <th className="py-2 px-2.5 text-center bg-yellow-200 text-slate-950 font-black w-20 text-[11px]">Row Total</th>

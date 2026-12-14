@@ -15,7 +15,9 @@ import {
   ShieldCheck,
   X,
   AlertCircle,
-  FileText
+  FileText,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { DspWorkflowRecord, EpssSubTab, HealthFacilityRecord } from '../types';
@@ -158,6 +160,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
   // Filter & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedHubFilter, setSelectedHubFilter] = useState('all');
+  const [isFullScreen, setIsFullScreen] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'info' | 'warning' } | null>(null);
 
   const filteredAllocations = useMemo(() => {
@@ -404,7 +407,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
   };
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {notification && (
         <div className={`p-3 rounded-xl flex items-center justify-between shadow-sm border ${
           notification.type === 'warning'
@@ -629,8 +632,19 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
           </select>
         </div>
 
-        <div className="text-xs text-slate-500 font-mono">
-          Showing <strong>{filteredAllocations.length}</strong> of {allocations.length} Facilities
+        <div className="flex items-center gap-2.5">
+          <div className="text-xs text-slate-500 font-mono">
+            Showing <strong>{filteredAllocations.length}</strong> of {allocations.length} Facilities
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsFullScreen(prev => !prev)}
+            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+            title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+          >
+            {isFullScreen ? <Minimize2 className="w-4 h-4 text-rose-600" /> : <Maximize2 className="w-4 h-4 text-slate-600" />}
+            <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
+          </button>
         </div>
       </div>
 
@@ -642,7 +656,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
           </span>
         </div>
 
-        <div className="overflow-x-auto max-h-[650px] overflow-y-auto">
+        <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse select-text">
             <thead>
               <tr className="text-xs font-semibold">

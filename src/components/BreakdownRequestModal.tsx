@@ -139,7 +139,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
 
   // Active Navigation Tab: 'data-view' | 'matrix-editor' | 'pre-send-preview'
   const [activeTab, setActiveTab] = useState<'data-view' | 'matrix-editor' | 'pre-send-preview'>('pre-send-preview');
-  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(true);
 
   // Source Transmitted EPSS to MOH Dossier Selection State
   const [selectedSourceDossierId, setSelectedSourceDossierId] = useState<string>('');
@@ -1337,7 +1337,7 @@ TRANSMISSION METRICS:
                   </span>
                 </div>
 
-                <div className="overflow-x-auto border border-slate-200 rounded-xl max-h-64 shadow-sm">
+                <div className="overflow-x-auto border border-slate-200 rounded-xl shadow-sm">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-tighter text-[10px]">
@@ -1936,7 +1936,7 @@ TRANSMISSION METRICS:
 
                     </div>
 
-                    <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white max-h-56 shadow-sm">
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white shadow-sm">
                       <table className="w-full text-left text-xs border-collapse font-mono">
                         <thead>
                           <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">

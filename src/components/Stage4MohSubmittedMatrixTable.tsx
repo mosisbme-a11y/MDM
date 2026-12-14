@@ -560,7 +560,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   };
 
   return (
-    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-50 bg-slate-50 p-6 overflow-y-auto' : ''}`}>
+    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
@@ -770,7 +770,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                 </span>
               </div>
 
-              <div className="max-h-60 overflow-y-auto">
+              <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-purple-50/80 text-purple-950 font-bold text-[11px] sticky top-0 border-b border-purple-200">
                     <tr>
@@ -897,7 +897,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                 {columns.map(col => (
                   <th
                     key={col.id}
-                    className="p-2.5 bg-[#fed7aa] text-slate-900 border-r border-slate-300 font-semibold text-left min-w-[170px] max-w-[210px] leading-tight"
+                    className="p-2.5 bg-[#fed7aa] text-slate-900 border-r border-slate-300 font-semibold text-left min-w-[170px] leading-tight"
                   >
                     {isEditingMode ? (
                       <input
@@ -908,7 +908,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                         placeholder="Item Description..."
                       />
                     ) : (
-                      <div className="line-clamp-2" title={col.name}>{col.name}</div>
+                      <div title={col.name}>{col.name}</div>
                     )}
                   </th>
                 ))}
@@ -1347,7 +1347,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                   <span className="text-amber-300 font-mono">Stored in 1.2 DSP Received from MOH</span>
                 </div>
 
-                <div className="max-h-72 overflow-auto bg-white">
+                <div className="overflow-x-auto bg-white">
                   <table className="w-full text-left border-collapse text-[11px] font-sans">
                     <thead className="sticky top-0 z-10">
                       <tr className="border-b border-slate-300 font-bold">
@@ -1363,7 +1363,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                             key={`modal-h1-${col.id}`}
                             className="p-2 bg-[#fed7aa] text-slate-900 border-r border-slate-300 font-semibold text-left min-w-[140px] leading-tight"
                           >
-                            <div className="line-clamp-2" title={col.name}>{col.name}</div>
+                            <div title={col.name}>{col.name}</div>
                           </th>
                         ))}
                         <th className="p-2 bg-[#fde047] text-slate-900 border-l border-slate-300 text-center min-w-[70px]">Total</th>
@@ -1442,7 +1442,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                   <span>Items Totals Confirmation</span>
                   <span className="text-amber-400 font-mono">{columns.length} Items</span>
                 </div>
-                <div className="max-h-36 overflow-y-auto bg-white">
+                <div className="overflow-x-auto bg-white">
                   <table className="w-full text-left border-collapse text-[11px]">
                     <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 font-bold text-slate-600">
                       <tr>

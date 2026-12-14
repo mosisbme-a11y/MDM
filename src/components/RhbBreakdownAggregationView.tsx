@@ -14,7 +14,9 @@ import {
   Trash2,
   UserCheck,
   AlertCircle,
-  MapPin
+  MapPin,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import {
   DspWorkflowRecord,
@@ -64,6 +66,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [internalSelectedIds, setInternalSelectedIds] = useState<string[]>([]);
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
 
   const selectedIds = controlledSelectedIds !== undefined ? controlledSelectedIds : internalSelectedIds;
   const setSelectedIds = onChangeSelectedSubmissionIds || setInternalSelectedIds;
@@ -361,7 +364,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
   };
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 text-xs font-bold">
           <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
@@ -538,6 +541,16 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
               ))}
             </select>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsFullScreen((prev) => !prev)}
+            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+            title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+          >
+            {isFullScreen ? <Minimize2 className="w-4 h-4 text-amber-600" /> : <Maximize2 className="w-4 h-4 text-slate-600" />}
+            <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
+          </button>
         </div>
       </div>
 
@@ -624,9 +637,9 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   {unifiedColumns.map((col) => (
                     <th
                       key={col.id}
-                      className="p-2.5 border-r border-slate-700 bg-[#16233B] text-amber-100 min-w-[155px] max-w-[200px] font-semibold leading-tight"
+                      className="p-2.5 border-r border-slate-700 bg-[#16233B] text-amber-100 min-w-[160px] font-semibold leading-tight"
                     >
-                      <div className="line-clamp-2" title={col.name}>
+                      <div title={col.name}>
                         {col.name}
                       </div>
                     </th>
@@ -842,9 +855,9 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   {unifiedColumns.map((col) => (
                     <th
                       key={`fac-h-${col.id}`}
-                      className="p-2.5 border-r border-slate-700 bg-[#fed7aa] text-slate-900 font-semibold min-w-[155px] max-w-[200px] leading-tight"
+                      className="p-2.5 border-r border-slate-700 bg-[#fed7aa] text-slate-900 font-semibold min-w-[160px] leading-tight"
                     >
-                      <div className="line-clamp-2" title={col.name}>
+                      <div title={col.name}>
                         {col.name}
                       </div>
                     </th>

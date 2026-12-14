@@ -3610,7 +3610,7 @@ export function App() {
       )}
 
       {/* Main Content & Top Header Area */}
-      <div className={`relative z-10 flex-1 flex flex-col min-w-0 min-h-screen ${isMediaTheme ? 'bg-[#f3f6fa]' : 'bg-transparent'} transition-all duration-300 ${
+      <div className={`relative flex-1 flex flex-col min-w-0 min-h-screen ${isMediaTheme ? 'bg-[#f3f6fa]' : 'bg-transparent'} transition-all duration-300 ${
         systemLayout === 'vertical' ? (isSidebarCollapsed ? 'md:pl-20' : 'md:pl-76') : ''
       }`}>
         <SupabaseSyncBadge />
@@ -3801,7 +3801,7 @@ export function App() {
       )}
 
       {/* Main Container */}
-      <main className={`flex-1 w-full px-4 sm:px-6 lg:px-8 pt-6 pb-12 min-w-0 ${
+      <main className={`flex-1 w-full ${activeTab === 'inventory' ? 'px-2 sm:px-3 lg:px-4' : 'px-4 sm:px-6 lg:px-8'} pt-6 pb-12 min-w-0 ${
         isMediaTheme
           ? 'bg-[#f4f7fb] bg-[radial-gradient(rgba(15,23,42,0.055)_1px,transparent_1px),linear-gradient(180deg,rgba(248,250,252,0.96)_0%,rgba(241,245,249,0.92)_52%,rgba(230,237,246,0.9)_100%)] [background-size:22px_22px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
           : 'bg-white/45 bg-[radial-gradient(rgba(15,23,42,0.04)_1px,transparent_1px)] [background-size:22px_22px] border-t border-slate-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
@@ -4080,20 +4080,32 @@ export function App() {
           </motion.div>
         )}
 
-        {activeTab === 'inventory' && (
-          <motion.div
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            id="tab-view-inventory"
-            className="space-y-4 w-full min-w-0 max-w-full"
-          >
-            {/* Integrated Responsive EPSS Navigation Header Bar */}
-            <InventoryViewHeader
-              currentSubTab={epssSubTab}
-              onSelectSubTab={(tab) => setEpssSubTab(tab)}
-              isAdmin={isAdmin}
-            />
+        {activeTab === 'inventory' && (() => {
+          const isDspTab =
+            epssSubTab === 'dsp-mgmt' ||
+            epssSubTab === 'head-office-dsp' ||
+            epssSubTab === 'moh-osp-management' ||
+            epssSubTab === 'rhb-breakdown-management' ||
+            epssSubTab === 'branches-dsp-management' ||
+            epssSubTab === 'dsp-request-moh-epss' ||
+            epssSubTab === 'dsp-breakdown-moh-rhb' ||
+            epssSubTab === 'dsp-submitted-rhb-moh' ||
+            epssSubTab === 'dsp-submitted-moh-epss-ho' ||
+            epssSubTab === 'dsp-aggregation-epss-ho' ||
+            epssSubTab === 'dsp-submitted-epss-branch' ||
+            (typeof epssSubTab === 'string' && epssSubTab.startsWith('dsp-'));
+
+          return (
+            <div
+              id="tab-view-inventory"
+              className={`space-y-4 w-full min-w-0 ${isDspTab ? 'max-w-none px-0' : 'max-w-full'}`}
+            >
+              {/* Integrated Responsive EPSS Navigation Header Bar */}
+              <InventoryViewHeader
+                currentSubTab={epssSubTab}
+                onSelectSubTab={(tab) => setEpssSubTab(tab)}
+                isAdmin={isAdmin}
+              />
 
             {/* Sub-View Content */}
             {epssSubTab === 'material-master' ? (
@@ -4304,8 +4316,9 @@ export function App() {
                 isAdmin={isAdmin}
               />
             )}
-          </motion.div>
-        )}
+            </div>
+          );
+        })()}
 
         {activeTab === 'mapping-breakdown' && (
           <motion.div

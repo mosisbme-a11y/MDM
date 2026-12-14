@@ -14,7 +14,9 @@ import {
   ShieldCheck,
   Truck,
   BellRing,
-  Volume2
+  Volume2,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { DspWorkflowRecord, EpssSubTab, MultipleStockRecord, DistributionDataRecord, ReceivingDataRecord } from '../types';
@@ -162,6 +164,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedHubFilter, setSelectedHubFilter] = useState('all');
   const [distributionStatusFilter, setDistributionStatusFilter] = useState<'all' | 'Delivered' | 'Partial' | 'Pending'>('all');
+  const [isFullScreen, setIsFullScreen] = useState(false);
   const [inspectingQuantityModal, setInspectingQuantityModal] = useState<{
     type: 'dspAllocated' | 'receiving' | 'dspDistributed' | 'remain';
     title: string;
@@ -1096,7 +1099,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
   }
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* Header */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -1168,6 +1171,15 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
               Back to 4.2 Analysis &amp; Compare
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setIsFullScreen(prev => !prev)}
+            className="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+            title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+          >
+            {isFullScreen ? <Minimize2 className="w-4 h-4 text-purple-600" /> : <Maximize2 className="w-4 h-4 text-slate-600" />}
+            <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
+          </button>
         </div>
       </div>
 
@@ -1430,7 +1442,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
       {/* Mode 4.1: Exact Dispatched Matrix */}
       {mode === '4.1' ? (
         <div className="bg-white border border-slate-300 rounded-2xl overflow-hidden shadow-sm">
-          <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+          <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10">
                 <tr className="font-bold">
@@ -1675,7 +1687,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
           })()}
 
           <div className="bg-white border border-slate-900 overflow-hidden shadow-sm">
-            <div className="overflow-x-auto max-h-[600px] overflow-y-auto bg-white">
+            <div className="overflow-x-auto bg-white">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 z-10">
                   <tr className="bg-white text-slate-950 font-bold italic text-xs select-none">

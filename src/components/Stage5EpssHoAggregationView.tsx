@@ -22,7 +22,9 @@ import {
   Copy,
   Printer,
   Table,
-  CheckSquare
+  CheckSquare,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import {
@@ -138,6 +140,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
   // View Mode: 'aggregated-matrix' | 'order-process'
   const [viewTab, setViewTab] = useState<'aggregated-matrix' | 'order-process'>(initialTab);
   const [showContributingFacilities, setShowContributingFacilities] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
 
   React.useEffect(() => {
     if (initialTab) {
@@ -916,7 +919,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
   };
 
   return (
-    <div className="space-y-4 font-sans">
+    <div className={`space-y-4 font-sans ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* Toast Notification */}
       {notification && (
         <div className={`p-3 rounded-xl border flex items-center justify-between text-xs font-medium animate-fadeIn ${
@@ -954,6 +957,17 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
               <span className="font-black text-slate-900">{resolveCanonicalEpssDspName(records, currentDossier)}</span>
             </div>
           )}
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setIsFullScreen(prev => !prev)}
+            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+            title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+          >
+            {isFullScreen ? <Minimize2 className="w-4 h-4 text-amber-600" /> : <Maximize2 className="w-4 h-4 text-slate-600" />}
+            <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
+          </button>
         </div>
       </div>
 
@@ -1005,7 +1019,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
               {/* CLEAN SQUARE PROFESSIONAL ITEM AGGREGATION MATRIX TABLE */}
               <div className="bg-white border border-slate-300 rounded-none shadow-sm overflow-hidden">
-                <div className="overflow-x-auto max-h-[650px] overflow-y-auto">
+                <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse select-text text-xs">
                     <thead className="sticky top-0 z-10">
                       {/* TIER 1 HEADER ROW: Select | S/N | Plant | Equipment Description */}
@@ -1290,7 +1304,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
               </div>
             </div>
 
-            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+            <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse select-text text-xs">
                 <thead className="sticky top-0 z-10">
                   <tr className="bg-[#0f172a] text-white text-[11px] font-bold uppercase tracking-wider">
@@ -1355,7 +1369,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
                             {/* Description */}
                             <td className="py-2 px-3 border border-slate-300 text-slate-800 font-medium">
-                              <div className="truncate max-w-xs" title={item.materialDescription}>
+                              <div title={item.materialDescription}>
                                 {item.materialDescription}
                               </div>
                             </td>
@@ -1374,7 +1388,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                                   {item.plant}
                                 </span>
                                 {hasDistinctPlantName && (
-                                  <span className="font-semibold text-slate-800 text-xs truncate max-w-[140px]">
+                                  <span className="font-semibold text-slate-800 text-xs whitespace-nowrap">
                                     {item.plantName}
                                   </span>
                                 )}
