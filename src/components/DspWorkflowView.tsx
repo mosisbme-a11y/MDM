@@ -39,7 +39,8 @@ import {
   Copy,
   BarChart3,
   TrendingUp,
-  GitMerge
+  GitMerge,
+  Activity
 } from 'lucide-react';
 import {
   FunnelChart,
@@ -1352,7 +1353,24 @@ _Official Dossier Resend Protocol_`;
   return (
     <div className="space-y-4">
       {/* Top Workflow Header */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-end gap-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+            <Activity className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-black text-slate-900 tracking-tight">DSP Management</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                {activeStageObj.label}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              National Medical Equipment Distribution Service Protocol • 4-Tier Interconnected Workflow
+            </p>
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           {currentStage === 'moh-to-epss' && (
             <button
