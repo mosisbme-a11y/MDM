@@ -25,6 +25,7 @@ import {
 import { Stage4MatrixData, Stage4Row } from './Stage4MohSubmittedMatrixTable';
 import { formatNumber } from '../utils/formatters';
 import { aggregateRhbSubmissionsToMoh, isRhbSubmittedToMohRecord } from '../utils/rhbAggregation';
+import { getDspStatusDefinition } from '../utils/dspStatusDefinitions';
 
 interface RhbBreakdownAggregationViewProps {
   records: DspWorkflowRecord[];
@@ -765,9 +766,17 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                       {formatNumber(rs.totalUnits)}
                     </td>
                     <td className="p-2.5 border-r border-slate-200">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 whitespace-nowrap">
-                        {rs.statuses[0] || ''}
-                      </span>
+                      {(() => {
+                        const statusDef = getDspStatusDefinition(rs.statuses[0] || 'Returned to MOH', '3.2', 'rhb-to-moh');
+                        return (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap ${statusDef.badgeClasses}`}
+                            title={statusDef.description}
+                          >
+                            {statusDef.label}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="p-2.5 text-center">
                       <button
@@ -924,9 +933,17 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                       {formatNumber(row.rowTotal)}
                     </td>
                     <td className="p-2">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 whitespace-nowrap">
-                        {row.status}
-                      </span>
+                      {(() => {
+                        const statusDef = getDspStatusDefinition(row.status, '3.2', 'rhb-to-moh');
+                        return (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${statusDef.badgeClasses}`}
+                            title={statusDef.description}
+                          >
+                            {statusDef.label}
+                          </span>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))}
@@ -970,9 +987,17 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     <span className="text-[10px] font-mono font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                       {rec.dspRefNumber}
                     </span>
-                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                      {rec.status}
-                    </span>
+                    {(() => {
+                      const statusDef = getDspStatusDefinition(rec.status, rec.subStage, rec.stage);
+                      return (
+                        <span
+                          className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${statusDef.badgeClasses}`}
+                          title={statusDef.description}
+                        >
+                          {statusDef.label}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <h4 className="text-xs font-black text-slate-900 leading-snug">{rec.subject}</h4>
                   <div className="text-[11px] text-slate-600 space-y-1">

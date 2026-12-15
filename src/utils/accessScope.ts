@@ -10,6 +10,7 @@ import {
   ReceivingDataRecord
 } from '../types';
 import { EPSS_HUBS_REGISTRY } from '../data/epssHubs';
+import { normalizeDspStatus } from './dspStatusDefinitions';
 
 export type AccessScopeType = 'national' | 'hub' | 'region';
 
@@ -625,9 +626,19 @@ export function getScopePendingTaskSummary(
   noBkdItems: NoBkdItem[],
   installationRecords: InstallationWarrantyRecord[]
 ): ScopePendingTaskSummary {
-  const pendingDspCount = (dspRecords || []).filter(
-    r => r.status !== 'Dispatched to Plants' && r.status !== 'Endorsed & Approved'
-  ).length;
+  const pendingDspCount = (dspRecords || []).filter(r => {
+    const s = normalizeDspStatus(r.status, r.subStage, r.stage);
+    return (
+      s !== 'Verified by MOH' &&
+      s !== 'Sent to EPSS HO' &&
+      s !== 'Received by EPSS HO' &&
+      s !== 'Sent to Branch' &&
+      s !== 'Received by Branch' &&
+      s !== 'Completed' &&
+      s !== 'Cancelled' &&
+      s !== 'Superseded'
+    );
+  }).length;
   const pendingNoBkdCount = (noBkdItems || []).filter(
     i => (i.mohApprovalStatus || 'Pending') === 'Pending'
   ).length;

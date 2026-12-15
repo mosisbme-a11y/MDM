@@ -32,6 +32,12 @@ import {
   TODAY_ISO_DATE
 } from '../data/defaultDspRequestTemplateData';
 import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
+import {
+  getDspStatusDefinition,
+  DSP_STATUS_DEFINITIONS,
+  DSP_STATUS_ORDER,
+  normalizeDspStatus
+} from '../utils/dspStatusDefinitions';
 
 interface DspReceivedFromMohViewProps {
   records: DspWorkflowRecord[];
@@ -333,7 +339,7 @@ Submission Date: ${dossier.dateSubmitted || TODAY_ISO_DATE}
 Sender Organization: ${dossier.senderOrg}
 Recipient Organization: ${dossier.recipientOrg}
 Authorized Signatory: ${dossier.signatory} (${dossier.signatoryRole})
-Official Status: ${dossier.status}
+Official Status: ${getDspStatusDefinition(dossier.status, dossier.subStage, dossier.stage).label}
 
 SUMMARY METRICS:
 - Total Equipment Types: ${dossier.totalDevices || (dossier.itemsIncluded?.length || 0)}
@@ -777,6 +783,7 @@ Attachment: ${folder.letterFileName}`;
                           <th className="py-2 px-3 border border-slate-900">DSP Name</th>
                           <th className="py-2 px-3 border border-slate-900">Authorized person</th>
                           <th className="py-2 px-3 border border-slate-900">Role</th>
+                          <th className="py-2 px-3 border border-slate-900">Status</th>
                           <th className="py-2 px-3 w-24 border border-slate-900">View</th>
                           <th className="py-2 px-3 w-36 border border-slate-900">Action</th>
                         </tr>
@@ -784,6 +791,8 @@ Attachment: ${folder.letterFileName}`;
                       <tbody className="font-medium text-slate-900">
                         {receivedRecords.map((rec, idx) => {
                           const isSelected = activeRecord?.id === rec.id;
+                          const statusDef = getDspStatusDefinition(rec.status, rec.subStage, rec.stage);
+                          const normalizedStatus = normalizeDspStatus(rec.status, rec.subStage, rec.stage);
                           return (
                             <tr
                               key={rec.id}
@@ -806,6 +815,24 @@ Attachment: ${folder.letterFileName}`;
                               </td>
                               <td className="py-2 px-3 border border-slate-900 text-slate-800">
                                 {rec.role || rec.signatoryRole || ''}
+                              </td>
+                              <td className="py-2 px-3 border border-slate-900 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                <select
+                                  value={normalizedStatus}
+                                  onChange={(e) => {
+                                    const nextStatus = e.target.value;
+                                    setRecords(prev => prev.map(r => r.id === rec.id ? { ...r, status: nextStatus } : r));
+                                    showToast(`✓ Updated dossier status to "${nextStatus}"`);
+                                  }}
+                                  title={statusDef.description}
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer focus:outline-none ${statusDef.badgeClasses}`}
+                                >
+                                  {DSP_STATUS_ORDER.map(st => (
+                                    <option key={st} value={st} className="bg-white text-slate-900">
+                                      {st}
+                                    </option>
+                                  ))}
+                                </select>
                               </td>
                               <td className="py-2 px-3 border border-slate-900">
                                 <button
@@ -876,7 +903,7 @@ Attachment: ${folder.letterFileName}`;
                         EXACT EPSS ➔ MOH REQUEST DOSSIER ({customColumns21 ? customColumns21.length : 10}-COLUMN FORMAT)
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black uppercase">
-                        {activeRecord.status}
+                        {getDspStatusDefinition(activeRecord.status, activeRecord.subStage, activeRecord.stage).label}
                       </span>
                     </div>
                     <h3 className="text-base font-black uppercase text-white">
@@ -1196,6 +1223,7 @@ Attachment: ${folder.letterFileName}`;
                       <th className="py-2 px-3 border border-slate-900">DSP Name</th>
                       <th className="py-2 px-3 border border-slate-900">Authorized person</th>
                       <th className="py-2 px-3 border border-slate-900">Role</th>
+                      <th className="py-2 px-3 border border-slate-900">Status</th>
                       <th className="py-2 px-3 w-24 border border-slate-900">View</th>
                       <th className="py-2 px-3 w-36 border border-slate-900">Action</th>
                     </tr>
@@ -1203,6 +1231,8 @@ Attachment: ${folder.letterFileName}`;
                   <tbody className="font-medium text-slate-900">
                     {receivedRecords.map((rec, idx) => {
                       const isSelected = activeRecord?.id === rec.id;
+                      const statusDef = getDspStatusDefinition(rec.status, rec.subStage, rec.stage);
+                      const normalizedStatus = normalizeDspStatus(rec.status, rec.subStage, rec.stage);
                       return (
                         <tr
                           key={rec.id}
@@ -1225,6 +1255,24 @@ Attachment: ${folder.letterFileName}`;
                           </td>
                           <td className="py-2 px-3 border border-slate-900 text-slate-800">
                             {rec.role || rec.signatoryRole || ''}
+                          </td>
+                          <td className="py-2 px-3 border border-slate-900 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              value={normalizedStatus}
+                              onChange={(e) => {
+                                const nextStatus = e.target.value;
+                                setRecords(prev => prev.map(r => r.id === rec.id ? { ...r, status: nextStatus } : r));
+                                showToast(`✓ Updated dossier status to "${nextStatus}"`);
+                              }}
+                              title={statusDef.description}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer focus:outline-none ${statusDef.badgeClasses}`}
+                            >
+                              {DSP_STATUS_ORDER.map(st => (
+                                <option key={st} value={st} className="bg-white text-slate-900">
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
                           </td>
                           <td className="py-2 px-3 border border-slate-900">
                             <button
@@ -1298,7 +1346,7 @@ Attachment: ${folder.letterFileName}`;
                           EXACT MOH ➔ EPSS HEALTH FACILITY BREAKDOWN MATRIX
                         </span>
                         <span className="px-3 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black uppercase">
-                          {activeRecord.status}
+                          {getDspStatusDefinition(activeRecord.status, activeRecord.subStage, activeRecord.stage).label}
                         </span>
                       </div>
                       <h3 className="text-base md:text-lg font-black uppercase tracking-wide leading-tight text-white">

@@ -42,6 +42,7 @@ import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import JSZip from 'jszip';
 import { Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
+import { getDspStatusDefinition, normalizeDspStatus } from '../utils/dspStatusDefinitions';
 
 export interface RegionAllocationRow {
   id: string;
@@ -56,6 +57,7 @@ export interface DspWorkflowRecord {
   id: string;
   dspRefNumber: string;
   stage: string;
+  subStage?: string;
   stageTitle: string;
   senderOrg: string;
   recipientOrg: string;
@@ -1622,7 +1624,17 @@ TRANSMISSION METRICS:
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 shadow-sm">
                         <span className="text-slate-500 block text-[9px] font-bold uppercase tracking-tight">STATUS & ELAPSED TIME</span>
                         <div className="flex items-center gap-1 mt-0.5">
-                          <span className="font-bold text-slate-900 text-xs truncate">{activeSourceDossier.status || ''}</span>
+                          {(() => {
+                            const sDef = getDspStatusDefinition(activeSourceDossier.status, activeSourceDossier.subStage, activeSourceDossier.stage);
+                            return (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${sDef.badgeClasses}`}
+                                title={sDef.description}
+                              >
+                                {sDef.label}
+                              </span>
+                            );
+                          })()}
                           {(() => {
                             const parseDate = (dStr: string) => {
                               try {
@@ -1634,9 +1646,10 @@ TRANSMISSION METRICS:
                             const start = parseDate(activeSourceDossier.dateSubmitted);
                             const end = activeSourceDossier.approvedDate ? parseDate(activeSourceDossier.approvedDate) : Date.now();
                             const days = Math.max(0, Math.floor((end - start) / (1000 * 60 * 60 * 24)));
+                            const normStatus = normalizeDspStatus(activeSourceDossier.status, activeSourceDossier.subStage, activeSourceDossier.stage);
                             return (
                               <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
-                                activeSourceDossier.status === 'Endorsed & Approved'
+                                normStatus === 'Verified by MOH'
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : days > 3
                                   ? 'bg-amber-50 text-amber-800 border-amber-300'

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { getDspStatusDefinition } from '../utils/dspStatusDefinitions';
 import { 
   Download, 
   FileSpreadsheet, 
@@ -2517,9 +2518,14 @@ Notes: ${dossier.notes || ''}`;
                                 {dossier.role || dossier.signatoryRole || dspInfo.role || '-'}
                               </td>
                               <td className="py-2 px-3 border border-slate-900 text-center whitespace-nowrap">
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                  {dossier.status || 'Submitted & Pending'}
-                                </span>
+                                {(() => {
+                                  const statusDef = getDspStatusDefinition(dossier.status, dossier.subStage, dossier.stage);
+                                  return (
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusDef.badgeClasses}`} title={statusDef.description}>
+                                      {statusDef.label}
+                                    </span>
+                                  );
+                                })()}
                               </td>
                               <td className="py-2 px-3 border border-slate-900" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex items-center justify-center gap-1.5">
@@ -4458,7 +4464,7 @@ Notes: ${dossier.notes || ''}`;
                     subject: cleanDspName
                       ? `DSP [${cleanDspName}]: Regional Health Facility Breakdown Transmitted to MOH (${filteredRows.length} Facilities)`
                       : `Regional Health Facility Breakdown Transmitted to MOH (${filteredRows.length} Facilities)`,
-                    status: 'Submitted & Pending',
+                    status: 'Returned to MOH',
                     dateSubmitted: internalDate || new Date().toISOString().split('T')[0],
                     createdAt: new Date().toISOString(),
                     approvedDate: internalDate || new Date().toISOString().split('T')[0],

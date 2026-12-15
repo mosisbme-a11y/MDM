@@ -764,6 +764,24 @@ export interface RegionBreakdownMatrixData {
   rows: RegionBreakdownRow[];
 }
 
+export type DspDossierStatus =
+  | 'Draft'
+  | 'Sent to MOH'
+  | 'Received by MOH'
+  | 'Sent to RHB'
+  | 'Received by RHB'
+  | 'Returned to MOH'
+  | 'Verified by MOH'
+  | 'Sent to EPSS HO'
+  | 'Received by EPSS HO'
+  | 'Sent to Branch'
+  | 'Received by Branch'
+  | 'Completed'
+  | 'Revision Requested'
+  | 'On Hold'
+  | 'Cancelled'
+  | 'Superseded';
+
 export interface DspWorkflowRecord {
   id: string;
   dspRefNumber: string;
@@ -783,7 +801,7 @@ export interface DspWorkflowRecord {
   senderOrg: string;
   recipientOrg: string;
   subject: string;
-  status: 'Draft' | 'Submitted & Pending' | 'Under Review' | 'Endorsed & Approved' | 'Dispatched to Plants';
+  status: DspDossierStatus | string;
   dateSubmitted: string;
   createdAt?: string;
   approvedDate?: string;

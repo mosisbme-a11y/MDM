@@ -1,7 +1,7 @@
 import React from 'react';
 import { Palette, Check, Sun, Moon, Droplets, Layout, Image as ImageIcon, Video } from 'lucide-react';
 import biomedicalLabBg from '../assets/images/image_bae38d12_1797102669922.jpg';
-import biomedicalColorBg from '../assets/images/biomedical_color_bg_1797148793777.jpg';
+import biomedicalColorBg from '../assets/images/biomedical_color_studio_1797365299720.jpg';
 import clinicalNightLabBg from '../assets/images/login_background_1797143532273.jpg';
 
 export interface ThemeOption {

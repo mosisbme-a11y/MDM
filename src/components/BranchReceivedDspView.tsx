@@ -26,6 +26,11 @@ import { isMovementType641, parseReceivingAmount } from '../data/defaultReceivin
 import { EPSS_HUBS_REGISTRY, getHubByCode } from '../data/epssHubs';
 import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
 import { playSystemAudioChime } from '../utils/systemSettings';
+import {
+  getDspStatusDefinition,
+  DSP_STATUS_ORDER,
+  normalizeDspStatus
+} from '../utils/dspStatusDefinitions';
 
 interface BranchReceivedDspViewProps {
   records: DspWorkflowRecord[];
@@ -1310,6 +1315,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                 <th className="py-2 px-3 border border-slate-900 min-w-[200px]">DSP Name</th>
                 <th className="py-2 px-3 border border-slate-900 min-w-[150px]">Authorized person</th>
                 <th className="py-2 px-3 border border-slate-900 min-w-[140px]">Role</th>
+                <th className="py-2 px-3 border border-slate-900 min-w-[150px]">Status</th>
                 <th className="py-2 px-3 border border-slate-900 w-24">View</th>
                 <th className="py-2 px-3 border border-slate-900 min-w-[150px]">Action</th>
               </tr>
@@ -1317,6 +1323,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
             <tbody>
               {branchRecords.map((r, idx) => {
                 const isSelected = activeDossier?.id === r.id;
+                const statusDef = getDspStatusDefinition(r.status, r.subStage, r.stage);
+                const normalizedStatus = normalizeDspStatus(r.status, r.subStage, r.stage);
 
                 return (
                   <tr
@@ -1340,6 +1348,34 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                     </td>
                     <td className="py-2 px-3 border border-slate-900 text-slate-800">
                       {r.role || r.signatoryRole || ''}
+                    </td>
+                    <td className="py-2 px-3 border border-slate-900 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      {setRecords ? (
+                        <select
+                          value={normalizedStatus}
+                          onChange={(e) => {
+                            const nextStatus = e.target.value;
+                            setRecords(prev => prev.map(rec => rec.id === r.id ? { ...rec, status: nextStatus } : rec));
+                            setProfileNotice(`✓ Updated dossier status to "${nextStatus}"`);
+                            setTimeout(() => setProfileNotice(null), 3000);
+                          }}
+                          title={statusDef.description}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer focus:outline-none ${statusDef.badgeClasses}`}
+                        >
+                          {DSP_STATUS_ORDER.map(st => (
+                            <option key={st} value={st} className="bg-white text-slate-900">
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusDef.badgeClasses}`}
+                          title={statusDef.description}
+                        >
+                          {statusDef.label}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2 px-3 border border-slate-900">
                       <button

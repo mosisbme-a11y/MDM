@@ -14,6 +14,7 @@ import {
 import { DspWorkflowRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
 import { getDspHierarchyInfo, isDossierInTier, DspHierarchyTierId } from '../data/defaultDspWorkflows';
+import { getDspStatusDefinition } from '../utils/dspStatusDefinitions';
 
 export interface StageSourceDataModalProps {
   isOpen: boolean;
@@ -177,13 +178,17 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
                       <span className="px-2.5 py-0.5 rounded-lg bg-amber-50 text-amber-800 font-mono text-xs font-black border border-amber-200">
                         {rec.dspRefNumber}
                       </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        rec.status === 'Endorsed & Approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                        rec.status === 'Dispatched to Plants' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                        'bg-amber-50 text-amber-700 border border-amber-200'
-                      }`}>
-                        {rec.status}
-                      </span>
+                      {(() => {
+                        const statusDef = getDspStatusDefinition(rec.status, rec.subStage, rec.stage);
+                        return (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusDef.badgeClasses}`}
+                            title={statusDef.description}
+                          >
+                            {statusDef.label}
+                          </span>
+                        );
+                      })()}
                       <span className="text-[11px] text-slate-400 font-mono">
                         Submitted: {rec.dateSubmitted}
                       </span>

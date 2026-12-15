@@ -1,12 +1,13 @@
-import { DspWorkflowRecord } from '../types';
+import { DspDossierStatus, DspWorkflowRecord } from '../types';
 import { DspHierarchyTierId, getDspHierarchyInfo } from '../data/defaultDspWorkflows';
+import { normalizeDspStatus } from './dspStatusDefinitions';
 
 export interface DossierDisplayInfo {
   dspName: string;
   authorizedPerson: string;
   organization: string;
   role: string;
-  status: 'Pending' | 'Approved' | 'Under Review' | 'Draft' | '';
+  status: DspDossierStatus | string;
   hierarchyTier: DspHierarchyTierId;
   hierarchyNumber: 1 | 2 | 3 | 4;
   hierarchyLabel: string;
@@ -89,18 +90,8 @@ export const getDossierDisplayInfo = (rec: DspWorkflowRecord, _idx: number = 0):
     }
   }
 
-  // 5. Status (strictly from rec.status, zero ref-number guessing)
-  let status: 'Pending' | 'Approved' | 'Under Review' | 'Draft' | '' = '';
-  const sLower = (rec.status || '').toLowerCase().trim();
-  if (sLower === 'approved' || sLower.includes('approved') || sLower.includes('endorsed') || sLower.includes('dispatched')) {
-    status = 'Approved';
-  } else if (sLower === 'under review' || sLower.includes('review')) {
-    status = 'Under Review';
-  } else if (sLower === 'draft') {
-    status = 'Draft';
-  } else if (sLower === 'pending' || sLower.includes('pending') || sLower.includes('submitted')) {
-    status = 'Pending';
-  }
+  // 5. Status (normalized to the 16 official DSP statuses)
+  const status: DspDossierStatus = normalizeDspStatus(rec.status, rec.subStage, rec.stage);
 
   const hierarchy = getDspHierarchyInfo(rec);
 

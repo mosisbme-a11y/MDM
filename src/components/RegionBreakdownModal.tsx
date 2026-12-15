@@ -230,7 +230,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
       senderOrg: regionName ? `${regionName} Regional Health Bureau` : '',
       recipientOrg: 'Ministry of Health (PMD Directorate)',
       subject,
-      status: 'Submitted & Pending',
+      status: 'Returned to MOH',
       dateSubmitted: date,
       totalDevices: columns.length,
       totalQuantity: totalQty,

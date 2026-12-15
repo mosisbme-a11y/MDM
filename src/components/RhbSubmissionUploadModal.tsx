@@ -145,7 +145,7 @@ export const RhbSubmissionUploadModal: React.FC<RhbSubmissionUploadModalProps> =
           recipientOrg: 'Ministry of Health (PMD Directorate)',
           dspName: resolveCanonicalEpssDspName(existingRecords) || '',
           subject: file.name,
-          status: 'Submitted & Pending',
+          status: 'Returned to MOH',
           dateSubmitted: rowDate,
           totalDevices: importedColumns.length,
           totalQuantity: totalUnits,

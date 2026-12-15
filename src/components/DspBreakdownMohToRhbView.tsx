@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { getDspStatusDefinition, DSP_STATUS_DEFINITIONS, DSP_STATUS_ORDER, normalizeDspStatus } from '../utils/dspStatusDefinitions';
 import { 
   FileSpreadsheet, 
   Download, 
@@ -1390,7 +1391,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
       recipientOrg: targetedActiveRegions.join(', ') + ' Regional Health Bureaus',
       dspName: finalDspName,
       subject: `DSP [${finalDspName}]: Authorized DSP Request to RHB (${columns.length} Materials, ${approvedRows.length} Regions)`,
-      status: 'Submitted & Pending',
+      status: 'Sent to RHB',
       dateSubmitted: TODAY_ISO_DATE,
       createdAt: new Date().toISOString(),
       totalDevices: columns.length,
@@ -1418,7 +1419,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
       subStage: '3.1',
       stageTitle: '3.1 Breakdown Received from MOH',
       subject: `DSP [${finalDspName}]: Breakdown Received from MOH (${approvedRows.length} Regions, ${columns.length} Materials)`,
-      status: 'Submitted & Pending'
+      status: 'Received by RHB'
     };
 
     setRecords(prev => [rhbIncomingRecord, newRecord, ...prev]);
@@ -1719,9 +1720,14 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                               {dossier.role || dossier.signatoryRole || dspInfo.role || '-'}
                             </td>
                             <td className="py-2 px-3 border border-slate-900 text-center whitespace-nowrap">
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                {dossier.status || 'Submitted & Pending'}
-                              </span>
+                              {(() => {
+                                const statusDef = getDspStatusDefinition(dossier.status, dossier.subStage, dossier.stage);
+                                return (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusDef.badgeClasses}`} title={statusDef.description}>
+                                    {statusDef.label}
+                                  </span>
+                                );
+                              })()}
                             </td>
                             <td className="py-2 px-3 border border-slate-900" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center justify-center gap-1.5">
@@ -1800,9 +1806,31 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                           <span className="text-[10px] font-black uppercase tracking-widest text-cyan-400">
                             SENT RHB BREAKDOWN DOSSIER (MOH ➔ RHB 2.2)
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black uppercase">
-                            {activeSentDossier.status || 'Submitted & Pending'}
-                          </span>
+                          {(() => {
+                            const activeStatusDef = getDspStatusDefinition(activeSentDossier.status, activeSentDossier.subStage, activeSentDossier.stage);
+                            const normalizedValue = normalizeDspStatus(activeSentDossier.status, activeSentDossier.subStage, activeSentDossier.stage);
+                            return (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${activeStatusDef.badgeClasses}`} title={activeStatusDef.description}>
+                                  {activeStatusDef.label}
+                                </span>
+                                <select
+                                  value={normalizedValue}
+                                  onChange={(e) => {
+                                    const newStatus = e.target.value;
+                                    setRecords(prev => prev.map(r => r.id === activeSentDossier.id ? { ...r, status: newStatus } : r));
+                                    showToast(`✓ Updated dossier status to "${newStatus}"`);
+                                  }}
+                                  className="bg-slate-800 text-cyan-300 border border-slate-700 rounded px-2 py-0.5 text-[11px] font-bold cursor-pointer"
+                                  title="Update Dossier Status"
+                                >
+                                  {DSP_STATUS_ORDER.map(st => (
+                                    <option key={st} value={st}>{st} — {DSP_STATUS_DEFINITIONS[st].description}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            );
+                          })()}
                         </div>
                         <h3 className="text-base font-black uppercase text-white">
                           {activeSentDossier.dspName || activeSentDossier.subject}

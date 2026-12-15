@@ -244,7 +244,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
         ? `EPSS Branches (${hubsSet.join(', ')})`
         : `EPSS Branch ${selectedHubFilter}`,
       subject: `Sent DSP to Branch (${filteredAllocations.length} Facilities, ${totalUnits} Units)`,
-      status: 'Dispatched to Plants',
+      status: 'Sent to Branch',
       dateSubmitted: today,
       totalDevices: equipmentColumns.length,
       totalQuantity: totalUnits,
@@ -285,7 +285,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
         dossierId: currentDossier.id,
         dspRefNumber: refNum,
         generatedDate: today,
-        status: 'Dispatched to Plants',
+        status: 'Sent to Branch',
         mappedFromMapHfToHub: true,
         columns: equipmentColumns.map((c: any) => ({ id: c.id, name: c.name, code: c.code })),
         allocations: filteredAllocations.map((a: any) => ({

@@ -83,6 +83,7 @@ import { DossierFacilityMatrixDetailsTable } from './DossierFacilityMatrixDetail
 import { StageSourceDataModal } from './StageSourceDataModal';
 import { SavedDraftsManagerModal } from './SavedDraftsManagerModal';
 import { DspSubStepsStepper } from './DspSubStepsStepper';
+import { DspStatusDonutOverview } from './DspStatusDonutOverview';
 import { 
     MedicalDeviceItem, 
     EpssSubTab, 
@@ -112,6 +113,12 @@ import { isProgramHpStockItem } from '../data/defaultDspRequestTemplateData';
 import { mapFacilityToHub, getHubByCode } from '../data/epssHubs';
 import { RhbBreakdownAggregationView } from './RhbBreakdownAggregationView';
 import { aggregateRhbSubmissionsToMoh, isRhbSubmittedToMohRecord } from '../utils/rhbAggregation';
+import {
+  getDspStatusDefinition,
+  DSP_STATUS_DEFINITIONS,
+  DSP_STATUS_ORDER,
+  normalizeDspStatus
+} from '../utils/dspStatusDefinitions';
 
 export interface DateCountInfo {
   days: number;
@@ -166,7 +173,17 @@ export function computeDateCount(
   };
 
   const startMs = parseToMidnight(dateSubmitted);
-  const isActionTaken = !!actionDate || status === 'Endorsed & Approved' || status === 'Dispatched to Plants';
+  const normStatus = status ? normalizeDspStatus(status) : undefined;
+  const isActionTaken =
+    !!actionDate ||
+    normStatus === 'Verified by MOH' ||
+    normStatus === 'Sent to EPSS HO' ||
+    normStatus === 'Received by EPSS HO' ||
+    normStatus === 'Sent to Branch' ||
+    normStatus === 'Received by Branch' ||
+    normStatus === 'Completed' ||
+    normStatus === 'Cancelled' ||
+    normStatus === 'Superseded';
 
   if (isActionTaken) {
     const endMs = actionDate ? parseToMidnight(actionDate) : parseToMidnight(new Date().toISOString().split('T')[0]);
@@ -493,7 +510,7 @@ const ALL_ETHIOPIAN_REGIONS = [
   // Take Action modal state for EPSS to MOH requests
   const [actionTargetRecord, setActionTargetRecord] = useState<DspWorkflowRecord | null>(null);
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
-  const [actionDecision, setActionDecision] = useState<'Endorsed & Approved' | 'Proceed to Stage 2 Breakdown' | 'Under MOH Technical Review' | 'Revision Requested'>('Endorsed & Approved');
+  const [actionDecision, setActionDecision] = useState<'Verified by MOH' | 'Proceed to Stage 2 Breakdown' | 'Received by MOH' | 'Revision Requested' | 'On Hold' | 'Cancelled'>('Verified by MOH');
   const [actionFormDate, setActionFormDate] = useState(new Date().toISOString().split('T')[0]);
   const [actionFormOfficer, setActionFormOfficer] = useState('');
   const [actionFormLetterRef, setActionFormLetterRef] = useState('');
@@ -621,7 +638,12 @@ _Official Dossier Resend Protocol_`;
 
   const handleOpenActionModal = (rec: DspWorkflowRecord) => {
     setActionTargetRecord(rec);
-    setActionDecision((rec.actionType as any) || 'Endorsed & Approved');
+    const prevAction = rec.actionType as string | undefined;
+    const mappedAction =
+      prevAction === 'Endorsed & Approved' ? 'Verified by MOH' :
+      prevAction === 'Under MOH Technical Review' ? 'Received by MOH' :
+      (prevAction as any) || 'Verified by MOH';
+    setActionDecision(mappedAction);
     setActionFormDate(rec.actionTakenDate || new Date().toISOString().split('T')[0]);
     setActionFormOfficer(rec.actionTakenBy || '');
     setActionFormLetterRef(rec.actionLetterRef || '');
@@ -636,18 +658,24 @@ _Official Dossier Resend Protocol_`;
     const turnaround = computeDateCount(actionTargetRecord.dateSubmitted, actionFormDate).days;
     let newStatus: DspWorkflowRecord['status'] = actionTargetRecord.status;
 
-    if (actionDecision === 'Endorsed & Approved' || actionDecision === 'Proceed to Stage 2 Breakdown') {
-      newStatus = 'Endorsed & Approved';
-    } else if (actionDecision === 'Under MOH Technical Review') {
-      newStatus = 'Under Review';
+    if (actionDecision === 'Verified by MOH') {
+      newStatus = 'Verified by MOH';
+    } else if (actionDecision === 'Proceed to Stage 2 Breakdown') {
+      newStatus = 'Sent to RHB';
+    } else if (actionDecision === 'Received by MOH') {
+      newStatus = 'Received by MOH';
     } else if (actionDecision === 'Revision Requested') {
-      newStatus = 'Draft';
+      newStatus = 'Revision Requested';
+    } else if (actionDecision === 'On Hold') {
+      newStatus = 'On Hold';
+    } else if (actionDecision === 'Cancelled') {
+      newStatus = 'Cancelled';
     }
 
     const updatedRecord: DspWorkflowRecord = {
       ...actionTargetRecord,
       status: newStatus,
-      approvedDate: actionDecision.includes('Approved') || actionDecision.includes('Breakdown') ? actionFormDate : actionTargetRecord.approvedDate,
+      approvedDate: actionDecision === 'Verified by MOH' || actionDecision === 'Proceed to Stage 2 Breakdown' ? actionFormDate : actionTargetRecord.approvedDate,
       actionTakenDate: actionFormDate,
       actionTakenBy: actionFormOfficer,
       actionType: actionDecision,
@@ -909,7 +937,7 @@ _Official Dossier Resend Protocol_`;
       senderOrg: metadata.organization,
       recipientOrg: 'EPSS Head Office (Medical Equipment Directorate)',
       subject: `DSP [${dossierTitle}]: Received from MOH (${cleanMatrixData.rows.length} Facilities, ${totalUnits} Units)`,
-      status: 'Endorsed & Approved',
+      status: 'Received by EPSS HO',
       dateSubmitted: metadata.date,
       totalDevices: cleanMatrixData.columns.length,
       totalQuantity: totalUnits,
@@ -935,7 +963,7 @@ _Official Dossier Resend Protocol_`;
       stage: 'head-office-dsp',
       subStage: '1.3.1',
       stageTitle: '1.3.1 Map HF to Hub',
-      status: 'Submitted & Pending'
+      status: 'Received by EPSS HO'
     };
 
     setRecords(prev => [map131Record, received12Record, ...prev]);
@@ -1135,7 +1163,7 @@ _Official Dossier Resend Protocol_`;
           senderOrg: 'EPSS Head Office (Supply Planning)',
           recipientOrg: 'EPSS Branch Hubs',
           subject: `Map HF to Hub Allocation (${newAllocations.length} Mapped Facilities across ${new Set(newAllocations.map(a => a.hubCode).filter(Boolean)).size} Plants)`,
-          status: 'Endorsed & Approved',
+          status: 'Received by EPSS HO',
           dateSubmitted: normalizedMatrix.date || new Date().toISOString().split('T')[0],
           totalDevices: normalizedMatrix.columns.length,
           totalQuantity: totalQty,
@@ -1252,16 +1280,28 @@ _Official Dossier Resend Protocol_`;
         r.senderOrg.toLowerCase().includes(searchQuery.toLowerCase()) ||
         r.recipientOrg.toLowerCase().includes(searchQuery.toLowerCase());
 
-      const matchStatus = statusFilter === 'all' || r.status === statusFilter;
+      const normalizedStatus = normalizeDspStatus(r.status, r.subStage, r.stage);
+      const matchStatus = statusFilter === 'all' || normalizedStatus === statusFilter;
+
+      const isCompletedStatus =
+        !!r.actionTakenDate ||
+        normalizedStatus === 'Verified by MOH' ||
+        normalizedStatus === 'Sent to EPSS HO' ||
+        normalizedStatus === 'Received by EPSS HO' ||
+        normalizedStatus === 'Sent to Branch' ||
+        normalizedStatus === 'Received by Branch' ||
+        normalizedStatus === 'Completed' ||
+        normalizedStatus === 'Cancelled' ||
+        normalizedStatus === 'Superseded';
 
       // Aging SLA Filter
       let matchAging = true;
       if (agingFilter === 'pending') {
-        matchAging = !r.actionTakenDate && r.status !== 'Endorsed & Approved';
+        matchAging = !isCompletedStatus;
       } else if (agingFilter === 'overdue') {
-        matchAging = !r.actionTakenDate && r.status !== 'Endorsed & Approved' && computeDateCount(r.dateSubmitted).days > 3;
+        matchAging = !isCompletedStatus && computeDateCount(r.dateSubmitted).days > 3;
       } else if (agingFilter === 'completed') {
-        matchAging = !!r.actionTakenDate || r.status === 'Endorsed & Approved';
+        matchAging = isCompletedStatus;
       }
 
       const matchRegion = selectedRegionsFilter.length === 0 || 
@@ -1308,16 +1348,30 @@ _Official Dossier Resend Protocol_`;
 
   // Stage 1 Specific Date Count & Action KPI Metrics
   const epssToMohRecords = useMemo(() => records.filter(r => r.stage === 'moh-to-epss'), [records]);
-  const stage1PendingCount = useMemo(() => epssToMohRecords.filter(r => !r.actionTakenDate && r.status !== 'Endorsed & Approved').length, [epssToMohRecords]);
+  const isStage1Resolved = (r: DspWorkflowRecord) => {
+    if (r.actionTakenDate) return true;
+    const norm = normalizeDspStatus(r.status, r.subStage, r.stage);
+    return (
+      norm === 'Verified by MOH' ||
+      norm === 'Sent to EPSS HO' ||
+      norm === 'Received by EPSS HO' ||
+      norm === 'Sent to Branch' ||
+      norm === 'Received by Branch' ||
+      norm === 'Completed' ||
+      norm === 'Cancelled' ||
+      norm === 'Superseded'
+    );
+  };
+  const stage1PendingCount = useMemo(() => epssToMohRecords.filter(r => !isStage1Resolved(r)).length, [epssToMohRecords]);
   const stage1OverdueCount = useMemo(() => {
     return epssToMohRecords.filter(r => {
-      if (r.actionTakenDate || r.status === 'Endorsed & Approved') return false;
+      if (isStage1Resolved(r)) return false;
       return computeDateCount(r.dateSubmitted).days > 3;
     }).length;
   }, [epssToMohRecords]);
 
   const avgTurnaroundDays = useMemo(() => {
-    const completed = epssToMohRecords.filter(r => r.actionTakenDate || r.turnaroundDays !== undefined || r.status === 'Endorsed & Approved');
+    const completed = epssToMohRecords.filter(r => isStage1Resolved(r) || r.turnaroundDays !== undefined);
     if (completed.length === 0) return 0;
     const total = completed.reduce((sum, r) => {
       const count = computeDateCount(r.dateSubmitted, r.actionTakenDate, r.status, r.actionTakenBy, r.actionType, r.turnaroundDays);
@@ -1330,6 +1384,7 @@ _Official Dossier Resend Protocol_`;
     const data = filteredRecords.map((r, idx) => {
       const dateInfo = computeDateCount(r.dateSubmitted, r.actionTakenDate || r.approvedDate, r.status, r.actionTakenBy, r.actionType, r.turnaroundDays);
       const hInfo = getDspHierarchyInfo(r);
+      const statusDef = getDspStatusDefinition(r.status, r.subStage, r.stage);
       return {
         '#': idx + 1,
         'DSP Reference': r.dspRefNumber,
@@ -1338,7 +1393,7 @@ _Official Dossier Resend Protocol_`;
         'From (Sender)': r.senderOrg,
         'To (Recipient)': r.recipientOrg,
         'Official Letter Ref': r.officialLetterRef,
-        'Status': r.status,
+        'Status': statusDef.label,
         'Submission Date': r.dateSubmitted,
         'Date Count / Turnaround': `${dateInfo.days} Days (${dateInfo.isActionTaken ? 'Action Taken' : 'Pending Action'})`,
         'Action Taken Date': r.actionTakenDate || r.approvedDate || '',
@@ -1431,7 +1486,7 @@ _Official Dossier Resend Protocol_`;
             senderOrg: 'EPSS Head Office (Medical Equipment Directorate)',
             recipientOrg: metadata.recipient || '',
             subject: metadata.subject || `DSP [${resolvedDspName}]: Request to MOH (${removedItems.length} Materials)`,
-            status: 'Submitted & Pending',
+            status: 'Sent to MOH',
             dateSubmitted: reqDate,
             createdAt: nowIso,
             totalDevices: removedItems.length,
@@ -1459,6 +1514,7 @@ _Official Dossier Resend Protocol_`;
             subStage: '2.1',
             stageTitle: 'MOH OSP Management',
             recipientOrg: 'Ministry of Health (PMD Directorate)',
+            status: 'Received by MOH',
             subject: `DSP [${resolvedDspName}]: Received from EPSS (${removedItems.length} Items)`,
             notes: `DSP Name: ${resolvedDspName}. Stored inside DSP Received from EPSS (Sub-step 2.1) with exact ${exactColumns.length} columns from Request Ref ${refNum}.`
           };
@@ -1594,7 +1650,7 @@ _Official Dossier Resend Protocol_`;
               senderOrg: 'Ministry of Health (PMD Directorate)',
               recipientOrg: (data.targetedRegions && data.targetedRegions.length > 0) ? `${data.targetedRegions.join(', ')} Regional Health Bureaus` : '',
               subject: data.subject || '',
-              status: 'Submitted & Pending',
+              status: 'Sent to RHB',
               dateSubmitted: data.date || new Date().toISOString().split('T')[0],
               totalDevices: data.itemsIncluded?.length || 0,
               totalQuantity: data.totalQuantity || 0,
@@ -1643,7 +1699,7 @@ _Official Dossier Resend Protocol_`;
               senderOrg: 'Ministry of Health (PMD Directorate)',
               recipientOrg: metadata.recipient || '',
               subject: metadata.subject || '',
-              status: 'Submitted & Pending',
+              status: 'Sent to RHB',
               dateSubmitted: metadata.date || new Date().toISOString().split('T')[0],
               totalDevices: removedItems.length,
               totalQuantity: totalQty,
@@ -1704,6 +1760,13 @@ _Official Dossier Resend Protocol_`;
             );
           }
         }}
+      />
+
+      {/* High-Level DSP Dossier Status Donut Chart (In Progress vs Completed vs On Hold/Revision) */}
+      <DspStatusDonutOverview
+        records={records}
+        currentStage={currentStage}
+        activeStageLabel={activeStageObj.label}
       />
 
       {/* Active Stage Sub-Steps Connected Workflow Cards */}
@@ -2460,7 +2523,7 @@ _Official Dossier Resend Protocol_`;
                 resolveCanonicalEpssDspName(records) ||
                 `Consolidated RHB Aggregation (${summary.regions.length} Region${summary.regions.length !== 1 ? 's' : ''})`,
               subject: `DSP Aggregated RHB Submissions Ready for EPSS (${summary.regions.join(', ')}${summary.regions.length > 0 ? ' — ' : ''}${summary.facilityCount} Facilities)`,
-              status: 'Submitted & Pending',
+              status: 'Sent to EPSS HO',
               dateSubmitted: summary.latestDate,
               totalDevices: summary.columnCount,
               totalQuantity: summary.totalUnits,
@@ -2593,7 +2656,7 @@ _Official Dossier Resend Protocol_`;
                 senderOrg: 'Ministry of Health (PMD Directorate)',
                 recipientOrg: 'EPSS Head Office',
                 subject: `DSP Aggregated RHB Breakdown (${updated.rows.length} Facilities)`,
-                status: 'Submitted & Pending',
+                status: 'Sent to EPSS HO',
                 dateSubmitted: updated.date || new Date().toISOString().split('T')[0],
                 totalDevices: updated.columns.length,
                 totalQuantity: totalQty,
@@ -2651,12 +2714,12 @@ _Official Dossier Resend Protocol_`;
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="bg-white border border-slate-200 text-xs text-slate-700 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-500 cursor-pointer shadow-sm hover:border-slate-300 transition-colors"
               >
-                <option value="all">All Approval Statuses</option>
-                <option value="Draft">Draft</option>
-                <option value="Submitted & Pending">Submitted & Pending</option>
-                <option value="Under Review">Under Review</option>
-                <option value="Endorsed & Approved">Endorsed & Approved</option>
-                <option value="Dispatched to Plants">Dispatched to Plants</option>
+                <option value="all">All Dossier Statuses</option>
+                {DSP_STATUS_ORDER.map(st => (
+                  <option key={st} value={st} title={DSP_STATUS_DEFINITIONS[st].description}>
+                    {st}
+                  </option>
+                ))}
               </select>
 
               {currentStage === 'all' && (
@@ -3312,13 +3375,19 @@ _Official Dossier Resend Protocol_`;
               </div>
               <div className="text-right flex flex-col items-end">
                 <span className="text-[10px] text-slate-500 block font-bold uppercase tracking-wider">STATUS & DURATION</span>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className={`text-xs font-black uppercase tracking-wider ${
-                    selectedRecord.status === 'Endorsed & Approved' ? 'text-emerald-600' :
-                    selectedRecord.status === 'Under Review' ? 'text-amber-600' : 'text-cyan-600'
-                  }`}>
-                    {selectedRecord.status}
-                  </span>
+                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap justify-end">
+                  {(() => {
+                    const statusDef = getDspStatusDefinition(selectedRecord.status, selectedRecord.subStage, selectedRecord.stage);
+                    return (
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusDef.badgeClasses}`}
+                        title={statusDef.description}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${statusDef.dotColor}`} />
+                        <span>{statusDef.label}</span>
+                      </span>
+                    );
+                  })()}
                   {(() => {
                     const dateInfo = computeDateCount(
                       selectedRecord.dateSubmitted,
@@ -3501,7 +3570,7 @@ _Official Dossier Resend Protocol_`;
                   className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md"
                 >
                   <Zap className="w-3.5 h-3.5 text-amber-300" />
-                  <span>{selectedRecord.actionTakenDate || selectedRecord.status === 'Endorsed & Approved' ? 'Update MOH Action' : 'Take Action on Request'}</span>
+                  <span>{selectedRecord.actionTakenDate || normalizeDspStatus(selectedRecord.status, selectedRecord.subStage, selectedRecord.stage) === 'Verified by MOH' ? 'Update MOH Action' : 'Take Action on Request'}</span>
                 </button>
               )}
               <button
@@ -3641,40 +3710,58 @@ _Official Dossier Resend Protocol_`;
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {[
                     {
-                      id: 'Endorsed & Approved',
-                      title: 'Endorse & Approve Quota',
-                      desc: 'MOH officially endorses allocation quota as transmitted.',
+                      id: 'Verified by MOH',
+                      title: 'Verified by MOH',
+                      desc: DSP_STATUS_DEFINITIONS['Verified by MOH'].description,
                       icon: CheckCircle2,
-                      color: 'text-emerald-600',
-                      border: 'border-emerald-200',
-                      bg: 'bg-emerald-50/50'
+                      color: 'text-violet-600',
+                      border: 'border-violet-200',
+                      bg: 'bg-violet-50/50'
                     },
                     {
                       id: 'Proceed to Stage 2 Breakdown',
-                      title: 'Endorse & Launch Breakdown',
-                      desc: 'Approve & immediately transition into Stage 2 Regional Breakdown.',
+                      title: 'Verify & Send to RHB',
+                      desc: DSP_STATUS_DEFINITIONS['Sent to RHB'].description,
                       icon: ArrowRight,
-                      color: 'text-teal-600',
-                      border: 'border-teal-200',
-                      bg: 'bg-teal-50/50'
+                      color: 'text-cyan-600',
+                      border: 'border-cyan-200',
+                      bg: 'bg-cyan-50/50'
                     },
                     {
-                      id: 'Under MOH Technical Review',
-                      title: 'Mark Under Technical Review',
-                      desc: 'MOH technical committee review is actively ongoing.',
+                      id: 'Received by MOH',
+                      title: 'Received by MOH',
+                      desc: DSP_STATUS_DEFINITIONS['Received by MOH'].description,
                       icon: Clock,
-                      color: 'text-amber-600',
-                      border: 'border-amber-200',
-                      bg: 'bg-amber-50/50'
+                      color: 'text-indigo-600',
+                      border: 'border-indigo-200',
+                      bg: 'bg-indigo-50/50'
                     },
                     {
                       id: 'Revision Requested',
-                      title: 'Request Revision / Inquiry',
-                      desc: 'Return to EPSS with technical comments or quantity inquiries.',
+                      title: 'Revision Requested',
+                      desc: DSP_STATUS_DEFINITIONS['Revision Requested'].description,
                       icon: AlertCircle,
                       color: 'text-rose-600',
                       border: 'border-rose-200',
                       bg: 'bg-rose-50/50'
+                    },
+                    {
+                      id: 'On Hold',
+                      title: 'On Hold',
+                      desc: DSP_STATUS_DEFINITIONS['On Hold'].description,
+                      icon: Hourglass,
+                      color: 'text-orange-600',
+                      border: 'border-orange-200',
+                      bg: 'bg-orange-50/50'
+                    },
+                    {
+                      id: 'Cancelled',
+                      title: 'Cancelled',
+                      desc: DSP_STATUS_DEFINITIONS['Cancelled'].description,
+                      icon: X,
+                      color: 'text-red-600',
+                      border: 'border-red-200',
+                      bg: 'bg-red-50/50'
                     }
                   ].map(act => (
                     <button
@@ -3943,7 +4030,7 @@ _Official Dossier Resend Protocol_`;
         onSubmitDraft={(draftRecord) => {
           const submittedRecord = {
             ...draftRecord,
-            status: 'Submitted & Pending' as const,
+            status: normalizeDspStatus(undefined, draftRecord.subStage, draftRecord.stage),
             dateSubmitted: new Date().toISOString().split('T')[0]
           };
           setRecords(prev => {

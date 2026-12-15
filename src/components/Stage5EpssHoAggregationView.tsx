@@ -884,7 +884,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
       senderOrg: 'EPSS Head Office (Central Logistics Directorate)',
       recipientOrg: `EPSS Branch Hubs (${hubSummaries.map(h => h.hub.name).slice(0, 3).join(', ')}${hubSummaries.length > 3 ? '...' : ''})`,
       subject: `Branch Dispatch Packing & Transport Order - ${canonicalDspName}`,
-      status: 'Submitted & Pending',
+      status: 'Sent to Branch',
       dateSubmitted: new Date().toISOString().split('T')[0],
       totalDevices: equipmentColumns.length,
       totalQuantity: stats.totalUnits,

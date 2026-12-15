@@ -102,6 +102,7 @@ import { Stage4MatrixData } from './Stage4MohSubmittedMatrixTable';
 import { MappingBreakdownUploadModal } from './MappingBreakdownUploadModal';
 import { RegionBreakdownMatrixData } from './RegionBreakdownMatrixTable';
 import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
+import { getDspStatusDefinition, normalizeDspStatus } from '../utils/dspStatusDefinitions';
 import {
   SystemSettingsConfig,
   REGIONAL_HUBS,
@@ -1997,7 +1998,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
-                {dspRecords.filter(r => r.status === 'Submitted & Pending' || r.status === 'Endorsed & Approved' || r.status === 'Dispatched to Plants').length === 0 ? (
+                {dspRecords.filter(r => normalizeDspStatus(r.status, r.subStage, r.stage) !== 'Draft').length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-16 text-center text-slate-500 italic">
                       <div className="flex flex-col items-center gap-2">
@@ -2008,7 +2009,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </tr>
                 ) : (
                   dspRecords
-                    .filter(r => r.status === 'Submitted & Pending' || r.status === 'Endorsed & Approved' || r.status === 'Dispatched to Plants')
+                    .filter(r => normalizeDspStatus(r.status, r.subStage, r.stage) !== 'Draft')
                     .sort((a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime())
                     .map((rec) => (
                       <tr key={rec.id} className="hover:bg-slate-50 transition-colors">
@@ -2052,13 +2053,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           </div>
                         </td>
                         <td className="py-4 px-4 text-center">
-                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border ${
-                            rec.status === 'Endorsed & Approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                            rec.status === 'Dispatched to Plants' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :
-                            'bg-amber-50 text-amber-700 border-amber-200'
-                          }`}>
-                            {rec.status}
-                          </span>
+                          {(() => {
+                            const statusDef = getDspStatusDefinition(rec.status, rec.subStage, rec.stage);
+                            return (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border ${statusDef.badgeClasses}`}
+                                title={statusDef.description}
+                              >
+                                {statusDef.label}
+                              </span>
+                            );
+                          })()}
                         </td>
                       </tr>
                     ))
@@ -3297,7 +3302,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 senderOrg: 'Ministry of Health (PMD Directorate)',
                 recipientOrg: 'EPSS Head Office',
                 subject: `DSP Aggregated RHB Breakdown (${matrixData.rows.length} Facilities)`,
-                status: 'Submitted & Pending',
+                status: 'Sent to EPSS HO',
                 dateSubmitted: matrixData.date || new Date().toISOString().split('T')[0],
                 totalDevices: matrixData.columns.length,
                 totalQuantity: totalQty,

@@ -22,6 +22,7 @@ import {
 import { resolveExactDistributionRecord } from '../data/defaultDistributionData';
 import { EPSS_HUBS_REGISTRY } from '../data/epssHubs';
 import { UserAccessScope } from './accessScope';
+import { getDspStatusDefinition, normalizeDspStatus } from './dspStatusDefinitions';
 
 export interface ExecutiveBriefingInput {
   items: MedicalDeviceItem[];
@@ -629,11 +630,20 @@ export function buildExecutiveBriefingSnapshot(input: ExecutiveBriefingInput): E
 
   // 5. Pending DSP & MOH Bottlenecks
   const dspBottlenecks: DspBottleneckRow[] = dspRecords
-    .filter(r => r.status !== 'Dispatched to Plants')
+    .filter(r => {
+      const s = normalizeDspStatus(r.status, r.subStage, r.stage);
+      return (
+        s !== 'Sent to Branch' &&
+        s !== 'Received by Branch' &&
+        s !== 'Completed' &&
+        s !== 'Cancelled' &&
+        s !== 'Superseded'
+      );
+    })
     .map(r => ({
       dspRef: r.dspRefNumber || r.officialLetterRef || r.id,
       stage: r.stageTitle || r.stage,
-      status: r.status || 'Submitted & Pending',
+      status: getDspStatusDefinition(r.status, r.subStage, r.stage).label,
       dateSubmitted: r.dateSubmitted || '-',
       pendingDays: computeDaysSinceDate(r.dateSubmitted),
       targetRegions: (r.targetedRegions || []).join(', ') || r.recipientOrg || '-',
