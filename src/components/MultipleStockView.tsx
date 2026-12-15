@@ -514,20 +514,15 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
     <div className="w-full min-w-0 max-w-full space-y-5">
       {/* Duplicate Records Yellow Alert & Resolution Banner */}
       {duplicateMaterials.size > 0 && (
-        <div className="bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-in duration-200">
+        <div className="bg-amber-50/90 border-2 border-amber-300 rounded-none p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500 text-slate-950 shadow-2xs shrink-0">
-              <AlertTriangle className="w-5 h-5" />
+            <div className="p-2 rounded-none bg-amber-500 text-slate-950 shrink-0">
+              <AlertTriangle className="w-4 h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="text-xs sm:text-sm font-black text-amber-950 uppercase tracking-wide">
-                  {duplicateMaterials.size} Duplicate Material Records Detected
-                </h4>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200/80 text-amber-900 border border-amber-300 font-mono">
-                  Yellow Highlighted in Table
-                </span>
-              </div>
+              <h4 className="text-xs font-black text-amber-950 uppercase tracking-wide">
+                {duplicateMaterials.size} Duplicate Records Detected
+              </h4>
             </div>
           </div>
 
@@ -536,10 +531,10 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsResolveModalOpen(true)}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer active:scale-95"
+                className="px-3.5 py-1.5 rounded-none bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-amber-200" />
-                <span>Bulk Resolve Duplicates</span>
+                <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+                <span>Resolve Duplicates</span>
               </button>
             </div>
           )}
@@ -1219,21 +1214,21 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
       {/* 3. ADD SINGLE STOCK RECORD MODAL                                          */}
       {/* ========================================================================= */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden">
-            <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 px-6 py-4 flex items-center justify-between text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="bg-white rounded-none shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden">
+            <div className="bg-slate-900 px-6 py-4 flex items-center justify-between text-white">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-white/10 border border-white/20 text-indigo-200">
+                <div className="p-2.5 rounded-none bg-white/10 border border-white/20 text-indigo-200">
                   <Plus className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black tracking-wide uppercase">Add Single Stock Record</h3>
+                  <h3 className="text-base font-black tracking-wide uppercase">Add Stock Record</h3>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                className="p-2 rounded-none text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1248,7 +1243,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     value={formMaterial}
                     onChange={(e) => setFormMaterial(e.target.value)}
                     placeholder="e.g. MAT-100238"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
                   />
                 </div>
                 <div>
@@ -1257,8 +1252,8 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     type="text"
                     value={formDesc}
                     onChange={(e) => setFormDesc(e.target.value)}
-                    placeholder="e.g. Surgical Gloves Latex Free 7.5"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
+                    placeholder="e.g. Surgical Gloves"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
                     required
                   />
                 </div>
@@ -1266,21 +1261,21 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Plant (e.g. HO01, AA01)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Plant</label>
                   <input
                     type="text"
                     value={formPlant}
                     onChange={(e) => setFormPlant(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500 uppercase font-mono"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500 uppercase font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Storage Location / Warehouse</label>
+                  <label className="block font-bold text-slate-700 mb-1">Storage Location</label>
                   <input
                     type="text"
                     value={formWh}
                     onChange={(e) => setFormWh(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1289,70 +1284,70 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     type="text"
                     value={formSpecialStock}
                     onChange={(e) => setFormSpecialStock(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Unrestricted Stock (Qty)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Unrestricted Qty</label>
                   <input
                     type="number"
                     value={formUnrestricted}
                     onChange={(e) => setFormUnrestricted(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Quality Inspection (Qty)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Inspection Qty</label>
                   <input
                     type="number"
                     value={formInspection}
                     onChange={(e) => setFormInspection(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Blocked Stock (Qty)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Blocked Qty</label>
                   <input
                     type="number"
                     value={formBlocked}
                     onChange={(e) => setFormBlocked(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Current Value of Unrestricted Stock (ETB)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Value (ETB)</label>
                   <input
                     type="number"
                     value={formValUnres}
                     onChange={(e) => setFormValUnres(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Inventory Valuation Type</label>
+                  <label className="block font-bold text-slate-700 mb-1">Valuation Type</label>
                   <input
                     type="text"
                     value={formValType}
                     onChange={(e) => setFormValType(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Material Group Name</label>
+                  <label className="block font-bold text-slate-700 mb-1">Material Group</label>
                   <input
                     type="text"
                     value={formGroup}
                     onChange={(e) => setFormGroup(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1361,7 +1356,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     type="text"
                     value={formWbs}
                     onChange={(e) => setFormWbs(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-none p-2 text-slate-900 focus:bg-white focus:border-indigo-500 font-mono"
                   />
                 </div>
               </div>
@@ -1370,59 +1365,55 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 transition cursor-pointer"
+                  className="px-4 py-2 rounded-none border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition shadow-md flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2 rounded-none bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition shadow-md flex items-center gap-2 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Save Stock Record</span>
+                  <span>Save</span>
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
       {/* Bulk Resolve Duplicates Modal */}
       {isResolveModalOpen && (
         <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white border border-slate-200 rounded-none w-full max-w-xl shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-amber-50">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-amber-500 text-slate-950 shadow-2xs">
+                <div className="p-2.5 rounded-none bg-amber-500 text-slate-950">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-                    Bulk Resolve Duplicate Records
+                    Resolve Duplicates
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Found <strong className="text-amber-900">{duplicateMaterials.size} material codes</strong> with duplicate stock entries
+                    {duplicateMaterials.size} material codes found
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsResolveModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer"
+                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="p-5 space-y-4">
-              <div className="text-xs text-slate-600 font-medium">
-                Choose a resolution strategy to merge or deduplicate records across the Multiple Stock ledger:
-              </div>
-
               <div className="space-y-3">
-                {/* Strategy 1: Merge Quantities */}
                 <div
                   onClick={() => setSelectedResolveStrategy('merge-quantities')}
-                  className={`p-4 rounded-xl border-2 transition cursor-pointer flex items-start gap-3 ${
+                  className={`p-3.5 rounded-none border-2 transition cursor-pointer flex items-start gap-3 ${
                     selectedResolveStrategy === 'merge-quantities'
                       ? 'border-indigo-600 bg-indigo-50/60 shadow-xs'
                       : 'border-slate-200 bg-white hover:border-slate-300'
@@ -1435,23 +1426,15 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     onChange={() => setSelectedResolveStrategy('merge-quantities')}
                     className="mt-1 text-indigo-600 focus:ring-indigo-500"
                   />
-                  <div className="space-y-1">
-                    <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                      <span>Merge Quantity & Valuation Totals (Recommended)</span>
-                      <span className="px-2 py-0.5 text-[10px] font-bold bg-indigo-100 text-indigo-800 rounded-md">
-                        Preserves Total Stock
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Sums unrestricted stock, quality inspection, blocked stock, and valuations for duplicate entries into a single consolidated record per material.
-                    </p>
+                  <div>
+                    <div className="text-xs font-bold text-slate-900">Merge Quantities & Valuation (Recommended)</div>
+                    <div className="text-[11px] text-slate-500">Sums quantities and valuations for duplicate entries.</div>
                   </div>
                 </div>
 
-                {/* Strategy 2: Keep Latest Upload */}
                 <div
                   onClick={() => setSelectedResolveStrategy('keep-latest')}
-                  className={`p-4 rounded-xl border-2 transition cursor-pointer flex items-start gap-3 ${
+                  className={`p-3.5 rounded-none border-2 transition cursor-pointer flex items-start gap-3 ${
                     selectedResolveStrategy === 'keep-latest'
                       ? 'border-indigo-600 bg-indigo-50/60 shadow-xs'
                       : 'border-slate-200 bg-white hover:border-slate-300'
@@ -1464,35 +1447,10 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
                     onChange={() => setSelectedResolveStrategy('keep-latest')}
                     className="mt-1 text-indigo-600 focus:ring-indigo-500"
                   />
-                  <div className="space-y-1">
-                    <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                      <span>Keep Latest Upload / Record</span>
-                      <span className="px-2 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded-md">
-                        Overwrites Older Duplicates
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Keeps only the most recent entry for each duplicate material code and discards older redundant rows.
-                    </p>
+                  <div>
+                    <div className="text-xs font-bold text-slate-900">Keep Latest Upload</div>
+                    <div className="text-[11px] text-slate-500">Keeps only the most recent entry.</div>
                   </div>
-                </div>
-              </div>
-
-              {/* Deduplication Summary Preview Box */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1.5">
-                <div className="font-bold text-slate-800 flex items-center justify-between">
-                  <span>Deduplication Summary Preview:</span>
-                  <span className="font-mono text-indigo-700 font-black">
-                    {items.length} → {deduplicatedCounts.uniqueMaterials} Records
-                  </span>
-                </div>
-                <div className="text-[11px] text-slate-500 flex justify-between">
-                  <span>Duplicate Material Codes Detected:</span>
-                  <span className="font-mono font-semibold text-amber-700">{deduplicatedCounts.totalDuplicates} Materials</span>
-                </div>
-                <div className="text-[11px] text-slate-500 flex justify-between">
-                  <span>Redundant Rows to Consolidate:</span>
-                  <span className="font-mono font-semibold text-rose-700">-{deduplicatedCounts.recordsToRemove} Rows</span>
                 </div>
               </div>
             </div>
@@ -1501,17 +1459,17 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsResolveModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 transition cursor-pointer"
+                className="px-4 py-2 rounded-none border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => handleResolveDuplicates(selectedResolveStrategy)}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer active:scale-95"
+                className="px-4 py-2 rounded-none bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-amber-200" />
-                <span>Apply Bulk Resolution ({selectedResolveStrategy === 'keep-latest' ? 'Keep Latest' : 'Merge Quantities'})</span>
+                <span>Apply Resolution</span>
               </button>
             </div>
           </div>

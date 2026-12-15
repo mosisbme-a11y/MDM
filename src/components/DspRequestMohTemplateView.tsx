@@ -2354,12 +2354,13 @@ Authorized Directorate Desk`;
       )}
 
       {/* MODAL 3: SEND TO MOH (DIRECT INSTITUTIONAL TRANSMITTAL) WITH FULL SCREEN & COMPLETE TABLE VIEW */}
+      {/* MODAL 3: SEND TO MOH (DIRECT INSTITUTIONAL TRANSMITTAL) WITH FULL SCREEN & COMPLETE TABLE VIEW */}
       {isTransmitModalOpen && (
         <div className={`fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center overflow-hidden ${isTransmitModalFullView ? 'p-0' : 'p-2 md:p-4'}`}>
           <div className={`bg-white shadow-2xl border border-slate-200 flex flex-col transition-all duration-200 overflow-hidden ${
             isTransmitModalFullView 
               ? 'fixed inset-0 w-screen h-screen rounded-none z-50 p-4 md:p-6' 
-              : 'w-full max-w-6xl max-h-[92vh] rounded-2xl p-5 md:p-6 animate-scale-in'
+              : 'w-full max-w-6xl max-h-[92vh] rounded-none p-5 md:p-6'
           }`}>
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 shrink-0">
@@ -2367,13 +2368,13 @@ Authorized Directorate Desk`;
                 <button
                   type="button"
                   onClick={() => setIsTransmitModalOpen(false)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
-                  title="Back to Request Template"
+                  className="px-3 py-1.5 rounded-none bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+                  title="Back"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back</span>
                 </button>
-                <div className="p-2.5 rounded-xl bg-slate-900 text-amber-400 shrink-0">
+                <div className="p-2.5 rounded-none bg-slate-900 text-amber-400 shrink-0">
                   <Send className="w-5 h-5" />
                 </div>
                 <div>
@@ -2381,7 +2382,7 @@ Authorized Directorate Desk`;
                     <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
                       Send DSP Request to MOH
                     </h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-100 text-amber-900 border border-amber-200">
+                    <span className="px-2.5 py-0.5 rounded-none text-[10px] font-mono font-black bg-amber-100 text-amber-900 border border-amber-200">
                       {itemsToSend.length} {itemsToSend.length === 1 ? 'Item' : 'Items'} • {formatNumber(sentTotals.totalQty)} Units
                     </span>
                   </div>
@@ -2393,18 +2394,18 @@ Authorized Directorate Desk`;
                 <button
                   type="button"
                   onClick={() => setIsTransmitModalFullView(prev => !prev)}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-black flex items-center gap-1.5 cursor-pointer transition border border-indigo-200"
-                  title={isTransmitModalFullView ? "Restore normal dialog window" : "Maximize to full screen workstation"}
+                  className="px-3 py-1.5 rounded-none bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-black flex items-center gap-1.5 cursor-pointer transition border border-indigo-200"
+                  title={isTransmitModalFullView ? "Normal View" : "Full Screen"}
                 >
                   {isTransmitModalFullView ? (
                     <>
                       <Minimize2 className="w-4 h-4 text-indigo-600" />
-                      <span className="uppercase text-[11px]">Normal View</span>
+                      <span className="uppercase text-[11px]">Normal</span>
                     </>
                   ) : (
                     <>
                       <Maximize2 className="w-4 h-4 text-indigo-600" />
-                      <span className="uppercase text-[11px]">Full Screen</span>
+                      <span className="uppercase text-[11px]">Full</span>
                     </>
                   )}
                 </button>
@@ -2413,7 +2414,7 @@ Authorized Directorate Desk`;
                 <button
                   type="button"
                   onClick={() => setIsTransmitModalOpen(false)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition"
+                  className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition"
                   title="Close"
                 >
                   <X className="w-5 h-5" />
@@ -2426,19 +2427,19 @@ Authorized Directorate Desk`;
               {/* Top Strip: DSP Name + Covering Letter */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                 {/* DSP Name Input Card */}
-                <div className="lg:col-span-7 p-3.5 bg-amber-50/80 border border-amber-200 rounded-2xl space-y-2 shadow-xs flex flex-col justify-between">
+                <div className="lg:col-span-7 p-3.5 bg-amber-50/80 border border-amber-200 rounded-none space-y-2 shadow-xs flex flex-col justify-between">
                   <div className="flex items-center justify-between">
                     <label className="flex items-center gap-1.5 text-xs font-black text-amber-950 uppercase tracking-wide">
                       <ShieldCheck className="w-4 h-4 text-amber-600" />
                       <span>DSP Name</span>
                     </label>
                     {dspName.trim() ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        Registered Clean Name
+                        Valid
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 animate-pulse">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 animate-pulse">
                         <AlertCircle className="w-3 h-3 text-rose-600" />
                         Required
                       </span>
@@ -2446,58 +2447,58 @@ Authorized Directorate Desk`;
                   </div>
                   <input 
                     type="text"
-                    placeholder="Enter Official DSP Project Name (e.g. MCH Support 2026)"
+                    placeholder="Enter DSP Name (e.g. MCH Support 2026)"
                     value={dspName}
                     onChange={(e) => setDspName(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-white border border-amber-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 placeholder-amber-900/40 shadow-xs"
+                    className="w-full px-3.5 py-2 bg-white border border-amber-300 rounded-none text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/25 placeholder-amber-900/40 shadow-xs"
                   />
                 </div>
 
                 {/* Official Covering Letter Status */}
-                <div className="lg:col-span-5 p-3.5 bg-white border border-slate-200 rounded-2xl flex items-center justify-between gap-3 shadow-xs">
+                <div className="lg:col-span-5 p-3.5 bg-white border border-slate-200 rounded-none flex items-center justify-between gap-3 shadow-xs">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className={`p-2 rounded-xl shrink-0 ${uploadedLetterFile ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                    <div className={`p-2 rounded-none shrink-0 ${uploadedLetterFile ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
                       <Paperclip className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-slate-900 truncate">
-                        {uploadedLetterFile ? `Attached: ${uploadedLetterFile.name}` : 'Official Covering Letter (Optional)'}
+                        {uploadedLetterFile ? `Attached: ${uploadedLetterFile.name}` : 'Covering Letter (Optional)'}
                       </div>
                       <div className="text-[10px] text-slate-400 truncate">
-                        {uploadedLetterFile ? `${Math.round(uploadedLetterFile.size / 1024)} KB • Attached to DSP Transmittal` : 'Attach signed PDF or DOC official request memo'}
+                        {uploadedLetterFile ? `${Math.round(uploadedLetterFile.size / 1024)} KB` : 'Attach PDF/DOC memo'}
                       </div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => letterInputRef.current?.click()}
-                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer shrink-0"
+                    className="px-3 py-1.5 rounded-none bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer shrink-0"
                   >
-                    {uploadedLetterFile ? 'Replace Letter' : 'Upload Letter'}
+                    {uploadedLetterFile ? 'Replace' : 'Upload'}
                   </button>
                 </div>
               </div>
 
               {/* FULL-WIDTH, UNCLIPPED SPREADSHEET TABLE */}
-              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-3 shadow-xs w-full">
+              <div className="p-4 rounded-none bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-3 shadow-xs w-full">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
                     <span className="text-xs font-black uppercase tracking-wide text-emerald-950">
-                      Complete DSP Request Table ({itemsToSend.length} Materials)
+                      DSP Request Table ({itemsToSend.length} Materials)
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-                    <span className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-cyan-800 font-mono">
-                      Total Qty: {formatNumber(sentTotals.totalQty)} Units
+                    <span className="px-2.5 py-1 rounded-none bg-white border border-emerald-200 text-cyan-800 font-mono">
+                      Qty: {formatNumber(sentTotals.totalQty)}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 font-mono">
-                      Total Amount: {formatCurrency(sentTotals.totalValuation)}
+                    <span className="px-2.5 py-1 rounded-none bg-white border border-emerald-200 text-emerald-700 font-mono">
+                      Amount: {formatCurrency(sentTotals.totalValuation)}
                     </span>
                   </div>
                 </div>
 
-                <div className="w-full overflow-x-auto border border-emerald-200 rounded-xl shadow-inner bg-white">
+                <div className="w-full overflow-x-auto border border-emerald-200 rounded-none shadow-inner bg-white">
                   {customUploadCols ? (
                     <table className="w-full text-xs text-left border-collapse">
                       <thead className="bg-emerald-100/90 text-emerald-950 uppercase font-black sticky top-0 z-10 shadow-xs text-[10px] tracking-wider">
@@ -2550,7 +2551,7 @@ Authorized Directorate Desk`;
                                   const val = e.target.value;
                                   setTemplateRows(prev => prev.map(row => row.id === r.id ? { ...row, materialDescription: val } : row));
                                 }}
-                                className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-medium focus:outline-none focus:border-amber-400"
+                                className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-none text-xs font-medium focus:outline-none focus:border-amber-400"
                               />
                             </td>
                             <td className="py-2 px-3 border-r border-emerald-100 text-center">
@@ -2567,7 +2568,7 @@ Authorized Directorate Desk`;
                                     return row;
                                   }));
                                 }}
-                                className="w-20 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-mono font-black text-center text-cyan-900 focus:outline-none focus:border-amber-400"
+                                className="w-20 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-none text-xs font-mono font-black text-center text-cyan-900 focus:outline-none focus:border-amber-400"
                               />
                             </td>
                             <td className="py-2 px-3 border-r border-emerald-100 text-right">
@@ -2578,7 +2579,7 @@ Authorized Directorate Desk`;
                                   const val = parseFloat(e.target.value) || 0;
                                   setTemplateRows(prev => prev.map(row => row.id === r.id ? { ...row, totalAmount: val } : row));
                                 }}
-                                className="w-28 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-mono font-black text-right text-emerald-700 focus:outline-none focus:border-amber-400"
+                                className="w-28 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-none text-xs font-mono font-black text-right text-emerald-700 focus:outline-none focus:border-amber-400"
                               />
                             </td>
                             <td className="py-2 px-3 border-r border-emerald-100 text-slate-700 text-[11px]">{r.valuationTypeDesc}</td>
@@ -2592,7 +2593,7 @@ Authorized Directorate Desk`;
                       <tfoot className="bg-slate-900 text-white font-black text-xs">
                         <tr>
                           <td colSpan={3} className="py-2.5 px-3 text-right uppercase tracking-wider text-amber-400 font-mono">
-                            Total Transmittal ({itemsToSend.length} Materials):
+                            Total ({itemsToSend.length}):
                           </td>
                           <td className="py-2.5 px-3 text-center font-mono text-cyan-300">
                             {formatNumber(sentTotals.totalQty)}
@@ -2613,7 +2614,7 @@ Authorized Directorate Desk`;
               {/* Bottom Strip: Authorized Institutional Signatory & Transmittal Action */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                 {/* Authorized Institutional Signatory Card */}
-                <div className="lg:col-span-8 p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-3 shadow-xs">
+                <div className="lg:col-span-8 p-4 bg-indigo-50/50 border border-indigo-100 rounded-none space-y-3 shadow-xs">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-indigo-600" />
                     <h4 className="text-[11px] font-black text-slate-900 uppercase tracking-wide">
@@ -2624,26 +2625,26 @@ Authorized Directorate Desk`;
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
                       <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                        Authorized Person Name *
+                        Name *
                       </label>
                       <input 
                         type="text"
                         placeholder="e.g. Dr. Solomon Abebe"
                         value={manualSignatoryName}
                         onChange={(e) => setManualSignatoryName(e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
+                        className="w-full bg-white border border-slate-200 rounded-none px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
                       />
                     </div>
                     <div className="space-y-1">
                       <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                        Official Role / Title *
+                        Title *
                       </label>
                       <input 
                         type="text"
                         placeholder="e.g. Director General"
                         value={manualSignatoryRole}
                         onChange={(e) => setManualSignatoryRole(e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
+                        className="w-full bg-white border border-slate-200 rounded-none px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
                       />
                     </div>
                     <div className="space-y-1">
@@ -2661,57 +2662,32 @@ Authorized Directorate Desk`;
                             if (upper === 'MOH' || upper === 'RHB') return;
                             setManualOrganization(val);
                           }}
-                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
+                          className="w-full bg-white border border-slate-200 rounded-none px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition shadow-xs"
                         />
-                        <div className="flex gap-1 shrink-0">
-                          {(['EPSS', 'MOH', 'RHB'] as const).map((org) => {
-                            const isInactive = org === 'MOH' || org === 'RHB';
-                            return (
-                              <button
-                                key={org}
-                                type="button"
-                                disabled={isInactive}
-                                onClick={() => {
-                                  if (!isInactive) setManualOrganization(org);
-                                }}
-                                title={isInactive ? `${org} is Inactive in EPSS Section` : `Select ${org}`}
-                                className={`px-2 py-1 text-[10px] font-black rounded-lg border transition ${
-                                  isInactive
-                                    ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-45 cursor-not-allowed line-through'
-                                    : manualOrganization === org
-                                      ? 'bg-indigo-600 text-white border-indigo-700 cursor-pointer'
-                                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 cursor-pointer'
-                                }`}
-                              >
-                                {org}
-                              </button>
-                            );
-                          })}
-                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Transmittal Action Box */}
-                <div className="lg:col-span-4 p-4 bg-slate-900 text-white rounded-2xl flex flex-col justify-between gap-3 shadow-xl">
+                <div className="lg:col-span-4 p-4 bg-slate-900 text-white rounded-none flex flex-col justify-between gap-3 shadow-xl">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="text-slate-400">Destination</span>
-                    <span className="text-amber-300">MOH PMD Directorate</span>
+                    <span className="text-amber-300">MOH PMD</span>
                   </div>
 
                   <div className="flex items-center gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setIsTransmitModalOpen(false)}
-                      className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer text-center"
+                      className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-none text-xs font-bold transition cursor-pointer text-center"
                     >
                       Cancel
                     </button>
                     <button
                       type="button"
                       onClick={handleTransmitDspRequest}
-                      className="flex-2 py-2.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-md bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer"
+                      className="flex-2 py-2.5 rounded-none text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-md bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Confirm Transmittal</span>
