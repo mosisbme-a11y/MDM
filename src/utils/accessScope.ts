@@ -1248,6 +1248,10 @@ export function resolveUserAccessScope(
 
   const rawHub = String(user.hub || '').trim();
   const hubNorm = normalizeText(rawHub);
+  const hubTokens = rawHub
+    .split(/[,;|]+/)
+    .map(t => t.trim())
+    .filter(Boolean);
   const isMohRole = /\bmoh\b|ministry of health/i.test(roleStr);
   const isMohHub = /\bmoh\b|ministry of health/i.test(hubNorm);
   const isNationalHubAssignment = !rawHub || hubNorm.includes('all hubs') || hubNorm.includes('national');
@@ -1295,6 +1299,151 @@ export function resolveUserAccessScope(
       canManageUsers: isAdmin,
       isAdmin,
       allowedActivities: isAdmin ? null : (explicitActivities ?? null),
+      hasExplicitActivityConfig
+    };
+  }
+
+  const isRhbRole = /\brhb\b|regional health bureau/i.test(roleLower);
+
+  // Multi-selection support: when user.hub contains multiple comma/semicolon/pipe-separated Regions, Hubs, or Plant codes
+  if (hubTokens.length > 1) {
+    const mergedPlantsByCode: Record<string, ServingPlantInfo> = {};
+    const mergedPlantCodes = new Set<string>();
+    const mergedKeywords = new Set<string>();
+    const selectedRegions = new Set<string>();
+    const inferredRegions = new Set<string>();
+    const selectedHubLabels: string[] = [];
+
+    for (const token of hubTokens) {
+      const tokenNorm = normalizeText(token);
+      if (!tokenNorm) continue;
+
+      const strippedReg = token.replace(/^(region|rhb)\s*[:\-]\s*/i, '').trim();
+      const isRegPrefix = /^(region|rhb)\s*[:\-]/i.test(token);
+      const tokenRegion = ETHIOPIAN_REGIONS.find(r => {
+        const rNorm = normalizeText(r);
+        const sNorm = normalizeText(strippedReg);
+        if (sNorm === rNorm) return true;
+        return isRegPrefix ? regionNamesMatch(strippedReg, r) : false;
+      });
+
+      if (tokenRegion && (isRegPrefix || (!tokenNorm.includes('hub') && !tokenNorm.includes('warehouse')))) {
+        selectedRegions.add(tokenRegion);
+        const regPlants = index.byRegion[tokenRegion] || [];
+        regPlants.forEach(p => {
+          mergedPlantsByCode[p.code] = p;
+          p.aliases.forEach(a => mergedPlantCodes.add(a));
+        });
+        buildKeywordsFromPlants(regPlants, [tokenRegion]).forEach(kw => mergedKeywords.add(kw));
+        continue;
+      }
+
+      const tokenHub =
+        HUB_DEFINITIONS.find(def => normalizeText(def.label) === tokenNorm) ||
+        HUB_DEFINITIONS.find(def =>
+          def.plantCodes.some(code => new RegExp(`\\b${code.toLowerCase()}\\b`).test(tokenNorm))
+        ) ||
+        HUB_DEFINITIONS.find(def => def.keywords.some(kw => tokenNorm.includes(kw)));
+
+      if (tokenHub) {
+        selectedHubLabels.push(tokenHub.label);
+        tokenHub.plantCodes.forEach(c => mergedPlantCodes.add(c));
+        tokenHub.keywords.forEach(kw => mergedKeywords.add(kw));
+        const hubPlants = tokenHub.canonicalCodes.map(c => index.byCode[c]).filter(Boolean);
+        hubPlants.forEach(p => {
+          mergedPlantsByCode[p.code] = p;
+          p.aliases.forEach(a => mergedPlantCodes.add(a));
+          if (p.source === 'master-hf') {
+            p.servedRegions.forEach(r => inferredRegions.add(r));
+          }
+        });
+        tokenHub.regions.forEach(r => inferredRegions.add(r));
+        buildKeywordsFromPlants(hubPlants).forEach(kw => mergedKeywords.add(kw));
+        continue;
+      }
+
+      const canonicalFromToken = getCanonicalPlantCode(token);
+      const regHub =
+        EPSS_HUBS_REGISTRY.find(h => h.code === canonicalFromToken) ||
+        EPSS_HUBS_REGISTRY.find(h => {
+          const codeLower = h.code.toLowerCase();
+          const addrLower = normalizeText(h.address || '');
+          return tokenNorm.includes(codeLower) || (addrLower && tokenNorm.includes(addrLower));
+        });
+
+      if (regHub) {
+        selectedHubLabels.push(`${regHub.address || regHub.name} Hub (${regHub.code})`);
+        const plantInfo = index.byCode[regHub.code];
+        if (plantInfo) {
+          mergedPlantsByCode[plantInfo.code] = plantInfo;
+          plantInfo.aliases.forEach(a => mergedPlantCodes.add(a));
+          if (plantInfo.source === 'master-hf') {
+            plantInfo.servedRegions.forEach(r => inferredRegions.add(r));
+          }
+        }
+        (HUB_CODE_ALIASES[regHub.code] || [regHub.code]).forEach(c => mergedPlantCodes.add(c));
+        inferredRegions.add(regHub.region);
+        mergedKeywords.add(normalizeText(regHub.address || regHub.name));
+        mergedKeywords.add(regHub.code.toLowerCase());
+        continue;
+      }
+
+      const fallbackReg = ETHIOPIAN_REGIONS.find(r => regionNamesMatch(token, r));
+      if (fallbackReg) {
+        selectedRegions.add(fallbackReg);
+        const regPlants = index.byRegion[fallbackReg] || [];
+        regPlants.forEach(p => {
+          mergedPlantsByCode[p.code] = p;
+          p.aliases.forEach(a => mergedPlantCodes.add(a));
+        });
+        buildKeywordsFromPlants(regPlants, [fallbackReg]).forEach(kw => mergedKeywords.add(kw));
+        continue;
+      }
+
+      if (canonicalFromToken && index.byCode[canonicalFromToken]) {
+        const plantInfo = index.byCode[canonicalFromToken];
+        mergedPlantsByCode[plantInfo.code] = plantInfo;
+        plantInfo.aliases.forEach(a => mergedPlantCodes.add(a));
+        selectedHubLabels.push(plantInfo.label);
+      } else {
+        mergedPlantCodes.add(token.toUpperCase());
+        mergedKeywords.add(tokenNorm);
+        selectedHubLabels.push(token);
+      }
+    }
+
+    const servingPlants = Object.values(mergedPlantsByCode);
+    const canonicalPlantCodes = servingPlants.map(p => p.code);
+    const finalRegions =
+      selectedRegions.size > 0
+        ? Array.from(selectedRegions)
+        : Array.from(inferredRegions);
+    const useRegionScope =
+      selectedRegions.size > 0 && (selectedHubLabels.length === 0 || isRhbRole);
+    const scopeType: AccessScopeType = useRegionScope ? 'region' : 'hub';
+
+    const assignedLabel =
+      useRegionScope && selectedRegions.size > 0
+        ? `${Array.from(selectedRegions).join(', ')} RHB`
+        : selectedHubLabels.length > 0 && selectedHubLabels.length <= 2 && selectedRegions.size === 0
+        ? selectedHubLabels.join(' + ')
+        : `${servingPlants.length || hubTokens.length} Selected (${[...Array.from(selectedRegions), ...canonicalPlantCodes].slice(0, 4).join(', ')}${canonicalPlantCodes.length + selectedRegions.size > 4 ? '…' : ''})`;
+
+    return {
+      isNational: false,
+      scopeType,
+      assignedLabel,
+      roleLabel: roleStr,
+      plantCodes: Array.from(mergedPlantCodes),
+      canonicalPlantCodes,
+      plantKeywords: Array.from(mergedKeywords),
+      regions: finalRegions,
+      servingPlants,
+      servedFacilityCount: servingPlants.reduce((s, p) => s + p.facilityCount, 0),
+      hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
+      canManageUsers: false,
+      isAdmin: false,
+      allowedActivities: explicitActivities ?? null,
       hasExplicitActivityConfig
     };
   }
@@ -1347,7 +1496,6 @@ export function resolveUserAccessScope(
     HUB_DEFINITIONS.find(def => def.keywords.some(kw => hubNorm.includes(kw)));
 
   if (matchedHub) {
-    const isRhbRole = /\brhb\b|regional health bureau/i.test(roleLower);
     if (isRhbRole) {
       const primaryRegion = matchedHub.regions[0];
       const regionalServingPlants = index.byRegion[primaryRegion] || [];

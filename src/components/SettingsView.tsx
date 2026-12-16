@@ -345,6 +345,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const [isActivityDropdownOpen, setIsActivityDropdownOpen] = useState(false);
   const [activitySearchQuery, setActivitySearchQuery] = useState('');
+  const [isHubDropdownOpen, setIsHubDropdownOpen] = useState(false);
+  const [hubSearchQuery, setHubSearchQuery] = useState('');
 
   const regionScopeSummaries = React.useMemo(
     () => getAssignableRegionSummaries(hfListItems),
@@ -532,6 +534,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       alert('Please fill in name, email, and password.');
       return;
     }
+    if (!newUserHub.trim()) {
+      setIsHubDropdownOpen(true);
+      return;
+    }
     if (newUserPassword.length < 8) {
       alert('Password must be at least 8 characters.');
       return;
@@ -606,11 +612,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
     setIsActivityDropdownOpen(false);
     setActivitySearchQuery('');
+    setIsHubDropdownOpen(false);
+    setHubSearchQuery('');
   };
 
   const handleSaveUserEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
+    if (!editUserHub.trim()) {
+      setIsHubDropdownOpen(true);
+      return;
+    }
     setIsSavingUserEdit(true);
     try {
       await updateAuthorizedUser(editingUser.id, {
@@ -782,6 +794,267 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
             )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderHubRegionPlantSelector = (
+    hubValue: string,
+    setHubValue: (value: string) => void
+  ) => {
+    const NATIONAL_VALUE = 'All Hubs & Warehouses (National)';
+    const MOH_VALUE = 'Ministry of Health (MOH Federal)';
+    const tokens = hubValue
+      .split(/[,;|]+/)
+      .map(t => t.trim())
+      .filter(Boolean);
+    const isNationalMode = tokens.some(t => /all hubs|national/i.test(t));
+    const isMohMode = !isNationalMode && tokens.some(t => /\bmoh\b|ministry of health/i.test(t));
+    const customSelected = isNationalMode || isMohMode ? [] : tokens;
+    const query = hubSearchQuery.trim().toLowerCase();
+
+    const filteredRegions = regionScopeSummaries.filter(
+      reg =>
+        !query ||
+        reg.region.toLowerCase().includes(query) ||
+        reg.value.toLowerCase().includes(query) ||
+        reg.servingPlants.some(
+          p => p.code.toLowerCase().includes(query) || p.name.toLowerCase().includes(query)
+        )
+    );
+
+    const filteredHubs = hubScopeSummaries.filter(
+      hub =>
+        !query ||
+        hub.label.toLowerCase().includes(query) ||
+        hub.plantCodes.some(c => c.toLowerCase().includes(query)) ||
+        hub.servedRegions.some(r => r.toLowerCase().includes(query))
+    );
+
+    const toggleSelectionItem = (itemValue: string) => {
+      const exists = customSelected.some(v => v.toLowerCase() === itemValue.toLowerCase());
+      const next = exists
+        ? customSelected.filter(v => v.toLowerCase() !== itemValue.toLowerCase())
+        : [...customSelected, itemValue];
+      setHubValue(next.join(', '));
+    };
+
+    const summaryText = isNationalMode
+      ? 'All Hubs & Warehouses (National — All 20 Serving Plants)'
+      : isMohMode
+      ? 'Ministry of Health (MOH Federal — All 20 Plants)'
+      : customSelected.length === 0
+      ? 'Select Hub, Region, or Serving Plant...'
+      : customSelected.length === 1
+      ? customSelected[0]
+      : `${customSelected.length} Assigned (${customSelected.join(', ')})`;
+
+    return (
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-xs font-semibold text-slate-700">
+            Assigned Hub / Region (Serving Plants)
+          </label>
+          {customSelected.length > 0 && (
+            <span className="text-[10px] font-bold text-cyan-800 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-md">
+              {customSelected.length} selected
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsHubDropdownOpen(prev => !prev)}
+          className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition ${
+            tokens.length === 0
+              ? 'bg-rose-50/70 border-rose-300 text-rose-700'
+              : 'bg-slate-50 hover:bg-slate-100 border-slate-300 text-slate-900'
+          }`}
+        >
+          <span className="truncate text-left">{summaryText}</span>
+          <ChevronDown
+            className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+              isHubDropdownOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        {customSelected.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {customSelected.map(item => (
+              <span
+                key={item}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 border border-cyan-200 text-[11px] font-semibold text-cyan-900"
+              >
+                <span>{item}</span>
+                <button
+                  type="button"
+                  onClick={() => toggleSelectionItem(item)}
+                  className="text-cyan-700 hover:text-rose-600 font-bold cursor-pointer leading-none ml-0.5"
+                  title={`Remove ${item}`}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {isHubDropdownOpen && (
+          <div className="border border-slate-200 rounded-xl bg-slate-50/80 p-2.5 space-y-2 shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="relative flex-1 min-w-[180px]">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={hubSearchQuery}
+                  onChange={(e) => setHubSearchQuery(e.target.value)}
+                  placeholder="Search hub, plant code (HA01), or region..."
+                  className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2.5 py-1.5 text-[11px] text-slate-800 focus:outline-none focus:border-cyan-600"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setHubValue('')}
+                className="px-2 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-slate-200 text-[10px] font-semibold cursor-pointer"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsHubDropdownOpen(false)}
+                className="px-2.5 py-1.5 rounded-lg bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-[10px] font-bold cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+
+            <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+              {/* Federal & National Presets */}
+              <div className="bg-white border border-slate-200 rounded-lg p-2 space-y-1">
+                <div className="text-[10px] font-extrabold text-slate-700 uppercase tracking-wide pb-1 border-b border-slate-100">
+                  National / Federal Scope
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                  <label
+                    className={`flex items-center gap-2 px-2 py-1.5 rounded-md border text-[11px] cursor-pointer transition ${
+                      isNationalMode
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-bold'
+                        : 'bg-slate-50/60 border-transparent hover:bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      checked={isNationalMode}
+                      onChange={() => setHubValue(NATIONAL_VALUE)}
+                      className="w-3.5 h-3.5 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                    />
+                    <span className="truncate">National (All 20 Plants)</span>
+                  </label>
+                  <label
+                    className={`flex items-center gap-2 px-2 py-1.5 rounded-md border text-[11px] cursor-pointer transition ${
+                      isMohMode
+                        ? 'bg-cyan-50 border-cyan-300 text-cyan-900 font-bold'
+                        : 'bg-slate-50/60 border-transparent hover:bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      checked={isMohMode}
+                      onChange={() => setHubValue(MOH_VALUE)}
+                      className="w-3.5 h-3.5 text-cyan-600 focus:ring-cyan-500 shrink-0"
+                    />
+                    <span className="truncate">MOH Federal (DSP 2.1–2.5)</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Regional Health Bureaus */}
+              {filteredRegions.length > 0 && (
+                <div className="bg-white border border-slate-200 rounded-lg p-2 space-y-1">
+                  <div className="text-[10px] font-extrabold text-slate-700 uppercase tracking-wide pb-1 border-b border-slate-100">
+                    Regional Health Bureaus — RHB ({filteredRegions.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                    {filteredRegions.map(reg => {
+                      const checked = customSelected.some(
+                        v => v.toLowerCase() === reg.value.toLowerCase()
+                      );
+                      return (
+                        <label
+                          key={reg.value}
+                          className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-[11px] cursor-pointer transition ${
+                            checked
+                              ? 'bg-indigo-50 border-indigo-200 text-indigo-950 font-semibold'
+                              : 'bg-slate-50/60 border-transparent hover:bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleSelectionItem(reg.value)}
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0"
+                            />
+                            <span className="truncate">{reg.region} RHB</span>
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                            {reg.servingPlants.map(p => p.code).join(',')}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* EPSS Branch Hubs / Serving Plants */}
+              {filteredHubs.length > 0 && (
+                <div className="bg-white border border-slate-200 rounded-lg p-2 space-y-1">
+                  <div className="text-[10px] font-extrabold text-slate-700 uppercase tracking-wide pb-1 border-b border-slate-100">
+                    EPSS Branch Hubs / Serving Plants ({filteredHubs.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                    {filteredHubs.map(hub => {
+                      const checked = customSelected.some(
+                        v => v.toLowerCase() === hub.label.toLowerCase()
+                      );
+                      return (
+                        <label
+                          key={hub.label}
+                          className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-[11px] cursor-pointer transition ${
+                            checked
+                              ? 'bg-amber-50 border-amber-200 text-amber-950 font-semibold'
+                              : 'bg-slate-50/60 border-transparent hover:bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleSelectionItem(hub.label)}
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 shrink-0"
+                            />
+                            <span className="truncate">{hub.label}</span>
+                          </span>
+                          <span className="text-[10px] font-mono font-bold text-slate-500 shrink-0">
+                            {hub.plantCodes.join('/')}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {filteredRegions.length === 0 && filteredHubs.length === 0 && (
+                <div className="text-center py-3 text-[11px] text-slate-500">
+                  No hubs or regions match &ldquo;{hubSearchQuery}&rdquo;.
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -2005,6 +2278,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={() => {
                   setIsActivityDropdownOpen(false);
                   setActivitySearchQuery('');
+                  setIsHubDropdownOpen(false);
+                  setHubSearchQuery('');
                   setIsAddUserModalOpen(true);
                 }}
                 className="px-4 py-2 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm"
@@ -2452,7 +2727,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Role / Designation</label>
                   <input
@@ -2464,37 +2739,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Region (Serving Plants)</label>
-                  <select
-                    value={newUserHub}
-                    onChange={(e) => setNewUserHub(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
-                  >
-                    <optgroup label="National Access">
-                      <option value="All Hubs & Warehouses (National)">All Hubs & Warehouses (National — All 20 Serving Plants)</option>
-                    </optgroup>
-                    <optgroup label="Ministry of Health (MOH) — Federal DSP & Program Scope">
-                      <option value="Ministry of Health (MOH Federal)">Ministry of Health (MOH Federal — DSP Stages 2.1–2.5 & All 20 Plants)</option>
-                    </optgroup>
-                    <optgroup label="Regional Health Bureaus (RHB) — Resolved by Serving Plants">
-                      {regionScopeSummaries.map(reg => (
-                        <option key={reg.value} value={reg.value}>
-                          {reg.value} — Plants: {reg.servingPlants.map(p => p.code).join(', ')}
-                          {reg.facilityCount > 0 ? ` (${reg.facilityCount} HFs)` : ''}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="EPSS Branch Hubs / Serving Plants">
-                      {hubScopeSummaries.map(hub => (
-                        <option key={hub.label} value={hub.label}>
-                          {hub.label} — Plant: {hub.plantCodes.join('/')}
-                          {hub.facilityCount > 0 ? ` (${hub.facilityCount} HFs)` : ''}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </div>
+                {renderHubRegionPlantSelector(newUserHub, setNewUserHub)}
               </div>
 
               {(() => {
@@ -2663,7 +2908,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </select>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Role / Designation</label>
                   <input
@@ -2675,37 +2920,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Region (Serving Plants)</label>
-                  <select
-                    value={editUserHub}
-                    onChange={(e) => setEditUserHub(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
-                  >
-                    <optgroup label="National Access">
-                      <option value="All Hubs & Warehouses (National)">All Hubs & Warehouses (National — All 20 Serving Plants)</option>
-                    </optgroup>
-                    <optgroup label="Ministry of Health (MOH) — Federal DSP & Program Scope">
-                      <option value="Ministry of Health (MOH Federal)">Ministry of Health (MOH Federal — DSP Stages 2.1–2.5 & All 20 Plants)</option>
-                    </optgroup>
-                    <optgroup label="Regional Health Bureaus (RHB) — Resolved by Serving Plants">
-                      {regionScopeSummaries.map(reg => (
-                        <option key={reg.value} value={reg.value}>
-                          {reg.value} — Plants: {reg.servingPlants.map(p => p.code).join(', ')}
-                          {reg.facilityCount > 0 ? ` (${reg.facilityCount} HFs)` : ''}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="EPSS Branch Hubs / Serving Plants">
-                      {hubScopeSummaries.map(hub => (
-                        <option key={hub.label} value={hub.label}>
-                          {hub.label} — Plant: {hub.plantCodes.join('/')}
-                          {hub.facilityCount > 0 ? ` (${hub.facilityCount} HFs)` : ''}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </div>
+                {renderHubRegionPlantSelector(editUserHub, setEditUserHub)}
               </div>
 
               {(() => {
