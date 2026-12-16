@@ -1,6 +1,6 @@
 {
   "name": "MEDICAL DEVICE MANAGEMENT SYSTEM",
-  "description": "MEDICAL DEVICE MANAGEMENT SYSTEM - Dashboard created by Mosisa Berhanu",
+  "description": "Medical Device Management System Dashboard Developed by Eng. Mosisa Berhanu.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
