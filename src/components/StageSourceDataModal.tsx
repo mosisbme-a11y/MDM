@@ -14,7 +14,12 @@ import {
 import { DspWorkflowRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
 import { getDspHierarchyInfo, isDossierInTier, DspHierarchyTierId } from '../data/defaultDspWorkflows';
-import { getDspStatusDefinition } from '../utils/dspStatusDefinitions';
+import {
+  DspHighLevelCategory,
+  getDspHighLevelCategory,
+  getDspStatusDefinition,
+  normalizeDspStatus
+} from '../utils/dspStatusDefinitions';
 
 export interface StageSourceDataModalProps {
   isOpen: boolean;
@@ -22,6 +27,8 @@ export interface StageSourceDataModalProps {
   stageKey: string;
   stageTitle: string;
   records: DspWorkflowRecord[];
+  statusFilter?: string;
+  categoryFilter?: DspHighLevelCategory;
 }
 
 export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
@@ -29,14 +36,29 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
   onClose,
   stageKey,
   stageTitle,
-  records
+  records,
+  statusFilter,
+  categoryFilter
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRecordDetail, setSelectedRecordDetail] = useState<DspWorkflowRecord | null>(null);
   const [itemSearchQuery, setItemSearchQuery] = useState('');
 
-  // Filter records strictly matching this stage / hierarchy tier
+  // Filter records matching status, category, or stage/hierarchy tier
   const stageRecords = useMemo(() => {
+    if (statusFilter) {
+      return records.filter(
+        r => normalizeDspStatus(r.status, r.subStage, r.stage) === statusFilter
+      );
+    }
+    if (categoryFilter) {
+      return records.filter(
+        r => getDspHighLevelCategory(r.status, r.subStage, r.stage) === categoryFilter
+      );
+    }
+    if (stageKey === 'all') {
+      return records;
+    }
     const tierAliases: Record<string, DspHierarchyTierId> = {
       'head-office-dsp': 'head-office-dsp',
       'epss-ho-aggregation': 'head-office-dsp',
@@ -56,7 +78,7 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
       return records.filter(r => isDossierInTier(r, matchedTier));
     }
     return records.filter(r => (r.stage as string) === stageKey);
-  }, [records, stageKey]);
+  }, [records, stageKey, statusFilter, categoryFilter]);
 
   const filteredRecords = useMemo(() => {
     if (!searchQuery.trim()) return stageRecords;
@@ -70,6 +92,45 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
     );
   }, [stageRecords, searchQuery]);
 
+  const getRecordLineItems = (rec: DspWorkflowRecord | null) => {
+    if (!rec) return [];
+    if (Array.isArray(rec.itemsIncluded) && rec.itemsIncluded.length > 0) {
+      return rec.itemsIncluded;
+    }
+    if (Array.isArray(rec.exactRows) && rec.exactRows.length > 0) {
+      return rec.exactRows.map((row: any, idx: number) => ({
+        material: String(row.material || row['Material Code'] || row['Material'] || `ROW-${idx + 1}`),
+        description: String(row.description || row['Material Description'] || row['Description'] || ''),
+        quantity: Number(row.quantity ?? row.qty ?? row['Qty'] ?? 0),
+        allocatedFacility: String(row.allocatedFacility || row['Facility'] || ''),
+        plant: String(row.plant || row['Plant'] || '')
+      }));
+    }
+    if (Array.isArray(rec.facilityMatrixData?.columns) && rec.facilityMatrixData!.columns.length > 0) {
+      const rows = rec.facilityMatrixData!.rows || [];
+      return rec.facilityMatrixData!.columns.map((col) => ({
+        material: col.code || col.id,
+        description: col.name || col.code,
+        quantity: rows.reduce((sum, r) => sum + (Number(r.quantities?.[col.id] ?? r.quantities?.[col.code]) || 0), 0),
+        allocatedFacility: `${rows.length} Facilities`,
+        plant: ''
+      }));
+    }
+    return [];
+  };
+
+  const filteredItems = useMemo(() => {
+    const items = getRecordLineItems(selectedRecordDetail);
+    if (!itemSearchQuery.trim()) return items;
+    const q = itemSearchQuery.toLowerCase();
+    return items.filter(item =>
+      item.material?.toLowerCase().includes(q) ||
+      item.description?.toLowerCase().includes(q) ||
+      item.allocatedFacility?.toLowerCase().includes(q) ||
+      item.plant?.toLowerCase().includes(q)
+    );
+  }, [selectedRecordDetail, itemSearchQuery]);
+
   if (!isOpen) return null;
 
   const handleExportCSV = () => {
@@ -79,26 +140,15 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
       'Sender': r.senderOrg,
       'Recipient': r.recipientOrg,
       'Subject': r.subject,
-      'Status': r.status,
+      'Status': normalizeDspStatus(r.status, r.subStage, r.stage),
       'Date Submitted': r.dateSubmitted,
+      'Line Items': getRecordLineItems(r).length || Number(r.totalDevices) || 0,
       'Total Quantity': r.totalQuantity,
       'Valuation (ETB)': r.totalValuationETB,
       'Target Facilities': r.targetedFacilitiesCount
     }));
-    downloadCSV(`stage-source-data-${stageKey}.csv`, csvData);
+    downloadCSV(`stage-source-data-${statusFilter || categoryFilter || stageKey}.csv`, csvData);
   };
-
-  const filteredItems = useMemo(() => {
-    if (!selectedRecordDetail?.itemsIncluded) return [];
-    if (!itemSearchQuery.trim()) return selectedRecordDetail.itemsIncluded;
-    const q = itemSearchQuery.toLowerCase();
-    return selectedRecordDetail.itemsIncluded.filter(item =>
-      item.material?.toLowerCase().includes(q) ||
-      item.description?.toLowerCase().includes(q) ||
-      item.allocatedFacility?.toLowerCase().includes(q) ||
-      item.plant?.toLowerCase().includes(q)
-    );
-  }, [selectedRecordDetail, itemSearchQuery]);
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
@@ -210,9 +260,12 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
 
                   <div className="flex items-center gap-6 justify-between md:justify-end border-t md:border-t-0 pt-3 md:pt-0 border-slate-100">
                     <div className="text-right">
-                      <div className="text-[10px] font-bold text-slate-400 uppercase font-mono">Quantity / Value</div>
-                      <div className="text-xs font-black text-cyan-700 font-mono">{formatNumber(rec.totalQuantity)} Units</div>
-                      <div className="text-xs font-bold text-emerald-600 font-mono">{formatCurrency(rec.totalValuationETB)}</div>
+                      <div className="text-[10px] font-bold text-slate-400 uppercase font-mono">Line Items / Qty</div>
+                      <div className="text-xs font-black text-indigo-700 font-mono">
+                        {formatNumber(getRecordLineItems(rec).length || Number(rec.totalDevices) || 0)} Line {(getRecordLineItems(rec).length || Number(rec.totalDevices) || 0) === 1 ? 'Item' : 'Items'}
+                      </div>
+                      <div className="text-[11px] font-bold text-cyan-700 font-mono">{formatNumber(rec.totalQuantity)} Units</div>
+                      <div className="text-[11px] font-bold text-emerald-600 font-mono">{formatCurrency(rec.totalValuationETB)}</div>
                     </div>
 
                     <button

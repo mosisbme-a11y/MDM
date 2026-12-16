@@ -538,8 +538,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setIsHubDropdownOpen(true);
       return;
     }
-    if (newUserPassword.length < 8) {
-      alert('Password must be at least 8 characters.');
+    if (newUserPassword.length < 6) {
+      alert('Password must be at least 6 characters.');
       return;
     }
     try {
@@ -583,8 +583,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetModalUserId || !assignedPasswordInput) return;
-    if (assignedPasswordInput.length < 8) {
-      alert('Password must be at least 8 characters.');
+    if (assignedPasswordInput.length < 6) {
+      alert('Password must be at least 6 characters.');
       return;
     }
     try {
@@ -2714,15 +2714,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Initial Password (min. 8 characters)</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Initial Password (min. 6 characters)</label>
                 <input
                   type="password"
                   autoComplete="new-password"
-                  minLength={8}
+                  minLength={6}
                   required
                   value={newUserPassword}
                   onChange={(e) => setNewUserPassword(e.target.value)}
-                  placeholder="At least 8 characters"
+                  placeholder="At least 6 characters"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600 font-mono"
                 />
               </div>
@@ -3045,11 +3045,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">New Password (min. 8 characters)</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">New Password (min. 6 characters)</label>
                 <input
                   type="password"
                   autoComplete="new-password"
-                  minLength={8}
+                  minLength={6}
                   required
                   value={assignedPasswordInput}
                   onChange={(e) => setAssignedPasswordInput(e.target.value)}

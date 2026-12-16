@@ -12,6 +12,7 @@ import {
 } from '../utils/dspStatusDefinitions';
 import { DspHierarchyTierId, isDossierInTier } from '../data/defaultDspWorkflows';
 import { formatNumber } from '../utils/formatters';
+import { StageSourceDataModal } from './StageSourceDataModal';
 
 interface DspStatusDonutOverviewProps {
   records: DspWorkflowRecord[];
@@ -27,7 +28,7 @@ interface StatusBreakdownItem {
   category: DspHighLevelCategory;
   count: number;
   pct: number;
-  units: number;
+  lineItems: number;
 }
 
 interface BucketSummary {
@@ -40,7 +41,7 @@ interface BucketSummary {
   description: string;
   count: number;
   pct: number;
-  units: number;
+  lineItems: number;
   allStatuses: StatusBreakdownItem[];
 }
 
@@ -48,12 +49,32 @@ interface DonutSliceDatum {
   ring: 'category' | 'status';
   name: string;
   categoryLabel?: string;
+  categoryKey?: DspHighLevelCategory;
   description: string;
   value: number;
   chartValue: number;
   color: string;
   pct: number;
-  units: number;
+  lineItems: number;
+}
+
+interface SourceInspectionTarget {
+  title: string;
+  statusFilter?: string;
+  categoryFilter?: DspHighLevelCategory;
+}
+
+function getDossierLineItemCount(rec: DspWorkflowRecord): number {
+  if (Array.isArray(rec.exactRows) && rec.exactRows.length > 0) {
+    return rec.exactRows.length;
+  }
+  if (Array.isArray(rec.itemsIncluded) && rec.itemsIncluded.length > 0) {
+    return rec.itemsIncluded.length;
+  }
+  if (Array.isArray(rec.facilityMatrixData?.columns) && rec.facilityMatrixData!.columns.length > 0) {
+    return rec.facilityMatrixData!.columns.length;
+  }
+  return Number(rec.totalDevices) || 0;
 }
 
 export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
@@ -63,6 +84,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
 }) => {
   const [scope, setScope] = useState<'all' | 'tier'>('all');
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [sourceInspection, setSourceInspection] = useState<SourceInspectionTarget | null>(null);
 
   const scopedRecords = useMemo(() => {
     if (scope === 'tier' && currentStage && currentStage !== 'all') {
@@ -71,33 +93,33 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
     return records;
   }, [records, scope, currentStage]);
 
-  const { buckets, totalCount, totalUnits, innerRingData, outerRingData } = useMemo(() => {
+  const { buckets, totalCount, totalLineItems, innerRingData, outerRingData } = useMemo(() => {
     const countsByCategory: Record<DspHighLevelCategory, number> = {
       'In Progress': 0,
       'Completed': 0,
       'On Hold / Revision': 0
     };
-    const unitsByCategory: Record<DspHighLevelCategory, number> = {
+    const lineItemsByCategory: Record<DspHighLevelCategory, number> = {
       'In Progress': 0,
       'Completed': 0,
       'On Hold / Revision': 0
     };
     const countsByStatus: Record<string, number> = {};
-    const unitsByStatus: Record<string, number> = {};
+    const lineItemsByStatus: Record<string, number> = {};
 
     scopedRecords.forEach((rec) => {
       const normalized = normalizeDspStatus(rec.status, rec.subStage, rec.stage);
       const cat = getDspHighLevelCategory(rec.status, rec.subStage, rec.stage);
-      const qty = Number(rec.totalQuantity) || 0;
+      const lineCount = getDossierLineItemCount(rec);
 
       countsByCategory[cat] += 1;
-      unitsByCategory[cat] += qty;
+      lineItemsByCategory[cat] += lineCount;
       countsByStatus[normalized] = (countsByStatus[normalized] || 0) + 1;
-      unitsByStatus[normalized] = (unitsByStatus[normalized] || 0) + qty;
+      lineItemsByStatus[normalized] = (lineItemsByStatus[normalized] || 0) + lineCount;
     });
 
     const total = scopedRecords.length;
-    const sumUnits = Object.values(unitsByCategory).reduce((a, b) => a + b, 0);
+    const sumLineItems = Object.values(lineItemsByCategory).reduce((a, b) => a + b, 0);
 
     const computedBuckets: BucketSummary[] = DSP_HIGH_LEVEL_CATEGORIES.map((meta) => {
       const count = countsByCategory[meta.key];
@@ -117,7 +139,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
             category: def.category,
             count: stCount,
             pct: stPct,
-            units: unitsByStatus[st] || 0
+            lineItems: lineItemsByStatus[st] || 0
           };
         });
 
@@ -125,13 +147,11 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
         ...meta,
         count,
         pct,
-        units: unitsByCategory[meta.key],
+        lineItems: lineItemsByCategory[meta.key],
         allStatuses
       };
     });
 
-    // Include every individual status on the outer ring (including Completed, Revision Requested, On Hold, Cancelled, Superseded)
-    // and align every inner category arc directly to the sum of its member statuses' chartValue.
     const outerData: DonutSliceDatum[] = computedBuckets.flatMap((b) =>
       b.allStatuses.map((st) => {
         const chartValue =
@@ -145,12 +165,13 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
           ring: 'status' as const,
           name: st.label,
           categoryLabel: b.label,
+          categoryKey: b.key,
           description: st.description,
           value: st.count,
           chartValue,
           color: st.chartColor,
           pct: st.pct,
-          units: st.units
+          lineItems: st.lineItems
         };
       })
     );
@@ -163,23 +184,43 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
       return {
         ring: 'category',
         name: b.label,
+        categoryKey: b.key,
         description: b.description,
         value: b.count,
         chartValue: categoryChartValue,
         color: b.color,
         pct: b.pct,
-        units: b.units
+        lineItems: b.lineItems
       };
     });
 
     return {
       buckets: computedBuckets,
       totalCount: total,
-      totalUnits: sumUnits,
+      totalLineItems: sumLineItems,
       innerRingData: innerData,
       outerRingData: outerData
     };
   }, [scopedRecords]);
+
+  const activeStatuses = useMemo(
+    () => buckets.flatMap((b) => b.allStatuses).filter((st) => st.count > 0 || st.lineItems > 0),
+    [buckets]
+  );
+
+  const openStatusSource = (statusLabel: string) => {
+    setSourceInspection({
+      title: `Status Source: ${statusLabel}`,
+      statusFilter: statusLabel
+    });
+  };
+
+  const openCategorySource = (category: DspHighLevelCategory, categoryLabel: string) => {
+    setSourceInspection({
+      title: `Category Source: ${categoryLabel}`,
+      categoryFilter: category
+    });
+  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
@@ -194,7 +235,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
               DSP Dossier Status Overview
             </h3>
             <span className="text-[11px] font-mono font-bold text-slate-500">
-              ({totalCount} {totalCount === 1 ? 'Dossier' : 'Dossiers'} • {formatNumber(totalUnits)} Units)
+              ({totalCount} {totalCount === 1 ? 'Dossier' : 'Dossiers'} • {formatNumber(totalLineItems)} {totalLineItems === 1 ? 'Line Item' : 'Line Items'})
             </span>
           </div>
         </div>
@@ -242,122 +283,186 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
       {isCollapsed ? (
         <div className="px-4 py-2 flex flex-wrap items-center gap-4 text-xs bg-white">
           {buckets.map((b) => (
-            <div key={b.key} className="flex items-center gap-1.5">
+            <div
+              key={b.key}
+              onDoubleClick={() => openCategorySource(b.key, b.label)}
+              title="Double-click to view source dossiers"
+              className="flex items-center gap-1.5 cursor-pointer hover:bg-slate-50 px-1.5 py-0.5 rounded-md transition"
+            >
               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: b.color }} />
               <span className="font-bold text-slate-700">{b.label}:</span>
               <span className="font-mono font-black text-slate-900">{b.count}</span>
-              <span className="font-mono text-[11px] text-slate-500">({b.pct}%)</span>
+              <span className="font-mono text-[11px] text-slate-500">
+                ({b.pct}% · {formatNumber(b.lineItems)} items)
+              </span>
             </div>
           ))}
         </div>
       ) : (
-        <div className="p-4 flex flex-col items-center justify-center gap-2">
+        <div className="p-4 flex flex-col items-center justify-center gap-3">
           {/* Concentric Dual-Ring Donut Chart */}
           <div className="relative w-56 h-56 shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    {/* Inner Ring: High-Level Categories (In Progress / Completed / On Hold / Revision) */}
-                    <Pie
-                      data={innerRingData}
-                      cx="50%"
-                      cy="50%"
-                      startAngle={90}
-                      endAngle={-270}
-                      innerRadius={44}
-                      outerRadius={66}
-                      paddingAngle={0}
-                      dataKey="chartValue"
-                      stroke="#ffffff"
-                      strokeWidth={2}
-                    >
-                      {innerRingData.map((entry, idx) => (
-                        <Cell
-                          key={`dsp-inner-${entry.name}-${idx}`}
-                          fill={entry.color}
-                          fillOpacity={totalCount > 0 && entry.value === 0 ? 0.65 : 1}
-                        />
-                      ))}
-                    </Pie>
-
-                    {/* Outer Ring: All 16 Statuses in Distinct Colors */}
-                    <Pie
-                      data={outerRingData}
-                      cx="50%"
-                      cy="50%"
-                      startAngle={90}
-                      endAngle={-270}
-                      innerRadius={70}
-                      outerRadius={102}
-                      paddingAngle={0}
-                      dataKey="chartValue"
-                      stroke="#ffffff"
-                      strokeWidth={1.5}
-                    >
-                      {outerRingData.map((entry, idx) => (
-                        <Cell
-                          key={`dsp-outer-${entry.name}-${idx}`}
-                          fill={entry.color}
-                          fillOpacity={totalCount > 0 && entry.value === 0 ? 0.65 : 1}
-                        />
-                      ))}
-                    </Pie>
-
-                    <Tooltip
-                      content={({ active, payload }: { active?: boolean; payload?: ReadonlyArray<{ payload?: DonutSliceDatum }> }) => {
-                        if (!active || !payload || !payload.length) return null;
-                        const item = payload[0]?.payload;
-                        if (!item) return null;
-                        return (
-                          <div className="bg-slate-900 border border-slate-700 text-white rounded-xl p-3 shadow-xl text-xs space-y-1.5 max-w-[240px] z-50">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="font-bold flex items-center gap-2 min-w-0">
-                                <span
-                                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: item.color }}
-                                />
-                                <span className="truncate">{item.name}</span>
-                              </div>
-                              {item.categoryLabel && (
-                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
-                                  {item.categoryLabel}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center justify-between gap-4 text-[11px] font-mono text-slate-200 border-b border-slate-700/80 pb-1">
-                              <span>
-                                {item.value} {item.value === 1 ? 'dossier' : 'dossiers'}
-                              </span>
-                              <span className="font-black text-white">{item.pct}%</span>
-                            </div>
-                            <div className="text-[11px] font-mono text-slate-300">
-                              Volume: <span className="font-bold text-white">{formatNumber(item.units)} units</span>
-                            </div>
-                            <p className="text-[10px] text-slate-400 leading-snug pt-0.5">
-                              {item.description}
-                            </p>
-                          </div>
-                        );
-                      }}
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                {/* Inner Ring: High-Level Categories */}
+                <Pie
+                  data={innerRingData}
+                  cx="50%"
+                  cy="50%"
+                  startAngle={90}
+                  endAngle={-270}
+                  innerRadius={44}
+                  outerRadius={66}
+                  paddingAngle={0}
+                  dataKey="chartValue"
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                  onDoubleClick={(entry: any) => {
+                    const catKey = (entry?.categoryKey || entry?.payload?.categoryKey) as DspHighLevelCategory | undefined;
+                    const catLabel = entry?.name || entry?.payload?.name;
+                    if (catKey && catLabel) {
+                      openCategorySource(catKey, catLabel);
+                    }
+                  }}
+                >
+                  {innerRingData.map((entry, idx) => (
+                    <Cell
+                      key={`dsp-inner-${entry.name}-${idx}`}
+                      fill={entry.color}
+                      fillOpacity={totalCount > 0 && entry.value === 0 ? 0.65 : 1}
+                      className="cursor-pointer"
                     />
-                  </PieChart>
-                </ResponsiveContainer>
+                  ))}
+                </Pie>
 
-                {/* Center KPI */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-                  <span className="text-2xl font-black font-mono text-slate-900 leading-none">
-                    {totalCount}
+                {/* Outer Ring: Individual Statuses */}
+                <Pie
+                  data={outerRingData}
+                  cx="50%"
+                  cy="50%"
+                  startAngle={90}
+                  endAngle={-270}
+                  innerRadius={70}
+                  outerRadius={102}
+                  paddingAngle={0}
+                  dataKey="chartValue"
+                  stroke="#ffffff"
+                  strokeWidth={1.5}
+                  onDoubleClick={(entry: any) => {
+                    const statusName = entry?.name || entry?.payload?.name;
+                    if (statusName) {
+                      openStatusSource(statusName);
+                    }
+                  }}
+                >
+                  {outerRingData.map((entry, idx) => (
+                    <Cell
+                      key={`dsp-outer-${entry.name}-${idx}`}
+                      fill={entry.color}
+                      fillOpacity={totalCount > 0 && entry.value === 0 ? 0.65 : 1}
+                      className="cursor-pointer"
+                    />
+                  ))}
+                </Pie>
+
+                <Tooltip
+                  content={({ active, payload }: { active?: boolean; payload?: ReadonlyArray<{ payload?: DonutSliceDatum }> }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    const item = payload[0]?.payload;
+                    if (!item) return null;
+                    return (
+                      <div className="bg-slate-900 border border-slate-700 text-white rounded-xl p-3 shadow-xl text-xs space-y-1.5 max-w-[245px] z-50">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-bold flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <span className="truncate">{item.name}</span>
+                          </div>
+                          {item.categoryLabel && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                              {item.categoryLabel}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between gap-4 text-[11px] font-mono text-slate-200 border-b border-slate-700/80 pb-1">
+                          <span>
+                            {item.value} {item.value === 1 ? 'dossier' : 'dossiers'}
+                          </span>
+                          <span className="font-black text-white">{item.pct}%</span>
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-300">
+                          Line Items: <span className="font-bold text-white">{formatNumber(item.lineItems)} {item.lineItems === 1 ? 'item' : 'items'}</span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 leading-snug pt-0.5">
+                          {item.description}
+                        </p>
+                        <div className="text-[10px] font-semibold text-amber-300 pt-0.5">
+                          Double-click to inspect source
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+
+            {/* Center KPI */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
+              <span className="text-2xl font-black font-mono text-slate-900 leading-none">
+                {totalCount}
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-1">
+                {totalCount === 1 ? 'Dossier' : 'Dossiers'}
+              </span>
+            </div>
+          </div>
+
+          {/* Interactive Status Chips (Double-click any status to inspect its source dossiers & line items) */}
+          {activeStatuses.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-4xl">
+              {activeStatuses.map((st) => (
+                <button
+                  key={st.status}
+                  type="button"
+                  onDoubleClick={() => openStatusSource(st.label)}
+                  title={`Double-click to inspect source dossiers for "${st.label}"`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] transition cursor-pointer select-none"
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: st.chartColor }}
+                  />
+                  <span className="font-bold text-slate-800">{st.label}:</span>
+                  <span className="font-mono font-black text-slate-900">{st.count}</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="font-mono font-semibold text-cyan-800">
+                    {formatNumber(st.lineItems)} {st.lineItems === 1 ? 'item' : 'items'}
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-1">
-                    {totalCount === 1 ? 'Dossier' : 'Dossiers'}
-                  </span>
-                </div>
-              </div>
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="text-[10px] font-semibold text-slate-500 text-center">
-            Inner ring: Group split • Outer ring: Individual statuses
+            Inner ring: Group split • Outer ring: Individual statuses • Double-click any status to view source
           </div>
         </div>
+      )}
+
+      {sourceInspection && (
+        <StageSourceDataModal
+          isOpen={!!sourceInspection}
+          onClose={() => setSourceInspection(null)}
+          stageKey={scope === 'tier' && currentStage !== 'all' ? currentStage : 'all'}
+          stageTitle={sourceInspection.title}
+          records={scopedRecords}
+          statusFilter={sourceInspection.statusFilter}
+          categoryFilter={sourceInspection.categoryFilter}
+        />
       )}
     </div>
   );
 };
+
