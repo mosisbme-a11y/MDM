@@ -1811,9 +1811,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   · {(items.length + multipleStockItems.length).toLocaleString()} Records
                 </span>
                 {accessScope && !accessScope.isNational && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold"
+                    title={accessScope.servingPlants.map(p => `${p.code} (${p.name})`).join(', ')}
+                  >
                     <MapPin className="w-3 h-3" />
                     <span>{accessScope.assignedLabel}</span>
+                    {accessScope.canonicalPlantCodes.length > 0 && (
+                      <span className="font-mono text-[10px] text-cyan-800 bg-white/90 px-1.5 py-0.2 rounded border border-indigo-200">
+                        {accessScope.canonicalPlantCodes.join(', ')}
+                      </span>
+                    )}
                   </span>
                 )}
               </div>

@@ -100,7 +100,9 @@ import {
   scopeDspRecords,
   scopeNoBkdItems,
   scopeInstallationRecords,
-  getScopePendingTaskSummary
+  getScopePendingTaskSummary,
+  getFirstAllowedRoute,
+  isRouteAllowedByScope
 } from './utils/accessScope';
 import { inventoryData } from './data/inventoryData';
 // purged default stock and medical device constants
@@ -230,7 +232,11 @@ export function App() {
     };
   }, []);
 
-  const userAccessScope = useMemo(() => resolveUserAccessScope(currentUser), [currentUser]);
+  const [hfListItems, setHfListItems] = useState<HealthFacilityRecord[]>([]);
+  const userAccessScope = useMemo(
+    () => resolveUserAccessScope(currentUser, hfListItems),
+    [currentUser, hfListItems]
+  );
   const isAdmin = userAccessScope.isAdmin;
 
 
@@ -240,6 +246,47 @@ export function App() {
 
   const handleSelectSubTab = (subTab: EpssSubTab) => {
     setActiveTab('inventory');
+    if (
+      userAccessScope.scopeType === 'region' &&
+      !userAccessScope.isNational &&
+      (subTab === 'dsp-mgmt' ||
+        subTab === 'head-office-dsp' ||
+        subTab === 'moh-osp-management' ||
+        subTab === 'branches-dsp-management' ||
+        subTab === 'rhb-breakdown-management' ||
+        subTab === 'dsp-request-moh-epss' ||
+        subTab === 'dsp-breakdown-moh-rhb' ||
+        subTab === 'dsp-submitted-moh-epss-ho' ||
+        subTab === 'dsp-aggregation-epss-ho' ||
+        subTab === 'dsp-submitted-epss-branch' ||
+        (typeof subTab === 'string' &&
+          (subTab.startsWith('dsp-ho-') ||
+            subTab.startsWith('dsp-moh-') ||
+            subTab.startsWith('dsp-branches-'))))
+    ) {
+      setEpssSubTab('dsp-rhb-3-1');
+      return;
+    }
+    if (
+      userAccessScope.scopeType === 'moh' &&
+      !userAccessScope.isAdmin &&
+      (subTab === 'dsp-mgmt' ||
+        subTab === 'head-office-dsp' ||
+        subTab === 'moh-osp-management' ||
+        subTab === 'rhb-breakdown-management' ||
+        subTab === 'branches-dsp-management' ||
+        subTab === 'dsp-request-moh-epss' ||
+        subTab === 'dsp-aggregation-epss-ho' ||
+        subTab === 'dsp-submitted-rhb-moh' ||
+        subTab === 'dsp-submitted-epss-branch' ||
+        (typeof subTab === 'string' &&
+          (subTab.startsWith('dsp-ho-') ||
+            subTab.startsWith('dsp-rhb-') ||
+            subTab.startsWith('dsp-branches-'))))
+    ) {
+      setEpssSubTab('dsp-moh-2-1');
+      return;
+    }
     setEpssSubTab(subTab);
   };
 
@@ -288,6 +335,26 @@ export function App() {
       setDeliverySubTab('cdss');
     }
   }, [activeTab, deliverySubTab]);
+
+  // Enforce Sidebar Activity & Role-Based Route Scoping whenever active route or userAccessScope changes
+  useEffect(() => {
+    if (!currentUser) return;
+    if (userAccessScope.isAdmin || userAccessScope.allowedActivities === null) return;
+    if (userAccessScope.allowedActivities.length === 0) return;
+
+    if (!isRouteAllowedByScope(userAccessScope, activeTab, epssSubTab, deliverySubTab)) {
+      const fallback = getFirstAllowedRoute(userAccessScope);
+      if (fallback.activeTab !== activeTab) {
+        setActiveTab(fallback.activeTab);
+      }
+      if (fallback.deliverySubTab && fallback.deliverySubTab !== deliverySubTab) {
+        setDeliverySubTab(fallback.deliverySubTab);
+      }
+      if (fallback.epssSubTab && fallback.epssSubTab !== epssSubTab) {
+        setEpssSubTab(fallback.epssSubTab as EpssSubTab);
+      }
+    }
+  }, [currentUser, userAccessScope, activeTab, epssSubTab, deliverySubTab]);
   // Helper to check if a record is a mock/default record
   const isDefaultItemRecord = (it: any) => {
     if (!it) return true;
@@ -1826,8 +1893,7 @@ export function App() {
     });
   };
 
-  // Health Facility (HF List) Master Data - Standard 10-Field Schema (Customer, Customer Description, Delivering Plant, etc.)
-  const [hfListItems, setHfListItems] = useState<HealthFacilityRecord[]>([]);
+  // Health Facility (HF List) Master Data is initialized above resolveUserAccessScope
   const [dspRecords, setDspRecords] = useState<DspWorkflowRecord[]>([]);
 
   // Save DSP workflow changes to Supabase (debounced; unchanged chunks are skipped automatically)
@@ -2691,8 +2757,8 @@ export function App() {
     [receivingDataRecords, userAccessScope]
   );
   const scopedDistributionRecords = useMemo(
-    () => scopeDistribution(distributionDataRecords, userAccessScope),
-    [distributionDataRecords, userAccessScope]
+    () => scopeDistribution(distributionDataRecords, userAccessScope, hfListItems),
+    [distributionDataRecords, userAccessScope, hfListItems]
   );
   const scopedHfListItems = useMemo(
     () => scopeHealthFacilities(hfListItems, userAccessScope),
@@ -2707,8 +2773,8 @@ export function App() {
     [noBkdItems, userAccessScope]
   );
   const scopedInstallationRecords = useMemo(
-    () => scopeInstallationRecords(installationWarrantyRecords, userAccessScope),
-    [installationWarrantyRecords, userAccessScope]
+    () => scopeInstallationRecords(installationWarrantyRecords, userAccessScope, hfListItems),
+    [installationWarrantyRecords, userAccessScope, hfListItems]
   );
   const scopedPendingTasks = useMemo(
     () => getScopePendingTaskSummary(scopedDspRecords, scopedNoBkdItems, scopedInstallationRecords),
@@ -3723,6 +3789,7 @@ export function App() {
           onClearProgramMdData={handleClearProgramMdData}
           procurementTeamCount={procurementTeamRecords.length}
           isAdmin={isAdmin}
+          accessScope={userAccessScope}
         />
       )}
 
@@ -3923,32 +3990,63 @@ export function App() {
           ? 'bg-[#f4f7fb] bg-[radial-gradient(rgba(15,23,42,0.055)_1px,transparent_1px),linear-gradient(180deg,rgba(248,250,252,0.96)_0%,rgba(241,245,249,0.92)_52%,rgba(230,237,246,0.9)_100%)] [background-size:22px_22px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
           : 'bg-white/45 bg-[radial-gradient(rgba(15,23,42,0.04)_1px,transparent_1px)] [background-size:22px_22px] border-t border-slate-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
       }`}>
-        {/* Role-Based Hub & Regional Access Scope Banner */}
-        {!userAccessScope.isNational && (
+        {/* Role-Based MOH, Hub & Regional Access Scope Banner */}
+        {(!userAccessScope.isNational || userAccessScope.scopeType === 'moh') && (
           <div className="mb-4 rounded-2xl bg-white/95 border border-indigo-200/90 shadow-xs px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 shrink-0">
+              <div className={`p-2 rounded-xl border shrink-0 ${
+                userAccessScope.scopeType === 'moh'
+                  ? 'bg-cyan-50 border-cyan-200 text-cyan-700'
+                  : 'bg-indigo-50 border-indigo-200 text-indigo-700'
+              }`}>
                 <MapPin className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-extrabold text-slate-900 uppercase tracking-tight">
-                    {userAccessScope.scopeType === 'region' ? 'Regional Health Bureau Scoped View' : 'EPSS Branch Hub Scoped View'}
+                    {userAccessScope.scopeType === 'moh'
+                      ? 'Ministry of Health (MOH) Scoped View'
+                      : userAccessScope.scopeType === 'region'
+                      ? 'Regional Health Bureau Scoped View'
+                      : 'EPSS Branch Hub Scoped View'}
                   </span>
-                  <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold">
+                  <span className={`px-2 py-0.5 rounded-md text-white text-[10px] font-bold ${
+                    userAccessScope.scopeType === 'moh' ? 'bg-cyan-700' : 'bg-indigo-600'
+                  }`}>
                     {userAccessScope.assignedLabel}
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold">
                     Role: {userAccessScope.roleLabel}
                   </span>
-                  {userAccessScope.plantCodes.length > 0 && (
-                    <span className="text-[11px] font-mono text-slate-500">
-                      Plants: {userAccessScope.plantCodes.join(', ')}
-                    </span>
+                  {userAccessScope.scopeType !== 'moh' && userAccessScope.servingPlants.length > 0 && (
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Serving Plants:
+                      </span>
+                      {userAccessScope.servingPlants.map(plant => (
+                        <span
+                          key={plant.code}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 text-cyan-800 border border-cyan-200 text-[10px] font-mono font-bold"
+                          title={`${plant.name} • Serves: ${plant.servedRegions.join(', ') || 'Assigned'}`}
+                        >
+                          <span>{plant.code}</span>
+                          <span className="font-sans font-medium text-cyan-700">({plant.name})</span>
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Showing {scopedItems.length.toLocaleString()} master items, {scopedMultipleStockItems.length.toLocaleString()} stock lines, {scopedHfListItems.length.toLocaleString()} facilities, and {scopedDistributionRecords.length.toLocaleString()} distributions assigned to your scope.
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {userAccessScope.scopeType === 'moh' ? (
+                    <>
+                      National visibility across {userAccessScope.canonicalPlantCodes.length} EPSS serving plants &amp; {userAccessScope.regions.length} regions · DSP workspace scoped to <strong className="text-slate-700">2. MOH DSP Management (Stages 2.1–2.5)</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Showing {scopedItems.length.toLocaleString()} master items, {scopedMultipleStockItems.length.toLocaleString()} stock lines, {scopedHfListItems.length.toLocaleString()} facilities, and {scopedDistributionRecords.length.toLocaleString()} distributions across {userAccessScope.canonicalPlantCodes.length} serving plant(s)
+                      {userAccessScope.hasMasterHfPlantData ? ' (synced with HF Master List).' : ' (EPSS Serving Plant Registry).'}
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -3964,19 +4062,31 @@ export function App() {
                 type="button"
                 onClick={() => {
                   setActiveTab('inventory');
-                  setEpssSubTab(userAccessScope.scopeType === 'region' ? 'dsp-submitted-rhb-moh' : 'dsp-submitted-epss-branch');
+                  handleSelectSubTab(
+                    userAccessScope.scopeType === 'moh'
+                      ? 'dsp-moh-2-1'
+                      : userAccessScope.scopeType === 'region'
+                      ? 'dsp-rhb-3-1'
+                      : 'dsp-submitted-epss-branch'
+                  );
                 }}
-                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer shadow-xs"
+                className={`px-3 py-1.5 rounded-xl text-white text-[11px] font-bold transition cursor-pointer shadow-xs ${
+                  userAccessScope.scopeType === 'moh'
+                    ? 'bg-cyan-700 hover:bg-cyan-800'
+                    : 'bg-indigo-600 hover:bg-indigo-700'
+                }`}
               >
-                Open My Tasks
+                {userAccessScope.scopeType === 'moh' ? 'Open MOH DSP Tasks' : 'Open My Tasks'}
               </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('hubs')}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold transition cursor-pointer"
-              >
-                My Hub View
-              </button>
+              {userAccessScope.scopeType !== 'moh' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('hubs')}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold transition cursor-pointer"
+                >
+                  My Hub View
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -4309,7 +4419,7 @@ export function App() {
                (typeof epssSubTab === 'string' && epssSubTab.startsWith('dsp-')) ? (
               <DspWorkflowView
                 currentSubTab={epssSubTab}
-                onSelectSubTab={(tab) => setEpssSubTab(tab)}
+                onSelectSubTab={handleSelectSubTab}
                 items={epssFilteredItems}
                 onSelectItem={(item) => setSelectedDevice(item)}
                 multipleStockItems={scopedMultipleStockItems}
@@ -4326,6 +4436,8 @@ export function App() {
                 setDspRecords={setDspRecords}
                 dsp22Columns={dsp22Columns}
                 dsp22Rows={dsp22Rows}
+                currentUser={currentUser || undefined}
+                accessScope={userAccessScope}
               />
             ) : epssSubTab === 'plant-dsp' ||
                epssSubTab === 'plant-receiving-dsp' ||

@@ -32,6 +32,7 @@ import {
   DSP_STATUS_ORDER,
   normalizeDspStatus
 } from '../utils/dspStatusDefinitions';
+import { UserAccessScope, matchesRegionText, regionNamesMatch } from '../utils/accessScope';
 
 interface Props {
   records: DspWorkflowRecord[];
@@ -39,6 +40,7 @@ interface Props {
   hfListItems?: HealthFacilityRecord[];
   onSelectSubTab?: (tab: EpssSubTab) => void;
   onSelectRecordForBreakdown?: (record: DspWorkflowRecord) => void;
+  accessScope?: UserAccessScope;
   onTriggerCloudSync?: (
     successMsg: string,
     mutation: {
@@ -60,17 +62,37 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   hfListItems = [],
   onSelectSubTab,
   onSelectRecordForBreakdown,
+  accessScope,
   onTriggerCloudSync
 }) => {
+  const isRhbScopedUser = Boolean(
+    accessScope &&
+    !accessScope.isNational &&
+    accessScope.scopeType === 'region' &&
+    accessScope.regions.length > 0
+  );
+  const lockedRegion = isRhbScopedUser ? accessScope!.regions[0] : '';
+
   // Strictly isolated to RHB Breakdown Management (Sub-step 3.1: Breakdown Received from MOH) — excludes EPSS 1.x, MOH 2.x, Branch 4.x
   const receivedMohDossiers = useMemo(() => {
     return records
       .filter(r => {
         const sub = canonicalizeSubStage(r.subStage, r.stage);
-        return isDossierInTier(r, 'rhb-breakdown-management') && sub === '3.1';
+        if (!isDossierInTier(r, 'rhb-breakdown-management') || sub !== '3.1') return false;
+        if (isRhbScopedUser && accessScope) {
+          const rawStatus = String(r.status || '').trim();
+          if (rawStatus === 'Draft' || rawStatus === 'Saved Draft') return false;
+          const rowMatch = (r.facilityMatrixData?.rows || []).some(row => matchesRegionText(row.region, accessScope));
+          const targetMatch = (r.targetedRegions || []).some(reg => matchesRegionText(reg, accessScope));
+          const orgMatch =
+            matchesRegionText(r.recipientOrg, accessScope) ||
+            matchesRegionText(r.senderOrg, accessScope);
+          return rowMatch || targetMatch || orgMatch;
+        }
+        return true;
       })
       .sort((a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime());
-  }, [records]);
+  }, [records, isRhbScopedUser, accessScope]);
 
   // Selected dossier
   const [selectedDossierId, setSelectedDossierId] = useState<string>(
@@ -87,12 +109,21 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
 
   // Security: Regional Access Filter & Privacy Isolation Scope
   const [selectedRegion, setSelectedRegion] = useState<string>(() => {
+    if (lockedRegion) return lockedRegion;
     return localStorage.getItem('epss_regional_privacy_scope') || 'all';
   });
 
   useEffect(() => {
+    if (lockedRegion) {
+      if (selectedRegion !== lockedRegion) {
+        setSelectedRegion(lockedRegion);
+      }
+      return;
+    }
     localStorage.setItem('epss_regional_privacy_scope', selectedRegion);
-  }, [selectedRegion]);
+  }, [selectedRegion, lockedRegion]);
+
+  const effectiveSelectedRegion = lockedRegion || selectedRegion;
   const [searchQuery, setSearchQuery] = useState('');
   const [checkedDossierIds, setCheckedDossierIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -153,16 +184,16 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
         : [];
 
     const visibleRows =
-      selectedRegion === 'all'
+      effectiveSelectedRegion === 'all'
         ? rows
-        : rows.filter(r => r.region?.toLowerCase() === selectedRegion.toLowerCase());
+        : rows.filter(r => regionNamesMatch(r.region, effectiveSelectedRegion));
 
     return {
       matrixColumns: cols,
       matrixRows: rows,
       filteredMatrixRows: visibleRows
     };
-  }, [selectedDossier, selectedRegion]);
+  }, [selectedDossier, effectiveSelectedRegion]);
 
   // Compute exact column totals for displayed rows
   const columnTotals = useMemo(() => {
@@ -180,13 +211,17 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   const availableRegionsInDossier = useMemo(() => {
     const set = new Set<string>();
     matrixRows.forEach(r => {
-      if (r.region) set.add(r.region);
+      if (r.region && (!isRhbScopedUser || !accessScope || matchesRegionText(r.region, accessScope))) {
+        set.add(r.region);
+      }
     });
     selectedDossier?.targetedRegions?.forEach(reg => {
-      if (reg) set.add(reg);
+      if (reg && (!isRhbScopedUser || !accessScope || matchesRegionText(reg, accessScope))) {
+        set.add(reg);
+      }
     });
     return Array.from(set);
-  }, [matrixRows, selectedDossier]);
+  }, [matrixRows, selectedDossier, isRhbScopedUser, accessScope]);
 
   // Primary Action: Break Item for Facility (Stage 3.2) using exact regional quota for the chosen region
   const handleBreakItemForFacility = (dossier: DspWorkflowRecord) => {
@@ -200,13 +235,13 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
           }));
 
     const regionName =
-      selectedRegion && selectedRegion !== 'all'
-        ? selectedRegion
+      effectiveSelectedRegion && effectiveSelectedRegion !== 'all'
+        ? effectiveSelectedRegion
         : dossier.facilityMatrixData?.rows?.[0]?.region || dossier.targetedRegions?.[0] || '';
 
     // Exact quota row for this region from MOH's 2.2 Regional Quota Matrix
     const regionRow = dossier.facilityMatrixData?.rows?.find(
-      r => r.region?.toLowerCase() === regionName.toLowerCase()
+      r => regionNamesMatch(r.region, regionName)
     );
 
     const getRegionalQuotaForColumn = (col: RegionBreakdownColumn, idx: number): number => {
@@ -219,11 +254,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     };
 
     const regionFacilities = regionName
-      ? hfListItems.filter(
-          h =>
-            h.region?.toLowerCase() === regionName.toLowerCase() ||
-            (h.deliveringPlantDescr && h.deliveringPlantDescr.toLowerCase().includes(regionName.toLowerCase()))
-        )
+      ? hfListItems.filter(h => regionNamesMatch(h.region, regionName))
       : [];
 
     let facilityRows: RegionBreakdownRow[] = [];
@@ -264,6 +295,8 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
       stage: 'rhb-breakdown-management',
       subStage: '3.2',
       stageTitle: '3.2 Submit Breakdown to MOH',
+      senderOrg: regionName ? `${regionName} Regional Health Bureau` : dossier.senderOrg,
+      recipientOrg: 'Ministry of Health (PMD Directorate)',
       status: 'Draft',
       facilityMatrixData,
       targetedRegions: regionName ? [regionName] : [],
@@ -568,9 +601,15 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
             <Inbox className="w-7 h-7" />
           </div>
           <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-            No Breakdown Dossiers Received from MOH Yet
+            {isRhbScopedUser
+              ? `No MOH Breakdown Dossiers Sent to ${lockedRegion} RHB Yet`
+              : 'No Breakdown Dossiers Received from MOH Yet'}
           </h3>
-          {onSelectSubTab && (
+          {isRhbScopedUser ? (
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Only breakdown dossiers officially dispatched by MOH to <strong className="text-slate-800">{lockedRegion}</strong> appear here for your action.
+            </p>
+          ) : onSelectSubTab && (
             <button
               type="button"
               onClick={() => onSelectSubTab('dsp-moh-2-2')}
@@ -831,18 +870,24 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                       <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 shadow-3xs">
                         <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
                         <span className="text-[10px] font-black text-slate-500 uppercase">Region View:</span>
-                        <select
-                          value={selectedRegion}
-                          onChange={e => setSelectedRegion(e.target.value)}
-                          className="bg-transparent border-none text-[11px] font-black text-slate-900 focus:ring-0 cursor-pointer outline-none"
-                        >
-                          <option value="all">ALL SENT REGIONS ({matrixRows.length})</option>
-                          {availableRegionsInDossier.map(reg => (
-                            <option key={reg} value={reg}>
-                              {reg.toUpperCase()}
-                            </option>
-                          ))}
-                        </select>
+                        {isRhbScopedUser ? (
+                          <span className="text-[11px] font-black text-indigo-900 uppercase">
+                            {lockedRegion} (RHB Scoped)
+                          </span>
+                        ) : (
+                          <select
+                            value={effectiveSelectedRegion}
+                            onChange={e => setSelectedRegion(e.target.value)}
+                            className="bg-transparent border-none text-[11px] font-black text-slate-900 focus:ring-0 cursor-pointer outline-none"
+                          >
+                            <option value="all">ALL SENT REGIONS ({matrixRows.length})</option>
+                            {availableRegionsInDossier.map(reg => (
+                              <option key={reg} value={reg}>
+                                {reg.toUpperCase()}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </div>
                     </div>
 

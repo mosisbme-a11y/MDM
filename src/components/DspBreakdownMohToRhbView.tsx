@@ -93,6 +93,7 @@ interface Props {
   setRecords: React.Dispatch<React.SetStateAction<DspWorkflowRecord[]>>;
   multipleStockItems?: MultipleStockRecord[];
   onSelectSubTab?: (tab: EpssSubTab) => void;
+  isMohScoped?: boolean;
   initialColumns?: any[];
   initialRows?: any[];
   dspReceivedEpssRows?: any[];
@@ -113,6 +114,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   records,
   setRecords,
   onSelectSubTab,
+  isMohScoped = false,
   initialColumns = [],
   initialRows = [],
   dspReceivedEpssRows,
@@ -2408,11 +2410,11 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                       <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                         <button
                           type="button"
-                          onClick={() => onSelectSubTab?.('dsp-mgmt')}
+                          onClick={() => onSelectSubTab?.(isMohScoped ? 'dsp-moh-2-1' : 'dsp-mgmt')}
                           className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                         >
                           <Send className="w-3.5 h-3.5" />
-                          <span>Go to Sub-step 1.1</span>
+                          <span>{isMohScoped ? 'Go to 2.1 Received from EPSS' : 'Go to Sub-step 1.1'}</span>
                         </button>
                         <button
                           type="button"

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { MedicalDeviceItem } from '../types';
 import { formatCurrency, formatNumber } from '../utils/formatters';
-import { UserAccessScope } from '../utils/accessScope';
+import { UserAccessScope, expandPlantAliases, getCanonicalPlantCode } from '../utils/accessScope';
 
 interface HubsViewProps {
   items: MedicalDeviceItem[];
@@ -59,29 +59,33 @@ export const HubsView: React.FC<HubsViewProps> = ({ items = [], onSelectItem, is
   const scopedHubRegistry = useMemo(() => {
     if (!accessScope || accessScope.isNational) return EPSS_HUBS_REGISTRY;
     return EPSS_HUBS_REGISTRY.filter(hub => {
-      const codeMatch = accessScope.plantCodes.some(c => c.toUpperCase() === hub.code.toUpperCase());
+      const hubAliases = expandPlantAliases(hub.code);
+      const canonical = getCanonicalPlantCode(hub.code);
+      const codeMatch =
+        accessScope.plantCodes.some(c => hubAliases.includes(c.toUpperCase())) ||
+        accessScope.canonicalPlantCodes.includes(canonical);
       const kwMatch = accessScope.plantKeywords.some(kw =>
         hub.name.toLowerCase().includes(kw) || hub.code.toLowerCase().includes(kw)
       );
       const regMatch = accessScope.regions.some(r =>
         hub.region.toLowerCase().includes(r.toLowerCase()) || r.toLowerCase().includes(hub.region.toLowerCase())
       );
-      return accessScope.scopeType === 'region' ? (regMatch || codeMatch) : (codeMatch || kwMatch);
+      return accessScope.scopeType === 'region' ? (codeMatch || regMatch) : (codeMatch || kwMatch);
     });
   }, [accessScope]);
 
   // Compute dynamic stats per hub
   const hubsData = useMemo(() => {
     return scopedHubRegistry.map((hub) => {
+      const hubAliases = expandPlantAliases(hub.code);
       // Find all inventory items allocated to this hub
       const hubItems = items.filter((item) => {
         const itemPlant = (item.plant || '').toUpperCase();
         const itemPlantName = (item.plantName || '').toLowerCase();
-        const hubCode = hub.code.toUpperCase();
         const hubNameBase = hub.name.split(' ')[0].toLowerCase(); // e.g. "addis" or "adama"
 
         return (
-          itemPlant.includes(hubCode) ||
+          hubAliases.some(alias => itemPlant.includes(alias)) ||
           itemPlantName.includes(hubNameBase) ||
           (hub.code === 'AA01' && itemPlantName.includes('addis')) // fallback
         );

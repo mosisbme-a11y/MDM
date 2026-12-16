@@ -19,6 +19,7 @@ interface UserProfile {
   is_admin?: boolean;
   is_active?: boolean;
   created_at?: string;
+  allowed_activities?: string[];
 }
 
 interface AuthenticatedUser {
@@ -308,7 +309,12 @@ app.use((req, res, next) => {
 });
 app.use('/api', requireAuth);
 
-const toClientUser = (row: UserProfile) => ({
+const sanitizeAllowedActivities = (val: unknown): string[] | undefined => {
+  if (!Array.isArray(val)) return undefined;
+  return Array.from(new Set(val.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)));
+};
+
+const toClientUser = (row: UserProfile, allowedActivities?: string[]) => ({
   id: row.uid,
   username: row.username || (row.email || '').split('@')[0],
   email: row.email,
@@ -317,7 +323,8 @@ const toClientUser = (row: UserProfile) => ({
   hub: row.hub || '',
   isAdmin: Boolean(row.is_admin),
   isActive: row.is_active !== false,
-  createdAt: row.created_at
+  createdAt: row.created_at,
+  allowedActivities: allowedActivities ?? row.allowed_activities
 });
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -330,12 +337,30 @@ app.get('/api/admin/users', requireAdmin, asyncRoute(async (_req: AuthedRequest,
   const sb = getSupabaseAdminOrThrow();
   const { data, error } = await sb.from('users').select('*').order('created_at', { ascending: true });
   if (error) throw error;
-  res.json({ users: (data || []).map(toClientUser) });
+
+  const metadataActivitiesMap = new Map<string, string[]>();
+  try {
+    const { data: authList } = await sb.auth.admin.listUsers({ perPage: 1000 });
+    for (const authUser of authList?.users || []) {
+      const activities = sanitizeAllowedActivities(authUser.user_metadata?.allowed_activities);
+      if (activities) {
+        metadataActivitiesMap.set(authUser.id, activities);
+      }
+    }
+  } catch (err) {
+    console.warn('[Users] Could not read auth user_metadata for allowed_activities:', err);
+  }
+
+  res.json({
+    users: (data || []).map((row: UserProfile) =>
+      toClientUser(row, row.uid ? metadataActivitiesMap.get(row.uid) : undefined)
+    )
+  });
 }));
 
 app.post('/api/admin/users', requireAdmin, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
-  const { email, password, name, role, hub, isAdmin } = req.body || {};
+  const { email, password, name, role, hub, isAdmin, allowedActivities } = req.body || {};
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail || !cleanEmail.includes('@')) {
     return res.status(400).json({ error: 'A valid email address is required.' });
@@ -344,12 +369,18 @@ app.post('/api/admin/users', requireAdmin, asyncRoute(async (req: AuthedRequest,
     return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
   }
   const fullName = String(name || '').trim() || cleanEmail.split('@')[0];
+  const cleanAllowedActivities = sanitizeAllowedActivities(allowedActivities);
+
+  const userMetadata: Record<string, unknown> = { full_name: fullName };
+  if (cleanAllowedActivities !== undefined) {
+    userMetadata.allowed_activities = cleanAllowedActivities;
+  }
 
   const { data: created, error: createError } = await sb.auth.admin.createUser({
     email: cleanEmail,
     password,
     email_confirm: true,
-    user_metadata: { full_name: fullName }
+    user_metadata: userMetadata
   });
   if (createError) {
     return res.status(400).json({ error: createError.message });
@@ -374,13 +405,13 @@ app.post('/api/admin/users', requireAdmin, asyncRoute(async (req: AuthedRequest,
     .select('*')
     .single();
   if (profileError) throw profileError;
-  res.json({ user: toClientUser(profile) });
+  res.json({ user: toClientUser(profile, cleanAllowedActivities) });
 }));
 
 app.patch('/api/admin/users/:uid', requireAdmin, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const uid = Array.isArray(req.params.uid) ? req.params.uid[0] : req.params.uid;
-  const { name, role, hub, isAdmin, isActive } = req.body || {};
+  const { name, role, hub, isAdmin, isActive, allowedActivities } = req.body || {};
   if (uid === req.user?.id && (isAdmin === false || isActive === false)) {
     return res.status(400).json({ error: 'You cannot remove your own admin access or deactivate yourself.' });
   }
@@ -390,9 +421,43 @@ app.patch('/api/admin/users/:uid', requireAdmin, asyncRoute(async (req: AuthedRe
   if (hub !== undefined) patch.hub = String(hub).trim();
   if (isAdmin !== undefined) patch.is_admin = Boolean(isAdmin);
   if (isActive !== undefined) patch.is_active = Boolean(isActive);
-  const { data, error } = await sb.from('users').update(patch).eq('uid', uid).select('*').single();
-  if (error) throw error;
-  res.json({ user: toClientUser(data) });
+
+  let data: any;
+  if (Object.keys(patch).length > 0) {
+    const updateRes = await sb.from('users').update(patch).eq('uid', uid).select('*').single();
+    if (updateRes.error) throw updateRes.error;
+    data = updateRes.data;
+  } else {
+    const fetchRes = await sb.from('users').select('*').eq('uid', uid).single();
+    if (fetchRes.error) throw fetchRes.error;
+    data = fetchRes.data;
+  }
+
+  let savedAllowedActivities: string[] | undefined;
+  try {
+    const { data: authData } = await sb.auth.admin.getUserById(uid);
+    const existingMeta = (authData?.user?.user_metadata || {}) as Record<string, unknown>;
+    if (allowedActivities !== undefined) {
+      const nextMeta: Record<string, unknown> = { ...existingMeta };
+      if (allowedActivities === null) {
+        delete nextMeta.allowed_activities;
+        savedAllowedActivities = undefined;
+      } else {
+        const clean = sanitizeAllowedActivities(allowedActivities) ?? [];
+        nextMeta.allowed_activities = clean;
+        savedAllowedActivities = clean;
+      }
+      if (name !== undefined) nextMeta.full_name = String(name).trim();
+      const { error: metaErr } = await sb.auth.admin.updateUserById(uid, { user_metadata: nextMeta });
+      if (metaErr) throw metaErr;
+    } else {
+      savedAllowedActivities = sanitizeAllowedActivities(existingMeta.allowed_activities);
+    }
+  } catch (err) {
+    if (allowedActivities !== undefined) throw err;
+  }
+
+  res.json({ user: toClientUser(data, savedAllowedActivities) });
 }));
 
 app.post('/api/admin/users/:uid/password', requireAdmin, asyncRoute(async (req: AuthedRequest, res: Response) => {

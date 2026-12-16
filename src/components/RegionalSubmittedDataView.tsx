@@ -15,26 +15,45 @@ import {
   Minimize2
 } from 'lucide-react';
 import { isRhbSubmittedToMohRecord, aggregateRhbSubmissionsToMoh } from '../utils/rhbAggregation';
+import { UserAccessScope, matchesRegionText } from '../utils/accessScope';
 
 interface Props {
   records: DspWorkflowRecord[];
   onSelectSubTab?: (tab: EpssSubTab) => void;
   checkedDossierIds?: string[];
   onChangeCheckedDossierIds?: React.Dispatch<React.SetStateAction<string[]>>;
+  accessScope?: UserAccessScope;
 }
 
 export const RegionalSubmittedDataView: React.FC<Props> = ({
   records,
   onSelectSubTab,
   checkedDossierIds: controlledCheckedIds,
-  onChangeCheckedDossierIds
+  onChangeCheckedDossierIds,
+  accessScope
 }) => {
+  const isRhbScopedUser = Boolean(
+    accessScope &&
+    !accessScope.isNational &&
+    accessScope.scopeType === 'region' &&
+    accessScope.regions.length > 0
+  );
+
   const regionalRecords = useMemo(
     () =>
       records
-        .filter(isRhbSubmittedToMohRecord)
+        .filter(r => {
+          if (!isRhbSubmittedToMohRecord(r)) return false;
+          if (isRhbScopedUser && accessScope) {
+            const rowMatch = (r.facilityMatrixData?.rows || []).some(row => matchesRegionText(row.region, accessScope));
+            const targetMatch = (r.targetedRegions || []).some(reg => matchesRegionText(reg, accessScope));
+            const orgMatch = matchesRegionText(r.senderOrg, accessScope);
+            return rowMatch || targetMatch || orgMatch;
+          }
+          return true;
+        })
         .sort((a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime()),
-    [records]
+    [records, isRhbScopedUser, accessScope]
   );
 
   const [selectedDossierId, setSelectedDossierId] = useState<string>(() => regionalRecords[0]?.id || '');
@@ -115,8 +134,11 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
         }
       ];
     }
+    if (isRhbScopedUser && accessScope) {
+      rows = rows.filter(row => !row.region || matchesRegionText(row.region, accessScope));
+    }
     return { selectedColumns: cols, selectedRows: rows };
-  }, [selectedDossier]);
+  }, [selectedDossier, isRhbScopedUser, accessScope]);
 
   const filteredSelectedRows = useMemo(() => {
     if (!searchQuery.trim()) return selectedRows;
@@ -233,7 +255,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {onSelectSubTab && (
+            {onSelectSubTab && !isRhbScopedUser && (
               <button
                 type="button"
                 onClick={() => onSelectSubTab('dsp-moh-2-4')}

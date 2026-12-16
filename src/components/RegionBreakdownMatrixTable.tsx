@@ -53,6 +53,7 @@ import {
   isDossierInTier
 } from '../data/defaultDspWorkflows';
 import { EPSS_HUBS_REGISTRY, mapFacilityToHub } from '../data/epssHubs';
+import { UserAccessScope, matchesRegionText, regionNamesMatch } from '../utils/accessScope';
 
 export interface RegionBreakdownColumn {
   id: string;
@@ -195,6 +196,7 @@ interface RegionBreakdownMatrixTableProps {
   hideEquipmentConfigurator?: boolean;
   onDeleteRecord?: (recordId: string) => void;
   onVisibleMatrixChange?: (visibleMatrix: RegionBreakdownMatrixData) => void;
+  accessScope?: UserAccessScope;
 }
 
 export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProps> = ({
@@ -221,8 +223,17 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   savedDraftsCount = 0,
   hideEquipmentConfigurator = false,
   onDeleteRecord,
-  onVisibleMatrixChange
+  onVisibleMatrixChange,
+  accessScope
 }) => {
+  const isRhbScopedUser = Boolean(
+    accessScope &&
+    !accessScope.isNational &&
+    accessScope.scopeType === 'region' &&
+    accessScope.regions.length > 0
+  );
+  const lockedRhbRegion = isRhbScopedUser ? accessScope!.regions[0] : '';
+
   const scopedBreakdownRequests = useMemo(() => {
     return (breakdownRequests || []).filter((r: DspWorkflowRecord) => {
       if (allowedTier && !isDossierInTier(r, allowedTier)) return false;
@@ -230,14 +241,27 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
         const sub = canonicalizeSubStage(r.subStage, r.stage);
         if (!allowedSubStages.includes(sub)) return false;
       }
+      if (isRhbScopedUser && accessScope) {
+        const rowMatch = (r.facilityMatrixData?.rows || []).some(row => matchesRegionText(row.region, accessScope));
+        const targetMatch = (r.targetedRegions || []).some(reg => matchesRegionText(reg, accessScope));
+        const orgMatch =
+          matchesRegionText(r.senderOrg, accessScope) ||
+          matchesRegionText(r.recipientOrg, accessScope);
+        return rowMatch || targetMatch || orgMatch;
+      }
       return true;
     });
-  }, [breakdownRequests, allowedTier, allowedSubStages]);
+  }, [breakdownRequests, allowedTier, allowedSubStages, isRhbScopedUser, accessScope]);
   const [internalDate, setInternalDate] = useState<string>(data?.date || new Date().toISOString().split('T')[0]);
   const [columns, setColumns] = useState<RegionBreakdownColumn[]>(data?.columns || DEFAULT_STAGE_3_COLUMNS);
   const [rows, setRows] = useState<RegionBreakdownRow[]>(data?.rows || DEFAULT_STAGE_3_ROWS);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedRegionFilter, setSelectedRegionFilter] = useState<string>('all');
+  const [selectedRegionFilter, setSelectedRegionFilter] = useState<string>(() => lockedRhbRegion || 'all');
+  useEffect(() => {
+    if (lockedRhbRegion && selectedRegionFilter !== lockedRhbRegion) {
+      setSelectedRegionFilter(lockedRhbRegion);
+    }
+  }, [lockedRhbRegion, selectedRegionFilter]);
   const [selectedZone, setSelectedZone] = useState('all');
   const [selectedPackage, setSelectedPackage] = useState('all');
   const [selectedHubFilter, setSelectedHubFilter] = useState('all');
@@ -351,7 +375,12 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const [waCopied, setWaCopied] = useState(false);
   const [manualSignatoryName, setManualSignatoryName] = useState('');
   const [manualSignatoryRole, setManualSignatoryRole] = useState('');
-  const [manualSignatoryOrg, setManualSignatoryOrg] = useState('');
+  const [manualSignatoryOrg, setManualSignatoryOrg] = useState(() => (lockedRhbRegion ? `${lockedRhbRegion} RHB` : ''));
+  useEffect(() => {
+    if (lockedRhbRegion && !manualSignatoryOrg) {
+      setManualSignatoryOrg(`${lockedRhbRegion} RHB`);
+    }
+  }, [lockedRhbRegion, manualSignatoryOrg]);
   const [transmittalDestination, setTransmittalDestination] = useState<'EPSS' | 'MOH'>('EPSS');
 
   const [selectedRequestId, setSelectedRequestId] = useState<string>(selectedBreakdownRequestId || '');
@@ -387,6 +416,12 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
         (r.status as string) !== 'Draft' &&
         (r.status as string) !== 'Saved Draft'
       ) {
+        if (isRhbScopedUser && accessScope) {
+          const rowMatch = (r.facilityMatrixData?.rows || []).some((row: any) => matchesRegionText(row.region, accessScope));
+          const targetMatch = (r.targetedRegions || []).some((reg: string) => matchesRegionText(reg, accessScope));
+          const orgMatch = matchesRegionText(r.senderOrg, accessScope);
+          if (!rowMatch && !targetMatch && !orgMatch) return;
+        }
         combined.push(r);
       }
     });
@@ -395,7 +430,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       const tb = new Date(b.createdAt || b.dateSubmitted || 0).getTime() || 0;
       return tb - ta;
     });
-  }, [isStep32Context, dspSourceRecords, scopedBreakdownRequests, breakdownRequests]);
+  }, [isStep32Context, dspSourceRecords, scopedBreakdownRequests, breakdownRequests, isRhbScopedUser, accessScope]);
 
   const activeSentDossier = useMemo(() => {
     if (sentMohDossiers.length === 0) return null;
@@ -418,7 +453,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
           }));
 
     const rawRows = dossier.facilityMatrixData?.rows || [];
-    const matrixRows: RegionBreakdownRow[] = rawRows.map((r: any, idx: number) => ({
+    const mappedRows: RegionBreakdownRow[] = rawRows.map((r: any, idx: number) => ({
       id: String(r.id || `sent-32-row-${dossier.id}-${idx}`),
       date: String(r.date || dossier.facilityMatrixData?.date || dossier.dateSubmitted || ''),
       region: String(r.region || ''),
@@ -430,6 +465,10 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       packages: String(r.packages || ''),
       quantities: (r.quantities || {}) as Record<string, number>,
     }));
+    const matrixRows =
+      isRhbScopedUser && accessScope
+        ? mappedRows.filter((r) => !r.region || matchesRegionText(r.region, accessScope))
+        : mappedRows;
 
     return { columns: cols, rows: matrixRows };
   };
@@ -437,7 +476,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const activeSentMatrix = useMemo(() => {
     if (!activeSentDossier) return { columns: [] as RegionBreakdownColumn[], rows: [] as RegionBreakdownRow[] };
     return buildSentMohMatrix(activeSentDossier);
-  }, [activeSentDossier]);
+  }, [activeSentDossier, isRhbScopedUser, accessScope]);
 
   const filteredActiveSentMatrixRows = useMemo(() => {
     const q = sentDossierSearchQuery.trim().toLowerCase();
@@ -1241,7 +1280,10 @@ Notes: ${dossier.notes || ''}`;
         r.region.toLowerCase().includes(q) ||
         (r.hub || '').toLowerCase().includes(q);
       
-      const matchRegion = selectedRegionFilter === 'all' || r.region.toLowerCase() === selectedRegionFilter.toLowerCase();
+      const matchScopeRegion =
+        !isRhbScopedUser || !accessScope || !r.region || matchesRegionText(r.region, accessScope);
+      const matchRegion =
+        selectedRegionFilter === 'all' || regionNamesMatch(r.region, selectedRegionFilter);
       const matchZone = selectedZone === 'all' || r.zone.toLowerCase() === selectedZone.toLowerCase();
       const matchPkg = selectedPackage === 'all' || r.packages.toLowerCase() === selectedPackage.toLowerCase();
       const matchHub =
@@ -1250,9 +1292,9 @@ Notes: ${dossier.notes || ''}`;
           ? !r.hub || !r.hub.trim()
           : (r.hub || '').trim().toUpperCase() === selectedHubFilter.trim().toUpperCase());
 
-      return matchSearch && matchRegion && matchZone && matchPkg && matchHub;
+      return matchSearch && matchScopeRegion && matchRegion && matchZone && matchPkg && matchHub;
     });
-  }, [rows, searchQuery, selectedRegionFilter, selectedZone, selectedPackage, selectedHubFilter]);
+  }, [rows, searchQuery, selectedRegionFilter, selectedZone, selectedPackage, selectedHubFilter, isRhbScopedUser, accessScope]);
 
   useEffect(() => {
     if (onVisibleMatrixChange) {
@@ -1275,25 +1317,21 @@ Notes: ${dossier.notes || ''}`;
 
   // Effective Master HF list items (prop -> empty list)
   const masterHfItems = useMemo<HealthFacilityRecord[]>(() => {
-    if (hfListItems && hfListItems.length > 0) return hfListItems;
-    return [];
-  }, [hfListItems]);
+    const base = hfListItems && hfListItems.length > 0 ? hfListItems : [];
+    if (isRhbScopedUser && accessScope) {
+      return base.filter(h => matchesRegionText(h.region, accessScope));
+    }
+    return base;
+  }, [hfListItems, isRhbScopedUser, accessScope]);
 
-  // Robust region normalization and matcher (handles variations like "Oromia", "Oromiya", "Addis Ababa", etc.)
-  const normalizeRegion = (r?: string) => (r || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-
-  const isRegionMatch = (regA?: string, regB?: string) => {
-    if (!regA || !regB) return false;
-    const cleanA = normalizeRegion(regA);
-    const cleanB = normalizeRegion(regB);
-    if (!cleanA || !cleanB) return false;
-    if (cleanA === cleanB) return true;
-    if (cleanA.includes(cleanB) || cleanB.includes(cleanA)) return true;
-    return false;
-  };
+  // Robust region normalization and matcher
+  const isRegionMatch = (regA?: string, regB?: string) => regionNamesMatch(regA, regB);
 
   // Unique Regions, Zones & Packages derived primarily from HF Master Data List
   const uniqueRegions = useMemo(() => {
+    if (isRhbScopedUser && lockedRhbRegion) {
+      return [lockedRhbRegion];
+    }
     const set = new Set<string>();
     // Priority 1: Exact region names from HF Master Data List
     masterHfItems.forEach(h => {
@@ -1310,7 +1348,7 @@ Notes: ${dossier.notes || ''}`;
     // Priority 3: Fallback Ethiopian region list
     ALL_ETHIOPIAN_REGIONS.forEach(reg => set.add(reg));
     return Array.from(set).filter(Boolean).sort();
-  }, [rows, masterHfItems]);
+  }, [rows, masterHfItems, isRhbScopedUser, lockedRhbRegion]);
 
   const uniqueZones = useMemo(() => {
     const set = new Set<string>();
@@ -1540,7 +1578,7 @@ Notes: ${dossier.notes || ''}`;
     setSelectedAutoRegions([]);
     setSelectedAutoFacilityIds([]);
     setAutoPopulateFacilitySearch('');
-    setSelectedRegionFilter('all');
+    setSelectedRegionFilter(lockedRhbRegion || 'all');
     setSelectedZone('all');
     setSearchQuery('');
     notifyChange(internalDate, columns, []);
@@ -1654,7 +1692,7 @@ Notes: ${dossier.notes || ''}`;
     }
 
     const distinctRegionsCount = new Set(finalRows.map(r => r.region).filter(Boolean)).size;
-    setSelectedRegionFilter('all');
+    setSelectedRegionFilter(lockedRhbRegion || 'all');
     setRows(finalRows);
     notifyChange(internalDate, columns, finalRows);
     showToast(
@@ -2936,16 +2974,23 @@ Notes: ${dossier.notes || ''}`;
             {/* Region Quick Selector */}
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-bold text-slate-700">Region:</span>
-              <select
-                value={selectedRegionFilter}
-                onChange={(e) => setSelectedRegionFilter(e.target.value)}
-                className="bg-amber-50 border border-amber-300 rounded-lg px-3 py-1.5 text-xs text-amber-900 font-bold cursor-pointer focus:outline-none focus:border-amber-500 shadow-2xs"
-              >
-                <option value="all">🌍 All Regions (15 Ethiopian Regions)</option>
-                {uniqueRegions.map(reg => (
-                  <option key={reg} value={reg}>{reg}</option>
-                ))}
-              </select>
+              {isRhbScopedUser ? (
+                <span className="inline-flex items-center gap-1.5 bg-indigo-50 border border-indigo-300 rounded-lg px-3 py-1.5 text-xs text-indigo-900 font-bold shadow-2xs">
+                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>{lockedRhbRegion} (RHB Scoped)</span>
+                </span>
+              ) : (
+                <select
+                  value={selectedRegionFilter}
+                  onChange={(e) => setSelectedRegionFilter(e.target.value)}
+                  className="bg-amber-50 border border-amber-300 rounded-lg px-3 py-1.5 text-xs text-amber-900 font-bold cursor-pointer focus:outline-none focus:border-amber-500 shadow-2xs"
+                >
+                  <option value="all">🌍 All Regions (15 Ethiopian Regions)</option>
+                  {uniqueRegions.map(reg => (
+                    <option key={reg} value={reg}>{reg}</option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {effectiveEditable && selectedRegionFilter !== 'all' && (
@@ -4471,9 +4516,11 @@ Notes: ${dossier.notes || ''}`;
                     totalDevices: columns.length,
                     totalQuantity: grandTotalUnits,
                     totalValuationETB: 0,
-                    targetedRegions: selectedRegionFilter === 'all'
-                      ? Array.from(new Set(filteredRows.map(r => r.region).filter(Boolean)))
-                      : [selectedRegionFilter],
+                    targetedRegions: isRhbScopedUser && lockedRhbRegion
+                      ? [lockedRhbRegion]
+                      : selectedRegionFilter === 'all'
+                        ? Array.from(new Set(filteredRows.map(r => r.region).filter(Boolean)))
+                        : [selectedRegionFilter],
                     targetedFacilitiesCount: filteredRows.length,
                     officialLetterRef: `RHB/LET/${year}/${Math.floor(1000 + Math.random() * 9000)}`,
                     signatory: manualSignatoryName,
@@ -4482,7 +4529,7 @@ Notes: ${dossier.notes || ''}`;
                     role: manualSignatoryRole,
                     facilityMatrixData: {
                       date: internalDate,
-                      region: selectedRegionFilter,
+                      region: isRhbScopedUser && lockedRhbRegion ? lockedRhbRegion : selectedRegionFilter,
                       columns,
                       rows: filteredRows
                     },

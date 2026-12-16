@@ -12,6 +12,7 @@ export interface AuthorizedUser {
   isAdmin: boolean;
   isActive: boolean;
   createdAt: string;
+  allowedActivities?: string[];
 }
 
 export interface NewUserInput {
@@ -21,6 +22,7 @@ export interface NewUserInput {
   role: string;
   hub: string;
   isAdmin: boolean;
+  allowedActivities?: string[];
 }
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
@@ -66,7 +68,9 @@ export const resetUserPassword = async (id: string, newPassword: string): Promis
 
 export const updateAuthorizedUser = async (
   id: string,
-  changes: Partial<Pick<AuthorizedUser, 'name' | 'role' | 'hub' | 'isAdmin' | 'isActive'>>
+  changes: Partial<Pick<AuthorizedUser, 'name' | 'role' | 'hub' | 'isAdmin' | 'isActive'>> & {
+    allowedActivities?: string[] | null;
+  }
 ): Promise<AuthorizedUser> => {
   const data = await call<{ user: AuthorizedUser }>(`/api/admin/users/${encodeURIComponent(id)}`, {
     method: 'PATCH',

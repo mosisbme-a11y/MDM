@@ -22,7 +22,11 @@ interface ProfileRow {
   is_active: boolean | null;
 }
 
-async function loadProfile(userId: string, email: string): Promise<AuthUser | null> {
+async function loadProfile(
+  userId: string,
+  email: string,
+  userMetadata?: Record<string, any>
+): Promise<AuthUser | null> {
   if (!supabase) return null;
   const { data, error } = await supabase
     .from('users')
@@ -34,6 +38,10 @@ async function loadProfile(userId: string, email: string): Promise<AuthUser | nu
   const row = data as ProfileRow;
   if (row.is_active === false) return null;
 
+  const allowedActivities = Array.isArray(userMetadata?.allowed_activities)
+    ? userMetadata.allowed_activities.filter((id: unknown): id is string => typeof id === 'string')
+    : undefined;
+
   return {
     id: row.uid,
     uid: row.uid,
@@ -42,7 +50,8 @@ async function loadProfile(userId: string, email: string): Promise<AuthUser | nu
     email: row.email || email,
     role: row.role || 'viewer',
     hub: row.hub || '',
-    isAdmin: Boolean(row.is_admin)
+    isAdmin: Boolean(row.is_admin),
+    allowedActivities
   };
 }
 
@@ -71,7 +80,7 @@ export async function signInWithPassword(
       return { error: 'Invalid email or password.' };
     }
 
-    const profile = await loadProfile(data.user.id, data.user.email || email);
+    const profile = await loadProfile(data.user.id, data.user.email || email, data.user.user_metadata);
     if (!profile) {
       await supabase.auth.signOut();
       return { error: 'This account has no active profile. Ask the System Admin to activate it.' };
@@ -127,7 +136,7 @@ export async function restoreSession(): Promise<AuthUser | null> {
       }
     }
 
-    const profile = await loadProfile(session.user.id, session.user.email || '');
+    const profile = await loadProfile(session.user.id, session.user.email || '', session.user.user_metadata);
     if (!profile) {
       await supabase.auth.signOut();
       return null;

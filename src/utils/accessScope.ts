@@ -10,20 +10,646 @@ import {
   ReceivingDataRecord
 } from '../types';
 import { EPSS_HUBS_REGISTRY } from '../data/epssHubs';
+import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
 import { normalizeDspStatus } from './dspStatusDefinitions';
+import { isRhbSubmittedToMohRecord } from './rhbAggregation';
 
-export type AccessScopeType = 'national' | 'hub' | 'region';
+export type AccessScopeType = 'national' | 'hub' | 'region' | 'moh';
+
+export interface ServingPlantInfo {
+  code: string;            // Canonical EPSS SAP plant code (e.g. 'HA01')
+  aliases: string[];       // Canonical + legacy alias codes (e.g. ['HA01', 'HW01'])
+  name: string;            // City / plant label (e.g. 'Hawassa')
+  label: string;           // Readable badge (e.g. 'Hawassa (HA01 / HW01)')
+  primaryRegion: string;   // Default registry region
+  servedRegions: string[]; // Regions served (from master HF list when available, else registry)
+  facilityCount: number;   // Number of master health facilities served
+  source: 'master-hf' | 'registry';
+}
 
 export interface UserAccessScope {
   isNational: boolean;
   scopeType: AccessScopeType;
   assignedLabel: string;
   roleLabel: string;
-  plantCodes: string[];
+  plantCodes: string[];          // All matching plant codes + aliases
+  canonicalPlantCodes: string[]; // Canonical SAP codes only (e.g. ['HA01'])
   plantKeywords: string[];
   regions: string[];
+  servingPlants: ServingPlantInfo[];
+  servedFacilityCount: number;
+  hasMasterHfPlantData: boolean;
   canManageUsers: boolean;
   isAdmin: boolean;
+  allowedActivities: string[] | null;
+  hasExplicitActivityConfig: boolean;
+}
+
+export type SidebarActivityGroup =
+  | 'Overview'
+  | 'Out Bound Operation'
+  | 'Inbound Operation'
+  | 'Procurement Management'
+  | 'Standalone & Settings';
+
+export interface SidebarActivityDefinition {
+  id: string;
+  label: string;
+  group: SidebarActivityGroup;
+  section: string;
+  viewDescription: string;
+  activeTab: string;
+  epssSubTab?: string;
+  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
+  recommendedRoles: Array<'moh' | 'region' | 'hub' | 'national'>;
+}
+
+export const SIDEBAR_ACTIVITY_GROUPS: SidebarActivityGroup[] = [
+  'Overview',
+  'Out Bound Operation',
+  'Inbound Operation',
+  'Procurement Management',
+  'Standalone & Settings'
+];
+
+export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
+  // 1. Overview
+  {
+    id: 'dashboard',
+    label: 'Dashboard Overview',
+    group: 'Overview',
+    section: 'Overview',
+    viewDescription: 'Executive KPI cards, regional distribution analytics, and high-level device summary',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+
+  // 2. OUT BOUND OPERATION -> MD Master Data
+  {
+    id: 'inventory:master:material-master',
+    label: 'Material Master',
+    group: 'Out Bound Operation',
+    section: 'MD Master Data',
+    viewDescription: 'Master catalog of all medical devices, SAP codes, categories, and unit descriptions',
+    activeTab: 'inventory',
+    epssSubTab: 'material-master',
+    recommendedRoles: ['moh', 'hub', 'national']
+  },
+  {
+    id: 'inventory:master:hf-list',
+    label: 'HF List (Health Facilities)',
+    group: 'Out Bound Operation',
+    section: 'MD Master Data',
+    viewDescription: 'Ethiopian health facility directory with serving plants, regions, zones, and woredas',
+    activeTab: 'inventory',
+    epssSubTab: 'hf-list',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+
+  // 2. OUT BOUND OPERATION -> MD Inventory Management
+  {
+    id: 'inventory:stock:multiple-stock',
+    label: 'Multiple Stock',
+    group: 'Out Bound Operation',
+    section: 'MD Inventory Management',
+    viewDescription: 'Current warehouse stock balances, unrestricted quantities, and batch valuations by serving plant',
+    activeTab: 'inventory',
+    epssSubTab: 'multiple-stock',
+    recommendedRoles: ['hub', 'national']
+  },
+  {
+    id: 'inventory:stock:receiving-data',
+    label: 'Receiving Data',
+    group: 'Out Bound Operation',
+    section: 'MD Inventory Management',
+    viewDescription: 'Goods receipt records and incoming hub stock holding alerts',
+    activeTab: 'inventory',
+    epssSubTab: 'receiving-data',
+    recommendedRoles: ['hub', 'national']
+  },
+  {
+    id: 'inventory:stock:distribution-data',
+    label: 'Distribution Data',
+    group: 'Out Bound Operation',
+    section: 'MD Inventory Management',
+    viewDescription: 'Outbound device dispatch and issue records to health facilities',
+    activeTab: 'inventory',
+    epssSubTab: 'distribution-data',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+
+  // 2. OUT BOUND OPERATION -> DSP Management
+  {
+    id: 'inventory:dsp:head-office-dsp',
+    label: '1. Head Office DSP Management',
+    group: 'Out Bound Operation',
+    section: 'DSP Management',
+    viewDescription: 'EPSS HO workspace: 1.1 Request to MOH, 1.2 Received from MOH, 1.3.1–1.3.4 Hub Mapping & Order Process',
+    activeTab: 'inventory',
+    epssSubTab: 'head-office-dsp',
+    recommendedRoles: ['national']
+  },
+  {
+    id: 'inventory:dsp:moh-osp-management',
+    label: '2. MOH DSP Management',
+    group: 'Out Bound Operation',
+    section: 'DSP Management',
+    viewDescription: 'MOH DSP workspace: 2.1 Received from EPSS, 2.2 Request to RHB, 2.3–2.5 RHB Aggregation & Submit to EPSS',
+    activeTab: 'inventory',
+    epssSubTab: 'dsp-moh-2-1',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'inventory:dsp:rhb-breakdown-management',
+    label: '3. RHB Breakdown Management',
+    group: 'Out Bound Operation',
+    section: 'DSP Management',
+    viewDescription: 'Regional Health Bureau workspace: 3.1 Breakdown Received from MOH & 3.2 Submit Breakdown to MOH',
+    activeTab: 'inventory',
+    epssSubTab: 'dsp-rhb-3-1',
+    recommendedRoles: ['region', 'national']
+  },
+  {
+    id: 'inventory:dsp:branches-dsp-management',
+    label: '4. Branches DSP Management',
+    group: 'Out Bound Operation',
+    section: 'DSP Management',
+    viewDescription: 'EPSS Branch Hub workspace: 4.1 Received DSP, 4.2 Stock Analysis & 4.3 DSP Distribution Status',
+    activeTab: 'inventory',
+    epssSubTab: 'dsp-branches-4-1',
+    recommendedRoles: ['hub', 'national']
+  },
+
+  // 2. OUT BOUND OPERATION -> Distribution Performance
+  {
+    id: 'inventory:dist-perf:delivery-rate',
+    label: 'Delivery Rate',
+    group: 'Out Bound Operation',
+    section: 'Distribution Performance',
+    viewDescription: 'Delivery completion percentages across hubs, regions, and health facilities',
+    activeTab: 'inventory',
+    epssSubTab: 'distribution-delivery-rate',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'inventory:dist-perf:remain-soh',
+    label: 'Remain SOH',
+    group: 'Out Bound Operation',
+    section: 'Distribution Performance',
+    viewDescription: 'Remaining stock-on-hand balances awaiting dispatch after allocation',
+    activeTab: 'inventory',
+    epssSubTab: 'distribution-remain-soh',
+    recommendedRoles: ['moh', 'hub', 'national']
+  },
+
+  // 2. OUT BOUND OPERATION -> Installation Management
+  {
+    id: 'inventory:install:performance',
+    label: 'Installation Performance',
+    group: 'Out Bound Operation',
+    section: 'Installation Management',
+    viewDescription: 'Equipment commissioning progress, site readiness, and installation completion metrics',
+    activeTab: 'inventory',
+    epssSubTab: 'installation-performance',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'inventory:install:status-record',
+    label: 'Installation Status Record',
+    group: 'Out Bound Operation',
+    section: 'Installation Management',
+    viewDescription: 'Facility-by-facility device installation logs, serial numbers, and warranty tracking',
+    activeTab: 'inventory',
+    epssSubTab: 'installation-status-record',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'inventory:install:payment-status',
+    label: 'Payment Status',
+    group: 'Out Bound Operation',
+    section: 'Installation Management',
+    viewDescription: 'Vendor milestone payments tied to verified medical device installation',
+    activeTab: 'inventory',
+    epssSubTab: 'installation-payment-status',
+    recommendedRoles: ['moh', 'national']
+  },
+
+  // 3. INBOUND OPERATION (Delivery Status)
+  {
+    id: 'delivery:cdss:procurement-status',
+    label: 'CDSS Procurement Status',
+    group: 'Inbound Operation',
+    section: 'MD CDSS Management',
+    viewDescription: 'Inbound CDSS procurement pipeline and tender tracking',
+    activeTab: 'delivery',
+    deliverySubTab: 'cdss',
+    epssSubTab: 'cdss-procurement-status',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'delivery:cdss:committed-demand',
+    label: 'Committed Demand Management (Inbound)',
+    group: 'Inbound Operation',
+    section: 'MD CDSS Management',
+    viewDescription: 'Inbound CDSS committed regional/program demand figures',
+    activeTab: 'delivery',
+    deliverySubTab: 'cdss',
+    epssSubTab: 'cdss-committed-demand',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'delivery:cdss:delivery-status',
+    label: 'CDSS Delivery Status (Inbound)',
+    group: 'Inbound Operation',
+    section: 'MD CDSS Management',
+    viewDescription: 'Inbound CDSS shipment and port/warehouse arrival tracking',
+    activeTab: 'delivery',
+    deliverySubTab: 'cdss',
+    epssSubTab: 'cdss-delivery-status',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'delivery:agreement:list-facility',
+    label: 'List of Agreement Facility (Inbound)',
+    group: 'Inbound Operation',
+    section: 'MD Agreement Management',
+    viewDescription: 'Inbound health facility lists tied to framework/supply agreements',
+    activeTab: 'delivery',
+    deliverySubTab: 'agreement',
+    epssSubTab: 'agreement-list-facility',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'delivery:agreement:official-letter',
+    label: 'Agreement Official Letter (Inbound)',
+    group: 'Inbound Operation',
+    section: 'MD Agreement Management',
+    viewDescription: 'Official transmittal and endorsement letters for agreement procurements',
+    activeTab: 'delivery',
+    deliverySubTab: 'agreement',
+    epssSubTab: 'agreement-official-letter',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'delivery:agreement:procurement-status',
+    label: 'Agreement Procurement Status (Inbound)',
+    group: 'Inbound Operation',
+    section: 'MD Agreement Management',
+    viewDescription: 'Supplier contract milestones and shipment status for agreements',
+    activeTab: 'delivery',
+    deliverySubTab: 'agreement',
+    epssSubTab: 'agreement-procurement-status',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'delivery:agreement:delivery-rate',
+    label: 'Agreement Delivery Rate (Inbound)',
+    group: 'Inbound Operation',
+    section: 'MD Agreement Management',
+    viewDescription: 'Agreement delivery performance and fulfillment ratios',
+    activeTab: 'delivery',
+    deliverySubTab: 'agreement',
+    epssSubTab: 'agreement-delivery-rate',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'delivery:donation:receiving-status',
+    label: 'Donation Receiving Status',
+    group: 'Inbound Operation',
+    section: 'Donation MD Management',
+    viewDescription: 'Donated equipment port clearance and warehouse receiving status',
+    activeTab: 'delivery',
+    deliverySubTab: 'donation',
+    epssSubTab: 'donation-receiving-status',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'delivery:donation:donor-body',
+    label: 'Donor & Received Body',
+    group: 'Inbound Operation',
+    section: 'Donation MD Management',
+    viewDescription: 'Partner donor organizations and receiving Ethiopian health institutions',
+    activeTab: 'delivery',
+    deliverySubTab: 'donation',
+    epssSubTab: 'donation-donor-body',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'delivery:supply',
+    label: 'Supply Plan Management',
+    group: 'Inbound Operation',
+    section: 'Supply Plan',
+    viewDescription: 'Multi-year national supply plan schedules and forecast allocations',
+    activeTab: 'delivery',
+    deliverySubTab: 'supply',
+    recommendedRoles: ['moh', 'national']
+  },
+
+  // 4. PROCUREMENT MANAGEMENT
+  {
+    id: 'procurement:md-agreement',
+    label: 'MD Agreement',
+    group: 'Procurement Management',
+    section: 'Procurement Modules',
+    viewDescription: 'Medical Device framework agreements and program procurement items',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'hp',
+    epssSubTab: 'hp-procurement-request-list',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:moh-md',
+    label: 'MOH MD',
+    group: 'Procurement Management',
+    section: 'Procurement Modules',
+    viewDescription: '12-column MOH Medical Device procurement ledger, POs, bidders, budget sources, and status',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'moh-md',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:cdss:procurement-status',
+    label: 'CDSS Procurement Status',
+    group: 'Procurement Management',
+    section: 'CDSS',
+    viewDescription: 'Procurement CDSS tender and contract progression view',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'cdss',
+    epssSubTab: 'cdss-procurement-status',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:cdss:committed-demand',
+    label: 'CDSS Committed Demand',
+    group: 'Procurement Management',
+    section: 'CDSS',
+    viewDescription: 'Procurement CDSS committed demand quantities and breakdowns',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'cdss',
+    epssSubTab: 'cdss-committed-demand',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:cdss:delivery-status',
+    label: 'CDSS Delivery Status',
+    group: 'Procurement Management',
+    section: 'CDSS',
+    viewDescription: 'Procurement CDSS delivery tracking across suppliers',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'cdss',
+    epssSubTab: 'cdss-delivery-status',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:agreement:list-facility',
+    label: 'Agreement Facility List',
+    group: 'Procurement Management',
+    section: 'Agreement',
+    viewDescription: 'Facility-level allocations under procurement agreements',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'agreement',
+    epssSubTab: 'agreement-list-facility',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:agreement:official-letter',
+    label: 'Agreement Official Letter',
+    group: 'Procurement Management',
+    section: 'Agreement',
+    viewDescription: 'Official agreement authorization letters and documentation',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'agreement',
+    epssSubTab: 'agreement-official-letter',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:agreement:procurement-status',
+    label: 'Agreement Procurement Status',
+    group: 'Procurement Management',
+    section: 'Agreement',
+    viewDescription: 'Procurement status for agreement-backed medical device orders',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'agreement',
+    epssSubTab: 'agreement-procurement-status',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:agreement:delivery-rate',
+    label: 'Agreement Delivery Rate',
+    group: 'Procurement Management',
+    section: 'Agreement',
+    viewDescription: 'Fulfillment and delivery performance rates per agreement',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'agreement',
+    epssSubTab: 'agreement-delivery-rate',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:national-spec',
+    label: 'National Spec',
+    group: 'Procurement Management',
+    section: 'Procurement Modules',
+    viewDescription: 'Standard Ethiopian National Medical Device Technical Specifications registry',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'national-spec',
+    epssSubTab: 'national-spec',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:received-from-dmd',
+    label: 'Received from DMD',
+    group: 'Procurement Management',
+    section: 'Procurement Modules',
+    viewDescription: 'Procurement dossiers received from DMD / EPSS for tendering & contracting',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'procurement-team',
+    epssSubTab: 'procurement-team',
+    recommendedRoles: ['national']
+  },
+
+  // 5. STANDALONE & SETTINGS
+  {
+    id: 'installation-warranty',
+    label: 'Installation & Warranty Management',
+    group: 'Standalone & Settings',
+    section: 'Standalone Modules',
+    viewDescription: 'Dedicated installation tracking, commissioning certificates, and warranty expiry monitoring',
+    activeTab: 'installation-warranty',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'contract-management',
+    label: 'Contract Management',
+    group: 'Standalone & Settings',
+    section: 'Standalone Modules',
+    viewDescription: 'Supplier contract terms, validity dates, obligations, and SLA monitoring',
+    activeTab: 'contract-management',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'outbound-analysis',
+    label: 'Analysis (Analytics Hub)',
+    group: 'Standalone & Settings',
+    section: 'Standalone Modules',
+    viewDescription: 'Cross-module visual analytics, equipment distribution trends, and performance charts',
+    activeTab: 'outbound-analysis',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'mapping-breakdown',
+    label: 'Mapping Breakdown System',
+    group: 'Standalone & Settings',
+    section: 'Standalone Modules',
+    viewDescription: 'Interactive regional & health-facility matrix mapping tool',
+    activeTab: 'mapping-breakdown',
+    recommendedRoles: ['national']
+  },
+  {
+    id: 'defective',
+    label: 'Setting (Preferences & Themes)',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Personal language, theme, audio alerts, and (for Admins) User Access Management',
+    activeTab: 'defective',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  }
+];
+
+export const ALL_SIDEBAR_ACTIVITY_IDS: string[] = SIDEBAR_ACTIVITY_CATALOG.map(a => a.id);
+
+export function getDefaultActivitiesForRole(scopeType: AccessScopeType, isAdmin: boolean): string[] {
+  if (isAdmin) return [...ALL_SIDEBAR_ACTIVITY_IDS];
+  return SIDEBAR_ACTIVITY_CATALOG
+    .filter(item => item.recommendedRoles.includes(scopeType))
+    .map(item => item.id);
+}
+
+export function hasSidebarActivityAccess(
+  scope: UserAccessScope | null | undefined,
+  activityId: string
+): boolean {
+  if (!scope) return true;
+  if (scope.isAdmin || scope.allowedActivities === null) return true;
+  return scope.allowedActivities.includes(activityId);
+}
+
+export function getFirstAllowedRoute(scope: UserAccessScope | null | undefined): {
+  activeTab: string;
+  epssSubTab?: string;
+  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
+} {
+  if (!scope || scope.isAdmin || scope.allowedActivities === null) {
+    return { activeTab: 'dashboard' };
+  }
+  const firstDef = SIDEBAR_ACTIVITY_CATALOG.find(a => scope.allowedActivities!.includes(a.id));
+  if (!firstDef) return { activeTab: 'dashboard' };
+  return {
+    activeTab: firstDef.activeTab,
+    epssSubTab: firstDef.epssSubTab,
+    deliverySubTab: firstDef.deliverySubTab
+  };
+}
+
+export function getActivityIdForRoute(
+  activeTab: string,
+  epssSubTab?: string,
+  deliverySubTab?: string
+): string | null {
+  if (activeTab === 'dashboard') return 'dashboard';
+  if (activeTab === 'installation-warranty') return 'installation-warranty';
+  if (activeTab === 'contract-management') return 'contract-management';
+  if (activeTab === 'outbound-analysis') return 'outbound-analysis';
+  if (activeTab === 'mapping-breakdown') return 'mapping-breakdown';
+  if (activeTab === 'defective') return 'defective';
+
+  if (activeTab === 'inventory') {
+    const sub = String(epssSubTab || '');
+    if (sub === 'material-master') return 'inventory:master:material-master';
+    if (sub === 'hf-list') return 'inventory:master:hf-list';
+    if (sub === 'multiple-stock' || sub === 'inventory-mgmt' || sub === 'master') return 'inventory:stock:multiple-stock';
+    if (sub === 'receiving-data') return 'inventory:stock:receiving-data';
+    if (sub === 'distribution-data') return 'inventory:stock:distribution-data';
+    if (sub === 'head-office-dsp' || sub === 'dsp-request-moh-epss' || sub === 'dsp-aggregation-epss-ho' || sub.startsWith('dsp-ho-')) {
+      return 'inventory:dsp:head-office-dsp';
+    }
+    if (sub === 'moh-osp-management' || sub === 'dsp-breakdown-moh-rhb' || sub === 'dsp-submitted-moh-epss-ho' || sub.startsWith('dsp-moh-')) {
+      return 'inventory:dsp:moh-osp-management';
+    }
+    if (sub === 'rhb-breakdown-management' || sub === 'dsp-submitted-rhb-moh' || sub.startsWith('dsp-rhb-')) {
+      return 'inventory:dsp:rhb-breakdown-management';
+    }
+    if (sub === 'branches-dsp-management' || sub === 'dsp-submitted-epss-branch' || sub.startsWith('dsp-branches-') || sub.startsWith('plant-')) {
+      return 'inventory:dsp:branches-dsp-management';
+    }
+    if (sub === 'distribution' || sub === 'distribution-delivery-rate') return 'inventory:dist-perf:delivery-rate';
+    if (sub === 'distribution-remain-soh') return 'inventory:dist-perf:remain-soh';
+    if (sub === 'installation' || sub === 'installation-performance' || sub === 'outbound-installation') return 'inventory:install:performance';
+    if (sub === 'installation-status-record') return 'inventory:install:status-record';
+    if (sub === 'installation-payment-status') return 'inventory:install:payment-status';
+    return null;
+  }
+
+  if (activeTab === 'delivery') {
+    const dSub = String(deliverySubTab || 'cdss');
+    const sub = String(epssSubTab || '');
+    if (dSub === 'supply') return 'delivery:supply';
+    if (dSub === 'cdss') {
+      if (sub === 'cdss-committed-demand') return 'delivery:cdss:committed-demand';
+      if (sub === 'cdss-delivery-status') return 'delivery:cdss:delivery-status';
+      return 'delivery:cdss:procurement-status';
+    }
+    if (dSub === 'agreement') {
+      if (sub === 'agreement-official-letter') return 'delivery:agreement:official-letter';
+      if (sub === 'agreement-procurement-status') return 'delivery:agreement:procurement-status';
+      if (sub === 'agreement-delivery-rate') return 'delivery:agreement:delivery-rate';
+      return 'delivery:agreement:list-facility';
+    }
+    if (dSub === 'donation') {
+      if (sub === 'donation-donor-body') return 'delivery:donation:donor-body';
+      return 'delivery:donation:receiving-status';
+    }
+    return null;
+  }
+
+  if (activeTab === 'procurement-management' || activeTab === 'procurement') {
+    const dSub = String(deliverySubTab || 'hp');
+    const sub = String(epssSubTab || '');
+    if (dSub === 'hp') return 'procurement:md-agreement';
+    if (dSub === 'moh-md') return 'procurement:moh-md';
+    if (dSub === 'national-spec') return 'procurement:national-spec';
+    if (dSub === 'procurement-team') return 'procurement:received-from-dmd';
+    if (dSub === 'cdss') {
+      if (sub === 'cdss-committed-demand') return 'procurement:cdss:committed-demand';
+      if (sub === 'cdss-delivery-status') return 'procurement:cdss:delivery-status';
+      return 'procurement:cdss:procurement-status';
+    }
+    if (dSub === 'agreement') {
+      if (sub === 'agreement-official-letter') return 'procurement:agreement:official-letter';
+      if (sub === 'agreement-procurement-status') return 'procurement:agreement:procurement-status';
+      if (sub === 'agreement-delivery-rate') return 'procurement:agreement:delivery-rate';
+      return 'procurement:agreement:list-facility';
+    }
+    return null;
+  }
+
+  return null;
+}
+
+export function isRouteAllowedByScope(
+  scope: UserAccessScope | null | undefined,
+  activeTab: string,
+  epssSubTab?: string,
+  deliverySubTab?: string
+): boolean {
+  if (!scope || scope.isAdmin || scope.allowedActivities === null) return true;
+  if (scope.allowedActivities.length === 0) return false;
+  const activityId = getActivityIdForRoute(activeTab, epssSubTab, deliverySubTab);
+  if (!activityId) {
+    return SIDEBAR_ACTIVITY_CATALOG.some(
+      a => a.activeTab === activeTab && scope.allowedActivities!.includes(a.id)
+    );
+  }
+  return scope.allowedActivities.includes(activityId);
 }
 
 export const ETHIOPIAN_REGIONS = [
@@ -50,31 +676,31 @@ export const ACCESS_ROLE_PRESETS = [
     roleValue: 'System Admin',
     defaultIsAdmin: true,
     defaultHub: 'All Hubs & Warehouses (National)',
-    description: 'Full national visibility, user access management, and central data controls'
+    description: 'Full national access across all 20 EPSS serving plants'
   },
   {
     id: 'moh',
-    label: 'MOH Program Officer (National)',
+    label: 'MOH Program Officer',
     roleValue: 'MOH Program Officer',
     defaultIsAdmin: false,
-    defaultHub: 'All Hubs & Warehouses (National)',
-    description: 'National MOH program oversight, DSP approvals, and briefing exports'
+    defaultHub: 'Ministry of Health (MOH Federal)',
+    description: 'MOH DSP Stages 2.1–2.5 & federal oversight'
   },
   {
     id: 'hub',
-    label: 'EPSS Branch Hub Manager',
-    roleValue: 'EPSS Branch Hub Manager',
+    label: 'Branch MD Focal',
+    roleValue: 'Branch MD Focal',
     defaultIsAdmin: false,
     defaultHub: 'Hawassa Hub (Sidama)',
-    description: 'Scoped automatically to assigned EPSS branch hub stock, receiving, and dispatches'
+    description: 'Scoped to assigned EPSS branch serving plant'
   },
   {
     id: 'rhb',
-    label: 'RHB Biomedical Officer',
-    roleValue: 'RHB Biomedical Officer',
+    label: 'RHB MD Coordinator',
+    roleValue: 'RHB MD Coordinator',
     defaultIsAdmin: false,
     defaultHub: 'Region: Oromia',
-    description: 'Scoped automatically to assigned Regional Health Bureau facilities, coverage, and DSP tasks'
+    description: 'Scoped to RHB facilities & serving plants'
   },
   {
     id: 'viewer',
@@ -82,12 +708,12 @@ export const ACCESS_ROLE_PRESETS = [
     roleValue: 'Viewer',
     defaultIsAdmin: false,
     defaultHub: 'All Hubs & Warehouses (National)',
-    description: 'Read-only analytical access based on assigned hub or national scope'
+    description: 'Read-only access scoped to assignment'
   }
 ] as const;
 
 // Maps canonical EPSS branch codes + legacy aliases (AddStockDeviceModal / SAP extracts)
-const HUB_CODE_ALIASES: Record<string, string[]> = {
+export const HUB_CODE_ALIASES: Record<string, string[]> = {
   AA01: ['AA01'],
   AA02: ['AA02'],
   AD01: ['AD01'],
@@ -110,8 +736,55 @@ const HUB_CODE_ALIASES: Record<string, string[]> = {
   HO01: ['HO01']
 };
 
+const ALIAS_TO_CANONICAL: Record<string, string> = Object.entries(HUB_CODE_ALIASES).reduce(
+  (acc, [canonical, aliases]) => {
+    aliases.forEach(alias => {
+      acc[alias.toUpperCase()] = canonical;
+    });
+    return acc;
+  },
+  {} as Record<string, string>
+);
+
+export function getCanonicalPlantCode(code?: string | null): string {
+  const cleaned = String(code || '').trim().toUpperCase();
+  if (!cleaned) return '';
+  if (ALIAS_TO_CANONICAL[cleaned]) return ALIAS_TO_CANONICAL[cleaned];
+  // Extract 4-char plant code if embedded inside e.g. "HA01 - Hawassa"
+  const tokenMatch = cleaned.match(/\b([A-Z]{2}0[12])\b/);
+  if (tokenMatch && ALIAS_TO_CANONICAL[tokenMatch[1]]) {
+    return ALIAS_TO_CANONICAL[tokenMatch[1]];
+  }
+  return cleaned;
+}
+
+export function expandPlantAliases(code?: string | null): string[] {
+  const canonical = getCanonicalPlantCode(code);
+  if (!canonical) return [];
+  return HUB_CODE_ALIASES[canonical] || [canonical];
+}
+
+// Default EPSS Serving Plants supplying each Ethiopian Region (fallback when Health Facility Master List is not yet loaded)
+export const REGION_DEFAULT_SERVING_PLANTS: Record<string, string[]> = {
+  'Addis Ababa': ['AA01', 'AA02'],
+  'Afar': ['SE01'],
+  'Amhara': ['BD01', 'DE01', 'GO01'],
+  'Benishangul-Gumuz': ['AS01'],
+  'Central Ethiopia': ['HA01', 'AD01', 'AA01', 'AR01'],
+  'Dire Dawa': ['DI01'],
+  'Gambella': ['GA01'],
+  'Harari': ['DI01'],
+  'Oromia': ['AD01', 'JI01', 'NB01', 'NK01'],
+  'Sidama': ['HA01'],
+  'Somali': ['JJ01', 'KD01'],
+  'South Ethiopia': ['AR01', 'HA01'],
+  'South West Ethiopia': ['JI01', 'AR01'],
+  'Tigray': ['MK01', 'SH01']
+};
+
 interface HubDefinition {
   label: string;
+  canonicalCodes: string[];
   plantCodes: string[];
   keywords: string[];
   regions: string[];
@@ -119,109 +792,148 @@ interface HubDefinition {
 
 const HUB_DEFINITIONS: HubDefinition[] = [
   {
-    label: 'Addis Ababa Central Warehouse',
-    plantCodes: ['AA01', 'AA02', 'HO01'],
-    keywords: ['addis ababa', 'central warehouse', 'head office', 'aa01', 'aa02', 'ho01'],
+    label: 'EPSS Head Office (HO01)',
+    canonicalCodes: ['HO01'],
+    plantCodes: ['HO01'],
+    keywords: ['head office', 'ho01'],
+    regions: ['Addis Ababa', 'Central']
+  },
+  {
+    label: 'Addis Ababa Hub 1 (AA01)',
+    canonicalCodes: ['AA01'],
+    plantCodes: ['AA01'],
+    keywords: ['hub 1', 'aa01'],
     regions: ['Addis Ababa']
   },
   {
-    label: 'Hawassa Hub (Sidama)',
-    plantCodes: ['HA01', 'HW01'],
-    keywords: ['hawassa', 'sidama', 'ha01', 'hw01'],
-    regions: ['Sidama']
+    label: 'Addis Ababa Hub 2 (AA02)',
+    canonicalCodes: ['AA02'],
+    plantCodes: ['AA02'],
+    keywords: ['hub 2', 'aa02'],
+    regions: ['Addis Ababa']
   },
   {
-    label: 'Jimma Hub (Oromia)',
-    plantCodes: ['JI01', 'JM01'],
-    keywords: ['jimma', 'ji01', 'jm01'],
-    regions: ['Oromia']
-  },
-  {
-    label: 'Bahir Dar Hub (Amhara)',
-    plantCodes: ['BD01'],
-    keywords: ['bahir dar', 'bd01'],
-    regions: ['Amhara']
-  },
-  {
-    label: 'Mekelle Hub (Tigray)',
-    plantCodes: ['MK01'],
-    keywords: ['mekelle', 'mk01'],
-    regions: ['Tigray']
-  },
-  {
-    label: 'Dire Dawa Hub (Eastern)',
-    plantCodes: ['DI01', 'DD01'],
-    keywords: ['dire dawa', 'eastern', 'di01', 'dd01'],
-    regions: ['Dire Dawa', 'Harari']
+    label: 'Addis Ababa Central Warehouse',
+    canonicalCodes: ['AA01', 'AA02', 'HO01'],
+    plantCodes: ['AA01', 'AA02', 'HO01'],
+    keywords: ['central warehouse', 'addis ababa'],
+    regions: ['Addis Ababa']
   },
   {
     label: 'Adama Hub (Oromia)',
+    canonicalCodes: ['AD01'],
     plantCodes: ['AD01'],
     keywords: ['adama', 'ad01'],
     regions: ['Oromia']
   },
   {
-    label: 'Gondar Hub (Amhara)',
-    plantCodes: ['GO01', 'GD01'],
-    keywords: ['gondar', 'go01', 'gd01'],
-    regions: ['Amhara']
-  },
-  {
-    label: 'Dessie Hub (Amhara)',
-    plantCodes: ['DE01', 'DS01'],
-    keywords: ['dessie', 'de01', 'ds01'],
-    regions: ['Amhara']
-  },
-  {
-    label: 'Jigjiga Hub (Somali)',
-    plantCodes: ['JJ01', 'JG01'],
-    keywords: ['jigjiga', 'jijiga', 'jj01', 'jg01'],
-    regions: ['Somali']
-  },
-  {
-    label: 'Gambella Hub (Gambella)',
-    plantCodes: ['GA01', 'GB01'],
-    keywords: ['gambella', 'ga01', 'gb01'],
-    regions: ['Gambella']
+    label: 'Arba Minch Hub (South Ethiopia)',
+    canonicalCodes: ['AR01'],
+    plantCodes: ['AR01'],
+    keywords: ['arba minch', 'ar01'],
+    regions: ['South Ethiopia']
   },
   {
     label: 'Asosa Hub (Benishangul-Gumuz)',
+    canonicalCodes: ['AS01'],
     plantCodes: ['AS01'],
     keywords: ['asosa', 'assosa', 'benishangul', 'as01'],
     regions: ['Benishangul-Gumuz']
   },
   {
-    label: 'Arba Minch Hub (South Ethiopia)',
-    plantCodes: ['AR01'],
-    keywords: ['arba minch', 'ar01'],
-    regions: ['South Ethiopia', 'SNNPR']
+    label: 'Bahir Dar Hub (Amhara)',
+    canonicalCodes: ['BD01'],
+    plantCodes: ['BD01'],
+    keywords: ['bahir dar', 'bd01'],
+    regions: ['Amhara']
+  },
+  {
+    label: 'Dessie Hub (Amhara)',
+    canonicalCodes: ['DE01'],
+    plantCodes: ['DE01', 'DS01'],
+    keywords: ['dessie', 'de01', 'ds01'],
+    regions: ['Amhara']
+  },
+  {
+    label: 'Dire Dawa Hub (Eastern)',
+    canonicalCodes: ['DI01'],
+    plantCodes: ['DI01', 'DD01'],
+    keywords: ['dire dawa', 'eastern', 'di01', 'dd01'],
+    regions: ['Dire Dawa', 'Harari']
+  },
+  {
+    label: 'Gambella Hub (Gambella)',
+    canonicalCodes: ['GA01'],
+    plantCodes: ['GA01', 'GB01'],
+    keywords: ['gambella', 'ga01', 'gb01'],
+    regions: ['Gambella']
+  },
+  {
+    label: 'Gondar Hub (Amhara)',
+    canonicalCodes: ['GO01'],
+    plantCodes: ['GO01', 'GD01'],
+    keywords: ['gondar', 'go01', 'gd01'],
+    regions: ['Amhara']
+  },
+  {
+    label: 'Hawassa Hub (Sidama)',
+    canonicalCodes: ['HA01'],
+    plantCodes: ['HA01', 'HW01'],
+    keywords: ['hawassa', 'sidama', 'ha01', 'hw01'],
+    regions: ['Sidama']
+  },
+  {
+    label: 'Jigjiga Hub (Somali)',
+    canonicalCodes: ['JJ01'],
+    plantCodes: ['JJ01', 'JG01'],
+    keywords: ['jigjiga', 'jijiga', 'jj01', 'jg01'],
+    regions: ['Somali']
+  },
+  {
+    label: 'Jimma Hub (Oromia)',
+    canonicalCodes: ['JI01'],
+    plantCodes: ['JI01', 'JM01'],
+    keywords: ['jimma', 'ji01', 'jm01'],
+    regions: ['Oromia']
   },
   {
     label: 'Kebri-Dehar Hub (Somali)',
+    canonicalCodes: ['KD01'],
     plantCodes: ['KD01', 'KB01'],
     keywords: ['kebri', 'kd01', 'kb01'],
     regions: ['Somali']
   },
   {
+    label: 'Mekelle Hub (Tigray)',
+    canonicalCodes: ['MK01'],
+    plantCodes: ['MK01'],
+    keywords: ['mekelle', 'mk01'],
+    regions: ['Tigray']
+  },
+  {
     label: 'Negele Hub (Oromia)',
+    canonicalCodes: ['NB01'],
     plantCodes: ['NB01', 'NG01'],
     keywords: ['negele', 'nb01', 'ng01'],
     regions: ['Oromia']
   },
   {
     label: 'Nekemte Hub (Oromia)',
+    canonicalCodes: ['NK01'],
     plantCodes: ['NK01'],
     keywords: ['nekemte', 'nk01'],
     regions: ['Oromia']
   },
   {
     label: 'Semera Hub (Afar)',
+    canonicalCodes: ['SE01'],
     plantCodes: ['SE01', 'SM01'],
     keywords: ['semera', 'afar', 'se01', 'sm01'],
     regions: ['Afar']
   },
   {
     label: 'Shire Hub (Tigray)',
+    canonicalCodes: ['SH01'],
     plantCodes: ['SH01', 'SH02'],
     keywords: ['shire', 'sh01', 'sh02'],
     regions: ['Tigray']
@@ -259,59 +971,271 @@ function getRegionAliases(region: string): string[] {
   }
   if (n.includes('central ethiopia')) {
     aliases.add('central ethiopia');
+    aliases.add('cepr');
   }
   if (n.includes('somali')) {
     aliases.add('somali');
     aliases.add('jijiga');
     aliases.add('jigjiga');
   }
+  if (n.includes('oromia') || n.includes('oromiya')) {
+    aliases.add('oromia');
+    aliases.add('oromiya');
+  }
+  if (n.includes('harari') || n.includes('hareri')) {
+    aliases.add('harari');
+    aliases.add('hareri');
+  }
   return Array.from(aliases);
 }
 
-function getRegionalPlantCodes(region: string): { codes: string[]; keywords: string[] } {
-  const aliases = getRegionAliases(region);
-  const codes = new Set<string>();
-  const keywords = new Set<string>();
+export function regionNamesMatch(a?: string | null, b?: string | null): boolean {
+  const na = normalizeText(a);
+  const nb = normalizeText(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  const aliasesA = getRegionAliases(na);
+  const aliasesB = getRegionAliases(nb);
+  // Avoid matching "south ethiopia" against "south west ethiopia"
+  const aIsSw = na.includes('south west') || na.includes('southwest') || na === 'swepr';
+  const bIsSw = nb.includes('south west') || nb.includes('southwest') || nb === 'swepr';
+  if (aIsSw !== bIsSw) return false;
 
+  return aliasesA.some(aa =>
+    aliasesB.some(ab => aa === ab || (aa.length >= 4 && ab.length >= 4 && (aa.includes(ab) || ab.includes(aa))))
+  );
+}
+
+export interface ServingPlantIndex {
+  byCode: Record<string, ServingPlantInfo>;
+  byRegion: Record<string, ServingPlantInfo[]>;
+  hasMasterData: boolean;
+}
+
+function formatHubCityName(hubCode: string): string {
+  const reg = EPSS_HUBS_REGISTRY.find(h => h.code === hubCode);
+  if (!reg) return hubCode;
+  if (hubCode === 'HO01') return 'EPSS Head Office';
+  if (hubCode === 'AA01') return 'Addis Ababa Hub 1';
+  if (hubCode === 'AA02') return 'Addis Ababa Hub 2';
+  return reg.address || reg.name || hubCode;
+}
+
+function makeServingPlantLabel(code: string, name: string, aliases: string[]): string {
+  const extraAliases = aliases.filter(a => a !== code);
+  const codeText = extraAliases.length > 0 ? `${code} / ${extraAliases.join(', ')}` : code;
+  return `${name} (${codeText})`;
+}
+
+export function buildServingPlantIndex(hfListItems: HealthFacilityRecord[] = []): ServingPlantIndex {
+  const byCode: Record<string, ServingPlantInfo> = {};
+  const regionPlantCounts: Record<string, Record<string, number>> = {};
+  const plantRegionsMap: Record<string, Set<string>> = {};
+  const plantFacilityCount: Record<string, number> = {};
+
+  // 1. Seed base entries from official 20 EPSS Hubs
   EPSS_HUBS_REGISTRY.forEach(hub => {
-    if (hub.code === 'HO01') return;
-    const hubRegion = normalizeText(hub.region);
-    if (aliases.some(a => hubRegion.includes(a) || a.includes(hubRegion))) {
-      (HUB_CODE_ALIASES[hub.code] || [hub.code]).forEach(c => codes.add(c));
-      if (hub.address) keywords.add(normalizeText(hub.address));
-      keywords.add(normalizeText(hub.code));
+    const aliases = HUB_CODE_ALIASES[hub.code] || [hub.code];
+    const cityName = formatHubCityName(hub.code);
+    byCode[hub.code] = {
+      code: hub.code,
+      aliases,
+      name: cityName,
+      label: makeServingPlantLabel(hub.code, cityName, aliases),
+      primaryRegion: hub.region,
+      servedRegions: hub.code === 'DI01' ? ['Dire Dawa', 'Harari'] : [hub.region],
+      facilityCount: 0,
+      source: 'registry'
+    };
+    plantRegionsMap[hub.code] = new Set(byCode[hub.code].servedRegions.filter(Boolean));
+    plantFacilityCount[hub.code] = 0;
+  });
+
+  // 2. Enrich with live Health Facility Master List relationships (region <-> deliveringPlant)
+  let validHfCount = 0;
+  hfListItems.forEach(hf => {
+    const rawPlant = hf.deliveringPlant || hf.plant || hf.hub || '';
+    const canonicalCode = getCanonicalPlantCode(rawPlant);
+    if (!canonicalCode) return;
+
+    validHfCount += 1;
+    plantFacilityCount[canonicalCode] = (plantFacilityCount[canonicalCode] || 0) + 1;
+
+    if (!byCode[canonicalCode]) {
+      const aliases = expandPlantAliases(canonicalCode);
+      const cityName = (hf.deliveringPlantDescr || '').trim() || formatHubCityName(canonicalCode);
+      byCode[canonicalCode] = {
+        code: canonicalCode,
+        aliases,
+        name: cityName,
+        label: makeServingPlantLabel(canonicalCode, cityName, aliases),
+        primaryRegion: (hf.region || '').trim() || 'Ethiopia',
+        servedRegions: [],
+        facilityCount: 0,
+        source: 'master-hf'
+      };
+      plantRegionsMap[canonicalCode] = new Set();
+    }
+
+    const rawReg = (hf.region || '').trim();
+    const matchedEthRegion = ETHIOPIAN_REGIONS.find(er => regionNamesMatch(rawReg, er)) || rawReg;
+    if (matchedEthRegion) {
+      if (!plantRegionsMap[canonicalCode]) plantRegionsMap[canonicalCode] = new Set();
+      plantRegionsMap[canonicalCode].add(matchedEthRegion);
+
+      if (!regionPlantCounts[matchedEthRegion]) regionPlantCounts[matchedEthRegion] = {};
+      regionPlantCounts[matchedEthRegion][canonicalCode] =
+        (regionPlantCounts[matchedEthRegion][canonicalCode] || 0) + 1;
     }
   });
 
-  // Also check HUB_DEFINITIONS in case of Dire Dawa / Harari / Sidama
-  HUB_DEFINITIONS.forEach(def => {
-    if (def.plantCodes.includes('HO01')) return;
-    if (def.regions.some(r => aliases.some(a => normalizeText(r).includes(a) || a.includes(normalizeText(r))))) {
-      def.plantCodes.forEach(c => codes.add(c));
-      def.keywords.forEach(k => keywords.add(k));
+  // Finalize per-plant metrics
+  Object.keys(byCode).forEach(code => {
+    const count = plantFacilityCount[code] || 0;
+    const liveRegions = Array.from(plantRegionsMap[code] || []).filter(Boolean);
+    byCode[code] = {
+      ...byCode[code],
+      facilityCount: count,
+      servedRegions: liveRegions.length > 0 ? liveRegions : byCode[code].servedRegions,
+      source: count > 0 ? 'master-hf' : 'registry'
+    };
+  });
+
+  // 3. Build region -> serving plants index (live HF Master first, canonical registry defaults as fallback)
+  const byRegion: Record<string, ServingPlantInfo[]> = {};
+  ETHIOPIAN_REGIONS.forEach(region => {
+    const liveCounts = regionPlantCounts[region];
+    if (liveCounts && Object.keys(liveCounts).length > 0) {
+      byRegion[region] = Object.entries(liveCounts)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([code, regionFacilityCount]) => {
+          const base = byCode[code];
+          return {
+            ...base,
+            facilityCount: regionFacilityCount,
+            source: 'master-hf' as const
+          };
+        });
+    } else {
+      const defaults = REGION_DEFAULT_SERVING_PLANTS[region] || [];
+      byRegion[region] = defaults
+        .map(code => byCode[code])
+        .filter(Boolean)
+        .map(info => ({ ...info, source: 'registry' as const }));
     }
   });
 
   return {
-    codes: Array.from(codes),
-    keywords: Array.from(keywords)
+    byCode,
+    byRegion,
+    hasMasterData: validHfCount > 0
   };
 }
 
-export function resolveUserAccessScope(user: AuthUser | null | undefined): UserAccessScope {
+function buildKeywordsFromPlants(plants: ServingPlantInfo[], extraRegions: string[] = []): string[] {
+  const kw = new Set<string>();
+  plants.forEach(p => {
+    p.aliases.forEach(a => kw.add(normalizeText(a)));
+    if (p.name && p.name.length >= 3) kw.add(normalizeText(p.name));
+  });
+  extraRegions.forEach(r => {
+    if (r && r.length >= 3) kw.add(normalizeText(r));
+  });
+  return Array.from(kw).filter(Boolean);
+}
+
+export interface AssignableRegionSummary {
+  value: string;       // e.g. 'Region: Oromia'
+  region: string;      // e.g. 'Oromia'
+  servingPlants: ServingPlantInfo[];
+  facilityCount: number;
+  source: 'master-hf' | 'registry';
+}
+
+export function getAssignableRegionSummaries(
+  hfListItems: HealthFacilityRecord[] = []
+): AssignableRegionSummary[] {
+  const index = buildServingPlantIndex(hfListItems);
+  return ETHIOPIAN_REGIONS.map(region => {
+    const plants = index.byRegion[region] || [];
+    const totalHfs = plants.reduce((s, p) => s + p.facilityCount, 0);
+    return {
+      value: `Region: ${region}`,
+      region,
+      servingPlants: plants,
+      facilityCount: totalHfs,
+      source: plants.some(p => p.source === 'master-hf') ? 'master-hf' : 'registry'
+    };
+  });
+}
+
+export interface AssignableHubSummary {
+  label: string;
+  canonicalCodes: string[];
+  plantCodes: string[];
+  servingPlants: ServingPlantInfo[];
+  servedRegions: string[];
+  facilityCount: number;
+  source: 'master-hf' | 'registry';
+}
+
+export function getAssignableHubSummaries(
+  hfListItems: HealthFacilityRecord[] = []
+): AssignableHubSummary[] {
+  const index = buildServingPlantIndex(hfListItems);
+  return HUB_DEFINITIONS.map(def => {
+    const plants = def.canonicalCodes.map(c => index.byCode[c]).filter(Boolean);
+    const regionsSet = new Set<string>(def.regions);
+    let totalHfs = 0;
+    plants.forEach(p => {
+      totalHfs += p.facilityCount;
+      if (p.source === 'master-hf') {
+        p.servedRegions.forEach(r => regionsSet.add(r));
+      }
+    });
+    return {
+      label: def.label,
+      canonicalCodes: def.canonicalCodes,
+      plantCodes: def.plantCodes,
+      servingPlants: plants,
+      servedRegions: Array.from(regionsSet),
+      facilityCount: totalHfs,
+      source: plants.some(p => p.source === 'master-hf') ? 'master-hf' : 'registry'
+    };
+  });
+}
+
+export function resolveUserAccessScope(
+  user: AuthUser | null | undefined,
+  hfListItems: HealthFacilityRecord[] = []
+): UserAccessScope {
+  const index = buildServingPlantIndex(hfListItems);
+
   if (!user) {
+    const allPlants = Object.values(index.byCode);
     return {
       isNational: true,
       scopeType: 'national',
       assignedLabel: 'All Hubs & Warehouses (National)',
       roleLabel: 'Guest',
       plantCodes: [],
+      canonicalPlantCodes: allPlants.map(p => p.code),
       plantKeywords: [],
       regions: [],
+      servingPlants: allPlants,
+      servedFacilityCount: allPlants.reduce((s, p) => s + p.facilityCount, 0),
+      hasMasterHfPlantData: index.hasMasterData,
       canManageUsers: false,
-      isAdmin: false
+      isAdmin: false,
+      allowedActivities: null,
+      hasExplicitActivityConfig: false
     };
   }
+
+  const explicitActivities = Array.isArray(user.allowedActivities)
+    ? user.allowedActivities.filter((id): id is string => typeof id === 'string' && ALL_SIDEBAR_ACTIVITY_IDS.includes(id))
+    : undefined;
+  const hasExplicitActivityConfig = Boolean(explicitActivities);
 
   const roleStr = String(user.role || 'Viewer').trim();
   const roleLower = roleStr.toLowerCase();
@@ -324,24 +1248,54 @@ export function resolveUserAccessScope(user: AuthUser | null | undefined): UserA
 
   const rawHub = String(user.hub || '').trim();
   const hubNorm = normalizeText(rawHub);
+  const isMohRole = /\bmoh\b|ministry of health/i.test(roleStr);
+  const isMohHub = /\bmoh\b|ministry of health/i.test(hubNorm);
+  const isNationalHubAssignment = !rawHub || hubNorm.includes('all hubs') || hubNorm.includes('national');
 
-  // Admins or explicit National assignments get full national visibility
+  // Role-based MOH Federal Scoping: scoped to 2. MOH DSP Management (2.1-2.5) with full 20-plant visibility
+  if (!isAdmin && (isMohHub || (isMohRole && isNationalHubAssignment))) {
+    const allPlants = Object.values(index.byCode);
+    return {
+      isNational: true,
+      scopeType: 'moh',
+      assignedLabel: isMohHub ? rawHub : 'Ministry of Health (MOH Federal)',
+      roleLabel: roleStr,
+      plantCodes: [],
+      canonicalPlantCodes: allPlants.map(p => p.code),
+      plantKeywords: ['moh', 'ministry of health'],
+      regions: [...ETHIOPIAN_REGIONS],
+      servingPlants: allPlants,
+      servedFacilityCount: allPlants.reduce((s, p) => s + p.facilityCount, 0),
+      hasMasterHfPlantData: index.hasMasterData,
+      canManageUsers: false,
+      isAdmin: false,
+      allowedActivities: explicitActivities ?? getDefaultActivitiesForRole('moh', false),
+      hasExplicitActivityConfig
+    };
+  }
+
+  // Admins or explicit National assignments get full national visibility across all 20 serving plants
   if (
     isAdmin ||
-    !rawHub ||
-    hubNorm.includes('all hubs') ||
-    hubNorm.includes('national')
+    isNationalHubAssignment
   ) {
+    const allPlants = Object.values(index.byCode);
     return {
       isNational: true,
       scopeType: 'national',
       assignedLabel: rawHub || 'All Hubs & Warehouses (National)',
       roleLabel: roleStr,
       plantCodes: [],
+      canonicalPlantCodes: allPlants.map(p => p.code),
       plantKeywords: [],
       regions: [],
+      servingPlants: allPlants,
+      servedFacilityCount: allPlants.reduce((s, p) => s + p.facilityCount, 0),
+      hasMasterHfPlantData: index.hasMasterData,
       canManageUsers: isAdmin,
-      isAdmin
+      isAdmin,
+      allowedActivities: isAdmin ? null : (explicitActivities ?? null),
+      hasExplicitActivityConfig
     };
   }
 
@@ -351,49 +1305,91 @@ export function resolveUserAccessScope(user: AuthUser | null | undefined): UserA
   const matchedRegion = ETHIOPIAN_REGIONS.find(r => {
     const rNorm = normalizeText(r);
     const sNorm = normalizeText(strippedRegion);
-    return sNorm === rNorm || (isExplicitRegionPrefix && (sNorm.includes(rNorm) || rNorm.includes(sNorm)));
+    if (sNorm === rNorm) return true;
+    if (isExplicitRegionPrefix) {
+      return regionNamesMatch(strippedRegion, r);
+    }
+    return false;
   });
 
-  if (matchedRegion && (isExplicitRegionPrefix || !hubNorm.includes('hub') && !hubNorm.includes('warehouse'))) {
-    const regionalPlants = getRegionalPlantCodes(matchedRegion);
+  if (matchedRegion && (isExplicitRegionPrefix || (!hubNorm.includes('hub') && !hubNorm.includes('warehouse')))) {
+    const servingPlants = index.byRegion[matchedRegion] || [];
+    const canonicalPlantCodes = servingPlants.map(p => p.code);
+    const plantCodes = Array.from(new Set(servingPlants.flatMap(p => p.aliases)));
+    const plantKeywords = buildKeywordsFromPlants(servingPlants, [matchedRegion]);
+    const servedFacilityCount = servingPlants.reduce((s, p) => s + p.facilityCount, 0);
+
     return {
       isNational: false,
       scopeType: 'region',
       assignedLabel: `${matchedRegion} RHB`,
       roleLabel: roleStr,
-      plantCodes: regionalPlants.codes,
-      plantKeywords: regionalPlants.keywords,
+      plantCodes,
+      canonicalPlantCodes,
+      plantKeywords,
       regions: [matchedRegion],
+      servingPlants,
+      servedFacilityCount,
+      hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
       canManageUsers: false,
-      isAdmin: false
+      isAdmin: false,
+      allowedActivities: explicitActivities ?? null,
+      hasExplicitActivityConfig
     };
   }
 
-  // 2. Match against known EPSS Hubs
-  const matchedHub = HUB_DEFINITIONS.find(def => {
-    const defNorm = normalizeText(def.label);
-    if (defNorm === hubNorm) return true;
-    return def.keywords.some(kw => hubNorm.includes(kw));
-  });
+  // 2. Match against known EPSS Hubs (exact label first, then exact plant code token, then keyword)
+  const matchedHub =
+    HUB_DEFINITIONS.find(def => normalizeText(def.label) === hubNorm) ||
+    HUB_DEFINITIONS.find(def =>
+      def.plantCodes.some(code => new RegExp(`\\b${code.toLowerCase()}\\b`).test(hubNorm))
+    ) ||
+    HUB_DEFINITIONS.find(def => def.keywords.some(kw => hubNorm.includes(kw)));
 
   if (matchedHub) {
     const isRhbRole = /\brhb\b|regional health bureau/i.test(roleLower);
     if (isRhbRole) {
-      // RHB officer assigned via a regional hub label gets the whole region's hubs & facilities
       const primaryRegion = matchedHub.regions[0];
-      const regionalPlants = getRegionalPlantCodes(primaryRegion);
+      const regionalServingPlants = index.byRegion[primaryRegion] || [];
+      const hubPlants = matchedHub.canonicalCodes.map(c => index.byCode[c]).filter(Boolean);
+      const mergedByCode: Record<string, ServingPlantInfo> = {};
+      [...regionalServingPlants, ...hubPlants].forEach(p => {
+        mergedByCode[p.code] = p;
+      });
+      const servingPlants = Object.values(mergedByCode);
+      const plantCodes = Array.from(new Set(servingPlants.flatMap(p => p.aliases)));
+      const plantKeywords = Array.from(
+        new Set([...matchedHub.keywords, ...buildKeywordsFromPlants(servingPlants, [primaryRegion])])
+      );
+
       return {
         isNational: false,
         scopeType: 'region',
         assignedLabel: `${primaryRegion} RHB`,
         roleLabel: roleStr,
-        plantCodes: Array.from(new Set([...matchedHub.plantCodes, ...regionalPlants.codes])),
-        plantKeywords: Array.from(new Set([...matchedHub.keywords, ...regionalPlants.keywords])),
-        regions: matchedHub.regions,
+        plantCodes,
+        canonicalPlantCodes: servingPlants.map(p => p.code),
+        plantKeywords,
+        regions: [primaryRegion],
+        servingPlants,
+        servedFacilityCount: regionalServingPlants.reduce((s, p) => s + p.facilityCount, 0),
+        hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
         canManageUsers: false,
-        isAdmin: false
+        isAdmin: false,
+        allowedActivities: explicitActivities ?? null,
+        hasExplicitActivityConfig
       };
     }
+
+    const servingPlants = matchedHub.canonicalCodes.map(c => index.byCode[c]).filter(Boolean);
+    const regionsSet = new Set<string>(matchedHub.regions);
+    let servedFacilityCount = 0;
+    servingPlants.forEach(p => {
+      servedFacilityCount += p.facilityCount;
+      if (p.source === 'master-hf') {
+        p.servedRegions.forEach(r => regionsSet.add(r));
+      }
+    });
 
     return {
       isNational: false,
@@ -401,61 +1397,100 @@ export function resolveUserAccessScope(user: AuthUser | null | undefined): UserA
       assignedLabel: matchedHub.label,
       roleLabel: roleStr,
       plantCodes: matchedHub.plantCodes,
-      plantKeywords: matchedHub.keywords,
-      regions: matchedHub.regions,
+      canonicalPlantCodes: matchedHub.canonicalCodes,
+      plantKeywords: Array.from(new Set([...matchedHub.keywords, ...buildKeywordsFromPlants(servingPlants)])),
+      regions: Array.from(regionsSet),
+      servingPlants,
+      servedFacilityCount,
+      hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
       canManageUsers: false,
-      isAdmin: false
+      isAdmin: false,
+      allowedActivities: explicitActivities ?? null,
+      hasExplicitActivityConfig
     };
   }
 
-  // 3. Fallback: match against EPSS_HUBS_REGISTRY directly by code/address
-  const registryHub = EPSS_HUBS_REGISTRY.find(h => {
-    const codeLower = h.code.toLowerCase();
-    const addrLower = normalizeText(h.address || '');
-    return hubNorm.includes(codeLower) || (addrLower && hubNorm.includes(addrLower));
-  });
+  // 3. Fallback: match against EPSS_HUBS_REGISTRY directly by code/alias/address
+  const canonicalFromText = getCanonicalPlantCode(rawHub);
+  const registryHub =
+    EPSS_HUBS_REGISTRY.find(h => h.code === canonicalFromText) ||
+    EPSS_HUBS_REGISTRY.find(h => {
+      const codeLower = h.code.toLowerCase();
+      const addrLower = normalizeText(h.address || '');
+      return hubNorm.includes(codeLower) || (addrLower && hubNorm.includes(addrLower));
+    });
 
   if (registryHub) {
+    const plantInfo = index.byCode[registryHub.code];
+    const servingPlants = plantInfo ? [plantInfo] : [];
+    const plantCodes = HUB_CODE_ALIASES[registryHub.code] || [registryHub.code];
+    const regionsSet = new Set<string>([registryHub.region]);
+    if (plantInfo?.source === 'master-hf') {
+      plantInfo.servedRegions.forEach(r => regionsSet.add(r));
+    }
+
     return {
       isNational: false,
       scopeType: 'hub',
       assignedLabel: `${registryHub.address || registryHub.name} Hub (${registryHub.code})`,
       roleLabel: roleStr,
-      plantCodes: HUB_CODE_ALIASES[registryHub.code] || [registryHub.code],
-      plantKeywords: [normalizeText(registryHub.address || registryHub.name), registryHub.code.toLowerCase()],
-      regions: [registryHub.region],
+      plantCodes,
+      canonicalPlantCodes: [registryHub.code],
+      plantKeywords: Array.from(
+        new Set([normalizeText(registryHub.address || registryHub.name), registryHub.code.toLowerCase(), ...plantCodes.map(c => c.toLowerCase())])
+      ),
+      regions: Array.from(regionsSet),
+      servingPlants,
+      servedFacilityCount: plantInfo?.facilityCount || 0,
+      hasMasterHfPlantData: plantInfo?.source === 'master-hf',
       canManageUsers: false,
-      isAdmin: false
+      isAdmin: false,
+      allowedActivities: explicitActivities ?? null,
+      hasExplicitActivityConfig
     };
   }
 
   // 4. Fallback: generic region/keyword match from rawHub text
-  const fallbackRegion = ETHIOPIAN_REGIONS.find(r => hubNorm.includes(normalizeText(r)));
+  const fallbackRegion = ETHIOPIAN_REGIONS.find(r => regionNamesMatch(rawHub, r));
   if (fallbackRegion) {
-    const regionalPlants = getRegionalPlantCodes(fallbackRegion);
+    const servingPlants = index.byRegion[fallbackRegion] || [];
     return {
       isNational: false,
       scopeType: 'region',
       assignedLabel: `${fallbackRegion} RHB`,
       roleLabel: roleStr,
-      plantCodes: regionalPlants.codes,
-      plantKeywords: regionalPlants.keywords,
+      plantCodes: Array.from(new Set(servingPlants.flatMap(p => p.aliases))),
+      canonicalPlantCodes: servingPlants.map(p => p.code),
+      plantKeywords: buildKeywordsFromPlants(servingPlants, [fallbackRegion]),
       regions: [fallbackRegion],
+      servingPlants,
+      servedFacilityCount: servingPlants.reduce((s, p) => s + p.facilityCount, 0),
+      hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
       canManageUsers: false,
-      isAdmin: false
+      isAdmin: false,
+      allowedActivities: explicitActivities ?? null,
+      hasExplicitActivityConfig
     };
   }
 
+  const fallbackAliases = expandPlantAliases(rawHub.toUpperCase());
+  const fallbackCanonical = getCanonicalPlantCode(rawHub.toUpperCase());
   return {
     isNational: false,
     scopeType: 'hub',
     assignedLabel: rawHub,
     roleLabel: roleStr,
-    plantCodes: [rawHub.toUpperCase()],
+    plantCodes: fallbackAliases.length > 0 ? fallbackAliases : [rawHub.toUpperCase()],
+    canonicalPlantCodes: fallbackCanonical ? [fallbackCanonical] : [rawHub.toUpperCase()],
     plantKeywords: [hubNorm],
     regions: [],
+    servingPlants: index.byCode[fallbackCanonical] ? [index.byCode[fallbackCanonical]] : [],
+    servedFacilityCount: index.byCode[fallbackCanonical]?.facilityCount || 0,
+    hasMasterHfPlantData: Boolean(index.byCode[fallbackCanonical]?.source === 'master-hf'),
     canManageUsers: false,
-    isAdmin: false
+    isAdmin: false,
+    allowedActivities: explicitActivities ?? null,
+    hasExplicitActivityConfig
   };
 }
 
@@ -466,19 +1501,19 @@ function matchesPlantCodeOrKeyword(value: string | undefined | null, scope: User
   if (scope.plantCodes.some(code => upper === code || upper.startsWith(code) || upper.includes(code))) {
     return true;
   }
+  const canonical = getCanonicalPlantCode(upper);
+  if (canonical && scope.canonicalPlantCodes.includes(canonical)) {
+    return true;
+  }
   if (scope.plantKeywords.some(kw => kw.length >= 3 && norm.includes(kw))) {
     return true;
   }
   return false;
 }
 
-function matchesRegionText(value: string | undefined | null, scope: UserAccessScope): boolean {
+export function matchesRegionText(value: string | undefined | null, scope: UserAccessScope): boolean {
   if (!value || scope.regions.length === 0) return false;
-  const norm = normalizeText(value);
-  return scope.regions.some(region => {
-    const aliases = getRegionAliases(region);
-    return aliases.some(a => norm === a || norm.includes(a) || a.includes(norm));
-  });
+  return scope.regions.some(region => regionNamesMatch(value, region));
 }
 
 export function scopeItems(
@@ -488,7 +1523,7 @@ export function scopeItems(
 ): MedicalDeviceItem[] {
   if (scope.isNational) return items;
 
-  const regionalFacilities = new Set(
+  const scopedFacilities = new Set(
     scopeHealthFacilities(hfListItems, scope).map(hf => normalizeText(hf.customerDescription))
   );
 
@@ -501,7 +1536,7 @@ export function scopeItems(
       return scope.scopeType === 'region' || !item.plant;
     }
     const resp = normalizeText(item.responsibleBody);
-    if (regionalFacilities.size > 0 && resp && regionalFacilities.has(resp)) {
+    if (scopedFacilities.size > 0 && resp && scopedFacilities.has(resp)) {
       return true;
     }
     return false;
@@ -526,18 +1561,36 @@ export function scopeReceiving(
 
 export function scopeDistribution(
   records: DistributionDataRecord[],
-  scope: UserAccessScope
+  scope: UserAccessScope,
+  hfListItems: HealthFacilityRecord[] = []
 ): DistributionDataRecord[] {
   if (scope.isNational) return records;
+
+  const facilityMap = new Map<string, HealthFacilityRecord>();
+  hfListItems.forEach(hf => {
+    const nameKey = normalizeText(hf.customerDescription);
+    if (nameKey) facilityMap.set(nameKey, hf);
+  });
+
   return records.filter(rec => {
+    const matchedHf = rec.customerName ? facilityMap.get(normalizeText(rec.customerName)) : undefined;
+
     if (scope.scopeType === 'region') {
-      if (matchesRegionText(rec.regionDescr, scope)) return true;
-      if (matchesPlantCodeOrKeyword(rec.plant, scope)) return true;
-      return false;
+      if (rec.regionDescr) {
+        return matchesRegionText(rec.regionDescr, scope);
+      }
+      if (matchedHf?.region) {
+        return matchesRegionText(matchedHf.region, scope);
+      }
+      return matchesPlantCodeOrKeyword(rec.plant || matchedHf?.deliveringPlant, scope);
     }
-    // Hub scope: match delivering plant primarily, or region if plant is blank
+
+    // Hub scope: match serving plant directly (from distribution row or facility master lookup)
     if (matchesPlantCodeOrKeyword(rec.plant, scope)) return true;
-    if (!rec.plant && matchesRegionText(rec.regionDescr, scope)) return true;
+    if (matchedHf && matchesPlantCodeOrKeyword(matchedHf.deliveringPlant || matchedHf.plant || matchedHf.hub, scope)) {
+      return true;
+    }
+    if (!rec.plant && !matchedHf && matchesRegionText(rec.regionDescr, scope)) return true;
     return false;
   });
 }
@@ -549,10 +1602,12 @@ export function scopeHealthFacilities(
   if (scope.isNational) return records;
   return records.filter(hf => {
     if (scope.scopeType === 'region') {
-      if (matchesRegionText(hf.region, scope)) return true;
-      if (matchesPlantCodeOrKeyword(hf.deliveringPlant || hf.plant || hf.hub, scope)) return true;
-      return false;
+      if (hf.region) {
+        return matchesRegionText(hf.region, scope);
+      }
+      return matchesPlantCodeOrKeyword(hf.deliveringPlant || hf.plant || hf.hub, scope);
     }
+
     if (
       matchesPlantCodeOrKeyword(hf.deliveringPlant, scope) ||
       matchesPlantCodeOrKeyword(hf.plant, scope) ||
@@ -569,7 +1624,127 @@ export function scopeDspRecords(
   records: DspWorkflowRecord[],
   scope: UserAccessScope
 ): DspWorkflowRecord[] {
+  if (scope.scopeType === 'moh') {
+    return records.filter(rec => {
+      const sub = canonicalizeSubStage(rec.subStage, rec.stage);
+      const rawStatus = String(rec.status || '').trim();
+      const isDraft = rawStatus === 'Draft' || rawStatus === 'Saved Draft';
+
+      // MOH users operate strictly in Stage 2: MOH DSP Management (2.1–2.5)
+      if (isDossierInTier(rec, 'moh-osp-management')) {
+        if ((sub === '2.1' || sub === '2.3') && isDraft) return false;
+        return true;
+      }
+
+      // Include submitted RHB -> MOH dossiers (non-draft) so Stage 2.3 & 2.4 aggregation reflect live RHB submissions
+      if (isRhbSubmittedToMohRecord(rec) && !isDraft) {
+        return true;
+      }
+
+      return false;
+    });
+  }
+
   if (scope.isNational) return records;
+
+  if (scope.scopeType === 'region') {
+    const primaryRegion = scope.regions[0] || '';
+    const scoped: DspWorkflowRecord[] = [];
+
+    for (const rec of records) {
+      // RHB users strictly see Stage 3 (3.1 Breakdown Received from MOH & 3.2 Submit Breakdown to MOH)
+      if (!isDossierInTier(rec, 'rhb-breakdown-management')) continue;
+
+      const sub = canonicalizeSubStage(rec.subStage, rec.stage);
+      const rawStatus = String(rec.status || '').trim();
+      const isDraft = rawStatus === 'Draft' || rawStatus === 'Saved Draft';
+      // Hide MOH unsent drafts from RHB incoming inbox (3.1)
+      if (sub === '3.1' && isDraft) continue;
+
+      const originalRows = rec.facilityMatrixData?.rows || [];
+      const matchingRows = originalRows.filter(row => matchesRegionText(row.region, scope));
+      const targetedMatches = (rec.targetedRegions || []).some(r => matchesRegionText(r, scope));
+      const orgMatches =
+        matchesRegionText(rec.senderOrg, scope) ||
+        matchesRegionText(rec.recipientOrg, scope) ||
+        matchesRegionText(rec.facilityMatrixData?.region, scope);
+
+      // Must explicitly belong to this RHB user's assigned region
+      const belongsToRegion =
+        originalRows.length > 0
+          ? matchingRows.length > 0 || (sub === '3.2' && (targetedMatches || orgMatches) && matchingRows.length === 0 && originalRows.every(r => !r.region))
+          : targetedMatches || orgMatches;
+
+      if (!belongsToRegion) continue;
+
+      const filteredTargetedRegions = (rec.targetedRegions || []).filter(r => matchesRegionText(r, scope));
+      const scopedRegions =
+        filteredTargetedRegions.length > 0
+          ? filteredTargetedRegions
+          : primaryRegion
+            ? [primaryRegion]
+            : rec.targetedRegions || [];
+
+      if (originalRows.length > 0 && rec.facilityMatrixData) {
+        const cols = rec.facilityMatrixData.columns || [];
+        const slicedItems = (rec.itemsIncluded || []).map((item, idx) => {
+          const matchedCol =
+            cols.find(c => c.code === item.material || c.name === item.description) || cols[idx];
+          if (!matchedCol) return item;
+          const regionQty = matchingRows.reduce(
+            (sum, row) => sum + (Number(row.quantities?.[matchedCol.id] ?? row.quantities?.[matchedCol.code]) || 0),
+            0
+          );
+          return {
+            ...item,
+            quantity: regionQty
+          };
+        });
+
+        const slicedTotalQty =
+          cols.length > 0
+            ? matchingRows.reduce(
+                (sum, row) =>
+                  sum +
+                  cols.reduce(
+                    (cSum, c) => cSum + (Number(row.quantities?.[c.id] ?? row.quantities?.[c.code]) || 0),
+                    0
+                  ),
+                0
+              )
+            : slicedItems.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+
+        scoped.push({
+          ...rec,
+          targetedRegions: scopedRegions,
+          recipientOrg:
+            sub === '3.1' && primaryRegion
+              ? `${primaryRegion} Regional Health Bureau`
+              : rec.recipientOrg,
+          targetedFacilitiesCount: matchingRows.length,
+          totalQuantity: slicedTotalQty,
+          itemsIncluded: slicedItems,
+          facilityMatrixData: {
+            ...rec.facilityMatrixData,
+            region: primaryRegion || rec.facilityMatrixData.region,
+            rows: matchingRows
+          }
+        });
+      } else {
+        scoped.push({
+          ...rec,
+          targetedRegions: scopedRegions,
+          recipientOrg:
+            sub === '3.1' && primaryRegion
+              ? `${primaryRegion} Regional Health Bureau`
+              : rec.recipientOrg
+        });
+      }
+    }
+
+    return scoped;
+  }
+
   return records.filter(rec => {
     const regionMatch = (rec.targetedRegions || []).some(r => matchesRegionText(r, scope));
     const itemPlantMatch = (rec.itemsIncluded || []).some(
@@ -583,9 +1758,6 @@ export function scopeDspRecords(
       matchesRegionText(rec.subject, scope) ||
       matchesPlantCodeOrKeyword(rec.subject, scope);
 
-    if (scope.scopeType === 'region') {
-      return regionMatch || itemPlantMatch || orgMatch;
-    }
     return itemPlantMatch || orgMatch || (regionMatch && rec.stage === 'epss-to-branch');
   });
 }
@@ -604,12 +1776,37 @@ export function scopeNoBkdItems(
 
 export function scopeInstallationRecords(
   records: InstallationWarrantyRecord[],
-  scope: UserAccessScope
+  scope: UserAccessScope,
+  hfListItems: HealthFacilityRecord[] = []
 ): InstallationWarrantyRecord[] {
   if (scope.isNational) return records;
+
+  const facilityMap = new Map<string, HealthFacilityRecord>();
+  hfListItems.forEach(hf => {
+    const nameKey = normalizeText(hf.customerDescription);
+    if (nameKey) facilityMap.set(nameKey, hf);
+  });
+
   return records.filter(rec => {
-    if (matchesRegionText(rec.region, scope)) return true;
+    const matchedHf = rec.healthFacilityName
+      ? facilityMap.get(normalizeText(rec.healthFacilityName))
+      : undefined;
+
+    if (scope.scopeType === 'region') {
+      if (rec.region) return matchesRegionText(rec.region, scope);
+      if (matchedHf?.region) return matchesRegionText(matchedHf.region, scope);
+      return matchesPlantCodeOrKeyword(matchedHf?.deliveringPlant || matchedHf?.plant, scope);
+    }
+
+    // Hub scope: prefer facility's serving plant if present in master HF list
+    if (matchedHf && (matchedHf.deliveringPlant || matchedHf.plant || matchedHf.hub)) {
+      return matchesPlantCodeOrKeyword(
+        matchedHf.deliveringPlant || matchedHf.plant || matchedHf.hub,
+        scope
+      );
+    }
     if (matchesPlantCodeOrKeyword(rec.healthFacilityName, scope)) return true;
+    if (matchesRegionText(rec.region, scope)) return true;
     return false;
   });
 }

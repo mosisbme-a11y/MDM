@@ -36,18 +36,27 @@ export interface SystemSettingsConfig {
 
 export const REGIONAL_HUBS = [
   'All Hubs & Warehouses (National)',
+  'EPSS Head Office (HO01)',
+  'Addis Ababa Hub 1 (AA01)',
+  'Addis Ababa Hub 2 (AA02)',
   'Addis Ababa Central Warehouse',
-  'Hawassa Hub (Sidama)',
-  'Jimma Hub (Oromia)',
-  'Bahir Dar Hub (Amhara)',
-  'Mekelle Hub (Tigray)',
-  'Dire Dawa Hub (Eastern)',
   'Adama Hub (Oromia)',
-  'Gondar Hub (Amhara)',
+  'Arba Minch Hub (South Ethiopia)',
+  'Asosa Hub (Benishangul-Gumuz)',
+  'Bahir Dar Hub (Amhara)',
   'Dessie Hub (Amhara)',
-  'Jigjiga Hub (Somali)',
+  'Dire Dawa Hub (Eastern)',
   'Gambella Hub (Gambella)',
-  'Asosa Hub (Benishangul-Gumuz)'
+  'Gondar Hub (Amhara)',
+  'Hawassa Hub (Sidama)',
+  'Jigjiga Hub (Somali)',
+  'Jimma Hub (Oromia)',
+  'Kebri-Dehar Hub (Somali)',
+  'Mekelle Hub (Tigray)',
+  'Negele Hub (Oromia)',
+  'Nekemte Hub (Oromia)',
+  'Semera Hub (Afar)',
+  'Shire Hub (Tigray)'
 ];
 
 export const DEFAULT_SYSTEM_SETTINGS: SystemSettingsConfig = {

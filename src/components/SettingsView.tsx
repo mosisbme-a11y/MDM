@@ -18,7 +18,6 @@ import {
   Activity,
   AlertTriangle,
   Info,
-  Calendar,
   Layers,
   Sparkles,
   Copy,
@@ -31,7 +30,6 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
-  Eye,
   User,
   KeyRound,
   Plus,
@@ -49,7 +47,9 @@ import {
   Wrench,
   ClipboardList,
   Send,
-  Landmark
+  Landmark,
+  ChevronDown,
+  Search
 } from 'lucide-react';
 import { Language } from '../utils/localization';
 import {
@@ -105,7 +105,6 @@ import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
 import { getDspStatusDefinition, normalizeDspStatus } from '../utils/dspStatusDefinitions';
 import {
   SystemSettingsConfig,
-  REGIONAL_HUBS,
   loadSystemSettings,
   saveSystemSettings,
   resetSystemSettingsToDefaults,
@@ -124,8 +123,13 @@ import {
 } from '../utils/userManager';
 import {
   ACCESS_ROLE_PRESETS,
-  ASSIGNABLE_HUB_LABELS,
-  ASSIGNABLE_REGION_LABELS,
+  ALL_SIDEBAR_ACTIVITY_IDS,
+  SIDEBAR_ACTIVITY_CATALOG,
+  SIDEBAR_ACTIVITY_GROUPS,
+  AccessScopeType,
+  getAssignableHubSummaries,
+  getAssignableRegionSummaries,
+  getDefaultActivitiesForRole,
   resolveUserAccessScope
 } from '../utils/accessScope';
 
@@ -319,9 +323,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
-  const [newUserRole, setNewUserRole] = useState('EPSS Branch Hub Manager');
+  const [newUserRole, setNewUserRole] = useState('Branch MD Focal');
   const [newUserHub, setNewUserHub] = useState('Hawassa Hub (Sidama)');
   const [isNewUserAdmin, setIsNewUserAdmin] = useState(false);
+  const [newUserActivities, setNewUserActivities] = useState<string[]>(() => getDefaultActivitiesForRole('hub', false));
 
   const [editingUser, setEditingUser] = useState<AuthorizedUser | null>(null);
   const [editUserName, setEditUserName] = useState('');
@@ -329,10 +334,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [editUserHub, setEditUserHub] = useState('All Hubs & Warehouses (National)');
   const [editUserIsAdmin, setEditUserIsAdmin] = useState(false);
   const [editUserIsActive, setEditUserIsActive] = useState(true);
+  const [editUserActivities, setEditUserActivities] = useState<string[]>([]);
   const [isSavingUserEdit, setIsSavingUserEdit] = useState(false);
 
   const [resetModalUserId, setResetModalUserId] = useState<string | null>(null);
   const [assignedPasswordInput, setAssignedPasswordInput] = useState('');
+  const [userReferenceView, setUserReferenceView] = useState<'none' | 'activities' | 'regions' | 'hubs'>('none');
+  const [activityMatrixRoleFilter, setActivityMatrixRoleFilter] = useState<'all' | 'moh' | 'region' | 'hub' | 'national'>('moh');
+  const [userScopeFilter, setUserScopeFilter] = useState<'all' | 'national' | 'moh' | 'region' | 'hub'>('all');
+  const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [isActivityDropdownOpen, setIsActivityDropdownOpen] = useState(false);
+  const [activitySearchQuery, setActivitySearchQuery] = useState('');
+
+  const regionScopeSummaries = React.useMemo(
+    () => getAssignableRegionSummaries(hfListItems),
+    [hfListItems]
+  );
+  const hubScopeSummaries = React.useMemo(
+    () => getAssignableHubSummaries(hfListItems),
+    [hfListItems]
+  );
 
   // Master Data Upload Logs State
   const [uploadLogs, setUploadLogs] = useState<MasterDataLog[]>([]);
@@ -522,14 +543,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         name: newUserName.trim(),
         role: newUserRole.trim(),
         hub: newUserHub.trim(),
-        isAdmin: isNewUserAdmin
+        isAdmin: isNewUserAdmin,
+        allowedActivities: isNewUserAdmin ? undefined : newUserActivities
       });
       await reloadUsers();
       setIsAddUserModalOpen(false);
       setNewUserName('');
       setNewUserEmail('');
       setNewUserPassword('');
-      triggerSuccess('User account created');
+      setNewUserActivities(getDefaultActivitiesForRole('hub', false));
+      triggerSuccess('User account created with assigned sidebar activities');
     } catch (err: any) {
       alert(err?.message || 'Could not create user.');
     }
@@ -569,12 +592,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleOpenEditUser = (u: AuthorizedUser) => {
+    const resolved = resolveUserAccessScope(u, hfListItems);
     setEditingUser(u);
     setEditUserName(u.name || '');
     setEditUserRole(u.role || 'Viewer');
     setEditUserHub(u.hub || 'All Hubs & Warehouses (National)');
     setEditUserIsAdmin(Boolean(u.isAdmin));
     setEditUserIsActive(u.isActive !== false);
+    setEditUserActivities(
+      Array.isArray(u.allowedActivities)
+        ? [...u.allowedActivities]
+        : getDefaultActivitiesForRole(resolved.scopeType, Boolean(u.isAdmin))
+    );
+    setIsActivityDropdownOpen(false);
+    setActivitySearchQuery('');
   };
 
   const handleSaveUserEdit = async (e: React.FormEvent) => {
@@ -587,11 +618,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         role: editUserRole.trim(),
         hub: editUserHub.trim(),
         isAdmin: editUserIsAdmin,
-        isActive: editUserIsActive
+        isActive: editUserIsActive,
+        allowedActivities: editUserIsAdmin ? null : editUserActivities
       });
       await reloadUsers();
       setEditingUser(null);
-      triggerSuccess('User role & regional/hub scope updated');
+      triggerSuccess('User role, scope & sidebar activities updated');
     } catch (err: any) {
       alert(err?.message || 'Could not update user access.');
     } finally {
@@ -599,7 +631,162 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const allAssignableHubs = Array.from(new Set([...REGIONAL_HUBS.filter(h => !h.includes('All Hubs')), ...ASSIGNABLE_HUB_LABELS]));
+  const renderSidebarActivitySelector = (
+    selectedIds: string[],
+    setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>,
+    isUserAdmin: boolean,
+    resolvedScopeType: AccessScopeType
+  ) => {
+    const toggleId = (id: string) => {
+      setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+    };
+
+    const toggleGroup = (groupIds: string[]) => {
+      const allSelected = groupIds.every(id => selectedIds.includes(id));
+      setSelectedIds(prev => {
+        if (allSelected) {
+          return prev.filter(id => !groupIds.includes(id));
+        }
+        return Array.from(new Set([...prev, ...groupIds]));
+      });
+    };
+
+    const searchLower = activitySearchQuery.trim().toLowerCase();
+    const selectedDefs = SIDEBAR_ACTIVITY_CATALOG.filter(a => selectedIds.includes(a.id));
+
+    return (
+      <div className="border border-slate-200 rounded-xl bg-white p-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+            <ClipboardList className="w-3.5 h-3.5 text-cyan-700" />
+            <span>Sidebar Activities</span>
+          </span>
+          {!isUserAdmin && (
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setSelectedIds(getDefaultActivitiesForRole(resolvedScopeType, false))}
+                className="px-2 py-0.5 rounded bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-[10px] font-bold cursor-pointer"
+              >
+                Role Default
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([...ALL_SIDEBAR_ACTIVITY_IDS])}
+                className="px-2 py-0.5 rounded bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold cursor-pointer"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="px-2 py-0.5 rounded bg-slate-50 hover:bg-rose-50 text-rose-700 border border-slate-200 text-[10px] font-semibold cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+
+        {isUserAdmin ? (
+          <div className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
+            All Sidebar Activities ({SIDEBAR_ACTIVITY_CATALOG.length}/{SIDEBAR_ACTIVITY_CATALOG.length})
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => setIsActivityDropdownOpen(prev => !prev)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-800 cursor-pointer transition"
+            >
+              <span className="truncate">
+                {selectedDefs.length === 0
+                  ? 'Select Sidebar Activities...'
+                  : `${selectedDefs.length} / ${SIDEBAR_ACTIVITY_CATALOG.length} Activities Selected`}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                  isActivityDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {isActivityDropdownOpen && (
+              <div className="border border-slate-200 rounded-xl bg-slate-50/70 p-2 space-y-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={activitySearchQuery}
+                    onChange={(e) => setActivitySearchQuery(e.target.value)}
+                    placeholder="Filter sidebar activity..."
+                    className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2.5 py-1.5 text-[11px] text-slate-800 focus:outline-none focus:border-cyan-600"
+                  />
+                </div>
+
+                <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
+                  {SIDEBAR_ACTIVITY_GROUPS.map(groupName => {
+                    const groupItems = SIDEBAR_ACTIVITY_CATALOG.filter(
+                      a =>
+                        a.group === groupName &&
+                        (!searchLower ||
+                          a.label.toLowerCase().includes(searchLower) ||
+                          a.section.toLowerCase().includes(searchLower))
+                    );
+                    if (groupItems.length === 0) return null;
+                    const groupIds = groupItems.map(a => a.id);
+                    const selectedInGroup = groupItems.filter(a => selectedIds.includes(a.id)).length;
+                    const allGroupSelected = selectedInGroup === groupItems.length;
+
+                    return (
+                      <div key={groupName} className="bg-white border border-slate-200 rounded-lg p-2 space-y-1">
+                        <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
+                          <span className="text-[10px] font-extrabold text-slate-800 uppercase tracking-wide">
+                            {groupName} ({selectedInGroup}/{groupItems.length})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleGroup(groupIds)}
+                            className="text-[10px] font-bold text-cyan-700 hover:text-cyan-900 cursor-pointer"
+                          >
+                            {allGroupSelected ? 'Uncheck' : 'Check All'}
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                          {groupItems.map(activity => {
+                            const checked = selectedIds.includes(activity.id);
+                            return (
+                              <label
+                                key={activity.id}
+                                title={activity.viewDescription}
+                                className={`flex items-center gap-2 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition ${
+                                  checked
+                                    ? 'bg-cyan-50 border-cyan-200 text-slate-900 font-semibold'
+                                    : 'bg-slate-50/50 border-transparent hover:bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleId(activity.id)}
+                                  className="w-3.5 h-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 shrink-0"
+                                />
+                                <span className="truncate">{activity.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // Section tabs configuration
   const sections = [
@@ -615,36 +802,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       icon: Palette,
       desc: language === 'am' ? 'ቀለሞች፣ የሰንጠረዥ ጥግግት' : 'Themes, row density & contrast'
     },
-
-    {
-      id: 'thresholds',
-      label: language === 'am' ? 'የክምችት እና ማስጠንቀቂያ ወሰኖች' : 'Inventory & Thresholds',
-      icon: Sliders,
-      desc: language === 'am' ? 'ዝቅተኛ ክምችት፣ የመጨረሻ ቀን' : 'Critical stock, expiry & service'
-    },
     {
       id: 'notifications',
       label: language === 'am' ? 'ድምፅ እና ማሳወቂያዎች' : 'Sound & Notifications',
       icon: Bell,
       desc: language === 'am' ? 'የድምፅ ግብረ-መልስ፣ አውቶ-ማመሳሰል' : 'Audio chime, alerts & auto-sync'
-    },
-    {
-      id: 'backup',
-      label: language === 'am' ? 'መጠባበቂያ እና ማከማቻ' : 'Backup & Data Storage',
-      icon: Database,
-      desc: language === 'am' ? 'JSON ማውጣት/ማስገባት፣ መሸጎጫ' : 'JSON export/import & cache tools'
-    },
-    {
-      id: 'diagnostics',
-      label: language === 'am' ? 'የስርዓት ምርመራ' : 'System Diagnostics',
-      icon: Activity,
-      desc: language === 'am' ? 'የኔትወርክ ፍጥነት፣ የማህደረ ትውስታ ጤና' : 'Network latency & memory quota'
-    },
-    {
-      id: 'logs',
-      label: language === 'am' ? 'የመረጃ መዝገቦች' : 'Master Data Logs',
-      icon: Clock,
-      desc: language === 'am' ? 'የፋይል ጭነት ታሪክ' : 'Audit history of master data uploads'
     },
     ...(hasAdminAccess
       ? [
@@ -810,38 +972,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {/* Primary Assigned Regional Hub */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
-              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700">
-                <Building2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  {language === 'am' ? 'ነባሪ የክልል ቅርንጫፍ ማዕከል' : 'Default Assigned Regional Hub'}
-                </h3>
-              </div>
-            </div>
-
-            <div className="space-y-3 pt-2">
-              <label className="text-xs font-semibold text-slate-700 block">
-                {language === 'am' ? 'የተመረጠ ማዕከል' : 'Selected EPSS Branch / Hub'}
-              </label>
-              <select
-                value={settings.defaultRegionalHub}
-                onChange={(e) => {
-                  updateSetting('defaultRegionalHub', e.target.value);
-                  triggerSuccess(language === 'am' ? `ነባሪ ማዕከል: ${e.target.value}` : `Default hub set to: ${e.target.value}`);
-                }}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white"
-              >
-                {REGIONAL_HUBS.map(hub => (
-                  <option key={hub} value={hub}>{hub}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
           {/* Currency Preference */}
           <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
             <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
@@ -891,117 +1021,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
                 <span className="text-[10px] text-slate-500 block mt-1">Donor & International Procurement</span>
               </button>
-            </div>
-          </div>
-
-          {/* Date Formatting */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
-              <div className="p-2.5 bg-violet-50 border border-violet-200 rounded-xl text-violet-700">
-                <Calendar className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  {language === 'am' ? 'የቀን አቀራረብ ቅርጸት' : 'Date Display Format'}
-                </h3>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-2">
-              {[
-                { id: 'DD/MM/YYYY', label: 'DD/MM/YYYY (e.g. 04/10/2026)', desc: 'Standard Ethiopian Official Format' },
-                { id: 'YYYY-MM-DD', label: 'YYYY-MM-DD (e.g. 2026-10-04)', desc: 'ISO International Standard' },
-                { id: 'MM/DD/YYYY', label: 'MM/DD/YYYY (e.g. 10/04/2026)', desc: 'US Medical Equipment Standard' }
-              ].map(fmt => (
-                <button
-                  key={fmt.id}
-                  onClick={() => {
-                    updateSetting('dateFormat', fmt.id as any);
-                    triggerSuccess(`Date format updated to ${fmt.id}`);
-                  }}
-                  className={`w-full p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between text-xs ${
-                    settings.dateFormat === fmt.id
-                      ? 'bg-violet-50 border-violet-500 text-violet-950 font-bold shadow-sm'
-                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
-                  }`}
-                >
-                  <div>
-                    <span className="font-semibold block">{fmt.label}</span>
-                    <span className="text-[10px] text-slate-500">{fmt.desc}</span>
-                  </div>
-                  {settings.dateFormat === fmt.id && <Check className="w-4 h-4 text-violet-600" />}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Strict Cloud Persistence Card */}
-          <div className="bg-gradient-to-r from-white via-white to-emerald-50/70 rounded-2xl p-6 border border-emerald-200 shadow-sm space-y-4 md:col-span-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700">
-                  <Database className="w-6 h-6 animate-pulse" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {language === 'am' ? 'ጥብቅ የክላውድ ማከማቻ (Strict Cloud Persistence)' : 'Strict Cloud Persistence (Supabase Only)'}
-                    </h3>
-                    <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
-                      ACTIVE & ENFORCED
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextVal = !settings.strictCloudPersistence;
-                    updateSetting('strictCloudPersistence', nextVal);
-                    triggerSuccess(nextVal ? 'Strict Cloud Persistence Enabled (Supabase Only)' : 'Strict Cloud Persistence is required for multi-device sync');
-                  }}
-                  className={`relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                    settings.strictCloudPersistence ? 'bg-emerald-600' : 'bg-slate-300'
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                      settings.strictCloudPersistence ? 'translate-x-7' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-                <span className="text-xs font-bold text-emerald-700">
-                  {settings.strictCloudPersistence ? 'Enabled' : 'Disabled'}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold text-slate-900 block">Zero Local Caching</span>
-                  <span className="text-[10px] text-slate-500">No reliance on browser storage or cookies for business records.</span>
-                </div>
-              </div>
-
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold text-slate-900 block">Real-Time Supabase Sync</span>
-                  <span className="text-[10px] text-slate-500">Instant multi-device persistence across all inventory & DSP modules.</span>
-                </div>
-              </div>
-
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold text-slate-900 block">Browser Wipe Proof</span>
-                  <span className="text-[10px] text-slate-500">Clearing browser cache never loses your uploaded building data.</span>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -1153,97 +1172,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 );
               })}
             </div>
-
-            {/* Quick Maximize CTA if not currently maximized */}
-            {settings.fontScale !== 'maximize' ? (
-              <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 text-amber-900">
-                  <Maximize2 className="w-4 h-4 shrink-0 text-amber-600" />
-                  <p className="text-xs">
-                    {language === 'am'
-                      ? 'የጠረጴዛዎች እና የጽሁፍ መጠኖችን በአንድ ጠቅታ ወደ ከፍተኛ መጠን ከፍ ያድርጉ (138% / 22px)'
-                      : 'Maximize all table rows, badges, and interface typography with one click for high legibility.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateSetting('fontScale', 'maximize');
-                    triggerSuccess(language === 'am' ? 'የጽሁፍ መጠን በከፍተኛ ተለቅ ተደርጓል' : 'Text size maximized across the entire interface');
-                  }}
-                  className="px-3 py-1.5 text-xs font-bold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white rounded-lg shadow transition cursor-pointer flex items-center gap-1.5 shrink-0"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span>{language === 'am' ? 'አሁን አጎላ (Maximize Now)' : 'Maximize Text Now'}</span>
-                </button>
-              </div>
-            ) : (
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-2.5 text-emerald-800">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-                <p className="text-xs font-medium">
-                  {language === 'am'
-                    ? 'የጽሁፍ መጠን በአሁኑ ወቅት በከፍተኛ መጠን (Maximized) ላይ ተቀምጧል - ሁሉም መረጃዎች በግልጽ ይታያሉ'
-                    : 'Maximum text size is currently active. All tables, cards, and labels are scaled up for maximum legibility.'}
-                </p>
-              </div>
-            )}
-
-            {/* Interactive Live Preview Sandbox */}
-            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-slate-600">
-                  <Eye className="w-3.5 h-3.5 text-cyan-700" />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-                    {language === 'am' ? 'የቀጥታ የጽሁፍ እይታ (Live Preview Sandbox)' : 'Live Text Preview at Current Scale'}
-                  </span>
-                </div>
-                <span className="text-[10px] text-slate-500 font-mono">
-                  Active: {settings.fontScale.toUpperCase()}
-                </span>
-              </div>
-              <div className="bg-white rounded-lg p-3 border border-slate-200 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900">ICU Ventilator Series-X</span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      OPERATIONAL
-                    </span>
-                  </div>
-                  <span className="text-xs text-slate-500 font-mono">SN: EPSS-MED-2026-8841</span>
-                </div>
-                <div className="flex flex-wrap items-center justify-between text-xs text-slate-600 gap-2">
-                  <span>Plant: Addis Ababa Central Hub (AA01)</span>
-                  <span className="text-cyan-700 font-semibold">Qty: 24 Units Allocated</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Custom Theme Creator Quick Access Banner */}
-          <div className="bg-gradient-to-r from-slate-100 via-cyan-50/70 to-indigo-50/70 rounded-2xl p-5 border border-cyan-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
-            <div className="flex items-center gap-3.5">
-              <div className="p-3 rounded-xl bg-white text-cyan-700 border border-cyan-200 shrink-0 shadow-xs">
-                <Sparkles className="w-6 h-6 animate-pulse" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h4 className="text-sm font-bold text-slate-900">
-                    {language === 'am' ? 'ብጁ የገጽታ ቀለም ፈጣሪ (Theme Creator)' : 'Custom Theme Creator for Administrators'}
-                  </h4>
-                  <span className="text-[10px] font-bold bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded border border-cyan-300">
-                    ADMIN STUDIO
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setActiveSection('theme-creator')}
-              className="px-4 py-2.5 rounded-xl bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold transition flex items-center gap-2 shrink-0 cursor-pointer shadow-sm"
-            >
-              <Palette className="w-4 h-4" />
-              <span>{language === 'am' ? 'የገጽታ ፈጣሪን ክፈት' : 'Launch Theme Creator'}</span>
-            </button>
           </div>
 
           {/* Header Navigation Theme Selector */}
@@ -1285,89 +1213,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </button>
                 );
               })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Table Row Density */}
-            <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
-              <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
-                <div className="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
-                  <Layers className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    {language === 'am' ? 'የሰንጠረዥ መስመር ጥግግት' : 'Table Row Density'}
-                  </h3>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 pt-2">
-                {[
-                  { id: 'compact', label: language === 'am' ? 'የተጨመቀ' : 'Compact', desc: 'Max items per view' },
-                  { id: 'comfortable', label: language === 'am' ? 'ምቹ' : 'Comfortable', desc: 'Standard balance' },
-                  { id: 'spacious', label: language === 'am' ? 'ሰፊ' : 'Spacious', desc: 'High readability' }
-                ].map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      updateSetting('tableRowDensity', item.id as any);
-                      triggerSuccess(`Table density set to ${item.label}`);
-                    }}
-                    className={`p-3 rounded-xl border text-center transition cursor-pointer ${
-                      settings.tableRowDensity === item.id
-                        ? 'bg-cyan-50 border-cyan-500 text-cyan-950 font-bold shadow-sm'
-                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
-                    }`}
-                  >
-                    <span className="text-xs font-bold block">{item.label}</span>
-                    <span className="text-[10px] text-slate-500 block mt-0.5">{item.desc}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* High Contrast Mode */}
-            <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
-              <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
-                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-600">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    {language === 'am' ? 'ከፍተኛ ንፅፅር ሁነታ' : 'High Contrast Borders'}
-                  </h3>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <div>
-                  <span className="text-xs font-semibold text-slate-900 block">
-                    {settings.highContrast
-                      ? (language === 'am' ? 'ንቁ (በርቷል)' : 'Enabled')
-                      : (language === 'am' ? 'ቦዝኗል (ጠፍቷል)' : 'Standard Contrast')}
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    {language === 'am' ? 'ለዝቅተኛ ብርሃን ወይም ለደማቅ ማሳያዎች ተስማሚ' : 'Boosts border strokes and sharpens table dividers'}
-                  </span>
-                </div>
-                <button
-                  onClick={() => {
-                    const next = !settings.highContrast;
-                    updateSetting('highContrast', next);
-                    triggerSuccess(next ? 'High contrast enabled' : 'Standard contrast restored');
-                  }}
-                  className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer ${
-                    settings.highContrast ? 'bg-cyan-600' : 'bg-slate-300'
-                  }`}
-                >
-                  <span
-                    className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                      settings.highContrast ? 'translate-x-6' : 'translate-x-0.5'
-                    }`}
-                  />
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -2085,31 +1930,247 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: 8. USER & ACCESS MANAGEMENT */}
-      {activeSection === 'users' && hasAdminAccess && (
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
+      {activeSection === 'users' && hasAdminAccess && (() => {
+        const resolvedUsers = usersList.map(u => ({
+          user: u,
+          scope: resolveUserAccessScope(
+            {
+              id: u.id,
+              username: u.username,
+              name: u.name,
+              email: u.email,
+              role: u.role,
+              hub: u.hub,
+              isAdmin: u.isAdmin,
+              allowedActivities: u.allowedActivities
+            },
+            hfListItems
+          )
+        }));
+        const nationalCount = resolvedUsers.filter(r => r.scope.isNational && r.scope.scopeType !== 'moh').length;
+        const mohCount = resolvedUsers.filter(r => r.scope.scopeType === 'moh').length;
+        const regionCount = resolvedUsers.filter(r => !r.scope.isNational && r.scope.scopeType === 'region').length;
+        const hubCount = resolvedUsers.filter(r => !r.scope.isNational && r.scope.scopeType === 'hub').length;
+        const userQuery = userSearchQuery.trim().toLowerCase();
+        const filteredUsers = resolvedUsers.filter(r => {
+          const matchesScope =
+            userScopeFilter === 'all'
+              ? true
+              : userScopeFilter === 'national'
+              ? r.scope.isNational && r.scope.scopeType !== 'moh'
+              : userScopeFilter === 'moh'
+              ? r.scope.scopeType === 'moh'
+              : userScopeFilter === 'region'
+              ? !r.scope.isNational && r.scope.scopeType === 'region'
+              : !r.scope.isNational && r.scope.scopeType === 'hub';
+          if (!matchesScope) return false;
+          if (!userQuery) return true;
+          return (
+            r.user.name.toLowerCase().includes(userQuery) ||
+            r.user.email.toLowerCase().includes(userQuery) ||
+            r.user.role.toLowerCase().includes(userQuery) ||
+            (r.user.hub || '').toLowerCase().includes(userQuery)
+          );
+        });
+        const hasLiveHfData = hfListItems.some(h => Boolean(h.deliveringPlant || h.plant || h.hub));
+
+        return (
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
-                <User className="w-6 h-6" />
+              <div className="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
+                <User className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  {language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User Access & Role-Based Hub/Regional Scoping'}
+                  {language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User Access & Role-Based Scoping'}
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Assign users to National HQ, a Regional Health Bureau (RHB), or an EPSS Branch Hub to scope their dashboard and tasks automatically.
-                </p>
               </div>
             </div>
 
-            <button
-              onClick={() => setIsAddUserModalOpen(true)}
-              className="px-4 py-2.5 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{language === 'am' ? 'አዲስ ተጠቃሚ ጨምር' : 'Add Authorized User'}</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <select
+                value={userReferenceView}
+                onChange={(e) => setUserReferenceView(e.target.value as 'none' | 'activities' | 'regions' | 'hubs')}
+                className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-cyan-600 cursor-pointer"
+                aria-label="Reference Matrix View"
+              >
+                <option value="none">Reference View: Hidden</option>
+                <option value="activities">Sidebar Activities ({SIDEBAR_ACTIVITY_CATALOG.length})</option>
+                <option value="regions">RHB Serving Plants ({regionScopeSummaries.length})</option>
+                <option value="hubs">Branch Serving Plants ({hubScopeSummaries.length})</option>
+              </select>
+
+              <button
+                onClick={() => {
+                  setIsActivityDropdownOpen(false);
+                  setActivitySearchQuery('');
+                  setIsAddUserModalOpen(true);
+                }}
+                className="px-4 py-2 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{language === 'am' ? 'አዲስ ተጠቃሚ ጨምር' : 'Add Authorized User'}</span>
+              </button>
+            </div>
           </div>
+
+          {/* Smart Filter Dropdown & Search Strip */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/90 border border-slate-200 rounded-xl px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1">
+              <select
+                value={userScopeFilter}
+                onChange={(e) => setUserScopeFilter(e.target.value as 'all' | 'national' | 'moh' | 'region' | 'hub')}
+                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-cyan-600 cursor-pointer"
+                aria-label="Filter users by scope"
+              >
+                <option value="all">All Roles &amp; Scopes ({resolvedUsers.length})</option>
+                <option value="national">National / Admin ({nationalCount})</option>
+                <option value="moh">MOH Program Officer ({mohCount})</option>
+                <option value="region">RHB MD Coordinator ({regionCount})</option>
+                <option value="hub">Branch MD Focal ({hubCount})</option>
+              </select>
+
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={userSearchQuery}
+                  onChange={(e) => setUserSearchQuery(e.target.value)}
+                  placeholder="Search user, role or branch..."
+                  className="w-full bg-white border border-slate-300 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-cyan-600"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className={`px-2.5 py-1 rounded-lg font-semibold border ${
+                hasLiveHfData
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}>
+                {hasLiveHfData
+                  ? `HF Master (${hfListItems.length.toLocaleString()} HFs)`
+                  : 'EPSS 20-Plant Registry'}
+              </span>
+            </div>
+          </div>
+
+          {/* Reference View Panel (controlled by dropdown) */}
+          {(userReferenceView === 'regions' || userReferenceView === 'hubs') && (
+            <div className="border border-indigo-200 bg-indigo-50/30 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-indigo-200/70">
+                <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-tight">
+                  {userReferenceView === 'regions'
+                    ? `RHB MD Coordinator Serving Plants (${regionScopeSummaries.length})`
+                    : `Branch MD Focal Serving Plants (${hubScopeSummaries.length})`}
+                </h4>
+              </div>
+
+              {userReferenceView === 'regions' ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                  {regionScopeSummaries.map(reg => (
+                    <div key={reg.value} className="bg-white border border-slate-200 rounded-lg p-3 flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900">{reg.region} RHB</span>
+                        <span className="text-[10px] font-semibold text-slate-500">
+                          {reg.source === 'master-hf'
+                            ? `${reg.facilityCount.toLocaleString()} HFs`
+                            : 'Registry'}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {reg.servingPlants.map(p => (
+                          <span
+                            key={p.code}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-800 border border-cyan-200 text-[10px] font-mono font-bold"
+                          >
+                            <span>{p.code}</span>
+                            <span className="font-sans font-normal text-cyan-700">
+                              {p.name}{p.facilityCount > 0 ? ` (${p.facilityCount})` : ''}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                  {hubScopeSummaries.map(hub => (
+                    <div key={hub.label} className="bg-white border border-slate-200 rounded-lg p-3 flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900">{hub.label}</span>
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                          {hub.plantCodes.join(' / ')}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-slate-600">
+                        <span><strong className="text-slate-800">{hub.servedRegions.join(', ')}</strong></span>
+                        <span className="font-semibold text-slate-500 shrink-0">
+                          {hub.facilityCount > 0 ? `${hub.facilityCount.toLocaleString()} HFs` : 'Registry'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {userReferenceView === 'activities' && (
+            <div className="border border-cyan-200 bg-cyan-50/30 rounded-xl p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-cyan-200/70">
+                <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-tight">
+                  Sidebar Activity Matrix ({SIDEBAR_ACTIVITY_CATALOG.length})
+                </h4>
+                <select
+                  value={activityMatrixRoleFilter}
+                  onChange={(e) => setActivityMatrixRoleFilter(e.target.value as 'all' | 'moh' | 'region' | 'hub' | 'national')}
+                  className="bg-white border border-cyan-200 rounded-lg px-2.5 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-cyan-600 cursor-pointer"
+                  aria-label="Filter Sidebar Matrix by Role"
+                >
+                  <option value="all">All Roles ({SIDEBAR_ACTIVITY_CATALOG.length})</option>
+                  <option value="moh">MOH Scope ({getDefaultActivitiesForRole('moh', false).length})</option>
+                  <option value="region">RHB MD Coordinator ({getDefaultActivitiesForRole('region', false).length})</option>
+                  <option value="hub">Branch MD Focal ({getDefaultActivitiesForRole('hub', false).length})</option>
+                  <option value="national">National ({getDefaultActivitiesForRole('national', false).length})</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                {SIDEBAR_ACTIVITY_GROUPS.map(groupName => {
+                  const groupActivities = SIDEBAR_ACTIVITY_CATALOG.filter(
+                    a =>
+                      a.group === groupName &&
+                      (activityMatrixRoleFilter === 'all' || a.recommendedRoles.includes(activityMatrixRoleFilter))
+                  );
+                  if (groupActivities.length === 0) return null;
+                  return (
+                    <div key={groupName} className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                      <div className="text-[11px] font-extrabold text-slate-900 border-b border-slate-100 pb-1">
+                        {groupName} ({groupActivities.length})
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5">
+                        {groupActivities.map(act => (
+                          <div
+                            key={act.id}
+                            title={act.viewDescription}
+                            className="p-2 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2"
+                          >
+                            <span className="text-[11px] font-bold text-slate-900 truncate">{act.label}</span>
+                            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0">
+                              {act.section}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {usersError && (
             <div className="mb-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
@@ -2117,23 +2178,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
           <div className="grid grid-cols-1 gap-3">
-            {usersList.map((u) => {
-              const userScope = resolveUserAccessScope({
-                id: u.id,
-                username: u.username,
-                name: u.name,
-                email: u.email,
-                role: u.role,
-                hub: u.hub,
-                isAdmin: u.isAdmin
-              });
+            {filteredUsers.map(({ user: u, scope: userScope }) => {
               return (
               <div key={u.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
+                <div className="flex items-start gap-3.5 min-w-0">
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${u.isAdmin ? 'bg-[#0b6fb8] text-white' : 'bg-white text-cyan-700 border border-slate-300'}`}>
                     {u.name.charAt(0)}
                   </div>
-                  <div>
+                  <div className="min-w-0 space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold text-slate-900">{u.name}</span>
                       {u.isAdmin ? (
@@ -2146,40 +2198,125 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         </span>
                       )}
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                        userScope.isNational
+                        userScope.scopeType === 'moh'
+                          ? 'bg-cyan-50 text-cyan-800 border-cyan-200'
+                          : userScope.isNational
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : userScope.scopeType === 'region'
                           ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                           : 'bg-amber-50 text-amber-800 border-amber-200'
                       }`}>
-                        {userScope.isNational
-                          ? 'National Scope'
+                        {userScope.scopeType === 'moh'
+                          ? 'MOH Scope: DSP Stages 2.1–2.5 (All 20 Plants)'
+                          : userScope.isNational
+                          ? 'National Scope (All 20 Serving Plants)'
                           : userScope.scopeType === 'region'
                           ? `RHB Scope: ${userScope.regions.join(', ') || userScope.assignedLabel}`
                           : `Hub Scope: ${userScope.assignedLabel}`}
                       </span>
+                      {!u.isActive && (
+                        <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                          Deactivated
+                        </span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-500 mt-1 flex-wrap">
+
+                    <div className="flex items-center gap-3 text-xs text-slate-500 flex-wrap">
                       <span>Email: <strong className="text-slate-800">{u.email}</strong></span>
                       <span>•</span>
                       <span>Assignment: <strong className="text-slate-800">{u.hub || 'All Hubs & Warehouses (National)'}</strong></span>
-                      {userScope.plantCodes.length > 0 && !userScope.isNational && (
+                      {!userScope.isNational && userScope.regions.length > 0 && (
                         <>
                           <span>•</span>
-                          <span>Plants: <strong className="font-mono text-slate-700">{userScope.plantCodes.join(', ')}</strong></span>
+                          <span>
+                            Served Region(s): <strong className="text-slate-700">{userScope.regions.join(', ')}</strong>
+                          </span>
                         </>
                       )}
-                      {!u.isActive && (
+                    </div>
+
+                    {/* Serving Plants Badge Row */}
+                    {!userScope.isNational && (
+                      <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Serving Plants ({userScope.servingPlants.length}):
+                        </span>
+                        {userScope.servingPlants.length > 0 ? (
+                          <>
+                            {userScope.servingPlants.map(plant => {
+                              const extraAliases = plant.aliases.filter(a => a !== plant.code);
+                              return (
+                                <span
+                                  key={plant.code}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-cyan-200 text-[10px] font-medium text-slate-700 shadow-2xs"
+                                  title={`Plant ${plant.code}${extraAliases.length ? ` (aliases: ${extraAliases.join(', ')})` : ''} • Serves: ${plant.servedRegions.join(', ')}`}
+                                >
+                                  <span className="font-mono font-bold text-cyan-800">
+                                    {plant.code}
+                                    {extraAliases.length > 0 ? `/${extraAliases.join('/')}` : ''}
+                                  </span>
+                                  <span className="text-slate-500">· {plant.name}</span>
+                                  {plant.facilityCount > 0 && (
+                                    <span className="text-emerald-700 font-semibold">
+                                      ({plant.facilityCount} HFs)
+                                    </span>
+                                  )}
+                                </span>
+                              );
+                            })}
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border ${
+                              userScope.hasMasterHfPlantData
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}>
+                              {userScope.hasMasterHfPlantData ? 'From HF Master' : 'EPSS Registry'}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-amber-700">
+                            No matching serving plants found
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {/* Assigned Sidebar Activities Row */}
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Sidebar Views:
+                      </span>
+                      {userScope.isAdmin || userScope.allowedActivities === null ? (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-800">
+                          {userScope.isAdmin
+                            ? `All Sidebar Activities (${SIDEBAR_ACTIVITY_CATALOG.length}/${SIDEBAR_ACTIVITY_CATALOG.length})`
+                            : 'Unrestricted by Role Scope'}
+                        </span>
+                      ) : (
                         <>
-                          <span>•</span>
-                          <span className="font-semibold text-rose-600">Deactivated</span>
+                          <span className="px-2 py-0.5 rounded-md bg-cyan-50 border border-cyan-200 text-[10px] font-bold text-cyan-800">
+                            {userScope.allowedActivities.length}/{SIDEBAR_ACTIVITY_CATALOG.length} Assigned
+                          </span>
+                          {SIDEBAR_ACTIVITY_CATALOG.filter(a => userScope.allowedActivities!.includes(a.id))
+                            .slice(0, 4)
+                            .map(act => (
+                              <span
+                                key={act.id}
+                                className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-slate-700"
+                              >
+                                {act.label}
+                              </span>
+                            ))}
+                          {userScope.allowedActivities.length > 4 && (
+                            <span className="text-[10px] font-semibold text-slate-500">
+                              +{userScope.allowedActivities.length - 4} more
+                            </span>
+                          )}
                         </>
                       )}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-end md:self-center flex-wrap">
+                <div className="flex items-center gap-2 self-end md:self-center flex-wrap shrink-0">
                   <button
                     onClick={() => handleOpenEditUser(u)}
                     className="px-3 py-1.5 bg-white hover:bg-indigo-50 text-indigo-700 text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer border border-indigo-200 shadow-xs"
@@ -2214,14 +2351,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               );
             })}
+            {filteredUsers.length === 0 && (
+              <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-300 rounded-xl">
+                No users match this scope filter.
+              </div>
+            )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Add User Modal */}
       {isAddUserModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4 my-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-2xl w-full shadow-2xl space-y-4 my-auto max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <User className="w-5 h-5 text-cyan-700" />
@@ -2237,30 +2380,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <form onSubmit={handleCreateUser} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Access Role Preset</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {ACCESS_ROLE_PRESETS.map(preset => {
-                    const isSelected = newUserRole.toLowerCase() === preset.roleValue.toLowerCase();
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          setNewUserRole(preset.roleValue);
-                          setIsNewUserAdmin(preset.defaultIsAdmin);
-                          setNewUserHub(preset.defaultHub);
-                        }}
-                        className={`text-left px-2.5 py-2 rounded-xl border text-[11px] transition cursor-pointer ${
-                          isSelected
-                            ? 'bg-cyan-50 border-cyan-400 text-cyan-900 font-bold'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        <div>{preset.label}</div>
-                      </button>
-                    );
-                  })}
-                </div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Quick Role Preset</label>
+                <select
+                  value={
+                    ACCESS_ROLE_PRESETS.find(p => p.roleValue.toLowerCase() === newUserRole.trim().toLowerCase())?.id || ''
+                  }
+                  onChange={(e) => {
+                    const preset = ACCESS_ROLE_PRESETS.find(p => p.id === e.target.value);
+                    if (!preset) return;
+                    setNewUserRole(preset.roleValue);
+                    setIsNewUserAdmin(preset.defaultIsAdmin);
+                    setNewUserHub(preset.defaultHub);
+                    const scopeKey: AccessScopeType =
+                      preset.id === 'moh'
+                        ? 'moh'
+                        : preset.id === 'rhb'
+                        ? 'region'
+                        : preset.id === 'hub'
+                        ? 'hub'
+                        : 'national';
+                    setNewUserActivities(getDefaultActivitiesForRole(scopeKey, preset.defaultIsAdmin));
+                  }}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600 cursor-pointer"
+                >
+                  <option value="" disabled>Select quick role preset...</option>
+                  {ACCESS_ROLE_PRESETS.map(preset => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2277,7 +2426,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Individual Email Username</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Email Username</label>
                   <input
                     type="email"
                     required
@@ -2310,29 +2459,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="text"
                     value={newUserRole}
                     onChange={(e) => setNewUserRole(e.target.value)}
-                    placeholder="e.g. RHB Biomedical Officer"
+                    placeholder="e.g. RHB MD Coordinator"
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Region Scope</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Region (Serving Plants)</label>
                   <select
                     value={newUserHub}
                     onChange={(e) => setNewUserHub(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
                   >
                     <optgroup label="National Access">
-                      <option value="All Hubs & Warehouses (National)">All Hubs & Warehouses (National)</option>
+                      <option value="All Hubs & Warehouses (National)">All Hubs & Warehouses (National — All 20 Serving Plants)</option>
                     </optgroup>
-                    <optgroup label="Regional Health Bureaus (RHB)">
-                      {ASSIGNABLE_REGION_LABELS.map(r => (
-                        <option key={r} value={r}>{r}</option>
+                    <optgroup label="Ministry of Health (MOH) — Federal DSP & Program Scope">
+                      <option value="Ministry of Health (MOH Federal)">Ministry of Health (MOH Federal — DSP Stages 2.1–2.5 & All 20 Plants)</option>
+                    </optgroup>
+                    <optgroup label="Regional Health Bureaus (RHB) — Resolved by Serving Plants">
+                      {regionScopeSummaries.map(reg => (
+                        <option key={reg.value} value={reg.value}>
+                          {reg.value} — Plants: {reg.servingPlants.map(p => p.code).join(', ')}
+                          {reg.facilityCount > 0 ? ` (${reg.facilityCount} HFs)` : ''}
+                        </option>
                       ))}
                     </optgroup>
-                    <optgroup label="EPSS Branch Hubs & Warehouses">
-                      {allAssignableHubs.map(h => (
-                        <option key={h} value={h}>{h}</option>
+                    <optgroup label="EPSS Branch Hubs / Serving Plants">
+                      {hubScopeSummaries.map(hub => (
+                        <option key={hub.label} value={hub.label}>
+                          {hub.label} — Plant: {hub.plantCodes.join('/')}
+                          {hub.facilityCount > 0 ? ` (${hub.facilityCount} HFs)` : ''}
+                        </option>
                       ))}
                     </optgroup>
                   </select>
@@ -2340,21 +2498,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               {(() => {
-                const previewScope = resolveUserAccessScope({
-                  id: 'preview',
-                  username: 'preview',
-                  name: newUserName || 'Preview',
-                  email: newUserEmail || 'user@epss.gov.et',
-                  role: newUserRole,
-                  hub: newUserHub,
-                  isAdmin: isNewUserAdmin
-                });
+                const previewScope = resolveUserAccessScope(
+                  {
+                    id: 'preview',
+                    username: 'preview',
+                    name: newUserName || 'Preview',
+                    email: newUserEmail || 'user@epss.gov.et',
+                    role: newUserRole,
+                    hub: newUserHub,
+                    isAdmin: isNewUserAdmin
+                  },
+                  hfListItems
+                );
                 return (
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
-                    <span className="font-bold text-slate-800">Effective Access Scope: </span>
-                    {previewScope.isNational
-                      ? 'Full National Data (All Hubs & Regions)'
-                      : `${previewScope.assignedLabel}${previewScope.plantCodes.length ? ` • Plants: ${previewScope.plantCodes.join(', ')}` : ''}${previewScope.regions.length ? ` • Region(s): ${previewScope.regions.join(', ')}` : ''}`}
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">
+                        Effective Access Scope:{' '}
+                        {previewScope.scopeType === 'moh'
+                          ? 'MOH Federal (DSP Stages 2.1–2.5 · All 20 Plants)'
+                          : previewScope.isNational
+                          ? 'National (All 20 Plants)'
+                          : previewScope.assignedLabel}
+                      </span>
+                      {!previewScope.isNational && (
+                        <span className="text-[10px] font-semibold text-slate-500">
+                          {previewScope.hasMasterHfPlantData ? 'From Live HF Master' : 'EPSS Registry'}
+                        </span>
+                      )}
+                    </div>
+                    {!previewScope.isNational && (
+                      <div className="flex flex-wrap gap-1">
+                        {previewScope.servingPlants.map(p => (
+                          <span
+                            key={p.code}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-cyan-200 text-[10px] font-mono font-bold text-cyan-800"
+                          >
+                            {p.aliases.join('/')} · {p.name}
+                            {p.facilityCount > 0 ? ` (${p.facilityCount} HFs)` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {!previewScope.isNational && previewScope.regions.length > 0 && (
+                      <div className="text-[10px] text-slate-500">
+                        Covered Region(s): <strong className="text-slate-700">{previewScope.regions.join(', ')}</strong>
+                        {previewScope.servedFacilityCount > 0 ? ` • ${previewScope.servedFacilityCount.toLocaleString()} Served Facilities` : ''}
+                      </div>
+                    )}
+                    {renderSidebarActivitySelector(
+                      newUserActivities,
+                      setNewUserActivities,
+                      isNewUserAdmin,
+                      previewScope.scopeType
+                    )}
                   </div>
                 );
               })()}
@@ -2395,11 +2592,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Edit User Role & Access Scope Modal */}
       {editingUser && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4 my-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-2xl w-full shadow-2xl space-y-4 my-auto max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Sliders className="w-5 h-5 text-indigo-600" />
-                <span>Edit Access Scope & Role</span>
+                <span>Edit Access Scope &amp; Role</span>
               </h3>
               <button
                 onClick={() => setEditingUser(null)}
@@ -2426,29 +2623,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Quick Role Preset</label>
-                <div className="flex flex-wrap gap-1.5">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Quick Role Preset</label>
+                <select
+                  value={
+                    ACCESS_ROLE_PRESETS.find(p => p.roleValue.toLowerCase() === editUserRole.trim().toLowerCase())?.id || ''
+                  }
+                  onChange={(e) => {
+                    const preset = ACCESS_ROLE_PRESETS.find(p => p.id === e.target.value);
+                    if (!preset) return;
+                    setEditUserRole(preset.roleValue);
+                    setEditUserIsAdmin(preset.defaultIsAdmin);
+                    if (preset.defaultIsAdmin) {
+                      setEditUserHub('All Hubs & Warehouses (National)');
+                    } else if (preset.id === 'moh') {
+                      setEditUserHub(preset.defaultHub);
+                    } else if (preset.id === 'rhb' && !editUserHub.startsWith('Region:')) {
+                      setEditUserHub(preset.defaultHub);
+                    } else if (preset.id === 'hub' && (editUserHub.includes('All Hubs') || editUserHub.includes('Ministry of Health') || editUserHub.startsWith('Region:'))) {
+                      setEditUserHub(preset.defaultHub);
+                    }
+                    const scopeKey: AccessScopeType =
+                      preset.id === 'moh'
+                        ? 'moh'
+                        : preset.id === 'rhb'
+                        ? 'region'
+                        : preset.id === 'hub'
+                        ? 'hub'
+                        : 'national';
+                    setEditUserActivities(getDefaultActivitiesForRole(scopeKey, preset.defaultIsAdmin));
+                  }}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600 cursor-pointer"
+                >
+                  <option value="" disabled>Select quick role preset...</option>
                   {ACCESS_ROLE_PRESETS.map(preset => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        setEditUserRole(preset.roleValue);
-                        setEditUserIsAdmin(preset.defaultIsAdmin);
-                        if (preset.defaultIsAdmin) {
-                          setEditUserHub('All Hubs & Warehouses (National)');
-                        } else if (preset.id === 'rhb' && !editUserHub.startsWith('Region:')) {
-                          setEditUserHub(preset.defaultHub);
-                        } else if (preset.id === 'hub' && (editUserHub.includes('All Hubs') || editUserHub.startsWith('Region:'))) {
-                          setEditUserHub(preset.defaultHub);
-                        }
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[11px] font-semibold cursor-pointer transition"
-                    >
+                    <option key={preset.id} value={preset.id}>
                       {preset.label}
-                    </button>
+                    </option>
                   ))}
-                </div>
+                </select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2464,23 +2676,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Region Scope</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Hub / Region (Serving Plants)</label>
                   <select
                     value={editUserHub}
                     onChange={(e) => setEditUserHub(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-cyan-600"
                   >
                     <optgroup label="National Access">
-                      <option value="All Hubs & Warehouses (National)">All Hubs & Warehouses (National)</option>
+                      <option value="All Hubs & Warehouses (National)">All Hubs & Warehouses (National — All 20 Serving Plants)</option>
                     </optgroup>
-                    <optgroup label="Regional Health Bureaus (RHB)">
-                      {ASSIGNABLE_REGION_LABELS.map(r => (
-                        <option key={r} value={r}>{r}</option>
+                    <optgroup label="Ministry of Health (MOH) — Federal DSP & Program Scope">
+                      <option value="Ministry of Health (MOH Federal)">Ministry of Health (MOH Federal — DSP Stages 2.1–2.5 & All 20 Plants)</option>
+                    </optgroup>
+                    <optgroup label="Regional Health Bureaus (RHB) — Resolved by Serving Plants">
+                      {regionScopeSummaries.map(reg => (
+                        <option key={reg.value} value={reg.value}>
+                          {reg.value} — Plants: {reg.servingPlants.map(p => p.code).join(', ')}
+                          {reg.facilityCount > 0 ? ` (${reg.facilityCount} HFs)` : ''}
+                        </option>
                       ))}
                     </optgroup>
-                    <optgroup label="EPSS Branch Hubs & Warehouses">
-                      {allAssignableHubs.map(h => (
-                        <option key={h} value={h}>{h}</option>
+                    <optgroup label="EPSS Branch Hubs / Serving Plants">
+                      {hubScopeSummaries.map(hub => (
+                        <option key={hub.label} value={hub.label}>
+                          {hub.label} — Plant: {hub.plantCodes.join('/')}
+                          {hub.facilityCount > 0 ? ` (${hub.facilityCount} HFs)` : ''}
+                        </option>
                       ))}
                     </optgroup>
                   </select>
@@ -2488,21 +2709,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               {(() => {
-                const previewScope = resolveUserAccessScope({
-                  id: editingUser.id,
-                  username: editingUser.username,
-                  name: editUserName || editingUser.name,
-                  email: editingUser.email,
-                  role: editUserRole,
-                  hub: editUserHub,
-                  isAdmin: editUserIsAdmin
-                });
+                const previewScope = resolveUserAccessScope(
+                  {
+                    id: editingUser.id,
+                    username: editingUser.username,
+                    name: editUserName || editingUser.name,
+                    email: editingUser.email,
+                    role: editUserRole,
+                    hub: editUserHub,
+                    isAdmin: editUserIsAdmin
+                  },
+                  hfListItems
+                );
                 return (
-                  <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-[11px] text-indigo-900">
-                    <span className="font-bold">Effective Data Scope: </span>
-                    {previewScope.isNational
-                      ? 'National (All Hubs & Regions)'
-                      : `${previewScope.assignedLabel}${previewScope.plantCodes.length ? ` • Plants: ${previewScope.plantCodes.join(', ')}` : ''}${previewScope.regions.length ? ` • Region(s): ${previewScope.regions.join(', ')}` : ''}`}
+                  <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 text-[11px] text-indigo-950 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold">
+                        Effective Access Scope:{' '}
+                        {previewScope.scopeType === 'moh'
+                          ? 'MOH Federal (DSP Stages 2.1–2.5 · All 20 Plants)'
+                          : previewScope.isNational
+                          ? 'National (All 20 Plants)'
+                          : previewScope.assignedLabel}
+                      </span>
+                      {!previewScope.isNational && (
+                        <span className="text-[10px] font-semibold text-indigo-700">
+                          {previewScope.hasMasterHfPlantData ? 'From Live HF Master' : 'EPSS Registry'}
+                        </span>
+                      )}
+                    </div>
+                    {!previewScope.isNational && (
+                      <div className="flex flex-wrap gap-1">
+                        {previewScope.servingPlants.map(p => (
+                          <span
+                            key={p.code}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-indigo-200 text-[10px] font-mono font-bold text-indigo-800"
+                          >
+                            {p.aliases.join('/')} · {p.name}
+                            {p.facilityCount > 0 ? ` (${p.facilityCount} HFs)` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {!previewScope.isNational && previewScope.regions.length > 0 && (
+                      <div className="text-[10px] text-indigo-800">
+                        Covered Region(s): <strong>{previewScope.regions.join(', ')}</strong>
+                        {previewScope.servedFacilityCount > 0 ? ` • ${previewScope.servedFacilityCount.toLocaleString()} Served Facilities` : ''}
+                      </div>
+                    )}
+                    {renderSidebarActivitySelector(
+                      editUserActivities,
+                      setEditUserActivities,
+                      editUserIsAdmin,
+                      previewScope.scopeType
+                    )}
                   </div>
                 );
               })()}

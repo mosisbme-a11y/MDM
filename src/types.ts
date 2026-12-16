@@ -530,6 +530,7 @@ export interface AuthUser {
   role: string;
   hub: string;
   isAdmin?: boolean;
+  allowedActivities?: string[];
 }
 
 export interface AuditLogEntry {

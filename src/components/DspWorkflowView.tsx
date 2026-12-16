@@ -119,6 +119,7 @@ import {
   DSP_STATUS_ORDER,
   normalizeDspStatus
 } from '../utils/dspStatusDefinitions';
+import { UserAccessScope } from '../utils/accessScope';
 
 export interface DateCountInfo {
   days: number;
@@ -443,6 +444,7 @@ export interface DspWorkflowViewProps {
     }
   ) => void;
   currentUser?: AuthUser;
+  accessScope?: UserAccessScope;
 }
 
 export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
@@ -464,8 +466,21 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
   dsp22Columns = [],
   dsp22Rows = [],
   onTriggerCloudSync,
-  currentUser
+  currentUser,
+  accessScope
 }) => {
+  const isRhbScopedUser = Boolean(
+    accessScope &&
+    !accessScope.isNational &&
+    accessScope.scopeType === 'region' &&
+    accessScope.regions.length > 0
+  );
+  const isMohScopedUser = Boolean(
+    accessScope &&
+    accessScope.scopeType === 'moh' &&
+    !accessScope.isAdmin
+  );
+  const lockedRhbRegion = isRhbScopedUser ? accessScope!.regions[0] : '';
 const ALL_ETHIOPIAN_REGIONS = [
   'Afar',
   'Amhara',
@@ -764,70 +779,94 @@ _Official Dossier Resend Protocol_`;
 
   // Map subTab to stage and subStep
   const { currentStage, currentSubStep } = useMemo(() => {
-    switch (currentSubTab) {
-      // 1. Head office DSP management
-      case 'head-office-dsp':
-        return { currentStage: 'head-office-dsp', currentSubStep: 'all' };
-      case 'dsp-ho-1-1':
-      case 'dsp-request-moh-epss':
-        return { currentStage: 'head-office-dsp', currentSubStep: '1.1' };
-      case 'dsp-ho-1-2':
-        return { currentStage: 'head-office-dsp', currentSubStep: '1.2' };
-      case 'dsp-ho-1-3':
-        return { currentStage: 'head-office-dsp', currentSubStep: '1.3' };
-      case 'dsp-ho-1-3-1':
-      case 'mapping-breakdown':
-        return { currentStage: 'head-office-dsp', currentSubStep: '1.3.1' };
-      case 'dsp-ho-1-3-2':
-        return { currentStage: 'head-office-dsp', currentSubStep: '1.3.2' };
-      case 'dsp-ho-1-3-3':
-      case 'dsp-aggregation-epss-ho':
-        return { currentStage: 'head-office-dsp', currentSubStep: '1.3.3' };
-      case 'dsp-ho-1-3-4':
-        return { currentStage: 'head-office-dsp', currentSubStep: '1.3.4' };
+    const resolveRaw = (): { currentStage: string; currentSubStep: string } => {
+      switch (currentSubTab) {
+        // 1. Head office DSP management
+        case 'head-office-dsp':
+          return { currentStage: 'head-office-dsp', currentSubStep: 'all' };
+        case 'dsp-ho-1-1':
+        case 'dsp-request-moh-epss':
+          return { currentStage: 'head-office-dsp', currentSubStep: '1.1' };
+        case 'dsp-ho-1-2':
+          return { currentStage: 'head-office-dsp', currentSubStep: '1.2' };
+        case 'dsp-ho-1-3':
+          return { currentStage: 'head-office-dsp', currentSubStep: '1.3' };
+        case 'dsp-ho-1-3-1':
+        case 'mapping-breakdown':
+          return { currentStage: 'head-office-dsp', currentSubStep: '1.3.1' };
+        case 'dsp-ho-1-3-2':
+          return { currentStage: 'head-office-dsp', currentSubStep: '1.3.2' };
+        case 'dsp-ho-1-3-3':
+        case 'dsp-aggregation-epss-ho':
+          return { currentStage: 'head-office-dsp', currentSubStep: '1.3.3' };
+        case 'dsp-ho-1-3-4':
+          return { currentStage: 'head-office-dsp', currentSubStep: '1.3.4' };
 
-      // 2. MOH OSP management
-      case 'moh-osp-management':
-        return { currentStage: 'moh-osp-management', currentSubStep: 'all' };
-      case 'dsp-moh-2-1':
-        return { currentStage: 'moh-osp-management', currentSubStep: '2.1' };
-      case 'dsp-moh-2-2':
-      case 'dsp-breakdown-moh-rhb':
-        return { currentStage: 'moh-osp-management', currentSubStep: '2.2' };
-      case 'dsp-moh-2-3':
-        return { currentStage: 'moh-osp-management', currentSubStep: '2.3' };
-      case 'dsp-moh-2-4':
-      case 'regional-aggregator':
-        return { currentStage: 'moh-osp-management', currentSubStep: '2.4' };
-      case 'dsp-moh-2-5':
-      case 'dsp-submitted-moh-epss-ho':
-        return { currentStage: 'moh-osp-management', currentSubStep: '2.5' };
+        // 2. MOH OSP management
+        case 'moh-osp-management':
+          return { currentStage: 'moh-osp-management', currentSubStep: 'all' };
+        case 'dsp-moh-2-1':
+          return { currentStage: 'moh-osp-management', currentSubStep: '2.1' };
+        case 'dsp-moh-2-2':
+        case 'dsp-breakdown-moh-rhb':
+          return { currentStage: 'moh-osp-management', currentSubStep: '2.2' };
+        case 'dsp-moh-2-3':
+          return { currentStage: 'moh-osp-management', currentSubStep: '2.3' };
+        case 'dsp-moh-2-4':
+        case 'regional-aggregator':
+          return { currentStage: 'moh-osp-management', currentSubStep: '2.4' };
+        case 'dsp-moh-2-5':
+        case 'dsp-submitted-moh-epss-ho':
+          return { currentStage: 'moh-osp-management', currentSubStep: '2.5' };
 
-      // 3. RHB Break down management
-      case 'rhb-breakdown-management':
-        return { currentStage: 'rhb-breakdown-management', currentSubStep: 'all' };
-      case 'dsp-rhb-3-1':
+        // 3. RHB Break down management
+        case 'rhb-breakdown-management':
+          return { currentStage: 'rhb-breakdown-management', currentSubStep: 'all' };
+        case 'dsp-rhb-3-1':
+          return { currentStage: 'rhb-breakdown-management', currentSubStep: '3.1' };
+        case 'dsp-rhb-3-2':
+        case 'dsp-submitted-rhb-moh':
+          return { currentStage: 'rhb-breakdown-management', currentSubStep: '3.2' };
+
+        // 4. Branches DSP management
+        case 'branches-dsp-management':
+          return { currentStage: 'branches-dsp-management', currentSubStep: 'all' };
+        case 'dsp-branches-4-1':
+        case 'dsp-submitted-epss-branch':
+        case 'plant-dsp':
+          return { currentStage: 'branches-dsp-management', currentSubStep: '4.1' };
+        case 'dsp-branches-4-2':
+          return { currentStage: 'branches-dsp-management', currentSubStep: '4.2' };
+        case 'dsp-branches-4-3':
+          return { currentStage: 'branches-dsp-management', currentSubStep: '4.3' };
+
+        default:
+          return { currentStage: 'all', currentSubStep: 'all' };
+      }
+    };
+
+    const raw = resolveRaw();
+    if (isRhbScopedUser) {
+      if (raw.currentStage !== 'rhb-breakdown-management') {
         return { currentStage: 'rhb-breakdown-management', currentSubStep: '3.1' };
-      case 'dsp-rhb-3-2':
-      case 'dsp-submitted-rhb-moh':
-        return { currentStage: 'rhb-breakdown-management', currentSubStep: '3.2' };
-
-      // 4. Branches DSP management
-      case 'branches-dsp-management':
-        return { currentStage: 'branches-dsp-management', currentSubStep: 'all' };
-      case 'dsp-branches-4-1':
-      case 'dsp-submitted-epss-branch':
-      case 'plant-dsp':
-        return { currentStage: 'branches-dsp-management', currentSubStep: '4.1' };
-      case 'dsp-branches-4-2':
-        return { currentStage: 'branches-dsp-management', currentSubStep: '4.2' };
-      case 'dsp-branches-4-3':
-        return { currentStage: 'branches-dsp-management', currentSubStep: '4.3' };
-
-      default:
-        return { currentStage: 'all', currentSubStep: 'all' };
+      }
+      return {
+        currentStage: 'rhb-breakdown-management',
+        currentSubStep: raw.currentSubStep === '3.2' ? '3.2' : '3.1'
+      };
     }
-  }, [currentSubTab]);
+    if (isMohScopedUser) {
+      if (raw.currentStage !== 'moh-osp-management') {
+        return { currentStage: 'moh-osp-management', currentSubStep: '2.1' };
+      }
+      const allowedMohSteps = ['2.1', '2.2', '2.3', '2.4', '2.5'];
+      return {
+        currentStage: 'moh-osp-management',
+        currentSubStep: allowedMohSteps.includes(raw.currentSubStep) ? raw.currentSubStep : '2.1'
+      };
+    }
+    return raw;
+  }, [currentSubTab, isRhbScopedUser, isMohScopedUser]);
 
   useEffect(() => {
     if (currentStage === 'head-office-dsp') {
@@ -837,9 +876,35 @@ _Official Dossier Resend Protocol_`;
       setSelectedStageKey(currentStage);
       setStageFilter('all');
     }
-  }, [currentStage, currentSubStep]);
+    if (
+      isRhbScopedUser &&
+      currentSubTab !== 'dsp-rhb-3-1' &&
+      currentSubTab !== 'dsp-rhb-3-2' &&
+      currentSubTab !== 'dsp-submitted-rhb-moh' &&
+      currentSubTab !== 'rhb-breakdown-management'
+    ) {
+      onSelectSubTab?.('dsp-rhb-3-1');
+    } else if (
+      isMohScopedUser &&
+      currentSubTab !== 'moh-osp-management' &&
+      currentSubTab !== 'dsp-moh-2-1' &&
+      currentSubTab !== 'dsp-moh-2-2' &&
+      currentSubTab !== 'dsp-moh-2-3' &&
+      currentSubTab !== 'dsp-moh-2-4' &&
+      currentSubTab !== 'dsp-moh-2-5' &&
+      currentSubTab !== 'dsp-breakdown-moh-rhb' &&
+      currentSubTab !== 'dsp-submitted-moh-epss-ho' &&
+      currentSubTab !== 'regional-aggregator'
+    ) {
+      onSelectSubTab?.('dsp-moh-2-1');
+    }
+  }, [currentStage, currentSubStep, isRhbScopedUser, isMohScopedUser, currentSubTab, onSelectSubTab]);
 
-  const activeStageKey = currentStage !== 'all' ? currentStage : selectedStageKey;
+  const activeStageKey = isRhbScopedUser
+    ? 'rhb-breakdown-management'
+    : isMohScopedUser
+      ? 'moh-osp-management'
+      : (currentStage !== 'all' ? currentStage : selectedStageKey);
 
   const liveAggregatedStage4Data = useMemo<Stage4MatrixData>(() => {
     const agg = aggregateRhbSubmissionsToMoh(records, selectedRhbDossierIds);
@@ -1258,7 +1323,11 @@ _Official Dossier Resend Protocol_`;
         { id: '4.3', label: 'DSP Distribution Status', subTab: 'dsp-branches-4-3' as EpssSubTab },
       ]
     },
-  ];
+  ].filter(stageObj => {
+    if (isRhbScopedUser) return stageObj.stageKey === 'rhb-breakdown-management';
+    if (isMohScopedUser) return stageObj.stageKey === 'moh-osp-management';
+    return true;
+  });
   const activeStageObj = stagesList.find(s => s.stageKey === activeStageKey) || stagesList[0];
 
   const filteredRecords = useMemo(() => {
@@ -1970,6 +2039,7 @@ _Official Dossier Resend Protocol_`;
           setRecords={setRecords}
           hfListItems={hfListItems}
           onSelectSubTab={onSelectSubTab}
+          accessScope={accessScope}
           onSelectRecordForBreakdown={(rec) => {
             setSelectedRecord(rec);
             setStage3ViewMode('matrix');
@@ -1979,6 +2049,7 @@ _Official Dossier Resend Protocol_`;
       ) : ((currentStage === 'rhb-to-moh' || currentStage === 'rhb-breakdown-management' || currentSubStep === '3.2' || currentSubTab === 'dsp-rhb-3-2') && stage3ViewMode === 'matrix') ? (
         <RegionBreakdownMatrixTable
           key="rhb-breakdown-matrix"
+          accessScope={accessScope}
           data={
             (() => {
               const liveSelected = selectedRecord
@@ -2008,14 +2079,14 @@ _Official Dossier Resend Protocol_`;
               if (rec31?.facilityMatrixData) {
                 return {
                   date: rec31.facilityMatrixData.date || new Date().toISOString().split('T')[0],
-                  region: rec31.facilityMatrixData.region || '',
+                  region: lockedRhbRegion || rec31.facilityMatrixData.region || '',
                   columns: rec31.facilityMatrixData.columns || [],
                   rows: []
                 };
               }
               return {
                 date: '',
-                region: '',
+                region: lockedRhbRegion || '',
                 columns: DEFAULT_STAGE_3_COLUMNS,
                 rows: DEFAULT_STAGE_3_ROWS
               };
@@ -2072,7 +2143,8 @@ _Official Dossier Resend Protocol_`;
                 prev.find(
                   r =>
                     isDossierInTier(r, 'rhb-breakdown-management') &&
-                    canonicalizeSubStage(r.subStage, r.stage) === '3.2'
+                    canonicalizeSubStage(r.subStage, r.stage) === '3.2' &&
+                    (!isRhbScopedUser || records.some(sr => sr.id === r.id))
                 )?.id;
 
               const existingIdx = target32Id ? prev.findIndex(r => r.id === target32Id) : -1;
@@ -2085,7 +2157,10 @@ _Official Dossier Resend Protocol_`;
                   ...prev[existingIdx],
                   facilityMatrixData: updated,
                   targetedFacilitiesCount: updated.rows.length,
-                  targetedRegions: Array.from(new Set(updated.rows.map(r => r.region).filter(Boolean))),
+                  targetedRegions:
+                    lockedRhbRegion
+                      ? [lockedRhbRegion]
+                      : Array.from(new Set(updated.rows.map(r => r.region).filter(Boolean))),
                   totalDevices: updated.columns.length,
                   totalQuantity: computedTotalQty
                 };
@@ -2101,15 +2176,14 @@ _Official Dossier Resend Protocol_`;
                 canonicalizeSubStage(selectedRecord.subStage, selectedRecord.stage) === '3.1'
                   ? selectedRecord
                   : undefined) ||
-                prev.find(
-                  r =>
-                    isDossierInTier(r, 'rhb-breakdown-management') &&
-                    canonicalizeSubStage(r.subStage, r.stage) === '3.1'
+                rhbScopedRecords.find(
+                  r => canonicalizeSubStage(r.subStage, r.stage) === '3.1'
                 );
 
+              const regionSlug = lockedRhbRegion ? `-${lockedRhbRegion.toLowerCase().replace(/\s+/g, '-')}` : '';
               const draft32Id = base31
-                ? `dsp-rhb-draft-${base31.id}`
-                : 'dsp-rhb-3-2-working';
+                ? `dsp-rhb-draft-${base31.id}${regionSlug}`
+                : `dsp-rhb-3-2-working${regionSlug}`;
 
               const newDraft32: DspWorkflowRecord = {
                 id: draft32Id,
@@ -2118,7 +2192,7 @@ _Official Dossier Resend Protocol_`;
                 stage: 'rhb-breakdown-management',
                 subStage: '3.2',
                 stageTitle: '3.2 Submit Breakdown to MOH',
-                senderOrg: 'Regional Health Bureau',
+                senderOrg: lockedRhbRegion ? `${lockedRhbRegion} Regional Health Bureau` : 'Regional Health Bureau',
                 recipientOrg: 'Ministry of Health (PMD Directorate)',
                 subject: `DSP [${base31?.dspName || 'RHB Facility Breakdown'}]: Draft Health Facility Breakdown`,
                 status: 'Draft',
@@ -2126,7 +2200,10 @@ _Official Dossier Resend Protocol_`;
                 totalDevices: updated.columns.length,
                 totalQuantity: computedTotalQty,
                 totalValuationETB: 0,
-                targetedRegions: Array.from(new Set(updated.rows.map(r => r.region).filter(Boolean))),
+                targetedRegions:
+                  lockedRhbRegion
+                    ? [lockedRhbRegion]
+                    : Array.from(new Set(updated.rows.map(r => r.region).filter(Boolean))),
                 targetedFacilitiesCount: updated.rows.length,
                 officialLetterRef: base31?.officialLetterRef || '',
                 signatory: currentUser?.name || '',
@@ -2151,6 +2228,9 @@ _Official Dossier Resend Protocol_`;
           }).length}
           onOpenSavedDrafts={() => setIsSavedDraftsManagerOpen(true)}
           onDeleteRecord={(recordId) => {
+            if (isRhbScopedUser && !records.some(r => r.id === recordId)) {
+              return;
+            }
             const fullSource = allDspRecords || records;
             const nextRecords = fullSource.filter(r => r.id !== recordId);
             setRecords(prev => prev.filter(r => r.id !== recordId));
@@ -2178,6 +2258,7 @@ _Official Dossier Resend Protocol_`;
           onSelectSubTab={onSelectSubTab}
           checkedDossierIds={selectedRhbDossierIds}
           onChangeCheckedDossierIds={setSelectedRhbDossierIds}
+          accessScope={accessScope}
         />
       )
  : currentStage === 'moh-to-epss-ho' && stage4ViewMode === 'matrix' ? (
@@ -2461,6 +2542,7 @@ _Official Dossier Resend Protocol_`;
           setRecords={setRecords}
           multipleStockItems={multipleStockItems}
           subStageTarget="2.1"
+          isMohScoped={isMohScopedUser}
           onSelectSubTab={onSelectSubTab}
           onTriggerCloudSync={onTriggerCloudSync}
         />
@@ -2469,6 +2551,7 @@ _Official Dossier Resend Protocol_`;
           records={records}
           setRecords={setRecords}
           multipleStockItems={multipleStockItems}
+          isMohScoped={isMohScopedUser}
           initialColumns={dsp22Columns}
           initialRows={dsp22Rows}
           dspReceivedEpssRows={
@@ -2501,7 +2584,7 @@ _Official Dossier Resend Protocol_`;
           selectedSubmissionIds={selectedRhbDossierIds}
           onChangeSelectedSubmissionIds={setSelectedRhbDossierIds}
           onTriggerCloudSync={onTriggerCloudSync}
-          onNavigateToSubmitToMoh={() => onSelectSubTab?.('dsp-rhb-3-2')}
+          onNavigateToSubmitToMoh={isMohScopedUser ? undefined : () => onSelectSubTab?.('dsp-rhb-3-2')}
           onProceedToEpss={(matrixData, summary) => {
             const existingIdx = records.findIndex(
               (r) =>

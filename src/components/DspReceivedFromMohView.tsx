@@ -46,6 +46,7 @@ interface DspReceivedFromMohViewProps {
   subStageTarget?: '1.2' | '2.1';
   onSelectSubTab?: (tab: EpssSubTab) => void;
   onProceedToMapHf?: (dossier: DspWorkflowRecord) => void;
+  isMohScoped?: boolean;
   onTriggerCloudSync?: (
     successMsg: string,
     mutation: {
@@ -79,6 +80,7 @@ export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
   subStageTarget = '1.2',
   onSelectSubTab,
   onProceedToMapHf,
+  isMohScoped = false,
   onTriggerCloudSync
 }) => {
   const is21 = subStageTarget === '2.1';
@@ -765,13 +767,19 @@ Attachment: ${folder.letterFileName}`;
                       <FileText className="w-6 h-6 text-slate-300" />
                     </div>
                     <p className="text-xs text-slate-600 font-bold">No DSP Dossiers received from EPSS yet.</p>
-                    <button
-                      type="button"
-                      onClick={() => onSelectSubTab?.('dsp-ho-1-1')}
-                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-black uppercase cursor-pointer"
-                    >
-                      Go to 1.1 DSP Request to MOH
-                    </button>
+                    {isMohScoped ? (
+                      <p className="text-[11px] text-slate-500">
+                        Waiting for EPSS Head Office to submit a DSP request to MOH.
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onSelectSubTab?.('dsp-ho-1-1')}
+                        className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-black uppercase cursor-pointer"
+                      >
+                        Go to 1.1 DSP Request to MOH
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="overflow-x-auto bg-white">
@@ -1105,13 +1113,19 @@ Attachment: ${folder.letterFileName}`;
             <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-3">
               <FileText className="w-8 h-8 text-slate-300 mx-auto" />
               <p className="text-sm font-black text-slate-700">No DSP Requests Received from EPSS Yet</p>
-              <button
-                type="button"
-                onClick={() => onSelectSubTab?.('dsp-ho-1-1')}
-                className="px-4 py-2 rounded-xl bg-[#0B1527] text-amber-300 text-xs font-black uppercase cursor-pointer"
-              >
-                Go to 1.1 DSP Request to MOH
-              </button>
+              {isMohScoped ? (
+                <p className="text-xs text-slate-500">
+                  Dossiers transmitted by EPSS Head Office will appear here automatically for MOH action.
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onSelectSubTab?.('dsp-ho-1-1')}
+                  className="px-4 py-2 rounded-xl bg-[#0B1527] text-amber-300 text-xs font-black uppercase cursor-pointer"
+                >
+                  Go to 1.1 DSP Request to MOH
+                </button>
+              )}
             </div>
           )}
         </div>
