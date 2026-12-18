@@ -846,18 +846,14 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
                 <Building2 className="w-4 h-4 text-blue-600" />
                 <span>Distribution Status by Region (Value &amp; Unique Line of Items)</span>
               </h4>
-              {!isDashboardEmbedded && (
-                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded font-mono">
-                  {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
-                </span>
-              )}
+              <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded font-mono">
+                {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
+              </span>
             </div>
-            {!isDashboardEmbedded && (
-              <p className="text-[11px] text-slate-500">
-                {distributionByRegionData.length} regions ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; {formatNumber(uniqueItemsByValueSummary.totalUniqueCount)} total unique line items
-                {selectedDeliveryYear !== 'all' ? ` • Filtered to Year ${selectedDeliveryYear}` : ''}
-              </p>
-            )}
+            <p className="text-[11px] text-slate-500">
+              {distributionByRegionData.length} regions ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; {formatNumber(uniqueItemsByValueSummary.totalUniqueCount)} total unique line items
+              {selectedDeliveryYear !== 'all' ? ` • Filtered to Year ${selectedDeliveryYear}` : ''}
+            </p>
           </div>
           <span className="text-[11px] font-mono font-bold text-slate-600">
             Total: {formatCompactEtb(distributionByRegionData.reduce((s, r) => s + r.totalValue, 0))}
@@ -996,7 +992,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
       </div>
 
       {/* Chart 2 & Chart 3 (2-Column Grid): For Hub & By Year */}
-      <div className={`grid grid-cols-1 ${isDashboardEmbedded ? '' : 'lg:grid-cols-2'} gap-4`}>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Chart 2: For Hub */}
         <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1006,17 +1002,13 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
                   <Warehouse className="w-4 h-4 text-purple-600" />
                   <span>Distribution Status for Hub (Value &amp; Unique Items)</span>
                 </h4>
-                {!isDashboardEmbedded && (
-                  <span className="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-1.5 py-0.2 rounded font-mono">
-                    {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
-                  </span>
-                )}
+                <span className="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-1.5 py-0.2 rounded font-mono">
+                  {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
+                </span>
               </div>
-              {!isDashboardEmbedded && (
-                <p className="text-[11px] text-slate-500">
-                  {distributionByHubData.length} EPSS Hubs ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; Click hub bar to filter
-                </p>
-              )}
+              <p className="text-[11px] text-slate-500">
+                {distributionByHubData.length} EPSS Hubs ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; Click hub bar to filter
+              </p>
             </div>
           </div>
 
@@ -1143,7 +1135,6 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         </div>
 
         {/* Chart 3: By Year */}
-        {!isDashboardEmbedded && (
         <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1283,12 +1274,10 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
               )}
             </div>
           </div>
-        )}
         </div>
 
       {/* Chart 3B (Full Width): Total Valuation of RDF & HP by Year & Unique Line of Items for Each */}
       <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-4">
-        {!isDashboardEmbedded && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1311,10 +1300,8 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
             {distributionByYearData.length} years &bull; Combined: {formatCompactEtb(rdfHpYearlyTotals.totalValue)}
           </span>
         </div>
-        )}
 
         {/* RDF vs HP Valuation & Unique Item KPI Strip */}
-        {!isDashboardEmbedded && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="bg-white border border-emerald-200 rounded-xl p-3.5 shadow-2xs flex flex-col justify-between">
             <div className="flex items-center justify-between text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
@@ -1371,7 +1358,6 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
             </div>
           </div>
         </div>
-        )}
 
         {/* Composed Bar + Line Chart: RDF & HP Valuation by Year & Unique Line of Items for Each */}
         <div className="w-full h-80 bg-white border border-slate-200/80 rounded-xl p-3">
@@ -1549,7 +1535,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         </div>
 
         {/* Clean Yearly RDF & HP Valuation + Unique Line Item Breakdown Table */}
-        {!isDashboardEmbedded && distributionByYearData.length > 0 && (
+        {distributionByYearData.length > 0 && (
           <div className="overflow-x-auto bg-white border border-slate-200 rounded-xl">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -1632,7 +1618,6 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
       </div>
 
       {/* Chart 4 (Full Width): Unique Line of Items by Value */}
-      {!isDashboardEmbedded && (
       <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1725,7 +1710,6 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
           )}
         </div>
       </div>
-      )}
     </div>
   );
 };

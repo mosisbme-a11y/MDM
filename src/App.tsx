@@ -525,36 +525,16 @@ export function App() {
     // 1. Initial hydration: show the last known data from this device immediately (no network),
     //    then ask the server for what changed. Only changed chunks are downloaded.
     const hydrateFromCentralServer = async () => {
-      setIsSyncing(true);
-      setIsInitialHydrating(true);
       try {
         const cached = await loadCachedCentralMasterData();
-        if (isMounted && cached) {
-          applyFullData(cached);
-          const hasCachedRecords =
-            (cached.items?.length || 0) > 0 ||
-            (cached.multipleStockItems?.length || 0) > 0 ||
-            (cached.receivingDataRecords?.length || 0) > 0 ||
-            (cached.distributionDataRecords?.length || 0) > 0 ||
-            (cached.agreementProcurementRecords?.length || 0) > 0;
-          if (hasCachedRecords) {
-            setIsInitialHydrating(false);
-          }
-        }
+        if (isMounted && cached) applyFullData(cached);
 
         const centralData = await fetchCentralMasterData();
-        if (!isMounted) return;
-        if (centralData) {
-          applyFullData(centralData);
-          dspSyncReadyRef.current = true;
-        }
+        if (!isMounted || !centralData) return;
+        applyFullData(centralData);
+        dspSyncReadyRef.current = true;
       } catch (err) {
         console.warn('Initial central hydration notice:', err);
-      } finally {
-        if (isMounted) {
-          setIsInitialHydrating(false);
-          setIsSyncing(false);
-        }
       }
     };
 
@@ -2618,8 +2598,7 @@ export function App() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [isSyncing, setIsSyncing] = useState<boolean>(true);
-  const [isInitialHydrating, setIsInitialHydrating] = useState<boolean>(true);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [spreadsheetTitle, setSpreadsheetTitle] = useState<string>('');
   const [availableSheetTitles, setAvailableSheetTitles] = useState<string[]>([]);
   const [selectedSheetTabs, setSelectedSheetTabs] = useState<string[]>(['all']);
@@ -4189,7 +4168,6 @@ export function App() {
               onRefresh={() => handleDetectAutoAndPullAll(true)}
               isAdmin={isAdmin}
               isSyncing={isSyncing}
-              isLoadingData={isInitialHydrating}
               spreadsheetTitle={spreadsheetTitle}
               selectedSheetTabs={selectedSheetTabs}
               items={scopedItems}

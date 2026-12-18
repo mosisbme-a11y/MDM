@@ -177,7 +177,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [isInboundOpen, setIsInboundOpen] = useState(false);
   const [isFeatureOpen, setIsFeatureOpen] = useState(activeTab === 'defective');
   const [isMasterDataOpen, setIsMasterDataOpen] = useState(false);
-  const [isInventoryMgmtOpen, setIsInventoryMgmtOpen] = useState(false);
+  const [isInventoryMgmtOpen, setIsInventoryMgmtOpen] = useState(true);
   const getDspStageFromSubTab = (tab: string): 'head-office-dsp' | 'moh-osp-management' | 'rhb-breakdown-management' | 'branches-dsp-management' | null => {
     if (
       tab === 'head-office-dsp' ||
@@ -293,6 +293,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   }, [epssSubTab, activeTab]);
 
+  useEffect(() => {
+    if (!isCollapsed) {
+      setIsInventoryMgmtOpen(true);
+    }
+  }, [isCollapsed]);
 
   const t = translations[language];
   const latestConfirmed = confirmedBatches.length > 0 ? confirmedBatches[0] : null;
@@ -736,7 +741,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           if (isCollapsed) {
                              onToggleCollapse();
                           }
-                          setIsInventoryMgmtOpen(prev => !prev);
+                          setIsInventoryMgmtOpen(true);
                         }}
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                           isActive && (
