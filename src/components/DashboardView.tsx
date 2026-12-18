@@ -98,6 +98,7 @@ interface DashboardViewProps {
   onOpenAddDevice?: () => void;
   isAdmin?: boolean;
   isSyncing?: boolean;
+  isLoadingData?: boolean;
   spreadsheetTitle?: string;
   selectedSheetTabs: string[];
   items?: MedicalDeviceItem[];
@@ -150,7 +151,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onPrintReport,
   onOpenAddDevice,
   isAdmin = false,
-  isSyncing,
+  isSyncing = false,
+  isLoadingData = false,
   items = [],
   multipleStockItems = [],
   onUploadMultipleStockData,
@@ -1790,13 +1792,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   }, [items, installationMetrics, totalInstQty]);
 
+  const greetingText = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }, []);
+
+  const displayUserName = useMemo(() => {
+    const rawName = currentUser?.name?.trim() || currentUser?.username?.trim() || '';
+    if (!rawName) return 'Team';
+    if (rawName.includes('@')) return rawName.split('@')[0];
+    return rawName;
+  }, [currentUser?.name, currentUser?.username]);
+
   return (
     <div className="space-y-6 pb-8 w-full min-w-0 max-w-full">
       {/* =========================================================================
           COLLECTED DASHBOARD HEADER & UNIFIED FILTER COMMAND CENTER
           ========================================================================= */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4 w-full">
-        {/* Row 1: Header Brand, Record Counters, View Mode Selector, and Export Actions */}
+        {/* Row 1: Instant Welcome Greeting, Sync Status, Record Counters, View Mode Selector & Export Actions */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-teal-600 text-white shadow-xs shrink-0">
@@ -1804,12 +1820,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-sm sm:text-base font-black text-slate-900 uppercase tracking-tight">
-                  Dashboard Analytics & Stock Intelligence
+                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                  {greetingText}, {displayUserName}!
                 </h1>
-                <span className="text-xs font-medium text-slate-500 font-mono tabular-nums">
-                  · {(items.length + multipleStockItems.length).toLocaleString()} Records
-                </span>
+                {!isLoadingData && (
+                  <span className="text-xs font-medium text-slate-500 font-mono tabular-nums animate-fadeIn">
+                    · {(items.length + multipleStockItems.length).toLocaleString()} Records
+                  </span>
+                )}
                 {accessScope && !accessScope.isNational && (
                   <span
                     className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold"
@@ -1824,6 +1842,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     )}
                   </span>
                 )}
+              </div>
+              <div
+                className={`overflow-hidden transition-all duration-500 ease-out ${
+                  isSyncing
+                    ? 'max-h-6 opacity-100 mt-0.5'
+                    : 'max-h-0 opacity-0 mt-0 pointer-events-none'
+                }`}
+                aria-live="polite"
+              >
+                <p className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse inline-block shrink-0" />
+                  <span>Syncing your latest updates...</span>
+                </p>
               </div>
             </div>
           </div>
@@ -2343,6 +2374,131 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
  
+      {/* Main Area: Pulsing Gray Skeleton Boxes while Loading -> Smooth Fade-In Live Dashboard on Completion */}
+      {isLoadingData ? (
+        <div className="space-y-5" aria-busy="true" aria-label="Loading dashboard metrics and charts">
+          {/* Skeleton Row 1: Top KPI Stat Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div
+                key={`stat-skeleton-${idx}`}
+                className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3 animate-pulse"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="h-3 w-24 rounded-md bg-slate-200" />
+                  <div className="h-6 w-6 rounded-lg bg-slate-100" />
+                </div>
+                <div className="h-7 w-28 rounded-lg bg-slate-200" />
+                <div className="flex items-center justify-between pt-1">
+                  <div className="h-2.5 w-16 rounded bg-slate-100" />
+                  <div className="h-3 w-12 rounded bg-slate-100" />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Skeleton Row 2: Secondary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={`kpi-skeleton-${idx}`}
+                className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex items-center gap-3.5 animate-pulse"
+              >
+                <div className="h-11 w-11 rounded-xl bg-slate-200 shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-2.5 w-24 rounded bg-slate-200" />
+                  <div className="h-5 w-20 rounded-md bg-slate-200" />
+                  <div className="h-2 w-28 rounded bg-slate-100" />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Skeleton Row 3: Charts Grid (Donut + Bar Chart + Progress Bars) */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* Donut Chart Skeleton */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4 animate-pulse">
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-40 rounded-md bg-slate-200" />
+                <div className="h-5 w-16 rounded-full bg-slate-100" />
+              </div>
+              <div className="flex items-center justify-center py-4">
+                <div className="w-40 h-40 rounded-full border-[20px] border-slate-200 bg-transparent relative flex items-center justify-center">
+                  <div className="h-4 w-16 rounded bg-slate-200" />
+                </div>
+              </div>
+              <div className="space-y-2 pt-1">
+                <div className="h-3 w-full rounded bg-slate-100" />
+                <div className="h-3 w-4/5 rounded bg-slate-100" />
+              </div>
+            </div>
+
+            {/* Bar Chart Skeleton */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4 animate-pulse">
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-44 rounded-md bg-slate-200" />
+                <div className="h-5 w-20 rounded-md bg-slate-100" />
+              </div>
+              <div className="h-48 flex items-end justify-between gap-2.5 px-2 pt-4 border-b border-slate-100">
+                <div className="flex-1 h-36 rounded-t-lg bg-slate-200" />
+                <div className="flex-1 h-28 rounded-t-lg bg-slate-200" />
+                <div className="flex-1 h-32 rounded-t-lg bg-slate-200" />
+                <div className="flex-1 h-20 rounded-t-lg bg-slate-200" />
+                <div className="flex-1 h-24 rounded-t-lg bg-slate-200" />
+                <div className="flex-1 h-14 rounded-t-lg bg-slate-200" />
+                <div className="flex-1 h-10 rounded-t-lg bg-slate-100" />
+              </div>
+              <div className="flex justify-between gap-2 px-2">
+                {Array.from({ length: 7 }).map((_, i) => (
+                  <div key={i} className="h-2.5 flex-1 rounded bg-slate-100" />
+                ))}
+              </div>
+            </div>
+
+            {/* Status Breakdown Skeleton */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4 animate-pulse">
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-36 rounded-md bg-slate-200" />
+                <div className="h-5 w-14 rounded-md bg-slate-100" />
+              </div>
+              <div className="space-y-4 pt-2">
+                {[85, 65, 48, 30].map((w, i) => (
+                  <div key={i} className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <div className="h-3 w-28 rounded bg-slate-200" />
+                      <div className="h-3 w-12 rounded bg-slate-200" />
+                    </div>
+                    <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-full rounded-full bg-slate-200" style={{ width: `${w}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Skeleton Row 4: Full-Width Analytics Chart Card */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4 animate-pulse">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1.5">
+                <div className="h-4 w-64 rounded-md bg-slate-200" />
+                <div className="h-3 w-48 rounded bg-slate-100" />
+              </div>
+              <div className="h-7 w-40 rounded-xl bg-slate-100" />
+            </div>
+            <div className="h-56 flex items-end gap-3 px-3 pt-4 border-b border-slate-100">
+              {[88, 76, 68, 60, 52, 46, 38, 32, 24, 18].map((pct, i) => (
+                <div
+                  key={i}
+                  className="flex-1 rounded-t-lg bg-slate-200"
+                  style={{ height: `${pct}%` }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6 animate-dashboard-fade">
       {/* 1. Agreement Procurement Performance Dark HUD & MD Agreement Summary */}
       {(activeLayoutTab === 'analytics' || activeLayoutTab === 'agreements') && (
         <div className="space-y-4 mb-2 animate-in fade-in slide-in-from-top-4 duration-500">
@@ -2892,6 +3048,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           endDate={dashboardEndDate}
           setEndDate={setDashboardEndDate}
         />
+      )}
+        </div>
       )}
 
 

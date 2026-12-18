@@ -169,7 +169,7 @@ export const DistributionRateAndSohView: React.FC<DistributionRateAndSohViewProp
       plantMap[p].dispatched += item.dispatched;
       plantMap[p].remain += item.remainSoh;
     });
-    return Object.values(plantMap).slice(0, 8);
+    return Object.values(plantMap).sort((a, b) => b.dispatched - a.dispatched).slice(0, 8);
   }, [filteredItems]);
 
   const rateDistributionPie = [

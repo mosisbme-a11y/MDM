@@ -7,7 +7,9 @@ import {
   BarChart3,
   Hash,
   X,
-  ExternalLink
+  ExternalLink,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -135,6 +137,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
   const [internalPlant, setInternalPlant] = useState<string>('all');
   const [internalSearch, setInternalSearch] = useState<string>('');
   const [distStatusMetricMode, setDistStatusMetricMode] = useState<'combined' | 'value' | 'unique-items'>('combined');
+  const [distStatusSortOrder, setDistStatusSortOrder] = useState<'high-to-low' | 'latest-year' | 'low-to-high'>('high-to-low');
 
   const selectedDeliveryYear = controlledYear !== undefined ? controlledYear : internalYear;
   const setSelectedDeliveryYear: React.Dispatch<React.SetStateAction<string>> =
@@ -163,7 +166,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
     return years.sort((a, b) => {
       if (a === 'Unspecified') return 1;
       if (b === 'Unspecified') return -1;
-      return a.localeCompare(b);
+      return b.localeCompare(a); // High to Low descending (e.g., 2025, 2024, 2023...)
     });
   }, [activeRecords]);
 
@@ -262,12 +265,17 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         avgValuePerUniqueItem: d.uniqueKeys.size > 0 ? d.totalValue / d.uniqueKeys.size : 0,
         yearsLabel: d.years.size > 0 ? Array.from(d.years).sort().join(', ') : '—'
       }))
-      .sort((a, b) =>
-        distStatusMetricMode === 'unique-items'
+      .sort((a, b) => {
+        if (distStatusSortOrder === 'low-to-high') {
+          return distStatusMetricMode === 'unique-items'
+            ? a.uniqueItems - b.uniqueItems || a.totalValue - b.totalValue
+            : a.totalValue - b.totalValue || a.uniqueItems - b.uniqueItems;
+        }
+        return distStatusMetricMode === 'unique-items'
           ? b.uniqueItems - a.uniqueItems || b.totalValue - a.totalValue
-          : b.totalValue - a.totalValue
-      );
-  }, [activeRecords, selectedDeliveryYear, selectedPlant, distStatusMetricMode]);
+          : b.totalValue - a.totalValue || b.uniqueItems - a.uniqueItems;
+      });
+  }, [activeRecords, selectedDeliveryYear, selectedPlant, distStatusMetricMode, distStatusSortOrder]);
 
   // Distribution Status for Hub (grouped by Hub Code with Total Value, RDF/HP Value, Unique Line of Items, Units, Regions)
   const distributionByHubData = useMemo(() => {
@@ -351,12 +359,17 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         regionsCount: d.regions.size,
         avgValuePerUniqueItem: d.uniqueKeys.size > 0 ? d.totalValue / d.uniqueKeys.size : 0
       }))
-      .sort((a, b) =>
-        distStatusMetricMode === 'unique-items'
+      .sort((a, b) => {
+        if (distStatusSortOrder === 'low-to-high') {
+          return distStatusMetricMode === 'unique-items'
+            ? a.uniqueItems - b.uniqueItems || a.totalValue - b.totalValue
+            : a.totalValue - b.totalValue || a.uniqueItems - b.uniqueItems;
+        }
+        return distStatusMetricMode === 'unique-items'
           ? b.uniqueItems - a.uniqueItems || b.totalValue - a.totalValue
-          : b.totalValue - a.totalValue
-      );
-  }, [activeRecords, selectedDeliveryYear, selectedRegion, distStatusMetricMode]);
+          : b.totalValue - a.totalValue || b.uniqueItems - a.uniqueItems;
+      });
+  }, [activeRecords, selectedDeliveryYear, selectedRegion, distStatusMetricMode, distStatusSortOrder]);
 
   // Distribution Status by Year (chronological Year breakdown of Total, RDF & HP Value & Unique Line of Items for each)
   const distributionByYearData = useMemo(() => {
@@ -460,9 +473,20 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
       .sort((a, b) => {
         if (a.year === 'Unspecified') return 1;
         if (b.year === 'Unspecified') return -1;
-        return a.year.localeCompare(b.year);
+        if (distStatusSortOrder === 'latest-year') {
+          return b.year.localeCompare(a.year);
+        }
+        if (distStatusSortOrder === 'low-to-high') {
+          return distStatusMetricMode === 'unique-items'
+            ? a.uniqueItems - b.uniqueItems || a.totalValue - b.totalValue
+            : a.totalValue - b.totalValue || a.uniqueItems - b.uniqueItems;
+        }
+        // Default 'high-to-low': sort descending by Total Value (or unique items)
+        return distStatusMetricMode === 'unique-items'
+          ? b.uniqueItems - a.uniqueItems || b.totalValue - a.totalValue
+          : b.totalValue - a.totalValue || b.totalUnits - a.totalUnits;
       });
-  }, [activeRecords, selectedRegion, selectedPlant]);
+  }, [activeRecords, selectedRegion, selectedPlant, distStatusMetricMode, distStatusSortOrder]);
 
   // Overall RDF & HP Totals (respecting active Region / Hub / Year filters)
   const rdfHpYearlyTotals = useMemo(() => {
@@ -598,13 +622,18 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         hubsCount: item.hubs.size,
         yearsLabel: item.years.size > 0 ? Array.from(item.years).sort().join(', ') : '—'
       }))
-      .sort((a, b) => b.totalValue - a.totalValue);
+      .sort((a, b) => {
+        if (distStatusSortOrder === 'low-to-high') {
+          return a.totalValue - b.totalValue || a.totalUnits - b.totalUnits;
+        }
+        return b.totalValue - a.totalValue || b.totalUnits - a.totalUnits;
+      });
 
     return {
       totalUniqueCount: allSorted.length,
       topItems: allSorted.slice(0, 15)
     };
-  }, [activeRecords, selectedDeliveryYear, selectedRegion, selectedPlant]);
+  }, [activeRecords, selectedDeliveryYear, selectedRegion, selectedPlant, distStatusSortOrder]);
 
   if (isDashboardEmbedded && activeRecords.length === 0) {
     return (
@@ -638,80 +667,137 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-5">
-      {/* Section Header + Global Year & Metric Controls */}
+      {/* Section Header + Global Year, Metric & Sort Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-xs">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">
-              Distribution Status Analytics — By Region, For Hub, By Year &amp; RDF/HP Valuation
-            </h3>
-            {!isDashboardEmbedded && (
-              <p className="text-xs text-slate-500">
-                Click any Region, Hub, or Year bar to cross-filter the MD Deliver to HF ledger below.
-              </p>
-            )}
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">
+                Distribution Status Analytics — By Region, For Hub, By Year &amp; RDF/HP Valuation
+              </h3>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">
+                <ArrowDownWideNarrow className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Reformed High &rarr; Low</span>
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              {isDashboardEmbedded
+                ? 'Regional destinations, EPSS hubs, and yearly delivery records ranked from High to Low.'
+                : 'Click any Region, Hub, or Year bar to cross-filter the MD Deliver to HF ledger below.'}
+            </p>
           </div>
         </div>
 
-        {!isDashboardEmbedded && (
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Year Filter */}
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
-              <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-              <span className="text-[10px] font-bold text-slate-500 uppercase">Year:</span>
-              <select
-                value={selectedDeliveryYear}
-                onChange={(e) => setSelectedDeliveryYear(e.target.value)}
-                className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
-              >
-                <option value="all">All Years ({deliveryYearsList.length})</option>
-                {deliveryYearsList.map(yr => (
-                  <option key={yr} value={yr}>{yr}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Metric Toggle */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
-              <button
-                type="button"
-                onClick={() => setDistStatusMetricMode('combined')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
-                  distStatusMetricMode === 'combined'
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Value &amp; Unique Items
-              </button>
-              <button
-                type="button"
-                onClick={() => setDistStatusMetricMode('value')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
-                  distStatusMetricMode === 'value'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Value (ETB)
-              </button>
-              <button
-                type="button"
-                onClick={() => setDistStatusMetricMode('unique-items')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
-                  distStatusMetricMode === 'unique-items'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Unique Line Items
-              </button>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Year Filter */}
+          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
+            <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+            <span className="text-[10px] font-bold text-slate-500 uppercase">Year:</span>
+            <select
+              value={selectedDeliveryYear}
+              onChange={(e) => setSelectedDeliveryYear(e.target.value)}
+              className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+            >
+              <option value="all">All Years ({deliveryYearsList.length})</option>
+              {deliveryYearsList.map(yr => (
+                <option key={yr} value={yr}>{yr}</option>
+              ))}
+            </select>
           </div>
-        )}
+
+          {/* Metric Toggle */}
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+            <button
+              type="button"
+              onClick={() => setDistStatusMetricMode('combined')}
+              className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                distStatusMetricMode === 'combined'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Value &amp; Items
+            </button>
+            <button
+              type="button"
+              onClick={() => setDistStatusMetricMode('value')}
+              className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                distStatusMetricMode === 'value'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Value (ETB)
+            </button>
+            <button
+              type="button"
+              onClick={() => setDistStatusMetricMode('unique-items')}
+              className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                distStatusMetricMode === 'unique-items'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Unique Items
+            </button>
+          </div>
+
+          {/* Sort Order Selector (Defaults to High to Low) */}
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+            <button
+              type="button"
+              onClick={() => setDistStatusSortOrder('high-to-low')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                distStatusSortOrder === 'high-to-low'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="Display all distribution status data sorted from High to Low (highest valuation/volume first)"
+            >
+              <ArrowDownWideNarrow className="w-3.5 h-3.5" />
+              <span>High &rarr; Low</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDistStatusSortOrder('latest-year')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                distStatusSortOrder === 'latest-year'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="Sort latest/highest year first (High to Low)"
+            >
+              <span>Latest Year</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDistStatusSortOrder('low-to-high')}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                distStatusSortOrder === 'low-to-high'
+                  ? 'bg-slate-700 text-white shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+              title="Sort Low to High"
+            >
+              <ArrowUpNarrowWide className="w-3 h-3" />
+              <span>Low &rarr; High</span>
+            </button>
+          </div>
+
+          {isDashboardEmbedded && onNavigateToDistribution && (
+            <button
+              type="button"
+              onClick={onNavigateToDistribution}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition cursor-pointer shrink-0"
+            >
+              <span>Open Ledger</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Active Dimension Cross-Filter Strip */}
@@ -755,22 +841,23 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
       <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-              <Building2 className="w-4 h-4 text-blue-600" />
-              <span>Distribution Status by Region (Value &amp; Unique Line of Items)</span>
-            </h4>
-            {!isDashboardEmbedded && (
-              <p className="text-[11px] text-slate-500">
-                {distributionByRegionData.length} regions &bull; {formatNumber(uniqueItemsByValueSummary.totalUniqueCount)} total unique line items
-                {selectedDeliveryYear !== 'all' ? ` • Filtered to Year ${selectedDeliveryYear}` : ''}
-              </p>
-            )}
+            <div className="flex items-center gap-2 flex-wrap">
+              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <Building2 className="w-4 h-4 text-blue-600" />
+                <span>Distribution Status by Region (Value &amp; Unique Line of Items)</span>
+              </h4>
+              <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded font-mono">
+                {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              {distributionByRegionData.length} regions ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; {formatNumber(uniqueItemsByValueSummary.totalUniqueCount)} total unique line items
+              {selectedDeliveryYear !== 'all' ? ` • Filtered to Year ${selectedDeliveryYear}` : ''}
+            </p>
           </div>
-          {!isDashboardEmbedded && (
-            <span className="text-[11px] font-mono font-bold text-slate-600">
-              Total: {formatCompactEtb(distributionByRegionData.reduce((s, r) => s + r.totalValue, 0))}
-            </span>
-          )}
+          <span className="text-[11px] font-mono font-bold text-slate-600">
+            Total: {formatCompactEtb(distributionByRegionData.reduce((s, r) => s + r.totalValue, 0))}
+          </span>
         </div>
 
         <div className="w-full h-80">
@@ -905,20 +992,23 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
       </div>
 
       {/* Chart 2 & Chart 3 (2-Column Grid): For Hub & By Year */}
-      <div className={`grid grid-cols-1 ${isDashboardEmbedded ? '' : 'lg:grid-cols-2'} gap-4`}>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Chart 2: For Hub */}
         <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                <Warehouse className="w-4 h-4 text-purple-600" />
-                <span>Distribution Status for Hub (Value &amp; Unique Items)</span>
-              </h4>
-              {!isDashboardEmbedded && (
-                <p className="text-[11px] text-slate-500">
-                  {distributionByHubData.length} EPSS Hubs &bull; Click hub bar to filter
-                </p>
-              )}
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Warehouse className="w-4 h-4 text-purple-600" />
+                  <span>Distribution Status for Hub (Value &amp; Unique Items)</span>
+                </h4>
+                <span className="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-1.5 py-0.2 rounded font-mono">
+                  {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                {distributionByHubData.length} EPSS Hubs ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; Click hub bar to filter
+              </p>
             </div>
           </div>
 
@@ -1045,19 +1135,23 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         </div>
 
         {/* Chart 3: By Year */}
-        {!isDashboardEmbedded && (
-          <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+        <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-amber-600" />
                   <span>Distribution Status by Year (Value &amp; Unique Items)</span>
                 </h4>
-                <p className="text-[11px] text-slate-500">
-                  {distributionByYearData.length} delivery years &bull; Click year bar to filter
-                </p>
+                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded font-mono">
+                  {distStatusSortOrder === 'latest-year' ? 'Latest Year' : distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
+                </span>
               </div>
+              <p className="text-[11px] text-slate-500">
+                {distributionByYearData.length} delivery years ranked {distStatusSortOrder === 'latest-year' ? 'latest first' : distStatusSortOrder === 'low-to-high' ? 'lowest first' : 'from highest to lowest valuation'} &bull; Click year bar to filter
+              </p>
             </div>
+          </div>
 
             <div className="w-full h-72">
               {distributionByYearData.length === 0 ? (
@@ -1180,30 +1274,32 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
               )}
             </div>
           </div>
-        )}
-      </div>
+        </div>
 
       {/* Chart 3B (Full Width): Total Valuation of RDF & HP by Year & Unique Line of Items for Each */}
       <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-4">
-        {!isDashboardEmbedded && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
               <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                 <BarChart3 className="w-4 h-4 text-emerald-600" />
                 <span>Total Valuation of RDF &amp; HP by Year &amp; Unique Line of Items for Each</span>
               </h4>
-              <p className="text-[11px] text-slate-500">
-                Annual Revolving Drug Fund (RDF) vs. Health Program (HP) delivered valuation and distinct line items for each stream
-                {selectedRegion !== 'all' ? ` • Region: ${selectedRegion}` : ''}
-                {selectedPlant !== 'all' ? ` • Hub: ${selectedPlant}` : ''}
-                {selectedDeliveryYear !== 'all' ? ` • Selected Year: ${selectedDeliveryYear}` : ''}
-              </p>
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded font-mono">
+                {distStatusSortOrder === 'latest-year' ? 'Latest Year' : distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
+              </span>
             </div>
-            <span className="text-[11px] font-mono font-bold text-slate-600">
-              {distributionByYearData.length} years &bull; Combined: {formatCompactEtb(rdfHpYearlyTotals.totalValue)}
-            </span>
+            <p className="text-[11px] text-slate-500">
+              Annual Revolving Drug Fund (RDF) vs. Health Program (HP) delivered valuation and distinct line items for each stream ranked {distStatusSortOrder === 'latest-year' ? 'latest year first' : distStatusSortOrder === 'low-to-high' ? 'lowest first' : 'from highest to lowest'}
+              {selectedRegion !== 'all' ? ` • Region: ${selectedRegion}` : ''}
+              {selectedPlant !== 'all' ? ` • Hub: ${selectedPlant}` : ''}
+              {selectedDeliveryYear !== 'all' ? ` • Selected Year: ${selectedDeliveryYear}` : ''}
+            </p>
           </div>
-        )}
+          <span className="text-[11px] font-mono font-bold text-slate-600">
+            {distributionByYearData.length} years &bull; Combined: {formatCompactEtb(rdfHpYearlyTotals.totalValue)}
+          </span>
+        </div>
 
         {/* RDF vs HP Valuation & Unique Item KPI Strip */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1439,12 +1535,12 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         </div>
 
         {/* Clean Yearly RDF & HP Valuation + Unique Line Item Breakdown Table */}
-        {!isDashboardEmbedded && distributionByYearData.length > 0 && (
+        {distributionByYearData.length > 0 && (
           <div className="overflow-x-auto bg-white border border-slate-200 rounded-xl">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-700">
-                  <th className="py-2.5 px-3 border-r border-slate-200">Year</th>
+                  <th className="py-2.5 px-3 border-r border-slate-200">Year (Ranked High &rarr; Low)</th>
                   <th className="py-2.5 px-3 text-right text-emerald-800 border-r border-slate-200">RDF Total Valuation</th>
                   <th className="py-2.5 px-3 text-right text-emerald-700 border-r border-slate-200">RDF Unique Items</th>
                   <th className="py-2.5 px-3 text-right text-violet-800 border-r border-slate-200">HP Total Valuation</th>
@@ -1522,95 +1618,98 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
       </div>
 
       {/* Chart 4 (Full Width): Unique Line of Items by Value */}
-      {!isDashboardEmbedded && (
-        <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+      <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
               <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                 <Hash className="w-4 h-4 text-emerald-600" />
                 <span>Unique Line of Item by Value (Top {uniqueItemsByValueSummary.topItems.length} of {uniqueItemsByValueSummary.totalUniqueCount} Unique Items)</span>
               </h4>
-              <p className="text-[11px] text-slate-500">
-                Each bar represents one unique medical device item ranked by delivered Net Value (click bar to search item in ledger)
-              </p>
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded font-mono">
+                {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
+              </span>
             </div>
-          </div>
-
-          <div className="w-full h-80">
-            {uniqueItemsByValueSummary.topItems.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400 font-semibold">
-                No unique item data available for the selected filters.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={uniqueItemsByValueSummary.topItems}
-                  margin={{ top: 18, right: 24, left: 10, bottom: 58 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis
-                    dataKey="shortName"
-                    interval={0}
-                    angle={-28}
-                    textAnchor="end"
-                    height={72}
-                    tick={{ fill: '#334155', fontSize: 10, fontWeight: 700 }}
-                    axisLine={{ stroke: '#cbd5e1' }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fill: '#047857', fontSize: 11 }}
-                    axisLine={{ stroke: '#cbd5e1' }}
-                    tickLine={false}
-                    label={{ value: 'Value (Million ETB)', angle: -90, position: 'insideLeft', fill: '#047857', fontSize: 10 }}
-                  />
-                  <RechartsTooltip
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const d = payload[0].payload;
-                        return (
-                          <div className="bg-slate-900 text-white p-3.5 rounded-xl shadow-xl border border-slate-700 text-xs space-y-1.5 max-w-xs">
-                            <div className="font-bold text-emerald-300 border-b border-slate-700 pb-1">
-                              {d.materialDescr}
-                            </div>
-                            {d.materialCode && (
-                              <div className="text-[11px] font-mono text-slate-400">Code: {d.materialCode}</div>
-                            )}
-                            <div className="flex justify-between gap-4">
-                              <span className="text-slate-300">Total Value:</span>
-                              <span className="font-mono font-bold text-white">{formatCurrency(d.totalValue)}</span>
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-slate-300">Units / Deliveries:</span>
-                              <span className="font-mono font-bold text-emerald-300">{formatNumber(d.totalUnits)} units ({d.lineRows} lines)</span>
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-slate-400">Reach:</span>
-                              <span className="font-mono text-slate-300">{d.regionsCount} regions &bull; {d.hubsCount} hubs &bull; {d.yearsLabel}</span>
-                            </div>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Bar
-                    name="Unique Item Total Value (Million ETB)"
-                    dataKey="valueInMillions"
-                    fill="#059669"
-                    radius={[6, 6, 0, 0]}
-                    cursor="pointer"
-                    onClick={(data: any) => {
-                      const token = data?.materialCode || data?.materialDescr || '';
-                      if (token) setSearchQuery(prev => (prev === token ? '' : token));
-                    }}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
+            <p className="text-[11px] text-slate-500">
+              Each bar represents one unique medical device item ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} by delivered Net Value (click bar to search item in ledger)
+            </p>
           </div>
         </div>
-      )}
+
+        <div className="w-full h-80">
+          {uniqueItemsByValueSummary.topItems.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-xs text-slate-400 font-semibold">
+              No unique item data available for the selected filters.
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={uniqueItemsByValueSummary.topItems}
+                margin={{ top: 18, right: 24, left: 10, bottom: 58 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                <XAxis
+                  dataKey="shortName"
+                  interval={0}
+                  angle={-28}
+                  textAnchor="end"
+                  height={72}
+                  tick={{ fill: '#334155', fontSize: 10, fontWeight: 700 }}
+                  axisLine={{ stroke: '#cbd5e1' }}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fill: '#047857', fontSize: 11 }}
+                  axisLine={{ stroke: '#cbd5e1' }}
+                  tickLine={false}
+                  label={{ value: 'Value (Million ETB)', angle: -90, position: 'insideLeft', fill: '#047857', fontSize: 10 }}
+                />
+                <RechartsTooltip
+                  content={({ active, payload }) => {
+                    if (active && payload && payload.length) {
+                      const d = payload[0].payload;
+                      return (
+                        <div className="bg-slate-900 text-white p-3.5 rounded-xl shadow-xl border border-slate-700 text-xs space-y-1.5 max-w-xs">
+                          <div className="font-bold text-emerald-300 border-b border-slate-700 pb-1">
+                            {d.materialDescr}
+                          </div>
+                          {d.materialCode && (
+                            <div className="text-[11px] font-mono text-slate-400">Code: {d.materialCode}</div>
+                          )}
+                          <div className="flex justify-between gap-4">
+                            <span className="text-slate-300">Total Value:</span>
+                            <span className="font-mono font-bold text-white">{formatCurrency(d.totalValue)}</span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-slate-300">Units / Deliveries:</span>
+                            <span className="font-mono font-bold text-emerald-300">{formatNumber(d.totalUnits)} units ({d.lineRows} lines)</span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-slate-400">Reach:</span>
+                            <span className="font-mono text-slate-300">{d.regionsCount} regions &bull; {d.hubsCount} hubs &bull; {d.yearsLabel}</span>
+                          </div>
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Bar
+                  name="Unique Item Total Value (Million ETB)"
+                  dataKey="valueInMillions"
+                  fill="#059669"
+                  radius={[6, 6, 0, 0]}
+                  cursor="pointer"
+                  onClick={(data: any) => {
+                    const token = data?.materialCode || data?.materialDescr || '';
+                    if (token) setSearchQuery(prev => (prev === token ? '' : token));
+                  }}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

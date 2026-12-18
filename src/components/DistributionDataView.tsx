@@ -772,7 +772,7 @@ interface DeliveryFocusItem {
     return years.sort((a, b) => {
       if (a === 'Unspecified') return 1;
       if (b === 'Unspecified') return -1;
-      return a.localeCompare(b);
+      return b.localeCompare(a); // High to Low
     });
   }, [activeRecords]);
 
@@ -818,6 +818,34 @@ interface DeliveryFocusItem {
       return matchesSearch && matchesPlant && matchesRegion && matchesStatus && matchesYear && matchesStartDate && matchesEndDate && matchesDrill;
     });
   }, [activeRecords, searchQuery, selectedPlant, selectedRegion, selectedPodStatus, selectedDeliveryYear, startDate, endDate, deliveryDrillDown]);
+
+  // Delivery records sorting (defaults to High to Low by Net Value)
+  const [delivSortField, setDelivSortField] = useState<'netValue' | 'quantity' | 'date'>('netValue');
+  const [delivSortAsc, setDelivSortAsc] = useState<boolean>(false);
+
+  const handleToggleDelivSort = (field: 'netValue' | 'quantity' | 'date') => {
+    if (delivSortField === field) {
+      setDelivSortAsc(!delivSortAsc);
+    } else {
+      setDelivSortField(field);
+      setDelivSortAsc(false); // default high to low (descending)
+    }
+  };
+
+  const sortedDeliveryRecords = useMemo(() => {
+    return [...filteredRecords].sort((a, b) => {
+      let cmp = 0;
+      if (delivSortField === 'quantity') {
+        cmp = (Number(a.quantity) || 0) - (Number(b.quantity) || 0);
+      } else if (delivSortField === 'date') {
+        cmp = (a.deliveryDate || '').localeCompare(b.deliveryDate || '');
+      } else {
+        // default netValue
+        cmp = (Number(a.netValue) || 0) - (Number(b.netValue) || 0);
+      }
+      return delivSortAsc ? cmp : -cmp; // false => high to low
+    });
+  }, [filteredRecords, delivSortField, delivSortAsc]);
 
   const stats = useMemo(() => {
     const totalLineItems = filteredRecords.length;
@@ -2678,11 +2706,29 @@ interface DeliveryFocusItem {
                     <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
                       Material Code &amp; Description
                     </th>
-                    <th className="py-3 px-3.5 text-right font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
-                      Quantity &amp; Unit
+                    <th
+                      onClick={() => handleToggleDelivSort('quantity')}
+                      className="py-3 px-3.5 text-right font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70 cursor-pointer hover:bg-slate-800 transition"
+                      title="Click to sort by Quantity (High to Low / Low to High)"
+                    >
+                      <div className="flex items-center justify-end gap-1">
+                        <span>Quantity &amp; Unit</span>
+                        {delivSortField === 'quantity' && (
+                          <span className="text-teal-400 font-bold">{delivSortAsc ? '↑' : '↓'}</span>
+                        )}
+                      </div>
                     </th>
-                    <th className="py-3 px-3.5 text-right font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
-                      Net Value
+                    <th
+                      onClick={() => handleToggleDelivSort('netValue')}
+                      className="py-3 px-3.5 text-right font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70 cursor-pointer hover:bg-slate-800 transition"
+                      title="Click to sort by Net Value (High to Low / Low to High)"
+                    >
+                      <div className="flex items-center justify-end gap-1">
+                        <span>Net Value</span>
+                        {delivSortField === 'netValue' && (
+                          <span className="text-emerald-400 font-bold">{delivSortAsc ? '↑' : '↓'}</span>
+                        )}
+                      </div>
                     </th>
                     <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
                       Region / Zone
@@ -2693,8 +2739,17 @@ interface DeliveryFocusItem {
                     <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
                       POD Status
                     </th>
-                    <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
-                      Delivery Date
+                    <th
+                      onClick={() => handleToggleDelivSort('date')}
+                      className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70 cursor-pointer hover:bg-slate-800 transition"
+                      title="Click to sort by Delivery Date"
+                    >
+                      <div className="flex items-center gap-1">
+                        <span>Delivery Date</span>
+                        {delivSortField === 'date' && (
+                          <span className="text-sky-400 font-bold">{delivSortAsc ? '↑' : '↓'}</span>
+                        )}
+                      </div>
                     </th>
                     <th className="py-3 px-3.5 font-mono tracking-wider uppercase text-[11px] whitespace-nowrap border-r border-slate-700/70">
                       POD Number
@@ -2705,7 +2760,7 @@ interface DeliveryFocusItem {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {filteredRecords.length === 0 ? (
+                  {sortedDeliveryRecords.length === 0 ? (
                     <tr>
                       <td colSpan={11} className="py-16 text-center text-slate-400">
                         <Truck className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -2713,7 +2768,7 @@ interface DeliveryFocusItem {
                       </td>
                     </tr>
                   ) : (
-                    filteredRecords.map((r, idx) => {
+                    sortedDeliveryRecords.map((r, idx) => {
                       const plantSymbol = getPlantSymbol(r.plant);
                       const zoneLine = [r.zoneDescr, r.woredaDescr].filter(Boolean).join(' • ');
                       const isPodConfirmed =

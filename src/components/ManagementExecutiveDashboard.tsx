@@ -443,48 +443,38 @@ export const ManagementExecutiveDashboard: React.FC<ManagementExecutiveDashboard
 
         {/* --- 3. DISTRIBUTION STATUS --- */}
         <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-2xs space-y-3.5">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-indigo-100 text-indigo-700 border border-indigo-200">
-              <Truck className="w-4 h-4" />
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-indigo-100 text-indigo-700 border border-indigo-200">
+                <Truck className="w-4 h-4" />
+              </div>
+              <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-wider">
+                3. Distribution Status
+              </h4>
             </div>
-            <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-wider">
-              3. Distribution Status
-            </h4>
+            <span className="text-[9px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded font-mono">
+              High &rarr; Low
+            </span>
           </div>
 
           <div className="space-y-2.5 pt-1">
-            {/* Central SOH */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-bold">
-                <span className="text-slate-600">Central Stockpile</span>
-                <span className="text-slate-900 font-mono">{distributionStats.centralCount} Items ({distributionStats.centralPct}%)</span>
-              </div>
-              <div className="w-full bg-slate-100 rounded-full h-1.2">
-                <div className="bg-indigo-600 h-full rounded-full" style={{ width: `${distributionStats.centralPct}%` }}></div>
-              </div>
-            </div>
-
-            {/* In Transit */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-bold">
-                <span className="text-slate-600">Regional In Transit</span>
-                <span className="text-slate-900 font-mono">{distributionStats.transitCount} Items ({distributionStats.transitPct}%)</span>
-              </div>
-              <div className="w-full bg-slate-100 rounded-full h-1.2">
-                <div className="bg-cyan-600 h-full rounded-full" style={{ width: `${distributionStats.transitPct}%` }}></div>
-              </div>
-            </div>
-
-            {/* Port customs */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-bold">
-                <span className="text-slate-600">Port Customs Stage</span>
-                <span className="text-slate-900 font-mono">{distributionStats.portCount} Items ({distributionStats.portPct}%)</span>
-              </div>
-              <div className="w-full bg-slate-100 rounded-full h-1.2">
-                <div className="bg-amber-600 h-full rounded-full" style={{ width: `${distributionStats.portPct}%` }}></div>
-              </div>
-            </div>
+            {[
+              { label: 'Central Stockpile', count: distributionStats.centralCount, pct: distributionStats.centralPct, color: 'bg-indigo-600' },
+              { label: 'Regional In Transit', count: distributionStats.transitCount, pct: distributionStats.transitPct, color: 'bg-cyan-600' },
+              { label: 'Port Customs Stage', count: distributionStats.portCount, pct: distributionStats.portPct, color: 'bg-amber-600' },
+            ]
+              .sort((a, b) => b.count - a.count)
+              .map((stg) => (
+                <div key={stg.label} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold">
+                    <span className="text-slate-600">{stg.label}</span>
+                    <span className="text-slate-900 font-mono">{stg.count} Items ({stg.pct}%)</span>
+                  </div>
+                  <div className="w-full bg-slate-100 rounded-full h-1.2">
+                    <div className={`${stg.color} h-full rounded-full transition-all duration-300`} style={{ width: `${stg.pct}%` }}></div>
+                  </div>
+                </div>
+              ))}
           </div>
         </div>
 
