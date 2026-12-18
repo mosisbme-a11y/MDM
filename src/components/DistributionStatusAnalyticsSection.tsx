@@ -992,7 +992,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
       </div>
 
       {/* Chart 2 & Chart 3 (2-Column Grid): For Hub & By Year */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className={`grid grid-cols-1 ${isDashboardEmbedded ? '' : 'lg:grid-cols-2'} gap-4`}>
         {/* Chart 2: For Hub */}
         <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1135,6 +1135,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         </div>
 
         {/* Chart 3: By Year */}
+        {!isDashboardEmbedded && (
         <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1274,10 +1275,12 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
               )}
             </div>
           </div>
+        )}
         </div>
 
       {/* Chart 3B (Full Width): Total Valuation of RDF & HP by Year & Unique Line of Items for Each */}
       <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-4">
+        {!isDashboardEmbedded && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1300,8 +1303,10 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
             {distributionByYearData.length} years &bull; Combined: {formatCompactEtb(rdfHpYearlyTotals.totalValue)}
           </span>
         </div>
+        )}
 
         {/* RDF vs HP Valuation & Unique Item KPI Strip */}
+        {!isDashboardEmbedded && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="bg-white border border-emerald-200 rounded-xl p-3.5 shadow-2xs flex flex-col justify-between">
             <div className="flex items-center justify-between text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
@@ -1358,6 +1363,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
             </div>
           </div>
         </div>
+        )}
 
         {/* Composed Bar + Line Chart: RDF & HP Valuation by Year & Unique Line of Items for Each */}
         <div className="w-full h-80 bg-white border border-slate-200/80 rounded-xl p-3">
