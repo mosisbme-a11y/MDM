@@ -203,11 +203,6 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
     };
   }, [scopedRecords]);
 
-  const activeStatuses = useMemo(
-    () => buckets.flatMap((b) => b.allStatuses).filter((st) => st.count > 0 || st.lineItems > 0),
-    [buckets]
-  );
-
   const openStatusSource = (statusLabel: string) => {
     setSourceInspection({
       title: `Status Source: ${statusLabel}`,
@@ -418,32 +413,6 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
               </span>
             </div>
           </div>
-
-          {/* Interactive Status Chips (Double-click any status to inspect its source dossiers & line items) */}
-          {activeStatuses.length > 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-4xl">
-              {activeStatuses.map((st) => (
-                <button
-                  key={st.status}
-                  type="button"
-                  onDoubleClick={() => openStatusSource(st.label)}
-                  title={`Double-click to inspect source dossiers for "${st.label}"`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] transition cursor-pointer select-none"
-                >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: st.chartColor }}
-                  />
-                  <span className="font-bold text-slate-800">{st.label}:</span>
-                  <span className="font-mono font-black text-slate-900">{st.count}</span>
-                  <span className="text-slate-400">·</span>
-                  <span className="font-mono font-semibold text-cyan-800">
-                    {formatNumber(st.lineItems)} {st.lineItems === 1 ? 'item' : 'items'}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
 
           <div className="text-[10px] font-semibold text-slate-500 text-center">
             Inner ring: Group split • Outer ring: Individual statuses • Double-click any status to view source
