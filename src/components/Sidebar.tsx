@@ -1431,6 +1431,120 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       )}
                     </button>
                     )}
+
+                    {/* 6. Proc Received From MOH */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('procurement-management');
+                        onSelectDeliverySubTab?.('procurement-team');
+                        onSelectEpssSubTab?.('moh-md');
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'procurement-management' && (deliverySubTab === 'procurement-team' || deliverySubTab === 'moh-md') && epssSubTab === 'moh-md'
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate" title="Proc Received From MOH">
+                        <Landmark className="w-3.5 h-3.5 shrink-0 text-teal-400" />
+                        <span className="truncate">Proc Received From MOH</span>
+                      </div>
+                    </button>
+
+                    {/* 7. MOH Proc Request TO EPSS */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('procurement-management');
+                        onSelectDeliverySubTab?.('procurement-team');
+                        onSelectEpssSubTab?.('moh-proc-request-epss' as any);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'procurement-management' && epssSubTab === ('moh-proc-request-epss' as any)
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate" title="MOH Proc Request TO EPSS">
+                        <Send className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+                        <span className="truncate">MOH Proc Request TO EPSS</span>
+                      </div>
+                    </button>
+
+                    {/* 8. DMD TO PMD */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('procurement-management');
+                        onSelectDeliverySubTab?.('procurement-team');
+                        onSelectEpssSubTab?.('dmd-to-pmd' as any);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'procurement-management' && epssSubTab === ('dmd-to-pmd' as any)
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate" title="DMD TO PMD">
+                        <Layers className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                        <span className="truncate">DMD TO PMD</span>
+                      </div>
+                    </button>
+
+                    {/* 9. DMD TO MXCD */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('procurement-management');
+                        onSelectDeliverySubTab?.('procurement-team');
+                        onSelectEpssSubTab?.('dmd-to-mxcd' as any);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'procurement-management' && epssSubTab === ('dmd-to-mxcd' as any)
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate" title="DMD TO MXCD">
+                        <Building2 className="w-3.5 h-3.5 shrink-0 text-indigo-400" />
+                        <span className="truncate">DMD TO MXCD</span>
+                      </div>
+                    </button>
+
+                    {/* 10. MXCD TO DMD */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('procurement-management');
+                        onSelectDeliverySubTab?.('procurement-team');
+                        onSelectEpssSubTab?.('mxcd-to-dmd' as any);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'procurement-management' && epssSubTab === ('mxcd-to-dmd' as any)
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate" title="MXCD TO DMD">
+                        <Warehouse className="w-3.5 h-3.5 shrink-0 text-purple-400" />
+                        <span className="truncate">MXCD TO DMD</span>
+                      </div>
+                    </button>
+
+                    {/* 11. Facility Proc request to EPSS */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('procurement-management');
+                        onSelectDeliverySubTab?.('procurement-team');
+                        onSelectEpssSubTab?.('facility-proc-request-epss' as any);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'procurement-management' && epssSubTab === ('facility-proc-request-epss' as any)
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate" title="Facility Proc request to EPSS">
+                        <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                        <span className="truncate">Facility Proc request to EPSS</span>
+                      </div>
+                    </button>
                   </div>
                 )}
 
