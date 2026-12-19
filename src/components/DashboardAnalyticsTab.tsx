@@ -518,59 +518,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
     <div className="space-y-6 animate-in fade-in duration-300 w-full pb-4">
       <DataQualityWidget materialMasterItems={materialMasterItems} multipleStockItems={multipleStockItems} />
       <div id="dashboard-analytics-charts-grid" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* 1. Procurement Status Graphic (Units & Line of Items Integrated Directly on Graphic) */}
-        <div 
-          onDoubleClick={() => handleOpenProcurementSourceData()}
-          title="Double-click graph to view underlying source data"
-          className="hidden bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 cursor-pointer hover:border-indigo-300 transition-all group"
-        >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 group-hover:scale-105 transition-transform">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Procurement Status</h3>
-              </div>
-            </div>
-            <button
-              onClick={(e) => { e.stopPropagation(); onNavigateTab('alerts'); }}
-              className="text-xs font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
-            >
-              <span>View Alerts</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
 
-          <div className="h-[280px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={procurementBarData}
-                margin={{ top: 30, right: 10, left: -20, bottom: 5 }}
-                onDoubleClick={() => handleOpenProcurementSourceData()}
-              >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="name" fontSize={11} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <YAxis fontSize={11} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <Tooltip content={<CustomStatusTooltip />} />
-                <Bar dataKey="units" radius={[6, 6, 0, 0]}>
-                  {procurementBarData.map((entry, index) => (
-                    <Cell
-                      key={`cell-proc-${index}`}
-                      fill={entry.color}
-                      className="cursor-pointer hover:opacity-85"
-                      onDoubleClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenProcurementSourceData(entry.name);
-                      }}
-                    />
-                  ))}
-                  <LabelList content={renderIntegratedBarLabel(procurementBarData)} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
 
 
         {/* 2. Installation & Warranty Overview (Neon Brushed Navy UI matching reference) */}
