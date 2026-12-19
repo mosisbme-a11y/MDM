@@ -676,7 +676,9 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">
-                Distribution Status Analytics — By Region, For Hub, By Year &amp; RDF/HP Valuation
+                {isDashboardEmbedded
+                  ? 'Distribution Status Analytics — By Region, For Hub & RDF/HP Valuation'
+                  : 'Distribution Status Analytics — By Region, For Hub, By Year & RDF/HP Valuation'}
               </h3>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">
                 <ArrowDownWideNarrow className="w-3.5 h-3.5 text-indigo-600" />
@@ -685,7 +687,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
             </div>
             <p className="text-xs text-slate-500">
               {isDashboardEmbedded
-                ? 'Regional destinations, EPSS hubs, and yearly delivery records ranked from High to Low.'
+                ? 'Regional destinations and EPSS hubs ranked from High to Low.'
                 : 'Click any Region, Hub, or Year bar to cross-filter the MD Deliver to HF ledger below.'}
             </p>
           </div>
@@ -991,8 +993,8 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         </div>
       </div>
 
-      {/* Chart 2 & Chart 3 (2-Column Grid): For Hub & By Year */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {/* Chart 2 & Chart 3 (2-Column Grid when standalone; Chart 2 full-width on dashboard) */}
+      <div className={`grid grid-cols-1 ${isDashboardEmbedded ? '' : 'lg:grid-cols-2'} gap-4`}>
         {/* Chart 2: For Hub */}
         <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1134,7 +1136,8 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
           </div>
         </div>
 
-        {/* Chart 3: By Year */}
+        {/* Chart 3: By Year (hidden on Dashboard view) */}
+        {!isDashboardEmbedded && (
         <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1274,11 +1277,13 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
               )}
             </div>
           </div>
+        )}
         </div>
 
 
 
-      {/* Chart 4 (Full Width): Unique Line of Items by Value */}
+      {/* Chart 4 (Full Width): Unique Line of Items by Value (hidden on Dashboard view) */}
+      {!isDashboardEmbedded && (
       <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1371,6 +1376,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
           )}
         </div>
       </div>
+      )}
     </div>
   );
 };
