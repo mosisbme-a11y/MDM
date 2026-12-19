@@ -41,7 +41,7 @@ import {
   Pie,
   Cell
 } from 'recharts';
-import { MedicalDeviceItem } from '../types';
+import { MedicalDeviceItem, DeliverySubTab } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
 
 interface DeliveryStatusViewProps {
@@ -51,8 +51,8 @@ interface DeliveryStatusViewProps {
   availableSheetTitles?: string[];
   spreadsheetTitle?: string;
   isAdmin?: boolean;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
+  deliverySubTab?: DeliverySubTab;
+  onSelectDeliverySubTab?: (subTab: DeliverySubTab) => void;
 }
 
 export const DeliveryStatusView: React.FC<DeliveryStatusViewProps> = ({

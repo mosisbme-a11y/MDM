@@ -59,7 +59,7 @@ import {
   Settings,
   Trash2
 } from 'lucide-react';
-import { AuthUser, MedicalDeviceItem, ConfirmedUploadBatch, HeaderNavThemeId, EpssSubTab } from '../types';
+import { AuthUser, MedicalDeviceItem, ConfirmedUploadBatch, HeaderNavThemeId, EpssSubTab, DeliverySubTab } from '../types';
 import { Logo } from './Logo';
 import { Language, translations } from '../utils/localization';
 import { ThemeSelector } from './ThemeSelector';
@@ -102,8 +102,8 @@ export interface SidebarProps {
   onSelectItem?: (item: MedicalDeviceItem) => void;
   epssSubTab?: EpssSubTab;
   onSelectEpssSubTab?: (subTab: EpssSubTab) => void;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
+  deliverySubTab?: DeliverySubTab;
+  onSelectDeliverySubTab?: (subTab: DeliverySubTab) => void;
   confirmedBatches?: ConfirmedUploadBatch[];
   headerNavThemeId: HeaderNavThemeId;
   onHeaderNavThemeChange: (themeId: HeaderNavThemeId) => void;
@@ -376,8 +376,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const canProcNatSpec = hasSidebarActivityAccess(accessScope, 'procurement:national-spec');
   const canProcDmd = hasSidebarActivityAccess(accessScope, 'procurement:received-from-dmd');
+  const canProcFromMoh = hasSidebarActivityAccess(accessScope, 'procurement:proc-received-from-moh') || canProcDmd || canProcMohMd;
+  const canProcMohToEpss = hasSidebarActivityAccess(accessScope, 'procurement:moh-proc-request-epss') || canProcDmd || canProcMohMd;
+  const canProcDmdToPmd = hasSidebarActivityAccess(accessScope, 'procurement:dmd-to-pmd') || canProcDmd;
+  const canProcDmdToMxcd = hasSidebarActivityAccess(accessScope, 'procurement:dmd-to-mxcd') || canProcDmd;
+  const canProcMxcdToDmd = hasSidebarActivityAccess(accessScope, 'procurement:mxcd-to-dmd') || canProcDmd;
+  const canProcFacilityToEpss = hasSidebarActivityAccess(accessScope, 'procurement:facility-proc-request-epss') || canProcDmd;
   const canViewProcurement =
-    canProcMdAgr || canProcMohMd || canProcCdssSection || canProcAgrSection || canProcNatSpec || canProcDmd;
+    canProcMdAgr || canProcMohMd || canProcCdssSection || canProcAgrSection || canProcNatSpec || canProcDmd ||
+    canProcFromMoh || canProcMohToEpss || canProcDmdToPmd || canProcDmdToMxcd || canProcMxcdToDmd || canProcFacilityToEpss;
 
   const navItems = [
     ...(canViewDashboard
@@ -582,7 +589,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         const first = pickFirstAllowedSubRoute('procurement-management');
                         if (first?.deliverySubTab) onSelectDeliverySubTab?.(first.deliverySubTab);
                         if (first?.epssSubTab) onSelectEpssSubTab?.(first.epssSubTab as EpssSubTab);
-                      } else if (!['hp', 'moh-md', 'cdss', 'agreement', 'national-spec', 'procurement-team'].includes(deliverySubTab)) {
+                      } else if (
+                        !deliverySubTab ||
+                        ![
+                          'hp',
+                          'moh-md',
+                          'cdss',
+                          'agreement',
+                          'national-spec',
+                          'procurement-team',
+                          'proc-received-from-moh',
+                          'moh-proc-request-epss',
+                          'dmd-to-pmd',
+                          'dmd-to-mxcd',
+                          'mxcd-to-dmd',
+                          'facility-proc-request-epss'
+                        ].includes(deliverySubTab)
+                      ) {
                         onSelectDeliverySubTab?.(
                           canProcMdAgr ? 'hp' : canProcMohMd ? 'moh-md' : canProcCdssSection ? 'cdss' : canProcAgrSection ? 'agreement' : canProcNatSpec ? 'national-spec' : 'procurement-team'
                         );
@@ -1406,9 +1429,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </button>
                     )}
 
-                    {/* 5. Procurement Team */}
+                    {/* 5. Procurement Team — Received from DMD (unique key: 'procurement-team') */}
                     {canProcDmd && (
                     <button
+                      type="button"
                       onClick={() => {
                         setActiveTab('procurement-management');
                         onSelectDeliverySubTab?.('procurement-team');
@@ -1425,22 +1449,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate">Received from DMD</span>
                       </div>
                       {procurementTeamCount > 0 && (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-500 font-bold">
+                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
+                          activeTab === 'procurement-management' && deliverySubTab === 'procurement-team'
+                            ? 'bg-rose-500/30 text-rose-200'
+                            : 'bg-rose-500/20 text-rose-500'
+                        }`}>
                           {procurementTeamCount}
                         </span>
                       )}
                     </button>
                     )}
 
-                    {/* 6. Proc Received From MOH */}
+                    {/* 6. Proc Received From MOH (unique key: 'proc-received-from-moh') */}
+                    {canProcFromMoh && (
                     <button
+                      type="button"
                       onClick={() => {
                         setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('procurement-team');
-                        onSelectEpssSubTab?.('moh-md');
+                        onSelectDeliverySubTab?.('proc-received-from-moh');
+                        onSelectEpssSubTab?.('proc-received-from-moh');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && (deliverySubTab === 'procurement-team' || deliverySubTab === 'moh-md') && epssSubTab === 'moh-md'
+                        activeTab === 'procurement-management' && deliverySubTab === 'proc-received-from-moh'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
@@ -1450,16 +1480,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate">Proc Received From MOH</span>
                       </div>
                     </button>
+                    )}
 
-                    {/* 7. MOH Proc Request TO EPSS */}
+                    {/* 7. MOH Proc Request TO EPSS (unique key: 'moh-proc-request-epss') */}
+                    {canProcMohToEpss && (
                     <button
+                      type="button"
                       onClick={() => {
                         setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('procurement-team');
-                        onSelectEpssSubTab?.('moh-proc-request-epss' as any);
+                        onSelectDeliverySubTab?.('moh-proc-request-epss');
+                        onSelectEpssSubTab?.('moh-proc-request-epss');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && epssSubTab === ('moh-proc-request-epss' as any)
+                        activeTab === 'procurement-management' && deliverySubTab === 'moh-proc-request-epss'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
@@ -1469,16 +1502,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate">MOH Proc Request TO EPSS</span>
                       </div>
                     </button>
+                    )}
 
-                    {/* 8. DMD TO PMD */}
+                    {/* 8. DMD TO PMD (unique key: 'dmd-to-pmd') */}
+                    {canProcDmdToPmd && (
                     <button
+                      type="button"
                       onClick={() => {
                         setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('procurement-team');
-                        onSelectEpssSubTab?.('dmd-to-pmd' as any);
+                        onSelectDeliverySubTab?.('dmd-to-pmd');
+                        onSelectEpssSubTab?.('dmd-to-pmd');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && epssSubTab === ('dmd-to-pmd' as any)
+                        activeTab === 'procurement-management' && deliverySubTab === 'dmd-to-pmd'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
@@ -1488,16 +1524,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate">DMD TO PMD</span>
                       </div>
                     </button>
+                    )}
 
-                    {/* 9. DMD TO MXCD */}
+                    {/* 9. DMD TO MXCD (unique key: 'dmd-to-mxcd') */}
+                    {canProcDmdToMxcd && (
                     <button
+                      type="button"
                       onClick={() => {
                         setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('procurement-team');
-                        onSelectEpssSubTab?.('dmd-to-mxcd' as any);
+                        onSelectDeliverySubTab?.('dmd-to-mxcd');
+                        onSelectEpssSubTab?.('dmd-to-mxcd');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && epssSubTab === ('dmd-to-mxcd' as any)
+                        activeTab === 'procurement-management' && deliverySubTab === 'dmd-to-mxcd'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
@@ -1507,16 +1546,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate">DMD TO MXCD</span>
                       </div>
                     </button>
+                    )}
 
-                    {/* 10. MXCD TO DMD */}
+                    {/* 10. MXCD TO DMD (unique key: 'mxcd-to-dmd') */}
+                    {canProcMxcdToDmd && (
                     <button
+                      type="button"
                       onClick={() => {
                         setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('procurement-team');
-                        onSelectEpssSubTab?.('mxcd-to-dmd' as any);
+                        onSelectDeliverySubTab?.('mxcd-to-dmd');
+                        onSelectEpssSubTab?.('mxcd-to-dmd');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && epssSubTab === ('mxcd-to-dmd' as any)
+                        activeTab === 'procurement-management' && deliverySubTab === 'mxcd-to-dmd'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
@@ -1526,16 +1568,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate">MXCD TO DMD</span>
                       </div>
                     </button>
+                    )}
 
-                    {/* 11. Facility Proc request to EPSS */}
+                    {/* 11. Facility Proc request to EPSS (unique key: 'facility-proc-request-epss') */}
+                    {canProcFacilityToEpss && (
                     <button
+                      type="button"
                       onClick={() => {
                         setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('procurement-team');
-                        onSelectEpssSubTab?.('facility-proc-request-epss' as any);
+                        onSelectDeliverySubTab?.('facility-proc-request-epss');
+                        onSelectEpssSubTab?.('facility-proc-request-epss');
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && epssSubTab === ('facility-proc-request-epss' as any)
+                        activeTab === 'procurement-management' && deliverySubTab === 'facility-proc-request-epss'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
@@ -1545,6 +1590,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate">Facility Proc request to EPSS</span>
                       </div>
                     </button>
+                    )}
                   </div>
                 )}
 

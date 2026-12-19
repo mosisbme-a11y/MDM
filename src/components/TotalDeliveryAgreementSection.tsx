@@ -153,7 +153,26 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   const [customMaxRemains, setCustomMaxRemains] = useState<string>('');
   const [sortBy, setSortBy] = useState<string>('default');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
-  const [viewMode, setViewMode] = useState<'uploaded-10col' | 'cards' | 'table' | 'analytics' | 'letters' | 'procurement-status'>('table');
+  const [localViewMode, setViewMode] = useState<'uploaded-10col' | 'cards' | 'table' | 'analytics' | 'letters' | 'procurement-status'>('table');
+  const viewMode: 'uploaded-10col' | 'cards' | 'table' | 'analytics' | 'letters' | 'procurement-status' = (() => {
+    if (!currentSubTab) return localViewMode;
+    if (currentSubTab === 'agreement-delivery-rate') return 'analytics';
+    if (currentSubTab === 'agreement-cards') return 'cards';
+    if (currentSubTab === 'agreement-procurement-status') return 'procurement-status';
+    if (currentSubTab === 'agreement-official-letter') return 'letters';
+    if (
+      currentSubTab === 'agreement-list-facility' ||
+      currentSubTab === 'agreement-table' ||
+      currentSubTab === 'agreement-columns' ||
+      currentSubTab === 'agreement'
+    ) {
+      return 'table';
+    }
+    if (currentSubTab === 'hp' || currentSubTab === 'program-md' || currentSubTab === 'hp-procurement-request-list') {
+      return 'uploaded-10col';
+    }
+    return 'table';
+  })();
   const [selectedAgreementForModal, setSelectedAgreementForModal] = useState<MedicalDeviceAgreement | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [letterPreviewContext, setLetterPreviewContext] = useState<{
@@ -378,28 +397,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
     XLSX.writeFile(wb, 'Agreement_10_Columns_Template.xlsx');
   };
 
-  useEffect(() => {
-    if (currentSubTab === 'agreement-delivery-rate') {
-      setViewMode('analytics');
-    } else if (currentSubTab === 'agreement-cards') {
-      setViewMode('cards');
-    } else if (currentSubTab === 'agreement-procurement-status') {
-      setViewMode('procurement-status');
-    } else if (currentSubTab === 'agreement-official-letter') {
-      setViewMode('letters');
-    } else if (
-      currentSubTab === 'agreement-list-facility' ||
-      currentSubTab === 'agreement-table' ||
-      currentSubTab === 'agreement-columns' ||
-      currentSubTab === 'agreement'
-    ) {
-      setViewMode('table');
-    } else if (currentSubTab === 'hp' || currentSubTab === 'program-md' || currentSubTab === 'hp-procurement-request-list') {
-      setViewMode('uploaded-10col');
-    } else {
-      setViewMode('table');
-    }
-  }, [currentSubTab]);
+  // View mode is derived synchronously from currentSubTab above to prevent overlap/flicker on click.
 
   const selectAgreementView = (
     mode: 'cards' | 'table' | 'analytics' | 'letters' | 'procurement-status',

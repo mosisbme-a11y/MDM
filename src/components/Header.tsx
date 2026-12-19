@@ -43,7 +43,7 @@ import {
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import React, { useRef, useEffect, useState } from 'react';
-import { AuthUser, MedicalDeviceItem, ConfirmedUploadBatch, HeaderNavThemeId, EpssSubTab, DashboardFilterState } from '../types';
+import { AuthUser, MedicalDeviceItem, ConfirmedUploadBatch, HeaderNavThemeId, EpssSubTab, DeliverySubTab, DashboardFilterState } from '../types';
 import { Language, translations } from '../utils/localization';
 
 import { ThemeSelector } from './ThemeSelector';
@@ -85,8 +85,8 @@ interface HeaderProps {
   onSelectItem?: (item: MedicalDeviceItem) => void;
   epssSubTab?: EpssSubTab;
   onSelectEpssSubTab?: (subTab: EpssSubTab) => void;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
-  onSelectDeliverySubTab?: (subTab: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team') => void;
+  deliverySubTab?: DeliverySubTab;
+  onSelectDeliverySubTab?: (subTab: DeliverySubTab) => void;
   confirmedBatches?: ConfirmedUploadBatch[];
   headerNavThemeId: HeaderNavThemeId;
   onHeaderNavThemeChange: (themeId: HeaderNavThemeId) => void;
@@ -559,7 +559,13 @@ export const Header: React.FC<HeaderProps> = ({
                   { id: 'cdss', label: 'CDSS', icon: ShoppingBag, activeClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/50' },
                   { id: 'agreement', label: 'Agreement', icon: Layers, activeClass: 'bg-blue-600/30 text-blue-300 border-blue-500/50' },
                   { id: 'national-spec', label: 'National Spec', icon: ShieldCheck, activeClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50' },
-                  { id: 'procurement-team', label: 'Procurement Team', icon: Send, activeClass: 'bg-rose-600/30 text-rose-300 border-rose-500/50' }
+                  { id: 'procurement-team', label: 'Received from DMD', icon: Send, activeClass: 'bg-rose-600/30 text-rose-300 border-rose-500/50' },
+                  { id: 'proc-received-from-moh', label: 'Proc Received From MOH', icon: Landmark, activeClass: 'bg-teal-600/30 text-teal-300 border-teal-500/50' },
+                  { id: 'moh-proc-request-epss', label: 'MOH Proc Request TO EPSS', icon: Send, activeClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/50' },
+                  { id: 'dmd-to-pmd', label: 'DMD TO PMD', icon: Layers, activeClass: 'bg-amber-600/30 text-amber-300 border-amber-500/50' },
+                  { id: 'dmd-to-mxcd', label: 'DMD TO MXCD', icon: Building2, activeClass: 'bg-indigo-600/30 text-indigo-300 border-indigo-500/50' },
+                  { id: 'mxcd-to-dmd', label: 'MXCD TO DMD', icon: Package, activeClass: 'bg-purple-600/30 text-purple-300 border-purple-500/50' },
+                  { id: 'facility-proc-request-epss', label: 'Facility Proc request to EPSS', icon: ShoppingBag, activeClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50' }
                 ].map(sub => {
                   const SubIcon = sub.icon;
                   const isCurrent = deliverySubTab === sub.id;
@@ -567,13 +573,14 @@ export const Header: React.FC<HeaderProps> = ({
                     <button
                       key={sub.id}
                       onClick={() => {
-                        onSelectDeliverySubTab(sub.id as any);
-                        if (sub.id === 'hp') onSelectEpssSubTab?.('hp-procurement-request-list' as any);
-                        else if (sub.id === 'moh-md') onSelectEpssSubTab?.('moh-md' as any);
+                        onSelectDeliverySubTab(sub.id as DeliverySubTab);
+                        if (sub.id === 'hp') onSelectEpssSubTab?.('hp-procurement-request-list');
+                        else if (sub.id === 'moh-md') onSelectEpssSubTab?.('moh-md');
                         else if (sub.id === 'cdss') onSelectEpssSubTab?.('cdss-procurement-status');
                         else if (sub.id === 'agreement') onSelectEpssSubTab?.('agreement-list-facility');
-                        else if (sub.id === 'national-spec') onSelectEpssSubTab?.('national-spec' as any);
-                        else if (sub.id === 'procurement-team') onSelectEpssSubTab?.('procurement-team' as any);
+                        else if (sub.id === 'national-spec') onSelectEpssSubTab?.('national-spec');
+                        else if (sub.id === 'procurement-team') onSelectEpssSubTab?.('procurement-team');
+                        else onSelectEpssSubTab?.(sub.id as EpssSubTab);
                       }}
                       className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                         isCurrent

@@ -379,8 +379,53 @@ export type EpssSubTab =
   | 'national-spec'
   | 'procurement-team'
   | 'moh-md'
+  | 'proc-received-from-moh'
+  | 'moh-proc-request-epss'
+  | 'dmd-to-pmd'
+  | 'dmd-to-mxcd'
+  | 'mxcd-to-dmd'
+  | 'facility-proc-request-epss'
   | 'regional-aggregator'
   | 'mapping-breakdown';
+
+export type ProcurementWorkflowKey =
+  | 'proc-received-from-moh'
+  | 'moh-proc-request-epss'
+  | 'dmd-to-pmd'
+  | 'dmd-to-mxcd'
+  | 'mxcd-to-dmd'
+  | 'facility-proc-request-epss';
+
+export type DeliverySubTab =
+  | 'cdss'
+  | 'agreement'
+  | 'hp'
+  | 'moh-md'
+  | 'donation'
+  | 'supply'
+  | 'national-spec'
+  | 'procurement-team'
+  | ProcurementWorkflowKey;
+
+export interface ProcurementRequestRecord {
+  id: string;
+  workflowKey: ProcurementWorkflowKey;
+  sn: string | number;
+  itemName: string;
+  category: string;
+  unit: string;
+  orderedQty: number;
+  unitEstimatedPriceUsd: number;
+  psmPercent: number;
+  unitPriceIncludingPsm: number;
+  totalEstimatedPriceIncludingPsm: number;
+  beneficiary: string;
+  specialtyServiceKitName: string;
+  sourceOfFund: string;
+  remark: string;
+  uploadedAt?: string;
+  sourceFile?: string;
+}
 
 export interface PipelineStageMetric {
   units: number;

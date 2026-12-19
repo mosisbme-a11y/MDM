@@ -275,6 +275,7 @@ app.get('/api/active-app-data', asyncRoute(async (_req: AuthedRequest, res: Resp
       nationalSpecRecords: masterData.nationalSpecRecords || [],
       procurementTeamRecords: masterData.procurementTeamRecords || [],
       mohMdRecords: masterData.mohMdRecords || [],
+      procurementWorkflowRecords: masterData.procurementWorkflowRecords || [],
       noBkdItems: masterData.noBkdItems || [],
       categoryThresholds: masterData.categoryThresholds || {},
       uploadedFiles: fileRegistry || [],

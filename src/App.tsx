@@ -120,6 +120,9 @@ import {
   PrintReportConfig,
   HeaderNavThemeId,
   EpssSubTab,
+  DeliverySubTab,
+  ProcurementRequestRecord,
+  ProcurementWorkflowKey,
   HealthFacilityRecord,
   MaterialMasterRecord,
   MultipleStockRecord,
@@ -290,7 +293,7 @@ export function App() {
     setEpssSubTab(subTab);
   };
 
-  const [deliverySubTab, setDeliverySubTab] = useState<'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team'>('cdss');
+  const [deliverySubTab, setDeliverySubTab] = useState<DeliverySubTab>('cdss');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
   const [isCdssDropdownOpen, setIsCdssDropdownOpen] = useState(false);
   const [isUploadAllVisibleModalOpen, setIsUploadAllVisibleModalOpen] = useState(false);
@@ -501,6 +504,7 @@ export function App() {
       if (centralData.categoryThresholds !== undefined) setCategoryThresholds(centralData.categoryThresholds);
       if (centralData.programMdRecords !== undefined) setProgramMdRecords(centralData.programMdRecords);
       if (centralData.mohMdRecords !== undefined) setMohMdRecords(centralData.mohMdRecords);
+      if (centralData.procurementWorkflowRecords !== undefined) setProcurementWorkflowRecords(centralData.procurementWorkflowRecords);
       if (centralData.nationalSpecRecords !== undefined) setNationalSpecRecords(centralData.nationalSpecRecords);
       if (centralData.procurementTeamRecords !== undefined) setProcurementTeamRecords(centralData.procurementTeamRecords);
       if (centralData.agreementProcurementRecords !== undefined) setAgreementProcurementRecords(centralData.agreementProcurementRecords);
@@ -644,6 +648,14 @@ export function App() {
           setMohMdRecords([]);
         } else if (remoteData.mohMdRecords.length > 0) {
           setMohMdRecords(remoteData.mohMdRecords);
+        }
+      }
+
+      if (remoteData.procurementWorkflowRecords !== undefined) {
+        if (remoteData.procurementWorkflowRecords.length === 0 && /clear/i.test(remoteData.updateKind || '')) {
+          setProcurementWorkflowRecords([]);
+        } else if (remoteData.procurementWorkflowRecords.length > 0) {
+          setProcurementWorkflowRecords(remoteData.procurementWorkflowRecords);
         }
       }
 
@@ -1252,6 +1264,90 @@ export function App() {
     triggerCloudSyncToast('Deleted MOH MD record.', {
       type: 'DELETE',
       title: 'Delete MOH MD Record'
+    });
+  };
+
+  // Dedicated 13-Column Procurement Workflow Records (strictly isolated per workflowKey)
+  const [procurementWorkflowRecords, setProcurementWorkflowRecords] = useState<ProcurementRequestRecord[]>([]);
+
+  const handleUploadProcurementWorkflowData = (
+    workflowKey: ProcurementWorkflowKey,
+    newRecords: ProcurementRequestRecord[],
+    mode: 'append' | 'replace' = 'append',
+    fileName?: string
+  ) => {
+    const tagged = newRecords.map((rec) => ({ ...rec, workflowKey }));
+    const others = procurementWorkflowRecords.filter((r) => r.workflowKey !== workflowKey);
+    const existingForKey = procurementWorkflowRecords.filter((r) => r.workflowKey === workflowKey);
+    const updated =
+      mode === 'replace'
+        ? [...tagged, ...others]
+        : [...tagged, ...existingForKey, ...others];
+    setProcurementWorkflowRecords(updated);
+    pushCentralMasterData({
+      procurementWorkflowRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: `Upload ${workflowKey} (${tagged.length} rows${fileName ? ` - ${fileName}` : ''})`
+    });
+    triggerCloudSyncToast(`Saved ${tagged.length} row(s) to ${workflowKey}.`, {
+      type: 'CREATE',
+      title: `Upload ${workflowKey} (${tagged.length} rows)`
+    });
+  };
+
+  const handleAddProcurementWorkflowRecord = (record: ProcurementRequestRecord) => {
+    const updated = [record, ...procurementWorkflowRecords];
+    setProcurementWorkflowRecords(updated);
+    pushCentralMasterData({
+      procurementWorkflowRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: `Add ${record.workflowKey}: ${record.itemName}`
+    });
+    triggerCloudSyncToast(`Added "${record.itemName}".`, {
+      type: 'CREATE',
+      title: `Add ${record.workflowKey}: ${record.itemName}`
+    });
+  };
+
+  const handleUpdateProcurementWorkflowRecord = (record: ProcurementRequestRecord) => {
+    const updated = procurementWorkflowRecords.map((r) => (r.id === record.id ? record : r));
+    setProcurementWorkflowRecords(updated);
+    pushCentralMasterData({
+      procurementWorkflowRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: `Update ${record.workflowKey}: ${record.itemName}`
+    });
+    triggerCloudSyncToast(`Updated "${record.itemName}".`, {
+      type: 'UPDATE',
+      title: `Update ${record.workflowKey}: ${record.itemName}`
+    });
+  };
+
+  const handleDeleteProcurementWorkflowRecord = (id: string) => {
+    const updated = procurementWorkflowRecords.filter((r) => r.id !== id);
+    setProcurementWorkflowRecords(updated);
+    pushCentralMasterData({
+      procurementWorkflowRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: `Delete procurement workflow row ${id}`
+    });
+    triggerCloudSyncToast('Row deleted.', {
+      type: 'DELETE',
+      title: 'Delete Procurement Workflow Row'
+    });
+  };
+
+  const handleClearProcurementWorkflowData = (workflowKey: ProcurementWorkflowKey) => {
+    const updated = procurementWorkflowRecords.filter((r) => r.workflowKey !== workflowKey);
+    setProcurementWorkflowRecords(updated);
+    pushCentralMasterData({
+      procurementWorkflowRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: `Clear ${workflowKey}`
+    });
+    triggerCloudSyncToast(`Cleared all rows in ${workflowKey}.`, {
+      type: 'DELETE',
+      title: `Clear ${workflowKey}`
     });
   };
 
@@ -4263,7 +4359,7 @@ export function App() {
         )}
 
         {(activeTab === 'procurement-management' || activeTab === 'procurement') && (
-          <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} id="tab-view-procurement-management">
+          <div id="tab-view-procurement-management" className="w-full">
             <ProcurementManagementView
               currentSubTab={deliverySubTab as any}
               onSelectSubTab={(tab) => setDeliverySubTab(tab)}
@@ -4297,6 +4393,12 @@ export function App() {
               onUpdateProcurementTeamRecord={handleUpdateProcurementTeamRecord}
               onDeleteProcurementTeamRecord={handleDeleteProcurementTeamRecord}
               onClearProcurementTeamData={handleClearProcurementTeamData}
+              procurementWorkflowRecords={procurementWorkflowRecords}
+              onUploadProcurementWorkflowData={handleUploadProcurementWorkflowData}
+              onAddProcurementWorkflowRecord={handleAddProcurementWorkflowRecord}
+              onUpdateProcurementWorkflowRecord={handleUpdateProcurementWorkflowRecord}
+              onDeleteProcurementWorkflowRecord={handleDeleteProcurementWorkflowRecord}
+              onClearProcurementWorkflowData={handleClearProcurementWorkflowData}
               committedDemandRecords={committedDemandRecords}
               supplyPlanRecords={supplyPlanRecords}
               onUploadCommittedDemandData={handleUploadCommittedDemandData}
@@ -4310,7 +4412,7 @@ export function App() {
               onSelectItem={(item) => setSelectedDevice(item)}
               onNavigateTab={setActiveTab}
             />
-          </motion.div>
+          </div>
         )}
 
         {activeTab === 'inventory' && (() => {

@@ -7,7 +7,8 @@ import {
   MedicalDeviceItem,
   MultipleStockRecord,
   NoBkdItem,
-  ReceivingDataRecord
+  ReceivingDataRecord,
+  DeliverySubTab
 } from '../types';
 import { EPSS_HUBS_REGISTRY } from '../data/epssHubs';
 import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
@@ -60,7 +61,7 @@ export interface SidebarActivityDefinition {
   viewDescription: string;
   activeTab: string;
   epssSubTab?: string;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
+  deliverySubTab?: DeliverySubTab;
   recommendedRoles: Array<'moh' | 'region' | 'hub' | 'national'>;
 }
 
@@ -466,6 +467,72 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     epssSubTab: 'procurement-team',
     recommendedRoles: ['national']
   },
+  {
+    id: 'procurement:proc-received-from-moh',
+    label: 'Proc Received From MOH',
+    group: 'Procurement Management',
+    section: 'Procurement Workflows',
+    viewDescription: 'Procurement requests received from the Ministry of Health (MOH)',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'proc-received-from-moh',
+    epssSubTab: 'proc-received-from-moh',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:moh-proc-request-epss',
+    label: 'MOH Proc Request TO EPSS',
+    group: 'Procurement Management',
+    section: 'Procurement Workflows',
+    viewDescription: '13-column MOH procurement request table submitted to EPSS with PSM pricing',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'moh-proc-request-epss',
+    epssSubTab: 'moh-proc-request-epss',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:dmd-to-pmd',
+    label: 'DMD TO PMD',
+    group: 'Procurement Management',
+    section: 'Procurement Workflows',
+    viewDescription: 'Procurement requisitions transferred from DMD to PMD',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'dmd-to-pmd',
+    epssSubTab: 'dmd-to-pmd',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:dmd-to-mxcd',
+    label: 'DMD TO MXCD',
+    group: 'Procurement Management',
+    section: 'Procurement Workflows',
+    viewDescription: 'Procurement items transferred from DMD to MXCD',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'dmd-to-mxcd',
+    epssSubTab: 'dmd-to-mxcd',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:mxcd-to-dmd',
+    label: 'MXCD TO DMD',
+    group: 'Procurement Management',
+    section: 'Procurement Workflows',
+    viewDescription: 'Procurement feedback and requests sent from MXCD to DMD',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'mxcd-to-dmd',
+    epssSubTab: 'mxcd-to-dmd',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'procurement:facility-proc-request-epss',
+    label: 'Facility Proc request to EPSS',
+    group: 'Procurement Management',
+    section: 'Procurement Workflows',
+    viewDescription: 'Health facility procurement requests submitted to EPSS',
+    activeTab: 'procurement-management',
+    deliverySubTab: 'facility-proc-request-epss',
+    epssSubTab: 'facility-proc-request-epss',
+    recommendedRoles: ['moh', 'national']
+  },
 
   // 5. STANDALONE & SETTINGS
   {
@@ -536,7 +603,7 @@ export function hasSidebarActivityAccess(
 export function getFirstAllowedRoute(scope: UserAccessScope | null | undefined): {
   activeTab: string;
   epssSubTab?: string;
-  deliverySubTab?: 'cdss' | 'agreement' | 'hp' | 'moh-md' | 'donation' | 'supply' | 'national-spec' | 'procurement-team';
+  deliverySubTab?: DeliverySubTab;
 } {
   if (!scope || scope.isAdmin || scope.allowedActivities === null) {
     return { activeTab: 'dashboard' };
@@ -618,6 +685,12 @@ export function getActivityIdForRoute(
     if (dSub === 'moh-md') return 'procurement:moh-md';
     if (dSub === 'national-spec') return 'procurement:national-spec';
     if (dSub === 'procurement-team') return 'procurement:received-from-dmd';
+    if (dSub === 'proc-received-from-moh') return 'procurement:proc-received-from-moh';
+    if (dSub === 'moh-proc-request-epss') return 'procurement:moh-proc-request-epss';
+    if (dSub === 'dmd-to-pmd') return 'procurement:dmd-to-pmd';
+    if (dSub === 'dmd-to-mxcd') return 'procurement:dmd-to-mxcd';
+    if (dSub === 'mxcd-to-dmd') return 'procurement:mxcd-to-dmd';
+    if (dSub === 'facility-proc-request-epss') return 'procurement:facility-proc-request-epss';
     if (dSub === 'cdss') {
       if (sub === 'cdss-committed-demand') return 'procurement:cdss:committed-demand';
       if (sub === 'cdss-delivery-status') return 'procurement:cdss:delivery-status';
