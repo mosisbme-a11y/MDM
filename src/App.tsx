@@ -4083,8 +4083,8 @@ export function App() {
       {/* Main Container */}
       <main className={`flex-1 w-full ${activeTab === 'inventory' ? 'px-2 sm:px-3 lg:px-4' : 'px-4 sm:px-6 lg:px-8'} pt-6 pb-12 min-w-0 ${
         isMediaTheme
-          ? 'bg-[#f4f7fb] bg-[radial-gradient(rgba(15,23,42,0.055)_1px,transparent_1px),linear-gradient(180deg,rgba(248,250,252,0.96)_0%,rgba(241,245,249,0.92)_52%,rgba(230,237,246,0.9)_100%)] [background-size:22px_22px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
-          : 'bg-white/45 bg-[radial-gradient(rgba(15,23,42,0.04)_1px,transparent_1px)] [background-size:22px_22px] border-t border-slate-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
+          ? 'bg-[#f4f7fb] bg-[linear-gradient(to_right,rgba(15,23,42,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.05)_1px,transparent_1px),linear-gradient(180deg,rgba(248,250,252,0.96)_0%,rgba(241,245,249,0.92)_52%,rgba(230,237,246,0.9)_100%)] [background-size:24px_24px,24px_24px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
+          : 'bg-white/55 bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)] [background-size:24px_24px] border-t border-slate-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
       }`}>
         {/* Role-Based MOH, Hub & Regional Access Scope Banner */}
         {(!userAccessScope.isNational || userAccessScope.scopeType === 'moh') && (

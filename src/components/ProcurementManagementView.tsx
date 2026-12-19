@@ -382,8 +382,8 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   return (
     <div className="space-y-4">
       {/* Dedicated Procurement Management Executive Sub-Bar */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-sm space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1.5 border-b border-slate-100">
+      <div className="bg-white bg-[linear-gradient(to_right,rgba(15,23,42,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.03)_1px,transparent_1px)] [background-size:20px_20px] border border-slate-300 rounded-none p-3 shadow-xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2 border-b border-slate-200">
           <h2 className="text-sm font-bold text-slate-900 tracking-tight">
             Procurement Management
           </h2>
@@ -392,7 +392,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
           </span>
         </div>
 
-        {/* Clean 12-Module Sub-Bar Buttons Grid (Zero Overlap, Full Wrapping) */}
+        {/* Clean 12-Module Sub-Bar Buttons Grid (Zero Overlap, Full Wrapping, Crisp Square) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
           {subTabsConfig.map((tab) => {
             const Icon = tab.icon;
@@ -403,7 +403,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
                 type="button"
                 onClick={() => handleSubTabClick(tab.id)}
                 title={tab.label}
-                className={`px-2.5 py-2 rounded-xl border text-left transition-colors duration-150 cursor-pointer flex items-center justify-between gap-1.5 min-w-0 ${
+                className={`px-2.5 py-2 rounded-none border text-left transition-colors duration-150 cursor-pointer flex items-center justify-between gap-1.5 min-w-0 ${
                   isCurrent ? tab.activeCardClass : tab.inactiveCardClass
                 }`}
               >
@@ -412,10 +412,10 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
                   <span className="text-[11px] font-bold truncate block">{tab.label}</span>
                 </div>
                 <span
-                  className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md border shrink-0 ${
+                  className={`text-[10px] font-mono tabular-nums font-bold px-1.5 py-0.5 rounded-none border shrink-0 ${
                     isCurrent
                       ? 'bg-white text-slate-900 border-slate-300'
-                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-300'
                   }`}
                 >
                   {tab.countLabel}

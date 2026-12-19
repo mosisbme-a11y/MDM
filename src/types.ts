@@ -422,7 +422,8 @@ export interface ProcurementRequestRecord {
   beneficiary: string;
   specialtyServiceKitName: string;
   sourceOfFund: string;
-  remark: string;
+  year: string;
+  remark?: string;
   uploadedAt?: string;
   sourceFile?: string;
 }
