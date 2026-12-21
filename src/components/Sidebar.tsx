@@ -173,9 +173,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     !accessScope.isAdmin
   );
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [isOutboundOpen, setIsOutboundOpen] = useState(true);
+  const [isOutboundOpen, setIsOutboundOpen] = useState(false);
   const [isInboundOpen, setIsInboundOpen] = useState(false);
-  const [isFeatureOpen, setIsFeatureOpen] = useState(activeTab === 'defective');
+  const [isFeatureOpen, setIsFeatureOpen] = useState(false);
   const [isMasterDataOpen, setIsMasterDataOpen] = useState(false);
   const [isInventoryMgmtOpen, setIsInventoryMgmtOpen] = useState(false);
   const getDspStageFromSubTab = (tab: string): 'head-office-dsp' | 'moh-osp-management' | 'rhb-breakdown-management' | 'branches-dsp-management' | null => {
@@ -204,51 +204,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return null;
   };
 
-  const [isDspMgmtOpen, setIsDspMgmtOpen] = useState(
-    epssSubTab === 'dsp-mgmt' ||
-    getDspStageFromSubTab(epssSubTab) !== null
-  );
-  const [isPlantDspOpen, setIsPlantDspOpen] = useState(
-    epssSubTab === 'plant-dsp' ||
-    epssSubTab === 'plant-receiving-dsp' ||
-    epssSubTab === 'plant-distribution-status' ||
-    epssSubTab === 'plant-receiving-status'
-  );
-  const [isDistributionStatusOpen, setIsDistributionStatusOpen] = useState(
-    epssSubTab === 'distribution' ||
-    epssSubTab === 'distribution-delivery-rate' ||
-    epssSubTab === 'distribution-remain-soh'
-  );
-  const [isInstallationMgmtOpen, setIsInstallationMgmtOpen] = useState(
-    epssSubTab === 'installation' ||
-    epssSubTab === 'installation-performance' ||
-    epssSubTab === 'installation-status-record' ||
-    epssSubTab === 'installation-payment-status'
-  );
+  const [isDspMgmtOpen, setIsDspMgmtOpen] = useState(false);
+  const [isPlantDspOpen, setIsPlantDspOpen] = useState(false);
+  const [isDistributionStatusOpen, setIsDistributionStatusOpen] = useState(false);
+  const [isInstallationMgmtOpen, setIsInstallationMgmtOpen] = useState(false);
   const [isCdssMgmtOpen, setIsCdssMgmtOpen] = useState(false);
   const [isAgreementMgmtOpen, setIsAgreementMgmtOpen] = useState(false);
   const [isHpMgmtOpen, setIsHpMgmtOpen] = useState(false);
   const [isDonationMgmtOpen, setIsDonationMgmtOpen] = useState(false);
-  const [isProcurementMgmtOpen, setIsProcurementMgmtOpen] = useState(
-    activeTab === 'procurement-management' ||
-    epssSubTab === 'procurement' ||
-    epssSubTab.startsWith('hp-') ||
-    epssSubTab.startsWith('cdss-') ||
-    epssSubTab.startsWith('agreement-')
-  );
-  const [isProgramMdOpen, setIsProgramMdOpen] = useState(epssSubTab.startsWith('hp-'));
-  const [isCdssOpen, setIsCdssOpen] = useState(
-    epssSubTab === 'cdss-management' ||
-    epssSubTab.startsWith('cdss-') ||
-    epssSubTab === 'procurement'
-  );
-  const [isAgreementOpen, setIsAgreementOpen] = useState(epssSubTab.startsWith('agreement-'));
-  const [isOutboundOpsMgmtOpen, setIsOutboundOpsMgmtOpen] = useState(
-    epssSubTab === 'outbound-installation' ||
-    epssSubTab === 'outbound-contract' ||
-    epssSubTab === 'outbound-procurement' ||
-    epssSubTab === 'outbound-analysis'
-  );
+  const [isProcurementMgmtOpen, setIsProcurementMgmtOpen] = useState(false);
+  const [isProgramMdOpen, setIsProgramMdOpen] = useState(false);
+  const [isCdssOpen, setIsCdssOpen] = useState(false);
+  const [isAgreementOpen, setIsAgreementOpen] = useState(false);
+  const [isOutboundOpsMgmtOpen, setIsOutboundOpsMgmtOpen] = useState(false);
 
   useEffect(() => {
     if (
@@ -288,7 +256,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       setIsDonationMgmtOpen(true);
     }
     const matchedDspStage = getDspStageFromSubTab(epssSubTab);
-    if (matchedDspStage) {
+    if (matchedDspStage && activeTab === 'inventory') {
       setIsDspMgmtOpen(true);
     }
   }, [epssSubTab, activeTab]);
