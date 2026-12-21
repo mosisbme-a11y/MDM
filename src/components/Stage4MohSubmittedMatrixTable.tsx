@@ -262,9 +262,13 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
 
   const notifyChange = (updatedCols: Stage4Column[], updatedRows: Stage4Row[]) => {
     if (onUpdateData) {
+      const derivedRegion =
+        selectedRegionFilter === 'all'
+          ? Array.from(new Set(updatedRows.map(r => (r.region || '').trim()).filter(Boolean))).join(', ')
+          : selectedRegionFilter;
       onUpdateData({
         date: internalDate,
-        region: selectedRegionFilter === 'all' ? '' : selectedRegionFilter,
+        region: derivedRegion,
         columns: updatedCols,
         rows: updatedRows
       });
@@ -277,6 +281,9 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
       if (data.date) setInternalDate(data.date);
       setColumns(data.columns || []);
       setRows(data.rows || []);
+      setSelectedRegionFilter('all');
+      setSelectedZone('all');
+      setSelectedPackage('all');
     }
   }, [data]);
 
@@ -1588,7 +1595,10 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                       date: internalDate,
                       matrixData: {
                         date: internalDate,
-                        region: selectedRegionFilter === 'all' ? '' : selectedRegionFilter,
+                        region:
+                          selectedRegionFilter === 'all'
+                            ? Array.from(new Set(cleanRows.map(r => (r.region || '').trim()).filter(Boolean))).join(', ')
+                            : selectedRegionFilter,
                         columns: columns.map(c => ({ ...c })),
                         rows: cleanRows
                       }

@@ -1641,16 +1641,6 @@ Attachment: ${folder.letterFileName}`;
             <div className="p-3 rounded-2xl bg-amber-400 text-slate-950 shrink-0">
               <ShieldCheck className="w-6 h-6" />
             </div>
-            <div>
-              <h4 className="text-xs font-black uppercase tracking-[0.15em] text-amber-400">
-                {is21 ? 'Ready for Regional Quota Breakdown (2.2)' : 'Ready for Hub Mapping (1.3.1)'}
-              </h4>
-              <p className="text-xs text-slate-300 font-medium">
-                {is21
-                  ? 'Exact EPSS request dossier stored. Proceed to Sub-step 2.2 to allocate exact item quotas across regions.'
-                  : 'Exact MOH Health Facility Breakdown Matrix stored. Proceed to Sub-step 1.3.1 to map each health facility to its delivering EPSS Hub.'}
-              </p>
-            </div>
           </div>
           <button
             type="button"

@@ -1470,60 +1470,7 @@ Authorized Directorate Desk`;
                 {activeSentDossier && (
                   <div className="border-2 border-slate-900 rounded-2xl overflow-hidden bg-white shadow-sm">
                     {/* Active Sent Dossier Header */}
-                    <div className="bg-slate-900 text-white p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                            SENT DOSSIER DETAILS ({activeSentColumns ? `${activeSentColumns.length}-COLUMN FORMAT` : '10-COLUMN FORMAT'})
-                          </span>
-                          {(() => {
-                            const activeStatusDef = getDspStatusDefinition(activeSentDossier.status, activeSentDossier.subStage, activeSentDossier.stage);
-                            const normalizedValue = normalizeDspStatus(activeSentDossier.status, activeSentDossier.subStage, activeSentDossier.stage);
-                            return (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${activeStatusDef.badgeClasses}`} title={activeStatusDef.description}>
-                                  {activeStatusDef.label}
-                                </span>
-                                <select
-                                  value={normalizedValue}
-                                  onChange={(e) => {
-                                    const newStatus = e.target.value;
-                                    const updated = (records || []).map(r => r.id === activeSentDossier.id ? { ...r, status: newStatus } : r);
-                                    setRecords(updated);
-                                    showToast(`✓ Updated dossier status to "${newStatus}"`);
-                                  }}
-                                  className="bg-slate-800 text-amber-300 border border-slate-700 rounded px-2 py-0.5 text-[11px] font-bold cursor-pointer"
-                                  title="Update Dossier Status"
-                                >
-                                  {DSP_STATUS_ORDER.map(st => (
-                                    <option key={st} value={st}>{st} — {DSP_STATUS_DEFINITIONS[st].description}</option>
-                                  ))}
-                                </select>
-                              </div>
-                            );
-                          })()}
-                        </div>
-                        <h3 className="text-base font-black uppercase text-white">
-                          {activeSentDossier.dspName || activeSentDossier.subject}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-slate-300">
-                          <span>Ref: <strong className="text-amber-300 font-mono">{activeSentDossier.dspRefNumber}</strong></span>
-                          {activeSentDossier.officialLetterRef && (
-                            <span>Letter Ref: <strong className="text-white font-mono">{activeSentDossier.officialLetterRef}</strong></span>
-                          )}
-                          <span>Date: <strong className="text-white font-mono">{activeSentDossier.dateSubmitted}</strong></span>
-                          {(activeSentDossier.authorizedPerson || activeSentDossier.signatory) && (
-                            <span>
-                              Signatory: <strong className="text-white">{activeSentDossier.authorizedPerson || activeSentDossier.signatory}</strong>
-                              {(activeSentDossier.role || activeSentDossier.signatoryRole) ? ` (${activeSentDossier.role || activeSentDossier.signatoryRole})` : ''}
-                            </span>
-                          )}
-                          {activeSentDossier.organization && (
-                            <span>Org: <strong className="text-white">{activeSentDossier.organization}</strong></span>
-                          )}
-                        </div>
-                      </div>
-
+                    <div className="bg-slate-900 text-white p-4 flex flex-wrap items-center justify-end gap-3">
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
@@ -1571,27 +1518,9 @@ Authorized Directorate Desk`;
                       </div>
                     </div>
 
-                    {/* KPI & Search Strip */}
-                    <div className="bg-slate-50 border-b border-slate-200 p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-                        <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800 font-mono">
-                          {activeSentTotals.count} Materials
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-cyan-800 font-mono">
-                          {formatNumber(activeSentTotals.qty)} Units
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700 font-mono">
-                          {formatCurrency(activeSentTotals.valuation)}
-                        </span>
-                        {activeSentDossier.pdfFile?.name && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
-                            <Paperclip className="w-3.5 h-3.5 text-amber-600" />
-                            <span>{activeSentDossier.pdfFile.name}</span>
-                          </span>
-                        )}
-                      </div>
-
-                      {activeSentRows.length > 0 && (
+                    {/* Search Strip */}
+                    {activeSentRows.length > 0 && (
+                      <div className="bg-slate-50 border-b border-slate-200 p-3 flex items-center justify-end">
                         <div className="relative w-full md:w-72">
                           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                           <input
@@ -1602,8 +1531,8 @@ Authorized Directorate Desk`;
                             className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                           />
                         </div>
-                      )}
-                    </div>
+                      </div>
+                    )}
 
                     {/* Exact Transmitted Items Table */}
                     <div className="overflow-x-auto bg-white">

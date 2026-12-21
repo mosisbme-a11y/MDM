@@ -91,6 +91,72 @@ function normalizeEquipmentKey(name: string, code: string): string {
   return `NAME:::${cleanName}`;
 }
 
+export function cleanRegionLabel(value?: string): string {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
+  if (lower === 'all' || lower === 'all regions' || lower === 'all selected regions' || lower === '-') {
+    return '';
+  }
+  return trimmed;
+}
+
+export function cleanSenderOrgRegion(senderOrg?: string): string {
+  const stripped = (senderOrg || '')
+    .replace(/\bregional health bureau\b/gi, '')
+    .replace(/\bhealth bureau\b/gi, '')
+    .trim();
+  if (!stripped || stripped.toUpperCase() === 'RHB' || stripped.toUpperCase() === 'MOH') return '';
+  return stripped;
+}
+
+export function resolveSubmissionRegions(rec: DspWorkflowRecord): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const add = (raw?: string) => {
+    const cleaned = cleanRegionLabel(raw);
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(cleaned);
+    }
+  };
+
+  (rec.facilityMatrixData?.rows || []).forEach((row) => add(row.region));
+  if (result.length > 0) return result;
+
+  (rec.targetedRegions || []).forEach((reg) => {
+    if (reg && reg.includes(',')) {
+      reg.split(',').forEach((part) => add(part));
+    } else {
+      add(reg);
+    }
+  });
+  if (result.length > 0) return result;
+
+  const matrixReg = rec.facilityMatrixData?.region;
+  if (matrixReg) {
+    matrixReg.split(',').forEach((part) => add(part));
+  }
+  if (result.length > 0) return result;
+
+  add(cleanSenderOrgRegion(rec.senderOrg));
+  return result;
+}
+
+function resolveRecordRegion(rec: DspWorkflowRecord, rowRegion?: string): string {
+  const fromRow = cleanRegionLabel(rowRegion);
+  if (fromRow) return fromRow;
+  const fromMatrix = cleanRegionLabel(rec.facilityMatrixData?.region);
+  if (fromMatrix && !fromMatrix.includes(',')) return fromMatrix;
+  const fromTargets = (rec.targetedRegions || []).map(cleanRegionLabel).filter(Boolean);
+  if (fromTargets.length === 1) return fromTargets[0];
+  if (fromMatrix) return fromMatrix;
+  if (fromTargets.length > 0) return fromTargets[0];
+  return cleanSenderOrgRegion(rec.senderOrg);
+}
+
 export function aggregateRhbSubmissionsToMoh(
   records: DspWorkflowRecord[],
   selectedRecordIds?: string[]
@@ -187,7 +253,7 @@ export function aggregateRhbSubmissionsToMoh(
 
         facilityRows.push({
           id: `${rec.id}::${row.id || rIdx}`,
-          region: (row.region || rec.facilityMatrixData?.region || rec.targetedRegions?.[0] || '').trim(),
+          region: resolveRecordRegion(rec, row.region),
           zone: (row.zone || '').trim(),
           woreda: (row.woreda || '').trim(),
           hub: '',
@@ -220,7 +286,7 @@ export function aggregateRhbSubmissionsToMoh(
         }
       });
 
-      const regionName = rec.targetedRegions?.[0] || (rec.senderOrg || '').replace(/regional health bureau/i, '').trim() || '';
+      const regionName = resolveRecordRegion(rec);
       facilityRows.push({
         id: `${rec.id}::summary-row`,
         region: regionName,
@@ -269,11 +335,12 @@ export function aggregateRhbSubmissionsToMoh(
   >();
 
   facilityRows.forEach((row) => {
-    const regionKey = row.region || '';
+    const trimmedRegion = (row.region || '').trim();
+    const regionKey = trimmedRegion ? trimmedRegion.toLowerCase() : `__unlabeled__${row.sourceRecordId}`;
     let entry = regionMap.get(regionKey);
     if (!entry) {
       entry = {
-        region: regionKey,
+        region: trimmedRegion,
         sourceRecordIds: new Set(),
         dspRefs: new Set(),
         dspNames: new Set(),

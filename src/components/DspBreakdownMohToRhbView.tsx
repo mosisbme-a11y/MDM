@@ -1802,62 +1802,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 {activeSentDossier && (
                   <div className="border-2 border-slate-900 rounded-2xl overflow-hidden bg-white shadow-sm">
                     {/* Active Sent Dossier Header */}
-                    <div className="bg-slate-900 text-white p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[10px] font-black uppercase tracking-widest text-cyan-400">
-                            SENT RHB BREAKDOWN DOSSIER (MOH ➔ RHB 2.2)
-                          </span>
-                          {(() => {
-                            const activeStatusDef = getDspStatusDefinition(activeSentDossier.status, activeSentDossier.subStage, activeSentDossier.stage);
-                            const normalizedValue = normalizeDspStatus(activeSentDossier.status, activeSentDossier.subStage, activeSentDossier.stage);
-                            return (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${activeStatusDef.badgeClasses}`} title={activeStatusDef.description}>
-                                  {activeStatusDef.label}
-                                </span>
-                                <select
-                                  value={normalizedValue}
-                                  onChange={(e) => {
-                                    const newStatus = e.target.value;
-                                    setRecords(prev => prev.map(r => r.id === activeSentDossier.id ? { ...r, status: newStatus } : r));
-                                    showToast(`✓ Updated dossier status to "${newStatus}"`);
-                                  }}
-                                  className="bg-slate-800 text-cyan-300 border border-slate-700 rounded px-2 py-0.5 text-[11px] font-bold cursor-pointer"
-                                  title="Update Dossier Status"
-                                >
-                                  {DSP_STATUS_ORDER.map(st => (
-                                    <option key={st} value={st}>{st} — {DSP_STATUS_DEFINITIONS[st].description}</option>
-                                  ))}
-                                </select>
-                              </div>
-                            );
-                          })()}
-                        </div>
-                        <h3 className="text-base font-black uppercase text-white">
-                          {activeSentDossier.dspName || activeSentDossier.subject}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-slate-300">
-                          <span>Ref: <strong className="text-amber-300 font-mono">{activeSentDossier.dspRefNumber}</strong></span>
-                          {activeSentDossier.officialLetterRef && (
-                            <span>Letter Ref: <strong className="text-white font-mono">{activeSentDossier.officialLetterRef}</strong></span>
-                          )}
-                          <span>Date: <strong className="text-white font-mono">{activeSentDossier.dateSubmitted}</strong></span>
-                          {(activeSentDossier.authorizedPerson || activeSentDossier.signatory) && (
-                            <span>
-                              Signatory: <strong className="text-white">{activeSentDossier.authorizedPerson || activeSentDossier.signatory}</strong>
-                              {(activeSentDossier.role || activeSentDossier.signatoryRole) ? ` (${activeSentDossier.role || activeSentDossier.signatoryRole})` : ''}
-                            </span>
-                          )}
-                          {activeSentDossier.organization && (
-                            <span>Org: <strong className="text-white">{activeSentDossier.organization}</strong></span>
-                          )}
-                          {activeSentDossier.recipientOrg && (
-                            <span>To: <strong className="text-cyan-300">{activeSentDossier.recipientOrg}</strong></span>
-                          )}
-                        </div>
-                      </div>
-
+                    <div className="bg-slate-900 text-white p-4 flex flex-col lg:flex-row lg:items-center justify-end gap-3">
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
@@ -1874,14 +1819,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                         >
                           <FileSpreadsheet className="w-3.5 h-3.5" />
                           <span>Excel</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadSentDossierCSV(activeSentDossier)}
-                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer border border-slate-700"
-                        >
-                          <Download className="w-3.5 h-3.5 text-slate-300" />
-                          <span>CSV</span>
                         </button>
                         <button
                           type="button"

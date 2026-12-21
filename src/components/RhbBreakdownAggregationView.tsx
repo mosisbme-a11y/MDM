@@ -16,7 +16,10 @@ import {
   AlertCircle,
   MapPin,
   Maximize2,
-  Minimize2
+  Minimize2,
+  Edit2,
+  Check,
+  X
 } from 'lucide-react';
 import {
   DspWorkflowRecord,
@@ -24,7 +27,11 @@ import {
 } from '../types';
 import { Stage4MatrixData, Stage4Row } from './Stage4MohSubmittedMatrixTable';
 import { formatNumber } from '../utils/formatters';
-import { aggregateRhbSubmissionsToMoh, isRhbSubmittedToMohRecord } from '../utils/rhbAggregation';
+import {
+  aggregateRhbSubmissionsToMoh,
+  isRhbSubmittedToMohRecord,
+  resolveSubmissionRegions
+} from '../utils/rhbAggregation';
 import { getDspStatusDefinition } from '../utils/dspStatusDefinitions';
 
 interface RhbBreakdownAggregationViewProps {
@@ -59,15 +66,18 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
   setRecords,
   selectedSubmissionIds: controlledSelectedIds,
   onChangeSelectedSubmissionIds,
+  onTriggerCloudSync,
   onNavigateToSubmitToMoh,
   onProceedToEpss
 }) => {
   const [viewMode, setViewMode] = useState<'region-summary' | 'facility-matrix' | 'dossiers'>('region-summary');
-  const [selectedRegion, setSelectedRegion] = useState<string>('all');
+  const [selectedFilterRegions, setSelectedFilterRegions] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [internalSelectedIds, setInternalSelectedIds] = useState<string[]>([]);
   const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
+  const [editingRegionId, setEditingRegionId] = useState<string | null>(null);
+  const [editingRegionValue, setEditingRegionValue] = useState<string>('');
 
   const selectedIds = controlledSelectedIds !== undefined ? controlledSelectedIds : internalSelectedIds;
   const setSelectedIds = onChangeSelectedSubmissionIds || setInternalSelectedIds;
@@ -106,10 +116,86 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
     latestDate
   } = aggregation;
 
+  const activeRegionNames = useMemo(
+    () => regionSummaries.map((rs) => rs.region).filter(Boolean),
+    [regionSummaries]
+  );
+
+  // Always show ALL selected regions immediately whenever the user checks/unchecks submissions
+  const selectedIdsKey = useMemo(() => [...selectedIds].sort().join('|'), [selectedIds]);
+  React.useEffect(() => {
+    setSelectedFilterRegions([]);
+  }, [selectedIdsKey]);
+
+  // Prune any filter region that is no longer present after an inline region rename
+  React.useEffect(() => {
+    setSelectedFilterRegions((prev) => {
+      if (prev.length === 0) return prev;
+      const activeLower = new Set(activeRegionNames.map((r) => r.toLowerCase()));
+      const next = prev.filter((r) => activeLower.has(r.toLowerCase()));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [activeRegionNames]);
+
+  const toggleFilterRegion = (regionName: string) => {
+    setSelectedFilterRegions((prev) => {
+      const lower = regionName.toLowerCase();
+      if (prev.some((r) => r.toLowerCase() === lower)) {
+        return prev.filter((r) => r.toLowerCase() !== lower);
+      }
+      return [...prev, regionName];
+    });
+  };
+
+  const handleSaveSubmissionRegion = (recId: string) => {
+    const trimmed = editingRegionValue.trim();
+    if (!trimmed) {
+      showToast('Region name cannot be empty.');
+      return;
+    }
+    setRecords((prev) =>
+      prev.map((rec) => {
+        if (rec.id !== recId) return rec;
+        const nextMatrix = rec.facilityMatrixData
+          ? {
+              ...rec.facilityMatrixData,
+              region: trimmed,
+              rows: (rec.facilityMatrixData.rows || []).map((row) => ({
+                ...row,
+                region: trimmed
+              }))
+            }
+          : undefined;
+        return {
+          ...rec,
+          targetedRegions: [trimmed],
+          facilityMatrixData: nextMatrix
+        };
+      })
+    );
+    setEditingRegionId(null);
+    setEditingRegionValue('');
+    onTriggerCloudSync?.(`Updated region name to "${trimmed}" during aggregation`, {
+      type: 'UPDATE',
+      title: `Updated Region Name: ${trimmed}`
+    });
+    showToast(`✓ Updated region name to "${trimmed}" for aggregation.`);
+  };
+
+  const selectedFilterRegionSet = useMemo(
+    () => new Set(selectedFilterRegions.map((r) => r.toLowerCase())),
+    [selectedFilterRegions]
+  );
+
   const filteredRegionSummaries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return regionSummaries.filter((rs) => {
-      if (selectedRegion !== 'all' && rs.region !== selectedRegion) return false;
+      if (
+        selectedFilterRegionSet.size > 0 &&
+        !selectedFilterRegionSet.has((rs.region || '').toLowerCase())
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         rs.region.toLowerCase().includes(q) ||
@@ -123,12 +209,17 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
         rs.packages.some((d) => d.toLowerCase().includes(q))
       );
     });
-  }, [regionSummaries, selectedRegion, searchQuery]);
+  }, [regionSummaries, selectedFilterRegionSet, searchQuery]);
 
   const filteredFacilityRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return facilityRows.filter((row) => {
-      if (selectedRegion !== 'all' && row.region !== selectedRegion) return false;
+      if (
+        selectedFilterRegionSet.size > 0 &&
+        !selectedFilterRegionSet.has((row.region || '').toLowerCase())
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         row.region.toLowerCase().includes(q) ||
@@ -145,7 +236,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
         row.signatory.toLowerCase().includes(q)
       );
     });
-  }, [facilityRows, selectedRegion, searchQuery]);
+  }, [facilityRows, selectedFilterRegionSet, searchQuery]);
 
   const filteredColumnTotals = useMemo(() => {
     const totals: Record<string, number> = {};
@@ -160,7 +251,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
   }, [filteredColumnTotals]);
 
   const handleInspectRegion = (regionName: string) => {
-    setSelectedRegion(regionName);
+    setSelectedFilterRegions(regionName ? [regionName] : []);
     setViewMode('facility-matrix');
   };
 
@@ -184,7 +275,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
     const selectedRegionsList = Array.from(new Set(filteredFacilityRows.map((r) => r.region).filter(Boolean)));
     const stage4Matrix: Stage4MatrixData = {
       date: latestDate,
-      region: selectedRegionsList.length === 1 ? selectedRegionsList[0] : 'All Selected Regions',
+      region: selectedRegionsList.join(', '),
       columns: unifiedColumns.map((c) => ({ id: c.id, name: c.name, code: c.code })),
       rows: stage4Rows
     };
@@ -384,6 +475,11 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             <span className="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] font-bold text-amber-200">
               {selectedIds.length} / {allSubmissions.length} RHB Selected
             </span>
+            {activeRegionNames.length > 0 && (
+              <span className="px-2 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-[10px] font-black text-amber-200">
+                Regions: {activeRegionNames.join(', ')}
+              </span>
+            )}
           </div>
         </div>
 
@@ -405,7 +501,9 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-md border-b-4 border-amber-700 active:border-b-0 active:translate-y-[2px] transition"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>Proceed to DSP Aggr. Submitted to EPSS (2.5)</span>
+            <span>
+              Proceed to 2.5 ({filteredRegionSummaries.length} Region{filteredRegionSummaries.length !== 1 ? 's' : ''} • {filteredFacilityRows.length} HFs)
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -442,11 +540,21 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {allSubmissions.map((rec) => {
               const isChecked = selectedIds.includes(rec.id);
-              const regionLabel = rec.targetedRegions?.join(', ') || rec.senderOrg || 'RHB';
+              const resolvedRegions = resolveSubmissionRegions(rec);
+              const regionLabel = resolvedRegions.join(', ') || 'RHB';
               const facCount = rec.facilityMatrixData?.rows?.length || rec.targetedFacilitiesCount || 0;
+              const isEditingThis = editingRegionId === rec.id;
               return (
-                <label
+                <div
                   key={rec.id}
+                  onClick={() => {
+                    if (isEditingThis) return;
+                    if (isChecked) {
+                      setSelectedIds((prev) => prev.filter((id) => id !== rec.id));
+                    } else {
+                      setSelectedIds((prev) => (prev.includes(rec.id) ? prev : [...prev, rec.id]));
+                    }
+                  }}
                   className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition cursor-pointer select-none ${
                     isChecked
                       ? 'bg-amber-50/70 border-amber-400 shadow-2xs'
@@ -456,6 +564,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   <input
                     type="checkbox"
                     checked={isChecked}
+                    onClick={(e) => e.stopPropagation()}
                     onChange={(e) => {
                       if (e.target.checked) {
                         setSelectedIds((prev) => (prev.includes(rec.id) ? prev : [...prev, rec.id]));
@@ -467,7 +576,63 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   />
                   <div className="min-w-0 flex-1 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-black text-slate-900 truncate">{regionLabel}</span>
+                      {isEditingThis ? (
+                        <div
+                          className="flex items-center gap-1 flex-1 min-w-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="text"
+                            value={editingRegionValue}
+                            onChange={(e) => setEditingRegionValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleSaveSubmissionRegion(rec.id);
+                              if (e.key === 'Escape') {
+                                setEditingRegionId(null);
+                                setEditingRegionValue('');
+                              }
+                            }}
+                            placeholder="Region name..."
+                            autoFocus
+                            className="w-full min-w-0 bg-white border border-amber-400 rounded px-1.5 py-0.5 text-[11px] font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveSubmissionRegion(rec.id)}
+                            className="p-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shrink-0"
+                            title="Save region name"
+                          >
+                            <Check className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingRegionId(null);
+                              setEditingRegionValue('');
+                            }}
+                            className="p-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 cursor-pointer shrink-0"
+                            title="Cancel"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span className="font-black text-slate-900 truncate">{regionLabel}</span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingRegionId(rec.id);
+                              setEditingRegionValue(regionLabel === 'RHB' ? '' : regionLabel);
+                            }}
+                            className="p-0.5 rounded text-slate-400 hover:text-amber-700 hover:bg-amber-100 cursor-pointer shrink-0 transition"
+                            title="Update region name for aggregation"
+                          >
+                            <Edit2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
                       <span className="text-[10px] font-mono text-slate-500 shrink-0">{rec.dateSubmitted}</span>
                     </div>
                     <div className="text-[11px] font-semibold text-amber-900 truncate">
@@ -477,7 +642,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                       {rec.dspRefNumber} • {facCount} HFs • {formatNumber(rec.totalQuantity)} Units
                     </div>
                   </div>
-                </label>
+                </div>
               );
             })}
           </div>
@@ -527,22 +692,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             />
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={selectedRegion}
-              onChange={(e) => setSelectedRegion(e.target.value)}
-              className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer focus:outline-none focus:border-amber-500"
-            >
-              <option value="all">All Selected Regions ({regionSummaries.length})</option>
-              {regionSummaries.map((rs) => (
-                <option key={rs.region} value={rs.region}>
-                  {rs.region} ({rs.facilityCount} Facilities • {formatNumber(rs.totalUnits)} Units)
-                </option>
-              ))}
-            </select>
-          </div>
-
           <button
             type="button"
             onClick={() => setIsFullScreen((prev) => !prev)}
@@ -553,6 +702,48 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
           </button>
         </div>
+
+        {/* Multi-Select Region Filter Strip (Shows every selected region even when DSP Name is identical) */}
+        {regionSummaries.length > 0 && (
+          <div className="w-full pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 mr-1">
+              <Filter className="w-3.5 h-3.5 text-slate-400" />
+              <span>Regions:</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedFilterRegions([])}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                selectedFilterRegions.length === 0
+                  ? 'bg-[#0B1527] text-amber-300 border-[#0B1527] shadow-2xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              All Selected ({regionSummaries.length})
+            </button>
+            {regionSummaries.map((rs, idx) => {
+              const displayReg = rs.region || 'Unlabeled';
+              const isActive = selectedFilterRegionSet.has((rs.region || '').toLowerCase());
+              return (
+                <button
+                  key={`${rs.region || 'unlabeled'}-${rs.sourceRecordIds.join('-')}-${idx}`}
+                  type="button"
+                  onClick={() => toggleFilterRegion(rs.region)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                    isActive
+                      ? 'bg-amber-100 text-amber-950 border-amber-400 shadow-2xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-300 hover:bg-amber-50/60'
+                  }`}
+                  title={`Toggle ${displayReg} (${rs.facilityCount} Facilities • ${formatNumber(rs.totalUnits)} Units)`}
+                >
+                  <MapPin className={`w-3 h-3 ${isActive ? 'text-amber-700' : 'text-slate-400'}`} />
+                  <span>{displayReg}</span>
+                  <span className="font-mono text-[10px] text-slate-500">({rs.facilityCount})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Empty State vs Data Tables */}
@@ -682,7 +873,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
 
               <tbody className="divide-y divide-slate-200 bg-white">
                 {filteredRegionSummaries.map((rs, idx) => (
-                  <tr key={rs.region} className="hover:bg-amber-50/40 transition-colors">
+                  <tr key={`${rs.region || 'unlabeled'}-${rs.sourceRecordIds.join('-')}-${idx}`} className="hover:bg-amber-50/40 transition-colors">
                     <td className="p-2.5 border-r border-slate-200 text-center font-mono font-bold text-slate-500">
                       {idx + 1}
                     </td>
@@ -835,13 +1026,13 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                 {filteredFacilityRows.length} Facilities • {unifiedColumns.length} Equipment Columns
               </span>
             </div>
-            {selectedRegion !== 'all' && (
+            {selectedFilterRegions.length > 0 && (
               <button
                 type="button"
-                onClick={() => setSelectedRegion('all')}
+                onClick={() => setSelectedFilterRegions([])}
                 className="text-xs font-bold text-amber-700 hover:text-amber-900 underline cursor-pointer"
               >
-                Show All Regions
+                Show All Selected Regions ({regionSummaries.length})
               </button>
             )}
           </div>
@@ -1027,15 +1218,22 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     <span className="text-emerald-700">{formatNumber(rec.totalQuantity)} Units</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {rec.targetedRegions?.[0] && (
-                      <button
-                        type="button"
-                        onClick={() => handleInspectRegion(rec.targetedRegions[0])}
-                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-[#0B1527] hover:text-white text-slate-700 font-bold text-[10px] cursor-pointer transition"
-                      >
-                        Inspect
-                      </button>
-                    )}
+                    {(() => {
+                      const recRegs = resolveSubmissionRegions(rec);
+                      if (recRegs.length === 0) return null;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedFilterRegions(recRegs);
+                            setViewMode('facility-matrix');
+                          }}
+                          className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-[#0B1527] hover:text-white text-slate-700 font-bold text-[10px] cursor-pointer transition"
+                        >
+                          Inspect
+                        </button>
+                      );
+                    })()}
                     <button
                       type="button"
                       onClick={() => handleRemoveDossier(rec.id)}

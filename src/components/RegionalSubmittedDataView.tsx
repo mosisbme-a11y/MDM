@@ -14,7 +14,11 @@ import {
   Maximize2,
   Minimize2
 } from 'lucide-react';
-import { isRhbSubmittedToMohRecord, aggregateRhbSubmissionsToMoh } from '../utils/rhbAggregation';
+import {
+  isRhbSubmittedToMohRecord,
+  aggregateRhbSubmissionsToMoh,
+  resolveSubmissionRegions
+} from '../utils/rhbAggregation';
 import { UserAccessScope, matchesRegionText } from '../utils/accessScope';
 
 interface Props {
@@ -317,7 +321,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                 {regionalRecords.map((record, idx) => {
                   const isSelected = selectedDossier?.id === record.id && viewMode === 'single';
                   const isChecked = checkedDossierIds.includes(record.id);
-                  const regionName = record.targetedRegions?.join(', ') || record.senderOrg || '';
+                  const regionName = resolveSubmissionRegions(record).join(', ') || record.senderOrg || '';
                   return (
                     <tr
                       key={record.id}
@@ -365,7 +369,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                           checked={isChecked}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setCheckedDossierIds(prev => [...prev, record.id]);
+                              setCheckedDossierIds(prev => (prev.includes(record.id) ? prev : [...prev, record.id]));
                             } else {
                               setCheckedDossierIds(prev => prev.filter(id => id !== record.id));
                             }
@@ -402,7 +406,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-300 mt-0.5">
-                  <span>{selectedDossier.targetedRegions?.join(', ') || selectedDossier.senderOrg}</span>
+                  <span>{resolveSubmissionRegions(selectedDossier).join(', ') || selectedDossier.senderOrg}</span>
                   <span className="text-slate-500">•</span>
                   <span className="font-mono">{selectedDossier.dateSubmitted}</span>
                 </div>
@@ -607,6 +611,11 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
               <span className="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] font-bold text-amber-300">
                 {checkedDossierIds.length} Selected • {consolidated.facilityRows.length} Facilities • {consolidated.regionSummaries.length} Regions
               </span>
+              {consolidated.regionSummaries.length > 0 && (
+                <span className="px-2 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-[10px] font-bold text-amber-200">
+                  {consolidated.regionSummaries.map(rs => rs.region || 'Unlabeled').join(', ')}
+                </span>
+              )}
             </div>
             <span className="px-2.5 py-1 rounded bg-emerald-500/15 border border-emerald-400/30 text-xs font-mono font-bold text-emerald-300 tabular-nums">
               Total: {formatNumber(consolidated.grandTotalUnits)} Units

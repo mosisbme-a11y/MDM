@@ -54,6 +54,7 @@ import {
 } from '../data/defaultDspWorkflows';
 import { EPSS_HUBS_REGISTRY, mapFacilityToHub } from '../data/epssHubs';
 import { UserAccessScope, matchesRegionText, regionNamesMatch } from '../utils/accessScope';
+import { resolveSubmissionRegions } from '../utils/rhbAggregation';
 
 export interface RegionBreakdownColumn {
   id: string;
@@ -2204,16 +2205,6 @@ Notes: ${dossier.notes || ''}`;
               </button>
             </div>
 
-            {dspProjectName && (
-              <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 text-xs">
-                <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider">DSP:</span>
-                <span className="font-black text-slate-900 truncate max-w-[240px]">{dspProjectName}</span>
-              </div>
-            )}
-
-            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-black uppercase tracking-wider">
-              Read-Only Hub Mapping
-            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 justify-end">
@@ -2516,6 +2507,7 @@ Notes: ${dossier.notes || ''}`;
                           <th className="py-2 px-3 w-12 border border-slate-900 text-center">S/N</th>
                           <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Date</th>
                           <th className="py-2 px-3 border border-slate-900">DSP Name</th>
+                          <th className="py-2 px-3 border border-slate-900">Region</th>
                           <th className="py-2 px-3 border border-slate-900">Authorized Person</th>
                           <th className="py-2 px-3 border border-slate-900">Role</th>
                           <th className="py-2 px-3 border border-slate-900 text-center">Status</th>
@@ -2526,6 +2518,7 @@ Notes: ${dossier.notes || ''}`;
                         {sentMohDossiers.map((dossier, idx) => {
                           const isSelected = activeSentDossier?.id === dossier.id;
                           const dspInfo = getDossierDisplayInfo(dossier, idx);
+                          const dossierRegions = resolveSubmissionRegions(dossier).join(', ');
                           return (
                             <tr
                               key={dossier.id}
@@ -2548,6 +2541,9 @@ Notes: ${dossier.notes || ''}`;
                                     <span>{dossier.pdfFile.name}</span>
                                   </div>
                                 )}
+                              </td>
+                              <td className="py-2 px-3 border border-slate-900 font-semibold text-amber-900">
+                                {dossierRegions || '-'}
                               </td>
                               <td className="py-2 px-3 border border-slate-900 text-slate-900">
                                 {dossier.authorizedPerson || dossier.signatory || dspInfo.authorizedPerson || '-'}
@@ -2955,17 +2951,6 @@ Notes: ${dossier.notes || ''}`;
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-slate-600">
-            <span className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-bold text-slate-800">
-              {filteredRows.length} Facilities
-            </span>
-            <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 font-bold text-amber-900">
-              {filteredRows.filter(r => Boolean(r.hub && r.hub.trim())).length} Mapped
-            </span>
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-bold text-emerald-800">
-              {formatNumber(grandTotalUnits)} Units
-            </span>
-          </div>
         </div>
       ) : (
       <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-3 shadow-2xs">
@@ -4496,6 +4481,29 @@ Notes: ${dossier.notes || ''}`;
                   const targetOrg = 'Ministry of Health (PMD Directorate)';
                   const cleanOrg = manualSignatoryOrg.trim();
 
+                  const resolvedTargetedRegions: string[] = isRhbScopedUser && lockedRhbRegion
+                    ? [lockedRhbRegion]
+                    : selectedRegionFilter !== 'all'
+                      ? [selectedRegionFilter]
+                      : (() => {
+                          const fromRows = Array.from(
+                            new Set(
+                              filteredRows
+                                .map(r => (r.region || '').trim())
+                                .filter(reg => reg && reg.toLowerCase() !== 'all')
+                            )
+                          );
+                          if (fromRows.length > 0) return fromRows;
+                          const strippedOrg = cleanOrg
+                            .replace(/\bregional health bureau\b/gi, '')
+                            .replace(/\bhealth bureau\b/gi, '')
+                            .trim();
+                          return strippedOrg && strippedOrg.toUpperCase() !== 'RHB' && strippedOrg.toUpperCase() !== 'MOH'
+                            ? [strippedOrg]
+                            : [];
+                        })();
+                  const resolvedRegionLabel = resolvedTargetedRegions.join(', ');
+
                   const rhbRecord: DspWorkflowRecord = {
                     id: `dsp-rhb-moh-${Date.now()}`,
                     dspRefNumber: brkRef,
@@ -4516,11 +4524,7 @@ Notes: ${dossier.notes || ''}`;
                     totalDevices: columns.length,
                     totalQuantity: grandTotalUnits,
                     totalValuationETB: 0,
-                    targetedRegions: isRhbScopedUser && lockedRhbRegion
-                      ? [lockedRhbRegion]
-                      : selectedRegionFilter === 'all'
-                        ? Array.from(new Set(filteredRows.map(r => r.region).filter(Boolean)))
-                        : [selectedRegionFilter],
+                    targetedRegions: resolvedTargetedRegions,
                     targetedFacilitiesCount: filteredRows.length,
                     officialLetterRef: `RHB/LET/${year}/${Math.floor(1000 + Math.random() * 9000)}`,
                     signatory: manualSignatoryName,
@@ -4529,9 +4533,12 @@ Notes: ${dossier.notes || ''}`;
                     role: manualSignatoryRole,
                     facilityMatrixData: {
                       date: internalDate,
-                      region: isRhbScopedUser && lockedRhbRegion ? lockedRhbRegion : selectedRegionFilter,
+                      region: resolvedRegionLabel,
                       columns,
-                      rows: filteredRows
+                      rows: filteredRows.map(r => ({
+                        ...r,
+                        region: (r.region || '').trim() || (resolvedTargetedRegions.length === 1 ? resolvedTargetedRegions[0] : '')
+                      }))
                     },
                     itemsIncluded: columns.map(c => ({
                       material: c.code,

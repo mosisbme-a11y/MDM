@@ -910,7 +910,7 @@ _Official Dossier Resend Protocol_`;
     const agg = aggregateRhbSubmissionsToMoh(records, selectedRhbDossierIds);
     return {
       date: agg.latestDate,
-      region: agg.regionSummaries.length === 1 ? agg.regionSummaries[0].region : '',
+      region: agg.regionSummaries.map((rs) => rs.region).filter(Boolean).join(', '),
       columns: agg.unifiedColumns.map((c) => ({ id: c.id, name: c.name, code: c.code })),
       rows: agg.facilityRows.map((r, idx) => ({
         id: `s4-live-${idx}`,
@@ -2134,16 +2134,21 @@ _Official Dossier Resend Protocol_`;
           }}
           onUpdateData={(updated) => {
             setRecords(prev => {
+              const isEditableDraft = (r: DspWorkflowRecord) =>
+                (r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft';
+
               const target32Id =
                 (selectedRecord &&
                 isDossierInTier(selectedRecord, 'rhb-breakdown-management') &&
-                canonicalizeSubStage(selectedRecord.subStage, selectedRecord.stage) === '3.2'
+                canonicalizeSubStage(selectedRecord.subStage, selectedRecord.stage) === '3.2' &&
+                isEditableDraft(selectedRecord)
                   ? selectedRecord.id
                   : undefined) ||
                 prev.find(
                   r =>
                     isDossierInTier(r, 'rhb-breakdown-management') &&
                     canonicalizeSubStage(r.subStage, r.stage) === '3.2' &&
+                    isEditableDraft(r) &&
                     (!isRhbScopedUser || records.some(sr => sr.id === r.id))
                 )?.id;
 
@@ -2151,16 +2156,25 @@ _Official Dossier Resend Protocol_`;
               const computedTotalQty = updated.rows.reduce((sum, r) => {
                 return sum + updated.columns.reduce((csum, c) => csum + (Number(r.quantities[c.id]) || 0), 0);
               }, 0);
+              const updatedRegions = lockedRhbRegion
+                ? [lockedRhbRegion]
+                : Array.from(
+                    new Set(
+                      updated.rows
+                        .map(r => (r.region || '').trim())
+                        .filter(reg => reg && reg.toLowerCase() !== 'all')
+                    )
+                  );
 
               if (existingIdx >= 0) {
                 const updatedRec: DspWorkflowRecord = {
                   ...prev[existingIdx],
-                  facilityMatrixData: updated,
+                  facilityMatrixData: {
+                    ...updated,
+                    region: updatedRegions.join(', ')
+                  },
                   targetedFacilitiesCount: updated.rows.length,
-                  targetedRegions:
-                    lockedRhbRegion
-                      ? [lockedRhbRegion]
-                      : Array.from(new Set(updated.rows.map(r => r.region).filter(Boolean))),
+                  targetedRegions: updatedRegions,
                   totalDevices: updated.columns.length,
                   totalQuantity: computedTotalQty
                 };
@@ -2169,7 +2183,7 @@ _Official Dossier Resend Protocol_`;
                 return copy;
               }
 
-              // Never overwrite 3.1 Received from MOH; create a dedicated 3.2 working draft instead
+              // Never overwrite 3.1 Received from MOH or an already-submitted 3.2 dossier; create a dedicated 3.2 working draft instead
               const base31 =
                 (selectedRecord &&
                 isDossierInTier(selectedRecord, 'rhb-breakdown-management') &&
@@ -2180,7 +2194,8 @@ _Official Dossier Resend Protocol_`;
                   r => canonicalizeSubStage(r.subStage, r.stage) === '3.1'
                 );
 
-              const regionSlug = lockedRhbRegion ? `-${lockedRhbRegion.toLowerCase().replace(/\s+/g, '-')}` : '';
+              const regionSlugSource = lockedRhbRegion || updatedRegions[0] || '';
+              const regionSlug = regionSlugSource ? `-${regionSlugSource.toLowerCase().replace(/\s+/g, '-')}` : '';
               const draft32Id = base31
                 ? `dsp-rhb-draft-${base31.id}${regionSlug}`
                 : `dsp-rhb-3-2-working${regionSlug}`;
@@ -2625,8 +2640,11 @@ _Official Dossier Resend Protocol_`;
                 quantity: matrixData.rows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0),
                 plant: ''
               })),
-              stage4MatrixData: matrixData,
-              notes: `Consolidated directly from Sub-step 2.4 RHB Submissions (${summary.regions.length} regions, ${summary.facilityCount} facilities, ${summary.columnCount} equipment columns, ${summary.totalUnits} total units).`
+              stage4MatrixData: {
+                ...matrixData,
+                region: summary.regions.join(', ')
+              },
+              notes: `Consolidated directly from Sub-step 2.4 RHB Submissions (${summary.regions.length} regions: ${summary.regions.join(', ')}, ${summary.facilityCount} facilities, ${summary.columnCount} equipment columns, ${summary.totalUnits} total units).`
             };
 
             setRecords((prev) => {
@@ -2718,9 +2736,16 @@ _Official Dossier Resend Protocol_`;
                 return sum + updated.columns.reduce((csum, c) => csum + (Number(r.quantities[c.id]) || 0), 0);
               }, 0);
               if (existingIdx >= 0 && prev[existingIdx]) {
+                const updatedRegions = Array.from(
+                  new Set(updated.rows.map(r => (r.region || '').trim()).filter(Boolean))
+                );
                 const updatedRec = {
                   ...prev[existingIdx],
-                  stage4MatrixData: updated,
+                  stage4MatrixData: {
+                    ...updated,
+                    region: updatedRegions.join(', ')
+                  },
+                  targetedRegions: updatedRegions,
                   targetedFacilitiesCount: updated.rows.length,
                   totalDevices: updated.columns.length,
                   totalQuantity: totalQty
