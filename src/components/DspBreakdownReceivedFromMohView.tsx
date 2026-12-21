@@ -323,14 +323,14 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     }
 
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`✓ Loaded MOH Dossier ${dossier.dspRefNumber} (${regionName} quota) for Health Facility Breakdown!`, {
+      onTriggerCloudSync(`✓ Successfully Sent MOH Dossier ${dossier.dspRefNumber} (${regionName} quota) to Stage 3.2 Breakdown Matrix!`, {
         type: 'UPDATE',
         title: `Breakdown for Facilities (${dossier.dspRefNumber})`,
         payload: updatedRecord
       });
     }
 
-    showToast(`✓ Loaded ${cols.length} items for ${regionName} with exact MOH regional quota! Opening Stage 3.2...`);
+    showToast(`✓ Successfully Sent ${cols.length} items for ${regionName} to Stage 3.2 Breakdown Matrix!`);
     if (onSelectSubTab) {
       onSelectSubTab('dsp-rhb-3-2');
     }

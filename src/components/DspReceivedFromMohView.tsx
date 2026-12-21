@@ -46,6 +46,7 @@ interface DspReceivedFromMohViewProps {
   subStageTarget?: '1.2' | '2.1';
   onSelectSubTab?: (tab: EpssSubTab) => void;
   onProceedToMapHf?: (dossier: DspWorkflowRecord) => void;
+  onProceedToBreakdown?: (dossier: DspWorkflowRecord) => void;
   isMohScoped?: boolean;
   onTriggerCloudSync?: (
     successMsg: string,
@@ -80,6 +81,7 @@ export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
   subStageTarget = '1.2',
   onSelectSubTab,
   onProceedToMapHf,
+  onProceedToBreakdown,
   isMohScoped = false,
   onTriggerCloudSync
 }) => {
@@ -701,6 +703,8 @@ Attachment: ${folder.letterFileName}`;
               onClick={() => {
                 if (!is21 && activeRecord && onProceedToMapHf) {
                   onProceedToMapHf(activeRecord);
+                } else if (is21 && activeRecord && onProceedToBreakdown) {
+                  onProceedToBreakdown(activeRecord);
                 } else {
                   onSelectSubTab?.(is21 ? 'dsp-moh-2-2' : 'dsp-ho-1-3-1');
                 }
@@ -877,7 +881,11 @@ Attachment: ${folder.letterFileName}`;
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       setSelectedDossierId(rec.id);
-                                      onSelectSubTab?.('dsp-moh-2-2');
+                                      if (onProceedToBreakdown) {
+                                        onProceedToBreakdown(rec);
+                                      } else {
+                                        onSelectSubTab?.('dsp-moh-2-2');
+                                      }
                                     }}
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase cursor-pointer"
                                   >
@@ -1647,6 +1655,8 @@ Attachment: ${folder.letterFileName}`;
             onClick={() => {
               if (!is21 && activeRecord && onProceedToMapHf) {
                 onProceedToMapHf(activeRecord);
+              } else if (is21 && activeRecord && onProceedToBreakdown) {
+                onProceedToBreakdown(activeRecord);
               } else {
                 onSelectSubTab?.(is21 ? 'dsp-moh-2-2' : 'dsp-ho-1-3-1');
               }

@@ -465,23 +465,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
       )}
 
       {/* Dark Navy Hero Header matching Workflow UI */}
-      <div className="bg-[#0B1527] text-white rounded-2xl p-5 shadow-lg border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)]" />
-            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-              Sub-step 2.4 • Ministry of Health Aggregation
-            </span>
-            <span className="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] font-bold text-amber-200">
-              {selectedIds.length} / {allSubmissions.length} RHB Selected
-            </span>
-            {activeRegionNames.length > 0 && (
-              <span className="px-2 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-[10px] font-black text-amber-200">
-                Regions: {activeRegionNames.join(', ')}
-              </span>
-            )}
-          </div>
-        </div>
+      <div className="bg-[#0B1527] text-white rounded-2xl p-5 shadow-lg border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-end gap-4">
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
@@ -508,146 +492,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
           </button>
         </div>
       </div>
-
-      {/* Explicit RHB Dossier Selection Panel (Only Checked Items Are Aggregated) */}
-      {allSubmissions.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-amber-600" />
-              <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                Select RHB Submissions to Aggregate ({selectedIds.length} of {allSubmissions.length} Selected)
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedIds(allSubmissions.map((r) => r.id))}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition"
-              >
-                Select All ({allSubmissions.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedIds([])}
-                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-[11px] font-bold cursor-pointer transition"
-              >
-                Clear
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {allSubmissions.map((rec) => {
-              const isChecked = selectedIds.includes(rec.id);
-              const resolvedRegions = resolveSubmissionRegions(rec);
-              const regionLabel = resolvedRegions.join(', ') || 'RHB';
-              const facCount = rec.facilityMatrixData?.rows?.length || rec.targetedFacilitiesCount || 0;
-              const isEditingThis = editingRegionId === rec.id;
-              return (
-                <div
-                  key={rec.id}
-                  onClick={() => {
-                    if (isEditingThis) return;
-                    if (isChecked) {
-                      setSelectedIds((prev) => prev.filter((id) => id !== rec.id));
-                    } else {
-                      setSelectedIds((prev) => (prev.includes(rec.id) ? prev : [...prev, rec.id]));
-                    }
-                  }}
-                  className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition cursor-pointer select-none ${
-                    isChecked
-                      ? 'bg-amber-50/70 border-amber-400 shadow-2xs'
-                      : 'bg-slate-50/60 border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setSelectedIds((prev) => (prev.includes(rec.id) ? prev : [...prev, rec.id]));
-                      } else {
-                        setSelectedIds((prev) => prev.filter((id) => id !== rec.id));
-                      }
-                    }}
-                    className="mt-0.5 w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer shrink-0"
-                  />
-                  <div className="min-w-0 flex-1 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      {isEditingThis ? (
-                        <div
-                          className="flex items-center gap-1 flex-1 min-w-0"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <input
-                            type="text"
-                            value={editingRegionValue}
-                            onChange={(e) => setEditingRegionValue(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSaveSubmissionRegion(rec.id);
-                              if (e.key === 'Escape') {
-                                setEditingRegionId(null);
-                                setEditingRegionValue('');
-                              }
-                            }}
-                            placeholder="Region name..."
-                            autoFocus
-                            className="w-full min-w-0 bg-white border border-amber-400 rounded px-1.5 py-0.5 text-[11px] font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleSaveSubmissionRegion(rec.id)}
-                            className="p-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shrink-0"
-                            title="Save region name"
-                          >
-                            <Check className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingRegionId(null);
-                              setEditingRegionValue('');
-                            }}
-                            className="p-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 cursor-pointer shrink-0"
-                            title="Cancel"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1 min-w-0">
-                          <span className="font-black text-slate-900 truncate">{regionLabel}</span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingRegionId(rec.id);
-                              setEditingRegionValue(regionLabel === 'RHB' ? '' : regionLabel);
-                            }}
-                            className="p-0.5 rounded text-slate-400 hover:text-amber-700 hover:bg-amber-100 cursor-pointer shrink-0 transition"
-                            title="Update region name for aggregation"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                      <span className="text-[10px] font-mono text-slate-500 shrink-0">{rec.dateSubmitted}</span>
-                    </div>
-                    <div className="text-[11px] font-semibold text-amber-900 truncate">
-                      {rec.dspName || rec.subject || rec.dspRefNumber}
-                    </div>
-                    <div className="text-[10px] font-mono text-slate-600 mt-0.5">
-                      {rec.dspRefNumber} • {facCount} HFs • {formatNumber(rec.totalQuantity)} Units
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Controls & View Switcher */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -702,48 +546,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
           </button>
         </div>
-
-        {/* Multi-Select Region Filter Strip (Shows every selected region even when DSP Name is identical) */}
-        {regionSummaries.length > 0 && (
-          <div className="w-full pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 mr-1">
-              <Filter className="w-3.5 h-3.5 text-slate-400" />
-              <span>Regions:</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setSelectedFilterRegions([])}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                selectedFilterRegions.length === 0
-                  ? 'bg-[#0B1527] text-amber-300 border-[#0B1527] shadow-2xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              All Selected ({regionSummaries.length})
-            </button>
-            {regionSummaries.map((rs, idx) => {
-              const displayReg = rs.region || 'Unlabeled';
-              const isActive = selectedFilterRegionSet.has((rs.region || '').toLowerCase());
-              return (
-                <button
-                  key={`${rs.region || 'unlabeled'}-${rs.sourceRecordIds.join('-')}-${idx}`}
-                  type="button"
-                  onClick={() => toggleFilterRegion(rs.region)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer flex items-center gap-1.5 ${
-                    isActive
-                      ? 'bg-amber-100 text-amber-950 border-amber-400 shadow-2xs'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-300 hover:bg-amber-50/60'
-                  }`}
-                  title={`Toggle ${displayReg} (${rs.facilityCount} Facilities • ${formatNumber(rs.totalUnits)} Units)`}
-                >
-                  <MapPin className={`w-3 h-3 ${isActive ? 'text-amber-700' : 'text-slate-400'}`} />
-                  <span>{displayReg}</span>
-                  <span className="font-mono text-[10px] text-slate-500">({rs.facilityCount})</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* Empty State vs Data Tables */}
@@ -802,13 +604,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
               <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
                 All-Region Aggregated Summary (RHB → MOH)
               </span>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                {filteredRegionSummaries.length} Regions • {unifiedColumns.length} Equipment Columns
-              </span>
             </div>
-            <span className="text-[11px] text-slate-500 font-medium">
-              Click <strong>Inspect Facilities</strong> on any region to view every individual health facility row
-            </span>
           </div>
 
           <div className="overflow-x-auto">
@@ -819,9 +615,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   <th className="p-2.5 border-r border-slate-700 text-center w-10 font-mono">S/N</th>
                   <th className="p-2.5 border-r border-slate-700 min-w-[130px]">Region</th>
                   <th className="p-2.5 border-r border-slate-700 min-w-[100px]">Date</th>
-                  <th className="p-2.5 border-r border-slate-700 min-w-[150px]">DSP Ref / Name</th>
-                  <th className="p-2.5 border-r border-slate-700 min-w-[120px]">Official Letter Ref</th>
-                  <th className="p-2.5 border-r border-slate-700 min-w-[170px]">Sender Org & Signatory</th>
                   <th className="p-2.5 border-r border-slate-700 min-w-[130px]">Zones</th>
                   <th className="p-2.5 border-r border-slate-700 min-w-[130px]">Woredas</th>
                   <th className="p-2.5 border-r border-slate-700 text-center min-w-[85px]">Facilities</th>
@@ -848,9 +641,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                   <th className="p-1.5 border-r border-slate-300"></th>
                   <th className="p-1.5 border-r border-slate-300 text-slate-500 font-sans">Submitted RHB</th>
                   <th className="p-1.5 border-r border-slate-300">YYYY-MM-DD</th>
-                  <th className="p-1.5 border-r border-slate-300">Ref / Dossier</th>
-                  <th className="p-1.5 border-r border-slate-300">Letter No.</th>
-                  <th className="p-1.5 border-r border-slate-300">Signatory & Role</th>
                   <th className="p-1.5 border-r border-slate-300">Zone(s)</th>
                   <th className="p-1.5 border-r border-slate-300">Woreda(s)</th>
                   <th className="p-1.5 border-r border-slate-300 text-center">HF Count</th>
@@ -888,26 +678,6 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                     </td>
                     <td className="p-2.5 border-r border-slate-200 font-mono text-[11px] text-slate-700 whitespace-nowrap">
                       {rs.latestDate}
-                    </td>
-                    <td className="p-2.5 border-r border-slate-200">
-                      <div className="font-mono font-bold text-[11px] text-indigo-700">
-                        {rs.dspRefs.join(', ') || ''}
-                      </div>
-                      <div className="text-[10px] text-slate-500 line-clamp-1" title={rs.dspNames.join(', ')}>
-                        {rs.dspNames.join(', ') || ''}
-                      </div>
-                    </td>
-                    <td className="p-2.5 border-r border-slate-200 font-mono text-[11px] text-slate-700">
-                      {rs.officialLetterRefs.join(', ') || ''}
-                    </td>
-                    <td className="p-2.5 border-r border-slate-200">
-                      <div className="font-bold text-slate-800 text-[11px]">{rs.senderOrgs.join(', ') || ''}</div>
-                      <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
-                        <UserCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                        <span className="truncate max-w-[160px]" title={rs.signatories.join(', ')}>
-                          {rs.signatories.join(', ') || ''}
-                        </span>
-                      </div>
                     </td>
                     <td className="p-2.5 border-r border-slate-200">
                       <span className="font-bold text-slate-800">{rs.zones.length}</span>{' '}
@@ -985,7 +755,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
 
               <tfoot>
                 <tr className="bg-slate-100 border-t-2 border-slate-300 font-black text-slate-900">
-                  <td colSpan={8} className="p-3 border-r border-slate-300 text-right uppercase tracking-wider text-[11px]">
+                  <td colSpan={5} className="p-3 border-r border-slate-300 text-right uppercase tracking-wider text-[11px]">
                     National Aggregated Total ({filteredRegionSummaries.length} Regions)
                   </td>
                   <td className="p-3 border-r border-slate-300 text-center font-mono text-purple-900">

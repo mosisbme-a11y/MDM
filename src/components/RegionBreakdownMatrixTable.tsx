@@ -4563,7 +4563,7 @@ Notes: ${dossier.notes || ''}`;
                     console.warn(e);
                   }
                   setIsTransmitModalOpen(false);
-                  showToast(`✓ Regional Breakdown Matrix (${filteredRows.length} Facilities) successfully submitted to Ministry of Health! Archived in Sent Dossiers (3.2) & stored in 2.3 / 2.4.`);
+                  showToast(`✓ Successfully Sent Regional Breakdown Matrix (${filteredRows.length} Facilities) to Ministry of Health! Archived in Sent Dossiers (3.2) & stored in 2.3 / 2.4.`);
                 }}
                 className="px-5 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-1.5 shadow-md active:scale-95 text-xs bg-slate-900 hover:bg-black text-amber-400"
               >

@@ -1299,9 +1299,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                     <CheckCircle2 size={16} className="text-amber-700" />
                     <span className="text-[11px] font-black text-amber-900 uppercase tracking-wider">DSP Project Name</span>
                   </div>
-                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200">
-                    Auto-Filled &amp; Locked from EPSS
-                  </span>
                 </div>
                 <input
                   type="text"
@@ -1311,37 +1308,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                   disabled
                   className="w-full bg-slate-100 border border-slate-300 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 cursor-not-allowed shadow-sm"
                 />
-              </div>
-
-              {/* MATRIX PAYLOAD SUMMARY */}
-              <div className="p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-4">
-                <div className="flex items-center justify-between text-slate-500 font-black uppercase text-[10px] tracking-widest border-b border-slate-200 pb-2">
-                  <span>Matrix Payload Summary</span>
-                  <span className="text-amber-600">
-                    {Array.from(new Set(rows.map(r => r.region).filter(Boolean))).join(', ')}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase">Health Facilities</div>
-                    <div className="text-sm font-black text-slate-900">{rows.length} Facilities</div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase">Equipment Types</div>
-                    <div className="text-sm font-black text-indigo-700">{columns.length} Columns</div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase">Total Earmarked Units</div>
-                    <div className="text-sm font-black text-emerald-700">
-                      {formatNumber(rows.reduce((sum, r) => sum + columns.reduce((cs, c) => cs + (Number(r.quantities[c.id]) || 0), 0), 0))} Units
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase">Transmittal Date</div>
-                    <div className="text-sm font-black text-slate-900 font-mono">{internalDate}</div>
-                  </div>
-                </div>
               </div>
 
               {/* FULL-COLUMNS TRANSMITTAL DATA PREVIEW (EXACT DATA BEING SENT & STORED IN 1.2 DSP RECEIVED FROM MOH) */}
@@ -1445,10 +1411,6 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
 
               {/* CONFIRMATION TABLE FOR SELECTED ITEMS */}
               <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-                <div className="bg-slate-900 px-4 py-2 text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-between">
-                  <span>Items Totals Confirmation</span>
-                  <span className="text-amber-400 font-mono">{columns.length} Items</span>
-                </div>
                 <div className="overflow-x-auto bg-white">
                   <table className="w-full text-left border-collapse text-[11px]">
                     <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 font-bold text-slate-600">
@@ -1605,7 +1567,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
                     });
                   }
 
-                  setToastMessage(`✓ Aggregated Breakdown stored as dossier in 1.2 DSP Received from MOH! (Signatory: ${signatoryName})`);
+                  setToastMessage(`✓ Successfully Sent Aggregated Breakdown to EPSS! Stored as dossier in 1.2 DSP Received from MOH (Signatory: ${signatoryName}).`);
                   setTimeout(() => setToastMessage(null), 4000);
                   setIsTransmitModalOpen(false);
                 }}

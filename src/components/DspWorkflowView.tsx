@@ -1034,7 +1034,7 @@ _Official Dossier Resend Protocol_`;
     setRecords(prev => [map131Record, received12Record, ...prev]);
     setSelectedRecord(received12Record);
     onTriggerCloudSync?.(
-      `MOH Health Facility Breakdown (${cleanMatrixData.rows.length} facilities, ${cleanMatrixData.columns.length} columns, ${totalUnits} units) stored in 1.2 DSP Received from MOH`,
+      `✓ Successfully Sent MOH Health Facility Breakdown (${cleanMatrixData.rows.length} facilities, ${cleanMatrixData.columns.length} columns, ${totalUnits} units) to 1.2 DSP Received from MOH!`,
       {
         type: 'CREATE',
         title: `MOH to EPSS Dossier: ${refNum}`,
@@ -1042,7 +1042,7 @@ _Official Dossier Resend Protocol_`;
       }
     );
     setActionFeedbackToast(
-      `✓ Sent exact ${cleanMatrixData.rows.length}-facility × ${cleanMatrixData.columns.length}-column Matrix to EPSS & stored dossier in 1.2 DSP Received from MOH!`
+      `✓ Successfully Sent exact ${cleanMatrixData.rows.length}-facility × ${cleanMatrixData.columns.length}-column Matrix to EPSS & stored dossier in 1.2 DSP Received from MOH!`
     );
     setTimeout(() => setActionFeedbackToast(null), 5000);
     onSelectSubTab?.('dsp-ho-1-2');
@@ -1625,7 +1625,7 @@ _Official Dossier Resend Protocol_`;
 
           if (onTriggerCloudSync) {
             onTriggerCloudSync(
-              `✓ DSP Request ${refNum} transmitted & stored as dossier with exact columns in 2.1 (DSP Received from EPSS)!`,
+              `✓ Successfully Sent DSP Request ${refNum} to MOH & stored in 2.1 (DSP Received from EPSS)!`,
               {
                 type: 'CREATE',
                 title: `DSP Request ${refNum}`,
@@ -1633,6 +1633,10 @@ _Official Dossier Resend Protocol_`;
               }
             );
           }
+          setActionFeedbackToast(
+            `✓ Successfully Sent DSP Request ${refNum} to MOH (2.1 DSP Received from EPSS)!`
+          );
+          setTimeout(() => setActionFeedbackToast(null), 5000);
 
           // 3. Record to Document Archive
           if (onAddDocument) {
@@ -1743,7 +1747,7 @@ _Official Dossier Resend Protocol_`;
 
             if (onTriggerCloudSync) {
               onTriggerCloudSync(
-                `✓ Stage 2 Breakdown Request ${refNum} transmitted and synced to cloud!`,
+                `✓ Successfully Sent Stage 2 Breakdown Request ${refNum} & synced to cloud!`,
                 {
                   type: 'CREATE',
                   title: `Breakdown Request ${refNum}`,
@@ -1797,7 +1801,7 @@ _Official Dossier Resend Protocol_`;
 
             if (onTriggerCloudSync) {
               onTriggerCloudSync(
-                `✓ Stage 2 Breakdown Request ${refNum} transmitted and synced to cloud!`,
+                `✓ Successfully Sent Stage 2 Breakdown Request ${refNum} & synced to cloud!`,
                 {
                   type: 'CREATE',
                   title: `Breakdown Request ${refNum}`,
@@ -1820,7 +1824,7 @@ _Official Dossier Resend Protocol_`;
 
           if (onTriggerCloudSync) {
             onTriggerCloudSync(
-              `✓ Stage 3 Regional Breakdown ${newRecord.dspRefNumber} submitted and synced to cloud!`,
+              `✓ Successfully Sent Stage 3 Regional Breakdown ${newRecord.dspRefNumber} & synced to cloud!`,
               {
                 type: 'CREATE',
                 title: `Regional Breakdown ${newRecord.dspRefNumber}`,
@@ -2121,14 +2125,14 @@ _Official Dossier Resend Protocol_`;
             setRecords(prev => [newRec, ...prev]);
             setSelectedRecord(newRec);
             onTriggerCloudSync?.(
-              `Submitted ${newRec.targetedRegions?.[0] ? `${newRec.targetedRegions[0]} ` : ''}breakdown (${newRec.targetedFacilitiesCount} facilities) to ${newRec.recipientOrg}`,
+              `✓ Successfully Sent ${newRec.targetedRegions?.[0] ? `${newRec.targetedRegions[0]} ` : ''}breakdown (${newRec.targetedFacilitiesCount} facilities) to ${newRec.recipientOrg}!`,
               {
                 type: 'CREATE',
                 title: `RHB Breakdown Submitted to ${newRec.recipientOrg}`
               }
             );
             setActionFeedbackToast(
-              `✓ Submitted ${newRec.targetedRegions?.[0] ? `${newRec.targetedRegions[0]} ` : ''}breakdown to ${newRec.recipientOrg}. Now visible in 2.3 & 2.4 Aggregation.`
+              `✓ Successfully Sent ${newRec.targetedRegions?.[0] ? `${newRec.targetedRegions[0]} ` : ''}breakdown to ${newRec.recipientOrg}. Now visible in 2.3 & 2.4 Aggregation.`
             );
             setTimeout(() => setActionFeedbackToast(null), 5000);
           }}
@@ -2403,6 +2407,10 @@ _Official Dossier Resend Protocol_`;
               setRecords(prev => [new131, ...prev]);
               setSelectedRecord(new131);
             }
+            setActionFeedbackToast(
+              `✓ Successfully Sent "${dossier12.dspName || dossier12.dspRefNumber}" from 1.2 DSP Received from MOH to 1.3.1 Map HF to Hub!`
+            );
+            setTimeout(() => setActionFeedbackToast(null), 5000);
             onSelectSubTab?.('dsp-ho-1-3-1');
           }}
           onTriggerCloudSync={onTriggerCloudSync}
@@ -2420,6 +2428,8 @@ _Official Dossier Resend Protocol_`;
               onClick={() => {
                 const visibleSubset = latest131VisibleMatrixRef.current || activeStage131MatrixData;
                 commitStage131MappedData(activeStage131MatrixData, visibleSubset);
+                setActionFeedbackToast('✓ Successfully Sent mapped Health Facility data from 1.3.1 Map HF to Hub to 1.3.3 Item Aggregation!');
+                setTimeout(() => setActionFeedbackToast(null), 5000);
                 onSelectSubTab?.('dsp-ho-1-3-3');
               }}
               className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5 shadow-xs"
@@ -2456,6 +2466,8 @@ _Official Dossier Resend Protocol_`;
             onProceedToAggregation={() => {
               const visibleSubset = latest131VisibleMatrixRef.current || activeStage131MatrixData;
               commitStage131MappedData(activeStage131MatrixData, visibleSubset);
+              setActionFeedbackToast('✓ Successfully Sent mapped Health Facility data from 1.3.1 Map HF to Hub to 1.3.3 Item Aggregation!');
+              setTimeout(() => setActionFeedbackToast(null), 5000);
               onSelectSubTab?.('dsp-ho-1-3-3');
             }}
             onUpdateData={(updated) => commitStage131MappedData(updated)}
@@ -2470,6 +2482,10 @@ _Official Dossier Resend Protocol_`;
           hfListItems={hfListItems}
           onSelectSubTab={onSelectSubTab}
           onTriggerCloudSync={onTriggerCloudSync}
+          onSentSuccess={(msg) => {
+            setActionFeedbackToast(msg);
+            setTimeout(() => setActionFeedbackToast(null), 5000);
+          }}
         />
       ) : (currentSubStep === '1.3.4' || (currentSubTab as string) === 'dsp-ho-1-3-4' || (currentSubTab as string) === 'order-process') ? (
         <Stage5EpssHoAggregationView
@@ -2483,6 +2499,8 @@ _Official Dossier Resend Protocol_`;
           onNavigateToItemAggregation={() => onSelectSubTab?.('dsp-ho-1-3-3')}
           onProceedToOrderProcess={(proceededDossier) => {
             if (proceededDossier) setSelectedRecord(proceededDossier);
+            setActionFeedbackToast(`✓ Successfully Sent ${proceededDossier?.dspName || proceededDossier?.dspRefNumber || 'aggregated items'} from 1.3.3 Item Aggregation to 1.3.4 Order Process!`);
+            setTimeout(() => setActionFeedbackToast(null), 5000);
             onSelectSubTab?.('dsp-ho-1-3-4');
           }}
           onTriggerCloudSync={onTriggerCloudSync}
@@ -2499,6 +2517,8 @@ _Official Dossier Resend Protocol_`;
           onNavigateToItemAggregation={() => onSelectSubTab?.('dsp-ho-1-3-3')}
           onProceedToOrderProcess={(proceededDossier) => {
             if (proceededDossier) setSelectedRecord(proceededDossier);
+            setActionFeedbackToast(`✓ Successfully Sent ${proceededDossier?.dspName || proceededDossier?.dspRefNumber || 'aggregated items'} from 1.3.3 Item Aggregation to 1.3.4 Order Process!`);
+            setTimeout(() => setActionFeedbackToast(null), 5000);
             onSelectSubTab?.('dsp-ho-1-3-4');
           }}
           onTriggerCloudSync={onTriggerCloudSync}
@@ -2559,6 +2579,14 @@ _Official Dossier Resend Protocol_`;
           subStageTarget="2.1"
           isMohScoped={isMohScopedUser}
           onSelectSubTab={onSelectSubTab}
+          onProceedToBreakdown={(dossier21) => {
+            setSelectedRecord(dossier21);
+            setActionFeedbackToast(
+              `✓ Successfully Sent "${dossier21.dspName || dossier21.dspRefNumber}" from 2.1 DSP Received from EPSS to 2.2 Breakdown from MOH to RHB!`
+            );
+            setTimeout(() => setActionFeedbackToast(null), 5000);
+            onSelectSubTab?.('dsp-moh-2-2');
+          }}
           onTriggerCloudSync={onTriggerCloudSync}
         />
       ) : (currentSubStep === '2.2' || currentSubTab === 'dsp-moh-2-2' || currentSubTab === 'dsp-breakdown-moh-rhb') ? (
@@ -2658,14 +2686,14 @@ _Official Dossier Resend Protocol_`;
             });
             setSelectedRecord(aggrRecord);
             onTriggerCloudSync?.(
-              `Forwarded ${summary.regions.length} RHB submissions (${summary.facilityCount} facilities, ${summary.totalUnits} units) to 2.5 DSP Aggr. Submitted to EPSS`,
+              `✓ Successfully Sent ${summary.regions.length} RHB submission(s) (${summary.facilityCount} facilities, ${summary.totalUnits} units) to 2.5 DSP Aggr. Submitted to EPSS!`,
               {
                 type: 'UPDATE',
                 title: `Aggregated ${summary.regions.length} RHB Submissions for EPSS`
               }
             );
             setActionFeedbackToast(
-              `✓ Aggregated ${summary.regions.length} region(s) & ${summary.facilityCount} facilities forwarded to 2.5 DSP Aggr. Submitted to EPSS.`
+              `✓ Successfully Sent aggregated ${summary.regions.length} region(s) & ${summary.facilityCount} facilities to 2.5 DSP Aggr. Submitted to EPSS!`
             );
             setTimeout(() => setActionFeedbackToast(null), 5000);
             onSelectSubTab?.('dsp-moh-2-5');

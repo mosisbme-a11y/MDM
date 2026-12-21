@@ -35,6 +35,7 @@ interface Stage6EpssBranchDispatchViewProps {
       payload?: any;
     }
   ) => void;
+  onSentSuccess?: (message: string) => void;
 }
 
 const formatHub = (name?: string, code?: string) => {
@@ -52,7 +53,8 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
   records,
   setRecords,
   onSelectSubTab,
-  onTriggerCloudSync
+  onTriggerCloudSync,
+  onSentSuccess
 }) => {
   // Strictly isolated to Head Office DSP Management (1.3.1-1.3.4 mapped dossiers)
   const stage5Records = useMemo(() => {
@@ -305,8 +307,10 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
 
     setRecords(prev => [branchRecord, ...prev]);
 
+    const sentMessage = `✓ Successfully Sent "${baseDspName}" (${filteredAllocations.length} facilities, ${totalUnits} units) to Branch (4.1 Received DSP) — Authorized by ${cleanAuthorizedPerson} (${cleanRole}, ${cleanOrganization})!`;
+
     onTriggerCloudSync?.(
-      `Sent DSP ${refNum} (${filteredAllocations.length} facilities, ${totalUnits} units) to Branch (4.1) by ${cleanAuthorizedPerson}`,
+      sentMessage,
       {
         type: 'CREATE',
         title: `Send to Branch: ${baseDspName} (${refNum})`,
@@ -318,8 +322,9 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
     setFormError(null);
     setNotification({
       type: 'success',
-      message: `✓ Sent "${baseDspName}" (${filteredAllocations.length} facilities, ${totalUnits} units) to Branch (4.1 Received DSP) — Authorized by ${cleanAuthorizedPerson} (${cleanRole}, ${cleanOrganization})!`
+      message: sentMessage
     });
+    onSentSuccess?.(sentMessage);
     setTimeout(() => {
       setNotification(null);
       onSelectSubTab?.('dsp-branches-4-1');

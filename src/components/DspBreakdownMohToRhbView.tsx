@@ -1427,7 +1427,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
     setRecords(prev => [rhbIncomingRecord, newRecord, ...prev]);
 
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`✓ Breakdown Request ${refNum} transmitted to ${targetedActiveRegions.length} Ethiopian Region(s) & archived in RHB 3.1!`, {
+      onTriggerCloudSync(`✓ Successfully Sent Breakdown Request ${refNum} to ${targetedActiveRegions.length} Ethiopian Region(s) (RHB 3.1)!`, {
         type: 'CREATE',
         title: `Breakdown Request ${refNum}`,
         payload: rhbIncomingRecord
@@ -1437,7 +1437,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
     setSelectedSentDossierId(newRecord.id);
     setShowSentDossiersSection(true);
     setIsTransmitModalOpen(false);
-    showToast(`✓ Breakdown Request ${refNum} submitted for ${targetedActiveRegions.length} approved region(s)! Saved in Sent Dossiers (2.2) & transmitted to RHB 3.1.`);
+    showToast(`✓ Successfully Sent Breakdown Request ${refNum} for ${targetedActiveRegions.length} approved region(s)! Saved in Sent Dossiers (2.2) & stored in RHB 3.1.`);
   };
 
   return (

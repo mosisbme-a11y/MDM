@@ -906,11 +906,11 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
 
     setNotification({
       type: 'success',
-      message: `Generated Stage 6 Branch Dispatch Order (${newStage6Dossier.dspRefNumber}) with ${orderProcessItems.length} SAP STO lines for ${hubSummaries.length} EPSS Branch Hubs!`
+      message: `✓ Successfully Sent Stage 6 Branch Dispatch Order (${newStage6Dossier.dspRefNumber}) with ${orderProcessItems.length} SAP STO lines to ${hubSummaries.length} EPSS Branch Hub(s)!`
     });
 
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`Advanced to Stage 6 Branch Dispatch: ${newStage6Dossier.dspRefNumber}`, {
+      onTriggerCloudSync(`✓ Successfully Sent to Stage 6 Branch Dispatch: ${newStage6Dossier.dspRefNumber}`, {
         type: 'CREATE',
         title: 'Stage 6 Branch Dispatch Created',
         payload: newStage6Dossier

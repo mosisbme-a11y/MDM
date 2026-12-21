@@ -1099,7 +1099,7 @@ Authorized Directorate Desk`;
     setSelectedRowIds([]);
 
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`Official DSP Request ${refNum} stored as dossier with exact columns in Sub-step 2.1 (DSP Received from EPSS)`, {
+      onTriggerCloudSync(`✓ Successfully Sent Official DSP Request ${refNum} to MOH (Sub-step 2.1 DSP Received from EPSS)!`, {
         type: 'CREATE',
         title: `DSP Transmittal ${refNum}`,
         payload: { request: newRecord11, received21: receivedRecord21 }
@@ -1109,7 +1109,7 @@ Authorized Directorate Desk`;
     setSelectedSentDossierId(newRecord11.id);
     setShowSentDossiersSection(true);
     setIsTransmitModalOpen(false);
-    showToast(`✓ Transmitted ${itemsToSend.length} items to MOH! Saved in Sent Dossiers (1.1) and DSP Received from EPSS (2.1).`);
+    showToast(`✓ Successfully Sent ${itemsToSend.length} items to MOH! Saved in Sent Dossiers (1.1) and DSP Received from EPSS (2.1).`);
   };
 
   return (
