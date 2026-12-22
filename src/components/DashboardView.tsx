@@ -2872,6 +2872,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           receivingRecords={filteredReceivingRecords}
           distributionRecords={filteredDistributionRecords}
           installationWarrantyRecords={installationWarrantyRecords}
+          hfListItems={hfListItems}
           sohStats={sohStats}
           warehouseReceivedStats={warehouseReceivedStats}
           onNavigateTab={onNavigateTab}

@@ -45,32 +45,15 @@ import {
   Sparkles
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { DspWorkflowRecord, EpssSubTab, MultipleStockRecord } from '../types';
+import { DspWorkflowRecord, EpssSubTab, HealthFacilityRecord, MultipleStockRecord } from '../types';
 import { pushCentralMasterData } from '../utils/centralSyncService';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
 import { getAccessToken, encodeMimeToBase64Url, encodeMimeSubject } from '../utils/googleWorkspace';
 import { getDossierDisplayInfo, resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
+import { extractHfRegions, regionNamesMatch } from '../utils/hfRegions';
 
 const TODAY_ISO_DATE = new Date().toISOString().split('T')[0];
-
-export const ETHIOPIAN_REGIONS = [
-  'Addis Ababa',
-  'Afar',
-  'Amhara',
-  'Benishangul-Gumuz',
-  'Central Ethiopia',
-  'Dire Dawa',
-  'Gambella',
-  'Harari',
-  'Oromia',
-  'Sidama',
-  'Somali',
-  'South Ethiopia',
-  'South West Ethiopia',
-  'SNNPR',
-  'Tigray'
-];
 
 interface MatrixRow {
   id: string;
@@ -92,6 +75,7 @@ interface Props {
   records: DspWorkflowRecord[];
   setRecords: React.Dispatch<React.SetStateAction<DspWorkflowRecord[]>>;
   multipleStockItems?: MultipleStockRecord[];
+  hfListItems?: HealthFacilityRecord[];
   onSelectSubTab?: (tab: EpssSubTab) => void;
   isMohScoped?: boolean;
   initialColumns?: any[];
@@ -113,6 +97,7 @@ interface Props {
 export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   records,
   setRecords,
+  hfListItems = [],
   onSelectSubTab,
   isMohScoped = false,
   initialColumns = [],
@@ -123,6 +108,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   onOpenSavedDrafts,
   savedDraftsCount = 0
 }) => {
+  const availableHfRegions = useMemo(() => extractHfRegions(hfListItems), [hfListItems]);
   // 1. Columns (Materials) - STRICTLY user-imported or saved columns from EPSS transmittal
   const [columns, setColumns] = useState<MatrixColumn[]>(() => {
     // If initialColumns passed and NOT using dummy mock items
@@ -192,11 +178,17 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   const [waCopied, setWaCopied] = useState(false);
 
   // Security Verification State for Submission
-  const [approvedRegions, setApprovedRegions] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    ETHIOPIAN_REGIONS.forEach(r => { initial[r] = true; });
-    return initial;
-  });
+  const [approvedRegions, setApprovedRegions] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setApprovedRegions(prev => {
+      const next: Record<string, boolean> = {};
+      availableHfRegions.forEach(r => {
+        next[r] = prev[r] !== undefined ? prev[r] : true;
+      });
+      return next;
+    });
+  }, [availableHfRegions]);
   const [securitySealConfirmed, setSecuritySealConfirmed] = useState(true);
   const [auditClearancePassed, setAuditClearancePassed] = useState(true);
 
@@ -1035,13 +1027,19 @@ Notes: ${dossier.notes || ''}`;
     showToast(`✓ Added ${regionName} row to breakdown matrix.`);
   };
 
-  // One-click Add ALL 15 Ethiopian Regions
+  // One-click Add ALL Health Facility Regions
   const handleAddAll15EthiopianRegions = () => {
+    if (availableHfRegions.length === 0) {
+      showToast('No Health Facility regions are loaded yet. Please load HF Master Data first.');
+      return;
+    }
     const existingRegions = new Set(rows.map(r => r.region.toLowerCase()));
-    const missing = ETHIOPIAN_REGIONS.filter(r => !existingRegions.has(r.toLowerCase()));
+    const missing = availableHfRegions.filter(
+      r => !Array.from(existingRegions).some(ex => regionNamesMatch(ex, r))
+    );
 
     if (missing.length === 0) {
-      showToast('All 15 Ethiopian Regions are already present in the matrix table.');
+      showToast(`All ${availableHfRegions.length} Health Facility Regions are already present in the matrix table.`);
       return;
     }
 
@@ -1058,7 +1056,7 @@ Notes: ${dossier.notes || ''}`;
     }));
 
     setRows(prev => [...prev, ...newRows]);
-    showToast(`✓ Populated all ${missing.length} missing Ethiopian Regions!`);
+    showToast(`✓ Populated all ${missing.length} missing HF Regions!`);
   };
 
   const handleRemoveRow = (id: string) => {
@@ -2057,8 +2055,8 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
               onChange={(e) => setSelectedNewRegion(e.target.value)}
               className="py-1.5 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500 cursor-pointer"
             >
-              <option value="">-- Select Region --</option>
-              {ETHIOPIAN_REGIONS.map(reg => (
+              <option value="">-- Select HF Region --</option>
+              {availableHfRegions.map(reg => (
                 <option key={reg} value={reg}>{reg}</option>
               ))}
             </select>
@@ -2066,22 +2064,22 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
               type="button"
               onClick={() => handleAddSelectedRegionRow(selectedNewRegion)}
               className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center gap-1 transition cursor-pointer shadow-2xs"
-              title="Add row for selected Ethiopian region"
+              title="Add row for selected HF region"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Region</span>
             </button>
           </div>
 
-          {/* Add All 15 Ethiopian Regions One-Click Button */}
+          {/* Add All HF Regions One-Click Button */}
           <button
             type="button"
             onClick={handleAddAll15EthiopianRegions}
             className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
-            title="Populate all 15 Ethiopian Regions in the table automatically"
+            title="Populate all Health Facility Master List regions in the table automatically"
           >
             <Globe className="w-3.5 h-3.5" />
-            <span>Add All 15 Ethiopian Regions</span>
+            <span>Add All HF Regions ({availableHfRegions.length})</span>
           </button>
         </div>
       </div>
@@ -2301,7 +2299,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 <th className="border-r border-slate-200"></th>
                 <th className="border-r border-slate-200"></th>
                 <th className="border-r border-slate-200 font-sans text-[10px] text-slate-400 px-2 text-left font-bold uppercase">
-                  15 Regions
+                  {availableHfRegions.length} HF Regions
                 </th>
                 <th className="border-r border-slate-200 font-sans text-[10px] text-indigo-700 px-2 text-left font-bold">
                   Funding
@@ -2368,7 +2366,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
               ) : filteredRows.length === 0 ? (
                 <tr>
                   <td colSpan={columns.length + 5} className="py-10 text-center font-bold text-slate-600">
-                    No region rows added yet. Click "Add All 15 Ethiopian Regions" or select a region above.
+                    No region rows added yet. Click &quot;Add All HF Regions&quot; or select a region above.
                   </td>
                 </tr>
               ) : (
@@ -2396,8 +2394,8 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                         onChange={(e) => setRows(prev => prev.map(r => r.id === row.id ? { ...r, region: e.target.value } : r))}
                         className="w-full bg-transparent border-none p-0 focus:ring-0 font-bold text-xs text-slate-900 cursor-pointer"
                       >
-                        <option value="">-- Select Region --</option>
-                        {ETHIOPIAN_REGIONS.map(reg => (
+                        <option value="">-- Select HF Region --</option>
+                        {availableHfRegions.map(reg => (
                           <option key={reg} value={reg}>{reg}</option>
                         ))}
                       </select>
@@ -3479,7 +3477,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     Targeted Ethiopian Regions Authorization Grid
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    {ETHIOPIAN_REGIONS.filter(r => approvedRegions[r] !== false).length}/15 Selected
+                    {availableHfRegions.filter(r => approvedRegions[r] !== false).length}/{availableHfRegions.length} Selected
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-[10px]">
@@ -3487,12 +3485,12 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     type="button"
                     onClick={() => {
                       const all: Record<string, boolean> = {};
-                      ETHIOPIAN_REGIONS.forEach(r => { all[r] = true; });
+                      availableHfRegions.forEach(r => { all[r] = true; });
                       setApprovedRegions(all);
                     }}
                     className="hidden"
                   >
-                    Select All 15
+                    Select All ({availableHfRegions.length})
                   </button>
                   <span className="hidden">•</span>
                   <button
@@ -3500,7 +3498,9 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     onClick={() => {
                       const activeInTable = new Set(rows.map(r => r.region.toLowerCase()));
                       const filtered: Record<string, boolean> = {};
-                      ETHIOPIAN_REGIONS.forEach(r => { filtered[r] = activeInTable.has(r.toLowerCase()); });
+                      availableHfRegions.forEach(r => {
+                        filtered[r] = Array.from(activeInTable).some(ex => regionNamesMatch(ex, r));
+                      });
                       setApprovedRegions(filtered);
                     }}
                     className="hidden"
@@ -3512,7 +3512,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     type="button"
                     onClick={() => {
                       const cleared: Record<string, boolean> = {};
-                      ETHIOPIAN_REGIONS.forEach(r => { cleared[r] = false; });
+                      availableHfRegions.forEach(r => { cleared[r] = false; });
                       setApprovedRegions(cleared);
                     }}
                     className="text-rose-600 font-bold hover:underline cursor-pointer"
@@ -3527,19 +3527,19 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-black text-emerald-950 uppercase tracking-tight flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Selected Regions ({ETHIOPIAN_REGIONS.filter(r => approvedRegions[r] !== false).length}):</span>
+                    <span>Selected Regions ({availableHfRegions.filter(r => approvedRegions[r] !== false).length}):</span>
                   </span>
                   <span className="text-[10px] text-emerald-700 font-medium">Click any tag to deselect one by one</span>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 min-h-[30px] items-center">
-                  {ETHIOPIAN_REGIONS.filter(r => approvedRegions[r] !== false).length === 0 ? (
+                  {availableHfRegions.filter(r => approvedRegions[r] !== false).length === 0 ? (
                     <span className="text-[11px] text-slate-400 italic font-medium px-1">
                       No regions selected yet. Check boxes below to select regions one by one.
                     </span>
                   ) : (
-                    ETHIOPIAN_REGIONS.filter(r => approvedRegions[r] !== false).map((reg) => {
-                      const isPresentInTable = rows.some(r => r.region.toLowerCase() === reg.toLowerCase());
+                    availableHfRegions.filter(r => approvedRegions[r] !== false).map((reg) => {
+                      const isPresentInTable = rows.some(r => regionNamesMatch(r.region, reg));
                       return (
                         <span
                           key={`selected-badge-${reg}`}
@@ -3574,9 +3574,11 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
               </div>
 
               <div className="flex flex-col gap-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200 max-h-56 overflow-y-auto">
-                {ETHIOPIAN_REGIONS.map((reg) => {
+                {availableHfRegions.length === 0 ? (
+                  <span className="text-xs text-slate-400 italic p-2">No Health Facility regions loaded yet.</span>
+                ) : availableHfRegions.map((reg) => {
                   const isApproved = approvedRegions[reg] !== false;
-                  const isPresentInTable = rows.some(r => r.region.toLowerCase() === reg.toLowerCase());
+                  const isPresentInTable = rows.some(r => regionNamesMatch(r.region, reg));
 
                   return (
                     <label 

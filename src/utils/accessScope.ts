@@ -14,6 +14,9 @@ import { EPSS_HUBS_REGISTRY } from '../data/epssHubs';
 import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
 import { normalizeDspStatus } from './dspStatusDefinitions';
 import { isRhbSubmittedToMohRecord } from './rhbAggregation';
+import { extractHfRegions, regionNamesMatch, resolveHfRegionName } from './hfRegions';
+
+export { regionNamesMatch };
 
 export type AccessScopeType = 'national' | 'hub' | 'region' | 'moh';
 
@@ -1024,61 +1027,6 @@ function normalizeText(value?: string | null): string {
     .trim();
 }
 
-function getRegionAliases(region: string): string[] {
-  const n = normalizeText(region);
-  const aliases = new Set<string>([n]);
-  if (n.includes('benishangul')) {
-    aliases.add('benishangul gumuz');
-    aliases.add('benishangul');
-    aliases.add('bgr');
-  }
-  if (n.includes('south ethiopia') || n.includes('southern ethiopia') || n === 'snnpr' || n.includes('snnp')) {
-    aliases.add('south ethiopia');
-    aliases.add('southern ethiopia');
-    aliases.add('snnpr');
-  }
-  if (n.includes('south west')) {
-    aliases.add('south west ethiopia');
-    aliases.add('southwest ethiopia');
-    aliases.add('swepr');
-  }
-  if (n.includes('central ethiopia')) {
-    aliases.add('central ethiopia');
-    aliases.add('cepr');
-  }
-  if (n.includes('somali')) {
-    aliases.add('somali');
-    aliases.add('jijiga');
-    aliases.add('jigjiga');
-  }
-  if (n.includes('oromia') || n.includes('oromiya')) {
-    aliases.add('oromia');
-    aliases.add('oromiya');
-  }
-  if (n.includes('harari') || n.includes('hareri')) {
-    aliases.add('harari');
-    aliases.add('hareri');
-  }
-  return Array.from(aliases);
-}
-
-export function regionNamesMatch(a?: string | null, b?: string | null): boolean {
-  const na = normalizeText(a);
-  const nb = normalizeText(b);
-  if (!na || !nb) return false;
-  if (na === nb) return true;
-  const aliasesA = getRegionAliases(na);
-  const aliasesB = getRegionAliases(nb);
-  // Avoid matching "south ethiopia" against "south west ethiopia"
-  const aIsSw = na.includes('south west') || na.includes('southwest') || na === 'swepr';
-  const bIsSw = nb.includes('south west') || nb.includes('southwest') || nb === 'swepr';
-  if (aIsSw !== bIsSw) return false;
-
-  return aliasesA.some(aa =>
-    aliasesB.some(ab => aa === ab || (aa.length >= 4 && ab.length >= 4 && (aa.includes(ab) || ab.includes(aa))))
-  );
-}
-
 export interface ServingPlantIndex {
   byCode: Record<string, ServingPlantInfo>;
   byRegion: Record<string, ServingPlantInfo[]>;
@@ -1101,6 +1049,8 @@ function makeServingPlantLabel(code: string, name: string, aliases: string[]): s
 }
 
 export function buildServingPlantIndex(hfListItems: HealthFacilityRecord[] = []): ServingPlantIndex {
+  const hfRegions = extractHfRegions(hfListItems);
+  const activeRegionCatalog = hfRegions.length > 0 ? hfRegions : Array.from(ETHIOPIAN_REGIONS);
   const byCode: Record<string, ServingPlantInfo> = {};
   const regionPlantCounts: Record<string, Record<string, number>> = {};
   const plantRegionsMap: Record<string, Set<string>> = {};
@@ -1110,13 +1060,16 @@ export function buildServingPlantIndex(hfListItems: HealthFacilityRecord[] = [])
   EPSS_HUBS_REGISTRY.forEach(hub => {
     const aliases = HUB_CODE_ALIASES[hub.code] || [hub.code];
     const cityName = formatHubCityName(hub.code);
+    const defaultRegions = (hub.code === 'DI01' ? ['Dire Dawa', 'Harari'] : [hub.region])
+      .map(r => (hfRegions.length > 0 ? resolveHfRegionName(r, hfRegions) : r))
+      .filter(Boolean);
     byCode[hub.code] = {
       code: hub.code,
       aliases,
       name: cityName,
       label: makeServingPlantLabel(hub.code, cityName, aliases),
-      primaryRegion: hub.region,
-      servedRegions: hub.code === 'DI01' ? ['Dire Dawa', 'Harari'] : [hub.region],
+      primaryRegion: defaultRegions[0] || '',
+      servedRegions: defaultRegions,
       facilityCount: 0,
       source: 'registry'
     };
@@ -1134,6 +1087,11 @@ export function buildServingPlantIndex(hfListItems: HealthFacilityRecord[] = [])
     validHfCount += 1;
     plantFacilityCount[canonicalCode] = (plantFacilityCount[canonicalCode] || 0) + 1;
 
+    const rawReg = (hf.region || '').trim();
+    const matchedHfRegion = hfRegions.length > 0
+      ? resolveHfRegionName(rawReg, hfRegions)
+      : (ETHIOPIAN_REGIONS.find(er => regionNamesMatch(rawReg, er)) || rawReg);
+
     if (!byCode[canonicalCode]) {
       const aliases = expandPlantAliases(canonicalCode);
       const cityName = (hf.deliveringPlantDescr || '').trim() || formatHubCityName(canonicalCode);
@@ -1142,7 +1100,7 @@ export function buildServingPlantIndex(hfListItems: HealthFacilityRecord[] = [])
         aliases,
         name: cityName,
         label: makeServingPlantLabel(canonicalCode, cityName, aliases),
-        primaryRegion: (hf.region || '').trim() || 'Ethiopia',
+        primaryRegion: matchedHfRegion || '',
         servedRegions: [],
         facilityCount: 0,
         source: 'master-hf'
@@ -1150,15 +1108,13 @@ export function buildServingPlantIndex(hfListItems: HealthFacilityRecord[] = [])
       plantRegionsMap[canonicalCode] = new Set();
     }
 
-    const rawReg = (hf.region || '').trim();
-    const matchedEthRegion = ETHIOPIAN_REGIONS.find(er => regionNamesMatch(rawReg, er)) || rawReg;
-    if (matchedEthRegion) {
+    if (matchedHfRegion) {
       if (!plantRegionsMap[canonicalCode]) plantRegionsMap[canonicalCode] = new Set();
-      plantRegionsMap[canonicalCode].add(matchedEthRegion);
+      plantRegionsMap[canonicalCode].add(matchedHfRegion);
 
-      if (!regionPlantCounts[matchedEthRegion]) regionPlantCounts[matchedEthRegion] = {};
-      regionPlantCounts[matchedEthRegion][canonicalCode] =
-        (regionPlantCounts[matchedEthRegion][canonicalCode] || 0) + 1;
+      if (!regionPlantCounts[matchedHfRegion]) regionPlantCounts[matchedHfRegion] = {};
+      regionPlantCounts[matchedHfRegion][canonicalCode] =
+        (regionPlantCounts[matchedHfRegion][canonicalCode] || 0) + 1;
     }
   });
 
@@ -1174,9 +1130,9 @@ export function buildServingPlantIndex(hfListItems: HealthFacilityRecord[] = [])
     };
   });
 
-  // 3. Build region -> serving plants index (live HF Master first, canonical registry defaults as fallback)
+  // 3. Build region -> serving plants index strictly organized by HF regions when Master HF data exists
   const byRegion: Record<string, ServingPlantInfo[]> = {};
-  ETHIOPIAN_REGIONS.forEach(region => {
+  activeRegionCatalog.forEach(region => {
     const liveCounts = regionPlantCounts[region];
     if (liveCounts && Object.keys(liveCounts).length > 0) {
       byRegion[region] = Object.entries(liveCounts)
@@ -1189,12 +1145,14 @@ export function buildServingPlantIndex(hfListItems: HealthFacilityRecord[] = [])
             source: 'master-hf' as const
           };
         });
-    } else {
+    } else if (hfRegions.length === 0) {
       const defaults = REGION_DEFAULT_SERVING_PLANTS[region] || [];
       byRegion[region] = defaults
         .map(code => byCode[code])
         .filter(Boolean)
         .map(info => ({ ...info, source: 'registry' as const }));
+    } else {
+      byRegion[region] = [];
     }
   });
 
@@ -1229,7 +1187,9 @@ export function getAssignableRegionSummaries(
   hfListItems: HealthFacilityRecord[] = []
 ): AssignableRegionSummary[] {
   const index = buildServingPlantIndex(hfListItems);
-  return ETHIOPIAN_REGIONS.map(region => {
+  const hfRegions = extractHfRegions(hfListItems);
+  const regions = hfRegions.length > 0 ? hfRegions : Array.from(ETHIOPIAN_REGIONS);
+  return regions.map(region => {
     const plants = index.byRegion[region] || [];
     const totalHfs = plants.reduce((s, p) => s + p.facilityCount, 0);
     return {
@@ -1256,14 +1216,22 @@ export function getAssignableHubSummaries(
   hfListItems: HealthFacilityRecord[] = []
 ): AssignableHubSummary[] {
   const index = buildServingPlantIndex(hfListItems);
+  const hfRegions = extractHfRegions(hfListItems);
   return HUB_DEFINITIONS.map(def => {
     const plants = def.canonicalCodes.map(c => index.byCode[c]).filter(Boolean);
-    const regionsSet = new Set<string>(def.regions);
+    const regionsSet = new Set<string>(
+      hfRegions.length > 0
+        ? def.regions.map(r => resolveHfRegionName(r, hfRegions)).filter(Boolean)
+        : def.regions
+    );
     let totalHfs = 0;
     plants.forEach(p => {
       totalHfs += p.facilityCount;
       if (p.source === 'master-hf') {
-        p.servedRegions.forEach(r => regionsSet.add(r));
+        p.servedRegions.forEach(r => {
+          const resolved = hfRegions.length > 0 ? resolveHfRegionName(r, hfRegions) : r;
+          if (resolved) regionsSet.add(resolved);
+        });
       }
     });
     return {
@@ -1283,6 +1251,8 @@ export function resolveUserAccessScope(
   hfListItems: HealthFacilityRecord[] = []
 ): UserAccessScope {
   const index = buildServingPlantIndex(hfListItems);
+  const hfRegions = extractHfRegions(hfListItems);
+  const activeRegionCatalog = hfRegions.length > 0 ? hfRegions : Array.from(ETHIOPIAN_REGIONS);
 
   if (!user) {
     const allPlants = Object.values(index.byCode);
@@ -1340,7 +1310,7 @@ export function resolveUserAccessScope(
       plantCodes: [],
       canonicalPlantCodes: allPlants.map(p => p.code),
       plantKeywords: ['moh', 'ministry of health'],
-      regions: [...ETHIOPIAN_REGIONS],
+      regions: [...activeRegionCatalog],
       servingPlants: allPlants,
       servedFacilityCount: allPlants.reduce((s, p) => s + p.facilityCount, 0),
       hasMasterHfPlantData: index.hasMasterData,
@@ -1393,7 +1363,7 @@ export function resolveUserAccessScope(
 
       const strippedReg = token.replace(/^(region|rhb)\s*[:\-]\s*/i, '').trim();
       const isRegPrefix = /^(region|rhb)\s*[:\-]/i.test(token);
-      const tokenRegion = ETHIOPIAN_REGIONS.find(r => {
+      const tokenRegion = activeRegionCatalog.find(r => {
         const rNorm = normalizeText(r);
         const sNorm = normalizeText(strippedReg);
         if (sNorm === rNorm) return true;
@@ -1427,10 +1397,16 @@ export function resolveUserAccessScope(
           mergedPlantsByCode[p.code] = p;
           p.aliases.forEach(a => mergedPlantCodes.add(a));
           if (p.source === 'master-hf') {
-            p.servedRegions.forEach(r => inferredRegions.add(r));
+            p.servedRegions.forEach(r => {
+              const resolved = hfRegions.length > 0 ? resolveHfRegionName(r, hfRegions) : r;
+              if (resolved) inferredRegions.add(resolved);
+            });
           }
         });
-        tokenHub.regions.forEach(r => inferredRegions.add(r));
+        tokenHub.regions.forEach(r => {
+          const resolved = hfRegions.length > 0 ? resolveHfRegionName(r, hfRegions) : r;
+          if (resolved) inferredRegions.add(resolved);
+        });
         buildKeywordsFromPlants(hubPlants).forEach(kw => mergedKeywords.add(kw));
         continue;
       }
@@ -1451,17 +1427,21 @@ export function resolveUserAccessScope(
           mergedPlantsByCode[plantInfo.code] = plantInfo;
           plantInfo.aliases.forEach(a => mergedPlantCodes.add(a));
           if (plantInfo.source === 'master-hf') {
-            plantInfo.servedRegions.forEach(r => inferredRegions.add(r));
+            plantInfo.servedRegions.forEach(r => {
+              const resolved = hfRegions.length > 0 ? resolveHfRegionName(r, hfRegions) : r;
+              if (resolved) inferredRegions.add(resolved);
+            });
           }
         }
         (HUB_CODE_ALIASES[regHub.code] || [regHub.code]).forEach(c => mergedPlantCodes.add(c));
-        inferredRegions.add(regHub.region);
+        const resolvedRegHubRegion = hfRegions.length > 0 ? resolveHfRegionName(regHub.region, hfRegions) : regHub.region;
+        if (resolvedRegHubRegion) inferredRegions.add(resolvedRegHubRegion);
         mergedKeywords.add(normalizeText(regHub.address || regHub.name));
         mergedKeywords.add(regHub.code.toLowerCase());
         continue;
       }
 
-      const fallbackReg = ETHIOPIAN_REGIONS.find(r => regionNamesMatch(token, r));
+      const fallbackReg = activeRegionCatalog.find(r => regionNamesMatch(token, r));
       if (fallbackReg) {
         selectedRegions.add(fallbackReg);
         const regPlants = index.byRegion[fallbackReg] || [];
@@ -1524,7 +1504,7 @@ export function resolveUserAccessScope(
   // 1. Explicit "Region: <Name>" or "RHB: <Name>" or matching Ethiopian Region name directly
   const strippedRegion = rawHub.replace(/^(region|rhb)\s*[:\-]\s*/i, '').trim();
   const isExplicitRegionPrefix = /^(region|rhb)\s*[:\-]/i.test(rawHub);
-  const matchedRegion = ETHIOPIAN_REGIONS.find(r => {
+  const matchedRegion = activeRegionCatalog.find(r => {
     const rNorm = normalizeText(r);
     const sNorm = normalizeText(strippedRegion);
     if (sNorm === rNorm) return true;
@@ -1603,12 +1583,19 @@ export function resolveUserAccessScope(
     }
 
     const servingPlants = matchedHub.canonicalCodes.map(c => index.byCode[c]).filter(Boolean);
-    const regionsSet = new Set<string>(matchedHub.regions);
+    const regionsSet = new Set<string>(
+      hfRegions.length > 0
+        ? matchedHub.regions.map(r => resolveHfRegionName(r, hfRegions)).filter(Boolean)
+        : matchedHub.regions
+    );
     let servedFacilityCount = 0;
     servingPlants.forEach(p => {
       servedFacilityCount += p.facilityCount;
       if (p.source === 'master-hf') {
-        p.servedRegions.forEach(r => regionsSet.add(r));
+        p.servedRegions.forEach(r => {
+          const resolved = hfRegions.length > 0 ? resolveHfRegionName(r, hfRegions) : r;
+          if (resolved) regionsSet.add(resolved);
+        });
       }
     });
 
@@ -1645,9 +1632,13 @@ export function resolveUserAccessScope(
     const plantInfo = index.byCode[registryHub.code];
     const servingPlants = plantInfo ? [plantInfo] : [];
     const plantCodes = HUB_CODE_ALIASES[registryHub.code] || [registryHub.code];
-    const regionsSet = new Set<string>([registryHub.region]);
+    const resolvedBaseRegion = hfRegions.length > 0 ? resolveHfRegionName(registryHub.region, hfRegions) : registryHub.region;
+    const regionsSet = new Set<string>(resolvedBaseRegion ? [resolvedBaseRegion] : []);
     if (plantInfo?.source === 'master-hf') {
-      plantInfo.servedRegions.forEach(r => regionsSet.add(r));
+      plantInfo.servedRegions.forEach(r => {
+        const resolved = hfRegions.length > 0 ? resolveHfRegionName(r, hfRegions) : r;
+        if (resolved) regionsSet.add(resolved);
+      });
     }
 
     return {
@@ -1672,7 +1663,7 @@ export function resolveUserAccessScope(
   }
 
   // 4. Fallback: generic region/keyword match from rawHub text
-  const fallbackRegion = ETHIOPIAN_REGIONS.find(r => regionNamesMatch(rawHub, r));
+  const fallbackRegion = activeRegionCatalog.find(r => regionNamesMatch(rawHub, r));
   if (fallbackRegion) {
     const servingPlants = index.byRegion[fallbackRegion] || [];
     return {

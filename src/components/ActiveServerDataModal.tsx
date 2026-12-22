@@ -175,7 +175,7 @@ export const ActiveServerDataModal: React.FC<ActiveServerDataModalProps> = ({ is
                       <div className="text-2xl font-black text-cyan-400 font-mono">
                         {data.activatedDatasets?.dspWorkflows?.length || 0}
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-1">Active dossier entries</div>
+                      <div className="text-[10px] text-slate-400 mt-1">Active archived document entries</div>
                     </div>
 
                     <div className="p-4 bg-slate-800/80 border border-slate-700/80 rounded-xl">
@@ -262,7 +262,7 @@ export const ActiveServerDataModal: React.FC<ActiveServerDataModalProps> = ({ is
                     ))}
                     {(!data.activatedDatasets?.dspWorkflows || data.activatedDatasets.dspWorkflows.length === 0) && (
                       <div className="py-8 text-center text-slate-400 text-xs font-mono">
-                        No DSP workflow dossiers currently registered on server.
+                        No DSP workflow archived documents currently registered on server.
                       </div>
                     )}
                   </div>

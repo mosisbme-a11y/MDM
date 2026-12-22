@@ -30,6 +30,7 @@ import { MultipleStockRecord, HealthFacilityRecord } from '../types';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import { loadGmailTemplates, formatGmailSubject, formatGmailBody } from '../utils/gmailTemplates';
 import { getAccessToken, googleSignIn, clearCachedAccessToken, encodeMimeToBase64Url, encodeMimeSubject } from '../utils/googleWorkspace';
+import { extractHfRegions, regionNamesMatch } from '../utils/hfRegions';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import JSZip from 'jszip';
@@ -164,11 +165,12 @@ export const DSPRequestModal: React.FC<DSPRequestModalProps> = ({ isOpen, onClos
   const [selectedFacility, setSelectedFacility] = useState<HealthFacilityRecord | null>(null);
 
   const availableRegions = useMemo(() => {
-    return Array.from(new Set(hfListItems.map((item: HealthFacilityRecord) => item.region))).sort();
+    return extractHfRegions(hfListItems);
   }, [hfListItems]);
 
   const facilitiesInRegion = useMemo(() => {
-    return hfListItems.filter((item: HealthFacilityRecord) => item.region === selectedRegion);
+    if (!selectedRegion) return [];
+    return hfListItems.filter((item: HealthFacilityRecord) => regionNamesMatch(item.region, selectedRegion));
   }, [selectedRegion, hfListItems]);
 
 

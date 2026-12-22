@@ -55,6 +55,7 @@ import {
 import { EPSS_HUBS_REGISTRY, mapFacilityToHub } from '../data/epssHubs';
 import { UserAccessScope, matchesRegionText, regionNamesMatch } from '../utils/accessScope';
 import { resolveSubmissionRegions } from '../utils/rhbAggregation';
+import { extractHfRegions, resolveHfRegionName } from '../utils/hfRegions';
 
 export interface RegionBreakdownColumn {
   id: string;
@@ -1313,8 +1314,16 @@ Notes: ${dossier.notes || ''}`;
   }, [rows]);
 
   const tableRegionsOnly = useMemo(() => {
-    return Array.from(new Set(rows.map(r => (r.region || '').trim()).filter(Boolean))).sort();
-  }, [rows]);
+    const rawRegions = Array.from(new Set(rows.map(r => (r.region || '').trim()).filter(Boolean)));
+    const hfRegions = extractHfRegions(hfListItems || []);
+    if (hfRegions.length === 0) return rawRegions.sort();
+    const mapped = new Set<string>();
+    rawRegions.forEach(reg => {
+      const resolved = resolveHfRegionName(reg, hfRegions);
+      if (resolved) mapped.add(resolved);
+    });
+    return Array.from(mapped).sort();
+  }, [rows, hfListItems]);
 
   // Effective Master HF list items (prop -> empty list)
   const masterHfItems = useMemo<HealthFacilityRecord[]>(() => {
@@ -1328,27 +1337,19 @@ Notes: ${dossier.notes || ''}`;
   // Robust region normalization and matcher
   const isRegionMatch = (regA?: string, regB?: string) => regionNamesMatch(regA, regB);
 
-  // Unique Regions, Zones & Packages derived primarily from HF Master Data List
+  // Unique Regions derived strictly from HF Master Data List (removing out-of-facility regions)
   const uniqueRegions = useMemo(() => {
     if (isRhbScopedUser && lockedRhbRegion) {
       return [lockedRhbRegion];
     }
-    const set = new Set<string>();
-    // Priority 1: Exact region names from HF Master Data List
-    masterHfItems.forEach(h => {
-      if (h.region && h.region.trim()) {
-        set.add(h.region.trim());
-      }
-    });
-    // Priority 2: Regions from current matrix rows
-    rows.forEach(r => {
-      if (r.region && r.region.trim()) {
-        set.add(r.region.trim());
-      }
-    });
-    // Priority 3: Fallback Ethiopian region list
-    ALL_ETHIOPIAN_REGIONS.forEach(reg => set.add(reg));
-    return Array.from(set).filter(Boolean).sort();
+    const hfRegions = extractHfRegions(masterHfItems);
+    if (hfRegions.length > 0) {
+      return hfRegions;
+    }
+    // Fallback only to valid non-empty regions in current table rows if HF Master Data is not yet loaded
+    return Array.from(
+      new Set(rows.map(r => (r.region || '').trim()).filter(Boolean))
+    ).sort();
   }, [rows, masterHfItems, isRhbScopedUser, lockedRhbRegion]);
 
   const uniqueZones = useMemo(() => {
@@ -2970,7 +2971,7 @@ Notes: ${dossier.notes || ''}`;
                   onChange={(e) => setSelectedRegionFilter(e.target.value)}
                   className="bg-amber-50 border border-amber-300 rounded-lg px-3 py-1.5 text-xs text-amber-900 font-bold cursor-pointer focus:outline-none focus:border-amber-500 shadow-2xs"
                 >
-                  <option value="all">🌍 All Regions (15 Ethiopian Regions)</option>
+                  <option value="all">🌍 All HF Regions ({uniqueRegions.length})</option>
                   {uniqueRegions.map(reg => (
                     <option key={reg} value={reg}>{reg}</option>
                   ))}

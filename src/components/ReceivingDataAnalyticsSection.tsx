@@ -34,7 +34,13 @@ import {
   Boxes,
   HelpCircle,
   Camera,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Search,
+  Table2,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  X
 } from 'lucide-react';
 import { ReceivingDataRecord, MedicalDeviceItem, MultipleStockRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
@@ -205,6 +211,7 @@ export interface ReceivingBarChartItem {
   consignments: number;
   uniqueMaterials: number;
   sortTime?: number;
+  items?: ReceivingDataRecord[];
 }
 
 export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSectionProps> = ({
@@ -227,6 +234,14 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
   const [metricMode, setMetricMode] = useState<'value' | 'quantity' | 'dual'>('value');
   const [barChartGrouping, setBarChartGrouping] = useState<'plant' | 'time'>('plant');
   const [pieChartTarget, setPieChartTarget] = useState<'program' | 'plant'>('program');
+  const [logisticsViewMode, setLogisticsViewMode] = useState<'table' | 'chart'>(
+    isDashboardEmbedded ? 'chart' : 'table'
+  );
+  const [barTableSearch, setBarTableSearch] = useState('');
+  const [barTableSort, setBarTableSort] = useState<{
+    key: 'default' | 'label' | 'baseTier' | 'valueA' | 'valueB' | 'valueD' | 'uniqueMaterials' | 'consignments' | 'total';
+    dir: 'asc' | 'desc';
+  }>({ key: 'default', dir: 'desc' });
   const [showDataTable, setShowDataTable] = useState(false);
   const [isAnalyticsExpanded, setIsAnalyticsExpanded] = useState(!collapsible);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -912,6 +927,137 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
   // Current Bar Data depending on selected grouping
   const currentBarData = barChartGrouping === 'plant' ? plantBarData : timeBarData;
 
+  const handleToggleBarTableSort = (
+    key: 'label' | 'baseTier' | 'valueA' | 'valueB' | 'valueD' | 'uniqueMaterials' | 'consignments' | 'total'
+  ) => {
+    setBarTableSort(prev =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+        : { key, dir: key === 'label' ? 'asc' : 'desc' }
+    );
+  };
+
+  const filteredSortedBarData = useMemo(() => {
+    const q = barTableSearch.trim().toLowerCase();
+    const filtered = currentBarData.filter(row => {
+      if (!q) return true;
+      const haystack = `${row.plant || ''} ${row.plantName || ''} ${row.periodLabel || ''} ${row.periodKey || ''}`.toLowerCase();
+      return haystack.includes(q);
+    });
+
+    if (barTableSort.key === 'default') return filtered;
+
+    const useUnits = metricMode === 'quantity';
+    return [...filtered].sort((a, b) => {
+      let cmp = 0;
+      switch (barTableSort.key) {
+        case 'label': {
+          const la = barChartGrouping === 'plant' ? (a.plant || a.label) : (a.sortTime ?? a.periodLabel ?? a.label);
+          const lb = barChartGrouping === 'plant' ? (b.plant || b.label) : (b.sortTime ?? b.periodLabel ?? b.label);
+          cmp = typeof la === 'number' && typeof lb === 'number' ? la - lb : String(la).localeCompare(String(lb));
+          break;
+        }
+        case 'baseTier':
+          cmp = (useUnits ? a.baseTierUnits - b.baseTierUnits : a.baseTierVal - b.baseTierVal);
+          break;
+        case 'valueA':
+          cmp = (useUnits ? a.valueAUnits - b.valueAUnits : a.valueAVal - b.valueAVal);
+          break;
+        case 'valueB':
+          cmp = (useUnits ? a.valueBUnits - b.valueBUnits : a.valueBVal - b.valueBVal);
+          break;
+        case 'valueD':
+          cmp = (useUnits ? a.valueDUnits - b.valueDUnits : a.valueDVal - b.valueDVal);
+          break;
+        case 'uniqueMaterials':
+          cmp = a.uniqueMaterials - b.uniqueMaterials;
+          break;
+        case 'consignments':
+          cmp = a.consignments - b.consignments;
+          break;
+        case 'total':
+        default:
+          cmp = (useUnits ? a.totalUnits - b.totalUnits : a.totalVal - b.totalVal);
+          break;
+      }
+      return barTableSort.dir === 'asc' ? cmp : -cmp;
+    });
+  }, [currentBarData, barTableSearch, barTableSort, metricMode, barChartGrouping]);
+
+  const hasMvt641Col = useMemo(
+    () => currentBarData.some(r => r.valueBVal > 0 || r.valueBUnits > 0),
+    [currentBarData]
+  );
+
+  const hasMvt501Col = useMemo(
+    () => currentBarData.some(r => r.valueDVal > 0 || r.valueDUnits > 0),
+    [currentBarData]
+  );
+
+  const formatConciseHubName = (name?: string) =>
+    (name || '')
+      .replace(/\s*\/\s*Central Hub$/i, '')
+      .replace(/\s+Hub(\s+\d+)?$/i, (_, num) => (num ? num : ''))
+      .trim();
+
+  const barTableTotals = useMemo(() => {
+    return filteredSortedBarData.reduce(
+      (acc, row) => {
+        acc.baseTierVal += row.baseTierVal;
+        acc.baseTierUnits += row.baseTierUnits;
+        acc.valueAVal += row.valueAVal;
+        acc.valueAUnits += row.valueAUnits;
+        acc.valueBVal += row.valueBVal;
+        acc.valueBUnits += row.valueBUnits;
+        acc.valueDVal += row.valueDVal;
+        acc.valueDUnits += row.valueDUnits;
+        acc.totalVal += row.totalVal;
+        acc.totalUnits += row.totalUnits;
+        acc.consignments += row.consignments;
+        acc.uniqueMaterials += row.uniqueMaterials;
+        return acc;
+      },
+      {
+        baseTierVal: 0,
+        baseTierUnits: 0,
+        valueAVal: 0,
+        valueAUnits: 0,
+        valueBVal: 0,
+        valueBUnits: 0,
+        valueDVal: 0,
+        valueDUnits: 0,
+        totalVal: 0,
+        totalUnits: 0,
+        consignments: 0,
+        uniqueMaterials: 0
+      }
+    );
+  }, [filteredSortedBarData]);
+
+  const handleExportLogisticsSmartTableCSV = () => {
+    const rows = filteredSortedBarData.map((row, idx) => ({
+      'S/N': idx + 1,
+      [barChartGrouping === 'plant' ? 'Plant Code' : 'Period Key']: barChartGrouping === 'plant' ? (row.plant || row.label) : (row.periodKey || row.label),
+      [barChartGrouping === 'plant' ? 'Warehouse Location' : 'Time Period']: barChartGrouping === 'plant' ? (row.plantName || row.label) : (row.periodLabel || row.label),
+      'RDF Procure (ETB)': row.baseTierVal,
+      'RDF Procure (Units)': row.baseTierUnits,
+      'Health Program (ETB)': row.valueAVal,
+      'Health Program (Units)': row.valueAUnits,
+      'Movement 641 (ETB)': row.valueBVal,
+      'Movement 641 (Units)': row.valueBUnits,
+      'Movement 501 (ETB)': row.valueDVal,
+      'Movement 501 (Units)': row.valueDUnits,
+      'Catalog SKUs': row.uniqueMaterials,
+      'Consignments': row.consignments,
+      'Total Valuation (ETB)': row.totalVal,
+      'Total Physical Units': row.totalUnits
+    }));
+    downloadCSV(
+      `Logistics_Performance_Smart_Table_${barChartGrouping}_${new Date().toISOString().split('T')[0]}.csv`,
+      rows
+    );
+  };
+
   // Source Data Modal State
   const [sourceDataModal, setSourceDataModal] = useState<{
     isOpen: boolean;
@@ -1328,112 +1474,525 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
             </div>
           </div>
 
-          {/* Smart Recharts Bar Chart Container */}
-          <div className="h-[460px] w-full mt-4 bg-white shadow-md p-4 rounded-xl border border-slate-200">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={currentBarData}
-                margin={{ top: 20, right: 40, left: 20, bottom: 65 }}
-                onDoubleClick={() => handleOpenReceivingSourceModal({
-                  title: `Source Data: Logistics Operations Performance Metrics`,
-                  subtitle: 'Granular receiving records from current bar graph selection.'
-                })}
-              >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis
-                  dataKey={barChartGrouping === 'plant' ? 'plant' : 'periodLabel'}
-                  fontSize={11}
-                  tick={{ fill: '#475569', fontWeight: 600 }}
-                  tickLine={false}
-                  axisLine={{ stroke: '#cbd5e1' }}
-                  interval={0}
-                  angle={-30}
-                  textAnchor="end"
-                />
-                
-                {/* Left Y-Axis for Valuation in ETB */}
-                <YAxis
-                  yAxisId="left"
-                  fontSize={10}
-                  tick={{ fill: '#475569' }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(val) => {
-                    if (metricMode === 'quantity') return formatNumber(val);
-                    if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(1)}B`;
-                    if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(0)}M`;
-                    if (val >= 1_000) return `${(val / 1_000).toFixed(0)}k`;
-                    return String(val);
-                  }}
-                />
+          {/* Smart Table & Chart Container */}
+          <div
+            className={`w-full mt-4 bg-white border border-slate-300 shadow-sm overflow-hidden ${
+              logisticsViewMode === 'table' ? 'rounded-none' : 'rounded-xl p-4 h-[460px]'
+            }`}
+          >
+            {logisticsViewMode === 'table' ? (
+              <div className="flex flex-col w-full">
+                {/* Compact Smart Table Toolbar */}
+                <div className="px-3 py-2 bg-slate-50 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={barTableSearch}
+                      onChange={(e) => setBarTableSearch(e.target.value)}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      placeholder={barChartGrouping === 'plant' ? 'Search plant...' : 'Search period...'}
+                      className="pl-7 pr-7 py-1 w-48 sm:w-56 bg-white border border-slate-300 rounded-none text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-teal-600"
+                    />
+                    {barTableSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setBarTableSearch('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        title="Clear filter"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
 
-                {/* Right Y-Axis for SKU Count / Unique Materials */}
-                <YAxis
-                  yAxisId="right"
-                  orientation="right"
-                  fontSize={10}
-                  tick={{ fill: '#38bdf8', fontWeight: 600 }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(val) => `${formatNumber(val)} SKUs`}
-                />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleExportLogisticsSmartTableCSV();
+                      }}
+                      className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-none text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
+                      title="Export CSV"
+                    >
+                      <Download className="w-3 h-3 text-teal-600" />
+                      <span>CSV</span>
+                    </button>
 
-                <Tooltip content={<CustomBarTooltip />} />
-                <Legend
-                  wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }}
-                  formatter={(value) => <span className="text-slate-700 font-semibold">{value}</span>}
-                />
+                    <div className="inline-flex border border-slate-300 bg-slate-100">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setLogisticsViewMode('table');
+                        }}
+                        className="px-2.5 py-1 bg-slate-900 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Table2 className="w-3 h-3" />
+                        <span>Table</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setLogisticsViewMode('chart');
+                        }}
+                        className="px-2.5 py-1 text-slate-600 hover:text-slate-900 hover:bg-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                      >
+                        <BarChart3 className="w-3 h-3" />
+                        <span>Chart</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
 
-                <Bar
-                  yAxisId="left"
-                  dataKey={metricMode === 'quantity' ? 'baseTierUnits' : 'baseTierVal'}
-                  name="RDF Procure"
-                  fill="#2563eb"
-                  radius={[0, 0, 0, 0]}
-                  stackId="performance"
-                />
-                <Bar
-                  yAxisId="left"
-                  dataKey={metricMode === 'quantity' ? 'valueAUnits' : 'valueAVal'}
-                  name="Health Program"
-                  fill="#f97316"
-                  radius={[0, 0, 0, 0]}
-                  stackId="performance"
-                />
-                <Bar
-                  yAxisId="left"
-                  dataKey={metricMode === 'quantity' ? 'valueBUnits' : 'valueBVal'}
-                  name="Movement 641"
-                  fill="#0d9488"
-                  radius={[0, 0, 0, 0]}
-                  stackId="performance"
-                />
-                <Bar
-                  yAxisId="left"
-                  dataKey={metricMode === 'quantity' ? 'valueDUnits' : 'valueDVal'}
-                  name="Movement 501"
-                  fill="#9333ea"
-                  radius={[4, 4, 0, 0]}
-                  stackId="performance"
-                />
-                <Line
-                  yAxisId="right"
-                  type="monotone"
-                  dataKey="uniqueMaterials"
-                  name="SKU Trend"
-                  stroke="#38bdf8"
-                  strokeWidth={2.5}
-                  dot={{ r: 4, fill: '#38bdf8', stroke: '#ffffff', strokeWidth: 1.5 }}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+                {/* Organized Smart Square Table */}
+                <div className="overflow-auto max-h-[430px] bg-white">
+                  {filteredSortedBarData.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-slate-500">
+                      No matching rows.
+                    </div>
+                  ) : (
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="sticky top-0 z-10 bg-slate-100 text-slate-800 border-b-2 border-slate-300 uppercase font-bold text-[10px] tracking-wider select-none">
+                        <tr>
+                          <th className="py-2.5 px-2.5 border-r border-slate-300 text-center w-10 whitespace-nowrap">
+                            #
+                          </th>
+                          <th
+                            onClick={() => handleToggleBarTableSort('label')}
+                            className="py-2.5 px-3 border-r border-slate-300 cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap"
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              <span>{barChartGrouping === 'plant' ? 'Plant' : 'Period'}</span>
+                              {barTableSort.key === 'label' ? (
+                                barTableSort.dir === 'asc' ? <ArrowUp className="w-3 h-3 text-teal-700" /> : <ArrowDown className="w-3 h-3 text-teal-700" />
+                              ) : (
+                                <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                              )}
+                            </span>
+                          </th>
+                          <th
+                            onClick={() => handleToggleBarTableSort('baseTier')}
+                            className="py-2.5 px-3 border-r border-slate-300 text-right cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap"
+                          >
+                            <span className="inline-flex items-center justify-end gap-1.5">
+                              <span className="w-2 h-2 bg-[#2563eb] shrink-0" />
+                              <span>RDF</span>
+                              {barTableSort.key === 'baseTier' ? (
+                                barTableSort.dir === 'asc' ? <ArrowUp className="w-3 h-3 text-teal-700" /> : <ArrowDown className="w-3 h-3 text-teal-700" />
+                              ) : (
+                                <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                              )}
+                            </span>
+                          </th>
+                          <th
+                            onClick={() => handleToggleBarTableSort('valueA')}
+                            className="py-2.5 px-3 border-r border-slate-300 text-right cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap"
+                          >
+                            <span className="inline-flex items-center justify-end gap-1.5">
+                              <span className="w-2 h-2 bg-[#f97316] shrink-0" />
+                              <span>Health Program</span>
+                              {barTableSort.key === 'valueA' ? (
+                                barTableSort.dir === 'asc' ? <ArrowUp className="w-3 h-3 text-teal-700" /> : <ArrowDown className="w-3 h-3 text-teal-700" />
+                              ) : (
+                                <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                              )}
+                            </span>
+                          </th>
+                          {hasMvt641Col && (
+                            <th
+                              onClick={() => handleToggleBarTableSort('valueB')}
+                              className="py-2.5 px-3 border-r border-slate-300 text-right cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap"
+                            >
+                              <span className="inline-flex items-center justify-end gap-1.5">
+                                <span className="w-2 h-2 bg-[#0d9488] shrink-0" />
+                                <span>Mvt 641</span>
+                                {barTableSort.key === 'valueB' ? (
+                                  barTableSort.dir === 'asc' ? <ArrowUp className="w-3 h-3 text-teal-700" /> : <ArrowDown className="w-3 h-3 text-teal-700" />
+                                ) : (
+                                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                                )}
+                              </span>
+                            </th>
+                          )}
+                          {hasMvt501Col && (
+                            <th
+                              onClick={() => handleToggleBarTableSort('valueD')}
+                              className="py-2.5 px-3 border-r border-slate-300 text-right cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap"
+                            >
+                              <span className="inline-flex items-center justify-end gap-1.5">
+                                <span className="w-2 h-2 bg-[#9333ea] shrink-0" />
+                                <span>Mvt 501</span>
+                                {barTableSort.key === 'valueD' ? (
+                                  barTableSort.dir === 'asc' ? <ArrowUp className="w-3 h-3 text-teal-700" /> : <ArrowDown className="w-3 h-3 text-teal-700" />
+                                ) : (
+                                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                                )}
+                              </span>
+                            </th>
+                          )}
+                          <th
+                            onClick={() => handleToggleBarTableSort('uniqueMaterials')}
+                            className="py-2.5 px-2.5 border-r border-slate-300 text-center cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap"
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              <span>SKUs</span>
+                              {barTableSort.key === 'uniqueMaterials' ? (
+                                barTableSort.dir === 'asc' ? <ArrowUp className="w-3 h-3 text-teal-700" /> : <ArrowDown className="w-3 h-3 text-teal-700" />
+                              ) : (
+                                <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                              )}
+                            </span>
+                          </th>
+                          <th
+                            onClick={() => handleToggleBarTableSort('consignments')}
+                            className="py-2.5 px-2.5 border-r border-slate-300 text-center cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap"
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              <span>Lines</span>
+                              {barTableSort.key === 'consignments' ? (
+                                barTableSort.dir === 'asc' ? <ArrowUp className="w-3 h-3 text-teal-700" /> : <ArrowDown className="w-3 h-3 text-teal-700" />
+                              ) : (
+                                <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                              )}
+                            </span>
+                          </th>
+                          <th
+                            onClick={() => handleToggleBarTableSort('total')}
+                            className="py-2.5 px-3 border-r border-slate-300 text-right cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap"
+                          >
+                            <span className="inline-flex items-center justify-end gap-1">
+                              <span>Total</span>
+                              {barTableSort.key === 'total' ? (
+                                barTableSort.dir === 'asc' ? <ArrowUp className="w-3 h-3 text-teal-700" /> : <ArrowDown className="w-3 h-3 text-teal-700" />
+                              ) : (
+                                <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                              )}
+                            </span>
+                          </th>
+                          <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">
+                            Share
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 font-mono text-[11px] tabular-nums">
+                        {filteredSortedBarData.map((row, idx) => {
+                          const useQty = metricMode === 'quantity';
+                          const denominator = useQty ? barTableTotals.totalUnits : barTableTotals.totalVal;
+                          const rowMetricTotal = useQty ? row.totalUnits : row.totalVal;
+                          const sharePct = denominator > 0 ? (rowMetricTotal / denominator) * 100 : 0;
+
+                          const baseM = useQty ? row.baseTierUnits : row.baseTierVal;
+                          const valAM = useQty ? row.valueAUnits : row.valueAVal;
+                          const valBM = useQty ? row.valueBUnits : row.valueBVal;
+                          const valDM = useQty ? row.valueDUnits : row.valueDVal;
+                          const mixDenom = baseM + valAM + valBM + valDM;
+
+                          const renderMetricCell = (val: number, units: number, activeColorClass: string) => {
+                            const hasVal = metricMode === 'quantity' ? units > 0 : val > 0 || units > 0;
+                            if (!hasVal) {
+                              return <span className="text-slate-300">&mdash;</span>;
+                            }
+                            if (metricMode === 'quantity') {
+                              return <span className={`font-bold ${activeColorClass}`}>{formatNumber(units)}</span>;
+                            }
+                            if (metricMode === 'dual') {
+                              return (
+                                <div className="flex flex-col items-end leading-tight">
+                                  <span className={`font-bold ${activeColorClass}`}>{formatCurrency(val)}</span>
+                                  <span className="text-[10px] text-slate-500">{formatNumber(units)}</span>
+                                </div>
+                              );
+                            }
+                            return <span className={`font-bold ${activeColorClass}`}>{formatCurrency(val)}</span>;
+                          };
+
+                          return (
+                            <tr
+                              key={row.key || idx}
+                              onDoubleClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenReceivingSourceModal({
+                                  title:
+                                    barChartGrouping === 'plant'
+                                      ? `Source Data: ${row.plant} — ${row.plantName}`
+                                      : `Source Data: ${row.periodLabel || row.label}`,
+                                  plantFilter: barChartGrouping === 'plant' ? row.plant : 'all',
+                                  records: barChartGrouping === 'time' && row.items ? row.items : undefined
+                                });
+                              }}
+                              className="even:bg-slate-50/70 hover:bg-teal-50/80 transition cursor-pointer"
+                            >
+                              <td className="py-2 px-2.5 text-center text-slate-400 border-r border-slate-200">
+                                {idx + 1}
+                              </td>
+                              <td
+                                className="py-2 px-3 font-sans border-r border-slate-200 whitespace-nowrap"
+                                title={barChartGrouping === 'plant' ? row.plantName : row.periodLabel}
+                              >
+                                {barChartGrouping === 'plant' ? (
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono font-bold text-teal-800 w-11 shrink-0">{row.plant}</span>
+                                    <span className="font-medium text-slate-700">{formatConciseHubName(row.plantName)}</span>
+                                  </div>
+                                ) : (
+                                  <span className="font-semibold text-slate-800">{row.periodLabel || row.label}</span>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-right border-r border-slate-200 whitespace-nowrap">
+                                {renderMetricCell(row.baseTierVal, row.baseTierUnits, 'text-blue-700')}
+                              </td>
+                              <td className="py-2 px-3 text-right border-r border-slate-200 whitespace-nowrap">
+                                {renderMetricCell(row.valueAVal, row.valueAUnits, 'text-orange-700')}
+                              </td>
+                              {hasMvt641Col && (
+                                <td className="py-2 px-3 text-right border-r border-slate-200 whitespace-nowrap">
+                                  {renderMetricCell(row.valueBVal, row.valueBUnits, 'text-teal-700')}
+                                </td>
+                              )}
+                              {hasMvt501Col && (
+                                <td className="py-2 px-3 text-right border-r border-slate-200 whitespace-nowrap">
+                                  {renderMetricCell(row.valueDVal, row.valueDUnits, 'text-purple-700')}
+                                </td>
+                              )}
+                              <td className="py-2 px-2.5 text-center font-bold text-sky-800 border-r border-slate-200 whitespace-nowrap">
+                                {formatNumber(row.uniqueMaterials)}
+                              </td>
+                              <td className="py-2 px-2.5 text-center text-slate-700 font-semibold border-r border-slate-200 whitespace-nowrap">
+                                {formatNumber(row.consignments)}
+                              </td>
+                              <td className="py-2 px-3 text-right border-r border-slate-200 whitespace-nowrap bg-slate-50/40">
+                                {renderMetricCell(row.totalVal, row.totalUnits, 'text-slate-950 font-black')}
+                              </td>
+                              <td className="py-2 px-3 whitespace-nowrap">
+                                <div className="flex flex-col items-end gap-1">
+                                  <span className="text-[11px] font-bold text-slate-700">{sharePct.toFixed(1)}%</span>
+                                  <div className="w-20 h-1.5 bg-slate-100 border border-slate-200 flex overflow-hidden">
+                                    {mixDenom > 0 && (
+                                      <>
+                                        {baseM > 0 && (
+                                          <div
+                                            className="h-full bg-[#2563eb]"
+                                            style={{ width: `${(baseM / mixDenom) * 100}%` }}
+                                          />
+                                        )}
+                                        {valAM > 0 && (
+                                          <div
+                                            className="h-full bg-[#f97316]"
+                                            style={{ width: `${(valAM / mixDenom) * 100}%` }}
+                                          />
+                                        )}
+                                        {valBM > 0 && (
+                                          <div
+                                            className="h-full bg-[#0d9488]"
+                                            style={{ width: `${(valBM / mixDenom) * 100}%` }}
+                                          />
+                                        )}
+                                        {valDM > 0 && (
+                                          <div
+                                            className="h-full bg-[#9333ea]"
+                                            style={{ width: `${(valDM / mixDenom) * 100}%` }}
+                                          />
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot className="sticky bottom-0 z-10 bg-slate-100 font-mono font-bold text-[11px] text-slate-900 border-t-2 border-slate-300 tabular-nums">
+                        <tr>
+                          <td className="py-2.5 px-2.5 text-center border-r border-slate-300">&Sigma;</td>
+                          <td className="py-2.5 px-3 font-sans border-r border-slate-300 whitespace-nowrap">
+                            Total
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-blue-800 border-r border-slate-300 whitespace-nowrap">
+                            {metricMode === 'quantity'
+                              ? formatNumber(barTableTotals.baseTierUnits)
+                              : formatCurrency(barTableTotals.baseTierVal)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-orange-800 border-r border-slate-300 whitespace-nowrap">
+                            {metricMode === 'quantity'
+                              ? formatNumber(barTableTotals.valueAUnits)
+                              : formatCurrency(barTableTotals.valueAVal)}
+                          </td>
+                          {hasMvt641Col && (
+                            <td className="py-2.5 px-3 text-right text-teal-800 border-r border-slate-300 whitespace-nowrap">
+                              {metricMode === 'quantity'
+                                ? formatNumber(barTableTotals.valueBUnits)
+                                : formatCurrency(barTableTotals.valueBVal)}
+                            </td>
+                          )}
+                          {hasMvt501Col && (
+                            <td className="py-2.5 px-3 text-right text-purple-800 border-r border-slate-300 whitespace-nowrap">
+                              {metricMode === 'quantity'
+                                ? formatNumber(barTableTotals.valueDUnits)
+                                : formatCurrency(barTableTotals.valueDVal)}
+                            </td>
+                          )}
+                          <td className="py-2.5 px-2.5 text-center text-sky-900 border-r border-slate-300 whitespace-nowrap">
+                            {formatNumber(barTableTotals.uniqueMaterials)}
+                          </td>
+                          <td className="py-2.5 px-2.5 text-center text-slate-900 border-r border-slate-300 whitespace-nowrap">
+                            {formatNumber(barTableTotals.consignments)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-slate-950 font-black border-r border-slate-300 whitespace-nowrap">
+                            {metricMode === 'quantity'
+                              ? formatNumber(barTableTotals.totalUnits)
+                              : formatCurrency(barTableTotals.totalVal)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-teal-800 whitespace-nowrap">
+                            {(metricMode === 'quantity' ? barTableTotals.totalUnits : barTableTotals.totalVal) > 0
+                              ? '100.0%'
+                              : '0.0%'}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col h-full">
+                <div className="flex justify-end mb-1">
+                  <div className="inline-flex border border-slate-300 bg-slate-100">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLogisticsViewMode('table');
+                      }}
+                      className="px-2.5 py-1 text-slate-600 hover:text-slate-900 hover:bg-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                    >
+                      <Table2 className="w-3 h-3" />
+                      <span>Table</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLogisticsViewMode('chart');
+                      }}
+                      className="px-2.5 py-1 bg-slate-900 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <BarChart3 className="w-3 h-3" />
+                      <span>Chart</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="flex-1 min-h-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={currentBarData}
+                      margin={{ top: 20, right: 40, left: 20, bottom: 65 }}
+                      onDoubleClick={() => handleOpenReceivingSourceModal({
+                        title: `Source Data: Logistics Operations Performance Metrics`,
+                        subtitle: 'Granular receiving records from current bar graph selection.'
+                      })}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis
+                        dataKey={barChartGrouping === 'plant' ? 'plant' : 'periodLabel'}
+                        fontSize={11}
+                        tick={{ fill: '#475569', fontWeight: 600 }}
+                        tickLine={false}
+                        axisLine={{ stroke: '#cbd5e1' }}
+                        interval={0}
+                        angle={-30}
+                        textAnchor="end"
+                      />
+
+                      {/* Left Y-Axis for Valuation in ETB */}
+                      <YAxis
+                        yAxisId="left"
+                        fontSize={10}
+                        tick={{ fill: '#475569' }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={(val) => {
+                          if (metricMode === 'quantity') return formatNumber(val);
+                          if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(1)}B`;
+                          if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(0)}M`;
+                          if (val >= 1_000) return `${(val / 1_000).toFixed(0)}k`;
+                          return String(val);
+                        }}
+                      />
+
+                      {/* Right Y-Axis for SKU Count / Unique Materials */}
+                      <YAxis
+                        yAxisId="right"
+                        orientation="right"
+                        fontSize={10}
+                        tick={{ fill: '#38bdf8', fontWeight: 600 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={(val) => `${formatNumber(val)} SKUs`}
+                      />
+
+                      <Tooltip content={<CustomBarTooltip />} />
+                      <Legend
+                        wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }}
+                        formatter={(value) => <span className="text-slate-700 font-semibold">{value}</span>}
+                      />
+
+                      <Bar
+                        yAxisId="left"
+                        dataKey={metricMode === 'quantity' ? 'baseTierUnits' : 'baseTierVal'}
+                        name="RDF Procure"
+                        fill="#2563eb"
+                        radius={[0, 0, 0, 0]}
+                        stackId="performance"
+                      />
+                      <Bar
+                        yAxisId="left"
+                        dataKey={metricMode === 'quantity' ? 'valueAUnits' : 'valueAVal'}
+                        name="Health Program"
+                        fill="#f97316"
+                        radius={[0, 0, 0, 0]}
+                        stackId="performance"
+                      />
+                      <Bar
+                        yAxisId="left"
+                        dataKey={metricMode === 'quantity' ? 'valueBUnits' : 'valueBVal'}
+                        name="Movement 641"
+                        fill="#0d9488"
+                        radius={[0, 0, 0, 0]}
+                        stackId="performance"
+                      />
+                      <Bar
+                        yAxisId="left"
+                        dataKey={metricMode === 'quantity' ? 'valueDUnits' : 'valueDVal'}
+                        name="Movement 501"
+                        fill="#9333ea"
+                        radius={[4, 4, 0, 0]}
+                        stackId="performance"
+                      />
+                      <Line
+                        yAxisId="right"
+                        type="monotone"
+                        dataKey="uniqueMaterials"
+                        name="SKU Trend"
+                        stroke="#38bdf8"
+                        strokeWidth={2.5}
+                        dot={{ r: 4, fill: '#38bdf8', stroke: '#ffffff', strokeWidth: 1.5 }}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
 
 
-      {/* 5. Collapsible Detailed Plant × Program Type Matrix */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+      {/* 5. Collapsible Detailed Plant × Program Type Matrix (Square Table) */}
+      <div className="bg-white border border-slate-300 rounded-none overflow-hidden shadow-2xs">
         <button
           type="button"
           onClick={() => setShowDataTable(!showDataTable)}
@@ -1442,7 +2001,7 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-teal-600" />
             <span>Plant-by-Plant Receiving Matrix (RDF vs Health Program)</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-teal-100 text-teal-800">
+            <span className="px-2 py-0.5 rounded-none text-[10px] font-mono bg-teal-100 text-teal-800 border border-teal-200">
               {plantBarData.length} EPSS Plants
             </span>
           </div>
@@ -1453,27 +2012,27 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
         </button>
 
         {showDataTable && (
-          <div className="p-3 border-t border-slate-200 overflow-x-auto">
+          <div className="p-0 border-t border-slate-300 overflow-x-auto bg-white">
             {plantBarData.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-500">
                 No receiving records match the active filters.
               </div>
             ) : (
             <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-100/70 text-slate-600 font-bold">
-                  <th className="py-2 px-3">Plant Hub</th>
-                  <th className="py-2 px-3">Warehouse Location</th>
-                  <th className="py-2 px-3 text-right">RDF Valuation (ETB)</th>
-                  <th className="py-2 px-3 text-right">RDF Units</th>
-                  <th className="py-2 px-3 text-right">HP Valuation (ETB)</th>
-                  <th className="py-2 px-3 text-right">HP Units</th>
-                  <th className="py-2 px-3 text-right">Total Valuation</th>
-                  <th className="py-2 px-3 text-right">Total Units</th>
-                  <th className="py-2 px-3 text-center">Share (%)</th>
+              <thead className="bg-slate-100 text-slate-800 border-b-2 border-slate-300 uppercase font-bold text-[11px] tracking-wider select-none">
+                <tr>
+                  <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap">Plant Hub</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300 whitespace-nowrap">Warehouse Location</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300 text-right whitespace-nowrap">RDF Valuation (ETB)</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300 text-right whitespace-nowrap">RDF Units</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300 text-right whitespace-nowrap">HP Valuation (ETB)</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300 text-right whitespace-nowrap">HP Units</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300 text-right whitespace-nowrap">Total Valuation</th>
+                  <th className="py-2.5 px-3 border-r border-slate-300 text-right whitespace-nowrap">Total Units</th>
+                  <th className="py-2.5 px-3 text-center whitespace-nowrap">Share (%)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-mono">
+              <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
                 {plantBarData.map((row, idx) => {
                   const sharePct = stats.totalVal > 0 ? ((row.totalVal / stats.totalVal) * 100).toFixed(1) : '0.0';
                   return (
@@ -1485,50 +2044,50 @@ export const ReceivingDataAnalyticsSection: React.FC<ReceivingDataAnalyticsSecti
                         subtitle: `Granular receiving consignment records for plant hub ${row.plant}.`
                       })}
                       title="Double-click to view source records for this plant hub"
-                      className="hover:bg-teal-50/80 transition cursor-pointer"
+                      className="even:bg-slate-50/60 hover:bg-teal-50/80 transition cursor-pointer"
                     >
-                      <td className="py-2 px-3 font-bold text-teal-800">
+                      <td className="py-2.5 px-3 font-bold text-teal-800 border-r border-b border-slate-200 whitespace-nowrap">
                         {row.plant}
                       </td>
-                      <td className="py-2 px-3 font-sans text-slate-700 font-medium">
+                      <td className="py-2.5 px-3 font-sans text-slate-700 font-medium border-r border-b border-slate-200 whitespace-nowrap">
                         {row.plantName}
                       </td>
-                      <td className="py-2 px-3 text-right text-emerald-700 font-bold">
+                      <td className="py-2.5 px-3 text-right text-emerald-700 font-bold border-r border-b border-slate-200 whitespace-nowrap">
                         {formatCurrency(row.rdfVal)}
                       </td>
-                      <td className="py-2 px-3 text-right text-emerald-600">
+                      <td className="py-2.5 px-3 text-right text-emerald-600 border-r border-b border-slate-200 whitespace-nowrap">
                         {formatNumber(row.rdfUnits)}
                       </td>
-                      <td className="py-2 px-3 text-right text-purple-700 font-bold">
+                      <td className="py-2.5 px-3 text-right text-purple-700 font-bold border-r border-b border-slate-200 whitespace-nowrap">
                         {formatCurrency(row.hpVal)}
                       </td>
-                      <td className="py-2 px-3 text-right text-purple-600">
+                      <td className="py-2.5 px-3 text-right text-purple-600 border-r border-b border-slate-200 whitespace-nowrap">
                         {formatNumber(row.hpUnits)}
                       </td>
-                      <td className="py-2 px-3 text-right text-slate-900 font-black">
+                      <td className="py-2.5 px-3 text-right text-slate-900 font-black border-r border-b border-slate-200 whitespace-nowrap">
                         {formatCurrency(row.totalVal)}
                       </td>
-                      <td className="py-2 px-3 text-right text-slate-800 font-bold">
+                      <td className="py-2.5 px-3 text-right text-slate-800 font-bold border-r border-b border-slate-200 whitespace-nowrap">
                         {formatNumber(row.totalUnits)}
                       </td>
-                      <td className="py-2 px-3 text-center font-bold text-teal-700">
+                      <td className="py-2.5 px-3 text-center font-bold text-teal-700 border-b border-slate-200 whitespace-nowrap">
                         {sharePct}%
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-slate-300 bg-slate-100/80 font-mono font-bold text-slate-900">
-                  <td className="py-2.5 px-3 font-sans">Total ({plantBarData.length} Hubs)</td>
-                  <td className="py-2.5 px-3 font-sans text-slate-600">All Active Warehouses</td>
-                  <td className="py-2.5 px-3 text-right text-emerald-800">{formatCurrency(stats.rdfVal)}</td>
-                  <td className="py-2.5 px-3 text-right text-emerald-700">{formatNumber(stats.rdfUnits)}</td>
-                  <td className="py-2.5 px-3 text-right text-purple-800">{formatCurrency(stats.hpVal)}</td>
-                  <td className="py-2.5 px-3 text-right text-purple-700">{formatNumber(stats.hpUnits)}</td>
-                  <td className="py-2.5 px-3 text-right text-slate-950 font-black">{formatCurrency(stats.totalVal)}</td>
-                  <td className="py-2.5 px-3 text-right text-slate-900">{formatNumber(stats.totalUnits)}</td>
-                  <td className="py-2.5 px-3 text-center text-teal-800">{stats.totalVal > 0 ? '100.0%' : '0.0%'}</td>
+              <tfoot className="bg-slate-100 font-mono font-bold text-slate-900 border-t-2 border-slate-300">
+                <tr>
+                  <td className="py-2.5 px-3 font-sans border-r border-slate-300 whitespace-nowrap">Total ({plantBarData.length} Hubs)</td>
+                  <td className="py-2.5 px-3 font-sans text-slate-600 border-r border-slate-300 whitespace-nowrap">All Active Warehouses</td>
+                  <td className="py-2.5 px-3 text-right text-emerald-800 border-r border-slate-300 whitespace-nowrap">{formatCurrency(stats.rdfVal)}</td>
+                  <td className="py-2.5 px-3 text-right text-emerald-700 border-r border-slate-300 whitespace-nowrap">{formatNumber(stats.rdfUnits)}</td>
+                  <td className="py-2.5 px-3 text-right text-purple-800 border-r border-slate-300 whitespace-nowrap">{formatCurrency(stats.hpVal)}</td>
+                  <td className="py-2.5 px-3 text-right text-purple-700 border-r border-slate-300 whitespace-nowrap">{formatNumber(stats.hpUnits)}</td>
+                  <td className="py-2.5 px-3 text-right text-slate-950 font-black border-r border-slate-300 whitespace-nowrap">{formatCurrency(stats.totalVal)}</td>
+                  <td className="py-2.5 px-3 text-right text-slate-900 border-r border-slate-300 whitespace-nowrap">{formatNumber(stats.totalUnits)}</td>
+                  <td className="py-2.5 px-3 text-center text-teal-800 whitespace-nowrap">{stats.totalVal > 0 ? '100.0%' : '0.0%'}</td>
                 </tr>
               </tfoot>
             </table>

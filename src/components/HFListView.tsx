@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import { HealthFacilityRecord, PlantSummary } from '../types';
 import { downloadCSV } from '../utils/formatters';
-import { ALL_ETHIOPIAN_REGIONS } from './RegionBreakdownMatrixTable';
+import { extractHfRegions, resolveHfRegionName } from '../utils/hfRegions';
 import { ETHIOPIAN_HEALTH_FACILITIES_7500 } from '../data/ethiopianHealthFacilities7500';
 
 const REGION_BAR_COLORS = [
@@ -118,27 +118,22 @@ export const HFListView: React.FC<HFListViewProps> = ({
     return items.filter((it) => it && (it.customer || it.customerDescription));
   }, [items]);
 
-  // Unique Filter Lists
+  // Unique Filter Lists strictly derived from Health Facility Master List regions
   const uniqueRegions = useMemo(() => {
-    const set = new Set<string>();
-    ALL_ETHIOPIAN_REGIONS.forEach((reg) => set.add(reg));
-    validRecords.forEach((f) => {
-      if (f.region) set.add(f.region.trim());
-    });
-    return Array.from(set).filter(Boolean).sort();
+    return extractHfRegions(validRecords);
   }, [validRecords]);
 
-  // Count of facilities per region for dropdown option badges and tooltips
+  // Count of facilities per canonical HF region for dropdown option badges and tooltips
   const regionFacilityCounts = useMemo(() => {
     const map: Record<string, number> = {};
     validRecords.forEach((f) => {
-      const reg = f.region?.trim() || '';
+      const reg = resolveHfRegionName(f.region, uniqueRegions);
       if (reg) {
         map[reg] = (map[reg] || 0) + 1;
       }
     });
     return map;
-  }, [validRecords]);
+  }, [validRecords, uniqueRegions]);
 
   const uniquePlants = useMemo(() => {
     const set = new Set<string>();
@@ -164,16 +159,17 @@ export const HFListView: React.FC<HFListViewProps> = ({
     return Array.from(set).sort();
   }, [validRecords]);
 
-  // Regional distribution analytics data for the bar graph (Number of HF per region)
+  // Regional distribution analytics data organized strictly by HF Master Regions (excluding out-of-facility / unassigned)
   const regionChartData = useMemo(() => {
     const counts: Record<string, { count: number; plants: Set<string>; ownerships: Set<string> }> = {};
 
-    ALL_ETHIOPIAN_REGIONS.forEach((reg) => {
+    uniqueRegions.forEach((reg) => {
       counts[reg] = { count: 0, plants: new Set(), ownerships: new Set() };
     });
 
     validRecords.forEach((f) => {
-      const reg = f.region?.trim() || 'Unassigned';
+      const reg = resolveHfRegionName(f.region, uniqueRegions);
+      if (!reg) return;
       if (!counts[reg]) {
         counts[reg] = { count: 0, plants: new Set(), ownerships: new Set() };
       }
@@ -182,9 +178,10 @@ export const HFListView: React.FC<HFListViewProps> = ({
       if (f.ownershipCode) counts[reg].ownerships.add(f.ownershipCode);
     });
 
-    const total = validRecords.length || 1;
+    const total = Object.values(counts).reduce((sum, item) => sum + item.count, 0) || 1;
 
     return Object.entries(counts)
+      .filter(([, data]) => data.count > 0)
       .map(([region, data]) => ({
         region,
         count: data.count,
@@ -193,7 +190,7 @@ export const HFListView: React.FC<HFListViewProps> = ({
         ownershipsCount: data.ownerships.size
       }))
       .sort((a, b) => b.count - a.count);
-  }, [validRecords]);
+  }, [validRecords, uniqueRegions]);
 
   const topRegion = useMemo(() => {
     return regionChartData.length > 0 ? regionChartData[0] : null;
@@ -1534,11 +1531,17 @@ export const HFListView: React.FC<HFListViewProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Addis Ababa, Oromia, Amhara"
+                  list="hf-master-regions-datalist"
+                  placeholder="Select or enter HF Region"
                   value={newFacility.region}
                   onChange={(e) => setNewFacility({ ...newFacility, region: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-hidden focus:bg-white focus:border-cyan-500"
                 />
+                <datalist id="hf-master-regions-datalist">
+                  {uniqueRegions.map((reg) => (
+                    <option key={reg} value={reg} />
+                  ))}
+                </datalist>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

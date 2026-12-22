@@ -102,8 +102,11 @@ import {
   scopeInstallationRecords,
   getScopePendingTaskSummary,
   getFirstAllowedRoute,
-  isRouteAllowedByScope
+  isRouteAllowedByScope,
+  buildServingPlantIndex,
+  regionNamesMatch
 } from './utils/accessScope';
+import { extractHfRegions, filterToHfRegions } from './utils/hfRegions';
 import { inventoryData } from './data/inventoryData';
 // purged default stock and medical device constants
 import {
@@ -369,25 +372,12 @@ export function App() {
   const [items, setItems] = useState<MedicalDeviceItem[]>([]);
 
   const availableRegions = useMemo(() => {
-    const set = new Set<string>();
-    items.forEach(i => {
-      if ((i as any).region) set.add((i as any).region);
-      if (i.plantName) set.add(i.plantName);
-      if (i.additionalAttributes?.region) set.add(i.additionalAttributes.region);
-    });
-    const stdRegions = [
-      'Addis Ababa', 'Afar', 'Amhara', 'Benishangul-Gumuz', 'Central Ethiopia', 'Dire Dawa',
-      'Gambella', 'Harari', 'Oromia', 'Sidama', 'Somali', 'South Ethiopia', 'South West Ethiopia', 'Tigray'
-    ];
-    stdRegions.forEach(r => set.add(r));
-    const list = Array.from(set).filter(Boolean).sort();
+    const hfRegions = extractHfRegions(hfListItems);
     if (!userAccessScope.isNational && userAccessScope.regions.length > 0) {
-      return list.filter(r =>
-        userAccessScope.regions.some(ur => r.toLowerCase().includes(ur.toLowerCase()) || ur.toLowerCase().includes(r.toLowerCase()))
-      );
+      return filterToHfRegions(userAccessScope.regions, hfRegions);
     }
-    return list;
-  }, [items, userAccessScope]);
+    return hfRegions;
+  }, [hfListItems, userAccessScope]);
 
   const [noBkdItems, setNoBkdItems] = useState<NoBkdItem[]>([]);
 
@@ -2936,20 +2926,30 @@ export function App() {
       });
     }
 
-    // 8. Dashboard Region Filter (Multi-select)
+    // 8. Dashboard Region Filter (Multi-select organized strictly by HF Master Regions)
     if (dashboardRegionFilter !== 'all' && (!Array.isArray(dashboardRegionFilter) || dashboardRegionFilter.length > 0)) {
       const regions = Array.isArray(dashboardRegionFilter) ? dashboardRegionFilter : [dashboardRegionFilter];
       if (regions.length > 0) {
+        const plantIndex = buildServingPlantIndex(hfListItems);
+        const matchingPlantCodes = new Set<string>();
+        regions.forEach(reg => {
+          (plantIndex.byRegion[reg] || []).forEach(p => {
+            matchingPlantCodes.add(p.code.toUpperCase());
+            p.aliases.forEach(a => matchingPlantCodes.add(a.toUpperCase()));
+          });
+        });
         result = result.filter(item => {
-          const itemRegion = (item as any).region || item.plantName || item.additionalAttributes?.region || '';
-          if (!itemRegion) return false;
-          return regions.some(r => itemRegion.toLowerCase().includes(r.toLowerCase()) || r.toLowerCase().includes(itemRegion.toLowerCase()));
+          const itemRegion = (item as any).region || item.additionalAttributes?.region || '';
+          if (itemRegion && regions.some(r => regionNamesMatch(itemRegion, r))) return true;
+          const itemPlant = String(item.plant || '').trim().toUpperCase();
+          if (itemPlant && matchingPlantCodes.has(itemPlant)) return true;
+          return false;
         });
       }
     }
 
     return result;
-  }, [scopedItems, globalSearchQuery, dashboardPlantFilter, dashboardRegionFilter, dashboardGroupFilter, selectedStatusFilter, dashboardStreamFilter, dashboardStartDate, dashboardEndDate, dashboardWbsFilter]);
+  }, [scopedItems, hfListItems, globalSearchQuery, dashboardPlantFilter, dashboardRegionFilter, dashboardGroupFilter, selectedStatusFilter, dashboardStreamFilter, dashboardStartDate, dashboardEndDate, dashboardWbsFilter]);
 
   // EPSS Central Stockpile / Master SOH Items
   const epssFilteredItems = useMemo(() => {
@@ -4633,6 +4633,7 @@ export function App() {
               <DistributionDataView
                 distributionRecords={scopedDistributionRecords}
                 receivingRecords={scopedReceivingRecords}
+                hfListItems={scopedHfListItems}
                 onUploadDistributionData={handleUploadDistributionData}
                 onClearDistributionData={handleClearDistributionData}
                 onUploadReceivingData={handleUploadReceivingData}

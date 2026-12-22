@@ -3707,6 +3707,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           isOpen={isRegionalHfUploadOpen}
           onClose={() => setIsRegionalHfUploadOpen(false)}
           items={items}
+          hfListItems={hfListItems}
           onApplyMappings={(mappings) => {
             onApplyRegionalMappings?.(mappings);
             setIsRegionalHfUploadOpen(false);

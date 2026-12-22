@@ -21,6 +21,7 @@ import {
   DEFAULT_STAGE_3_ROWS
 } from './RegionBreakdownMatrixTable';
 import { HealthFacilityRecord, DspWorkflowRecord } from '../types';
+import { extractHfRegions } from '../utils/hfRegions';
 
 interface RegionBreakdownModalProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
   hfListItems = []
 }) => {
   if (!isOpen) return null;
+  const availableHfRegions = extractHfRegions(hfListItems);
 
   const [activeTab, setActiveTab] = useState<'matrix' | 'paste' | 'metadata'>('matrix');
   const [date, setDate] = useState(initialData?.date || new Date().toISOString().split('T')[0]);
@@ -421,21 +423,10 @@ export const RegionBreakdownModal: React.FC<RegionBreakdownModalProps> = ({
                       onChange={(e) => setRegionName(e.target.value)}
                       className="w-full p-2 border border-slate-300 rounded-lg text-xs"
                     >
-                      <option value="">-- Select Region --</option>
-                      <option value="Oromia">Oromia</option>
-                      <option value="Amhara">Amhara</option>
-                      <option value="Sidama">Sidama</option>
-                      <option value="Somali">Somali</option>
-                      <option value="Tigray">Tigray</option>
-                      <option value="Afar">Afar</option>
-                      <option value="South Ethiopia">South Ethiopia</option>
-                      <option value="Central Ethiopia">Central Ethiopia</option>
-                      <option value="South West Ethiopia">South West Ethiopia</option>
-                      <option value="Benishangul-Gumuz">Benishangul-Gumuz</option>
-                      <option value="Gambella">Gambella</option>
-                      <option value="Harari">Harari</option>
-                      <option value="Addis Ababa">Addis Ababa</option>
-                      <option value="Dire Dawa">Dire Dawa</option>
+                      <option value="">-- Select HF Region --</option>
+                      {availableHfRegions.map((reg) => (
+                        <option key={reg} value={reg}>{reg}</option>
+                      ))}
                     </select>
                   </div>
 

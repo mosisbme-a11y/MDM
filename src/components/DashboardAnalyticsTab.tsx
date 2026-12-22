@@ -32,7 +32,7 @@ import {
   Building2,
   Link2
 } from 'lucide-react';
-import { InventorySummary, MedicalDeviceItem, ReceivingDataRecord, DistributionDataRecord, MaterialMasterRecord, MultipleStockRecord, InstallationWarrantyRecord } from '../types';
+import { InventorySummary, MedicalDeviceItem, ReceivingDataRecord, DistributionDataRecord, MaterialMasterRecord, MultipleStockRecord, InstallationWarrantyRecord, HealthFacilityRecord } from '../types';
 import { formatNumber, formatCurrency } from '../utils/formatters';
 import { ReceivingDataAnalyticsSection } from './ReceivingDataAnalyticsSection';
 import { DistributionStatusAnalyticsSection } from './DistributionStatusAnalyticsSection';
@@ -48,6 +48,7 @@ interface DashboardAnalyticsTabProps {
   receivingRecords?: ReceivingDataRecord[];
   distributionRecords?: DistributionDataRecord[];
   installationWarrantyRecords?: InstallationWarrantyRecord[];
+  hfListItems?: HealthFacilityRecord[];
   isVerticalLayout?: boolean;
   showAllPrograms?: boolean;
   setShowAllPrograms?: (show: boolean) => void;
@@ -176,6 +177,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
   receivingRecords = [],
   distributionRecords = [],
   installationWarrantyRecords = [],
+  hfListItems = [],
   sohStats,
   warehouseReceivedStats,
   onNavigateTab,
@@ -790,6 +792,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
         <div className="lg:col-span-2">
           <DistributionStatusAnalyticsSection
             distributionRecords={distributionRecords || []}
+            hfListItems={hfListItems}
             isDashboardEmbedded={true}
             onNavigateToDistribution={() => onNavigateTab('distribution-data')}
           />

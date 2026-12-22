@@ -46,8 +46,14 @@ import {
   CartesianGrid,
   Cell
 } from 'recharts';
-import { DistributionDataRecord, ReceivingDataRecord } from '../types';
+import { DistributionDataRecord, HealthFacilityRecord, ReceivingDataRecord } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
+import {
+  extractHfRegions,
+  isValidFacilityRegionLabel,
+  regionNamesMatch,
+  resolveHfRegionName
+} from '../utils/hfRegions';
 import {
   DISTRIBUTION_DATA_COLUMNS,
   DEFAULT_DISTRIBUTION_DATA_RECORDS,
@@ -72,6 +78,7 @@ import {
 interface DistributionDataViewProps {
   distributionRecords?: DistributionDataRecord[];
   receivingRecords?: ReceivingDataRecord[];
+  hfListItems?: HealthFacilityRecord[];
   onUploadDistributionData?: (records: DistributionDataRecord[], mode: 'replace' | 'append') => void;
   onClearDistributionData?: () => void;
   onUploadReceivingData?: (records: ReceivingDataRecord[], mode: 'replace' | 'append') => void;
@@ -81,6 +88,7 @@ interface DistributionDataViewProps {
 export const DistributionDataView: React.FC<DistributionDataViewProps> = ({
   distributionRecords = [],
   receivingRecords = [],
+  hfListItems = [],
   onUploadDistributionData,
   onClearDistributionData,
   onUploadReceivingData,
@@ -753,13 +761,39 @@ interface DeliveryFocusItem {
     ];
   }, [deliverySmartBarMode, deliveryStats]);
 
+  const hfRegions = useMemo(() => extractHfRegions(hfListItems), [hfListItems]);
+
+  const hfRegionByCustomer = useMemo(() => {
+    const map = new Map<string, string>();
+    hfListItems.forEach(hf => {
+      const cust = (hf.customerDescription || hf.customer || '').trim().toLowerCase();
+      const resolved = resolveHfRegionName(hf.region, hfRegions);
+      if (cust && resolved) map.set(cust, resolved);
+    });
+    return map;
+  }, [hfListItems, hfRegions]);
+
+  const resolveDistRegion = (r: DistributionDataRecord): string => {
+    if (hfRegions.length > 0) {
+      const direct = resolveHfRegionName(r.regionDescr, hfRegions);
+      if (direct) return direct;
+      const custKey = (r.customerName || '').trim().toLowerCase();
+      return custKey ? (hfRegionByCustomer.get(custKey) || '') : '';
+    }
+    const raw = (r.regionDescr || '').trim();
+    return isValidFacilityRegionLabel(raw) ? raw : '';
+  };
+
   const plantsList = useMemo(() => {
     return Array.from(new Set(activeRecords.map(r => r.plant))).filter(Boolean).sort();
   }, [activeRecords]);
 
   const regionsList = useMemo(() => {
-    return Array.from(new Set(activeRecords.map(r => r.regionDescr))).filter(Boolean).sort();
-  }, [activeRecords]);
+    if (hfRegions.length > 0) return hfRegions;
+    return Array.from(new Set(activeRecords.map(r => (r.regionDescr || '').trim())))
+      .filter(isValidFacilityRegionLabel)
+      .sort();
+  }, [activeRecords, hfRegions]);
 
   const podStatusesList = useMemo(() => {
     return Array.from(new Set(activeRecords.map(r => r.podStatus))).filter(Boolean).sort();
@@ -778,6 +812,9 @@ interface DeliveryFocusItem {
 
   const filteredRecords = useMemo(() => {
     return activeRecords.filter(r => {
+      const resolvedRegion = resolveDistRegion(r);
+      if (hfRegions.length > 0 && !resolvedRegion) return false;
+
       const matchesSearch =
         !searchQuery ||
         r.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -790,7 +827,9 @@ interface DeliveryFocusItem {
         selectedPlant === 'all' ||
         r.plant === selectedPlant ||
         getPlantSymbol(r.plant) === selectedPlant;
-      const matchesRegion = selectedRegion === 'all' || r.regionDescr === selectedRegion;
+      const matchesRegion =
+        selectedRegion === 'all' ||
+        regionNamesMatch(resolvedRegion || r.regionDescr, selectedRegion);
       const matchesStatus = selectedPodStatus === 'all' || r.podStatus === selectedPodStatus;
       const matchesYear =
         selectedDeliveryYear === 'all' ||
@@ -817,7 +856,7 @@ interface DeliveryFocusItem {
 
       return matchesSearch && matchesPlant && matchesRegion && matchesStatus && matchesYear && matchesStartDate && matchesEndDate && matchesDrill;
     });
-  }, [activeRecords, searchQuery, selectedPlant, selectedRegion, selectedPodStatus, selectedDeliveryYear, startDate, endDate, deliveryDrillDown]);
+  }, [activeRecords, searchQuery, selectedPlant, selectedRegion, selectedPodStatus, selectedDeliveryYear, startDate, endDate, deliveryDrillDown, hfRegions, hfRegionByCustomer]);
 
   // Delivery records sorting (defaults to High to Low by Net Value)
   const [delivSortField, setDelivSortField] = useState<'netValue' | 'quantity' | 'date'>('netValue');
@@ -2535,6 +2574,7 @@ interface DeliveryFocusItem {
               ========================================================================= */}
           <DistributionStatusAnalyticsSection
             distributionRecords={distributionRecords}
+            hfListItems={hfListItems}
             selectedDeliveryYear={selectedDeliveryYear}
             onChangeSelectedDeliveryYear={setSelectedDeliveryYear}
             selectedRegion={selectedRegion}

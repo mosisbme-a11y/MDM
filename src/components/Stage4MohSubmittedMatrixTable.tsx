@@ -28,6 +28,7 @@ import { formatNumber } from '../utils/formatters';
 import { HealthFacilityRecord } from '../types';
 import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
 import { MASTER_EQUIPMENT_CATALOG } from './RegionBreakdownMatrixTable';
+import { extractHfRegions, regionNamesMatch } from '../utils/hfRegions';
 
 export interface Stage4Column {
   id: string;
@@ -297,15 +298,17 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   }, [selectedDossierId, dossiers]);
 
   const uniqueRegions = useMemo(() => {
+    const hfRegions = extractHfRegions(hfListItems);
+    if (hfRegions.length > 0) return hfRegions;
     const set = new Set<string>();
-    rows.forEach(r => { if (r.region) set.add(r.region); });
-    return Array.from(set).sort();
-  }, [rows]);
+    rows.forEach(r => { if (r.region) set.add(r.region.trim()); });
+    return Array.from(set).filter(Boolean).sort();
+  }, [hfListItems, rows]);
 
   const uniqueZones = useMemo(() => {
     const set = new Set<string>();
     rows.forEach(r => {
-      if (selectedRegionFilter === 'all' || r.region === selectedRegionFilter) {
+      if (selectedRegionFilter === 'all' || regionNamesMatch(r.region, selectedRegionFilter)) {
         if (r.zone) set.add(r.zone);
       }
     });
@@ -320,7 +323,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
 
   const filteredRows = useMemo(() => {
     return rows.filter(r => {
-      const matchRegion = selectedRegionFilter === 'all' || r.region === selectedRegionFilter;
+      const matchRegion = selectedRegionFilter === 'all' || regionNamesMatch(r.region, selectedRegionFilter);
       const matchZone = selectedZone === 'all' || r.zone === selectedZone;
       const matchPackage = selectedPackage === 'all' || r.packages === selectedPackage;
       const q = searchQuery.toLowerCase().trim();

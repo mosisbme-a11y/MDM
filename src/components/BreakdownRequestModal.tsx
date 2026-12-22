@@ -34,8 +34,9 @@ import {
   Maximize2,
   Minimize2
 } from 'lucide-react';
-import { MultipleStockRecord, AuthUser } from '../types';
+import { MultipleStockRecord, AuthUser, HealthFacilityRecord } from '../types';
 import { formatCurrency, formatNumber } from '../utils/formatters';
+import { extractHfRegions, regionNamesMatch } from '../utils/hfRegions';
 import { loadGmailTemplates, formatGmailSubject, formatGmailBody } from '../utils/gmailTemplates';
 import { getAccessToken, googleSignIn, clearCachedAccessToken } from '../utils/googleWorkspace';
 import * as XLSX from 'xlsx';
@@ -86,24 +87,6 @@ export interface DspWorkflowRecord {
   zipFile?: { name: string; blob: Blob };
 }
 
-const DEFAULT_ETHIOPIAN_REGIONS = [
-  'Oromia',
-  'Amhara',
-  'Sidama',
-  'Somali',
-  'Tigray',
-  'Afar',
-  'South Ethiopia',
-  'Central Ethiopia',
-  'South West Ethiopia',
-  'SNNPR',
-  'Benishangul-Gumuz',
-  'Gambella',
-  'Harari',
-  'Addis Ababa',
-  'Dire Dawa'
-];
-
 const DEFAULT_BUDGET_SOURCES = [
   'MCH',
   'Global Fund',
@@ -119,6 +102,7 @@ interface BreakdownRequestModalProps {
   isOpen: boolean;
   onClose: () => void;
   items: MultipleStockRecord[];
+  hfListItems?: HealthFacilityRecord[];
   epssToMohRecords?: DspWorkflowRecord[];
   onSubmit: (data: any) => void;
   onSaveDraft?: (data: any) => void;
@@ -130,12 +114,14 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
   isOpen, 
   onClose, 
   items, 
+  hfListItems = [],
   epssToMohRecords = [],
   onSubmit,
   onSaveDraft,
   onSuccess,
   currentUser
 }) => {
+  const availableHfRegions = useMemo(() => extractHfRegions(hfListItems), [hfListItems]);
   const isMoh = currentUser?.role === 'MOH';
   const currentDate = new Date().toISOString().split('T')[0];
 
@@ -464,7 +450,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
   };
 
   const handleSelectAllRegionsFilter = () => {
-    setSelectedRegionsFilter([...DEFAULT_ETHIOPIAN_REGIONS]);
+    setSelectedRegionsFilter([...availableHfRegions]);
   };
 
   const handleDeselectAllRegionsFilter = () => {
@@ -2064,7 +2050,7 @@ TRANSMISSION METRICS:
                         Dynamic Multi-Region Selection Filter
                       </span>
                       <span className="text-[10px] font-mono font-bold text-teal-600 tracking-widest uppercase ml-2">
-                        • {selectedRegionsFilter.length} / {DEFAULT_ETHIOPIAN_REGIONS.length} Regions Active
+                        • {selectedRegionsFilter.length} / {availableHfRegions.length} HF Regions Active
                       </span>
                     </div>
 
@@ -2073,7 +2059,7 @@ TRANSMISSION METRICS:
                         onClick={handleSelectAllRegionsFilter}
                         className="px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 text-teal-700 text-[11px] font-bold transition cursor-pointer border border-teal-200 shadow-sm"
                       >
-                        Select All ({DEFAULT_ETHIOPIAN_REGIONS.length})
+                        Select All ({availableHfRegions.length})
                       </button>
 
                       <button
@@ -2095,9 +2081,13 @@ TRANSMISSION METRICS:
 
                   {/* Multi-Region Toggle Pills / Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 max-h-40 overflow-y-auto p-1">
-                    {DEFAULT_ETHIOPIAN_REGIONS.map((reg) => {
-                      const isSelected = selectedRegionsFilter.some(r => r.toLowerCase() === reg.toLowerCase());
-                      const activeRowCount = regionRows.filter(r => r.region.toLowerCase() === reg.toLowerCase()).length;
+                    {availableHfRegions.length === 0 ? (
+                      <div className="col-span-full text-xs text-slate-400 italic p-2">
+                        No Health Facility regions loaded yet.
+                      </div>
+                    ) : availableHfRegions.map((reg) => {
+                      const isSelected = selectedRegionsFilter.some(r => regionNamesMatch(r, reg));
+                      const activeRowCount = regionRows.filter(r => regionNamesMatch(r.region, reg)).length;
                       
                       return (
                         <button
@@ -2208,7 +2198,7 @@ TRANSMISSION METRICS:
                                   className="bg-white border border-slate-200 text-slate-900 font-bold rounded-lg px-2.5 py-1 text-xs w-full focus:ring-2 focus:ring-teal-500 focus:outline-none shadow-2xs placeholder:text-slate-400 placeholder:font-normal"
                                 />
                                 <datalist id="ethiopian-regions-list">
-                                  {DEFAULT_ETHIOPIAN_REGIONS.map(reg => (
+                                  {availableHfRegions.map(reg => (
                                     <option key={reg} value={reg} />
                                   ))}
                                 </datalist>

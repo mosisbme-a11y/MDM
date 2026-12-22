@@ -18,51 +18,38 @@ import {
   Sparkles,
   Download
 } from 'lucide-react';
-import { MedicalDeviceItem, NoBkdItem, DeviceDocument } from '../types';
+import { MedicalDeviceItem, NoBkdItem, DeviceDocument, HealthFacilityRecord } from '../types';
+import { extractHfRegions } from '../utils/hfRegions';
 
 interface HFMasterDataRegionalUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
   items: MedicalDeviceItem[];
+  hfListItems?: HealthFacilityRecord[];
   onApplyMappings: (mappings: Record<string, string>) => void;
   documents?: DeviceDocument[];
   onAddDocument?: (doc: DeviceDocument) => void;
   onBulkUploadBreakdowns?: (breakdowns: NoBkdItem[]) => void;
 }
 
-const REGION_OPTIONS = [
-  'Addis Ababa',
-  'Oromia',
-  'Amhara',
-  'Tigray',
-  'Somali',
-  'Sidama',
-  'Afar',
-  'Southern Ethiopia',
-  'South West Ethiopia',
-  'Central Ethiopia',
-  'Benishangul-Gumuz',
-  'Gambela',
-  'Harari',
-  'Dire Dawa',
-  'Ethiopia'
-];
-
 export const HFMasterDataRegionalUploadModal: React.FC<HFMasterDataRegionalUploadModalProps> = ({
   isOpen,
   onClose,
   items,
+  hfListItems = [],
   onApplyMappings,
   documents = [],
   onAddDocument,
   onBulkUploadBreakdowns
 }) => {
+  const regionOptions = useMemo(() => extractHfRegions(hfListItems), [hfListItems]);
+
   // Main Tab selection: 'mapping' | 'breakdowns' | 'summaries'
   const [activeTab, setActiveTab] = useState<'mapping' | 'breakdowns' | 'summaries'>('mapping');
 
   // TAB 1 (Mapping) State
   const [activeSubTab, setActiveSubTab] = useState<'interactive' | 'paste'>('interactive');
-  const [selectedRegion, setSelectedRegion] = useState('Addis Ababa');
+  const [selectedRegion, setSelectedRegion] = useState(regionOptions[0] || '');
   const [customRegion, setCustomRegion] = useState('');
   const [checkedFacilities, setCheckedFacilities] = useState<Record<string, boolean>>({});
   const [pasteText, setPasteText] = useState('');
@@ -74,7 +61,7 @@ export const HFMasterDataRegionalUploadModal: React.FC<HFMasterDataRegionalUploa
   const [targetBreakdownHub, setTargetBreakdownHub] = useState('HO01');
 
   // TAB 3 (MOH Regional Summary Upload) State
-  const [summaryRegion, setSummaryRegion] = useState('Addis Ababa');
+  const [summaryRegion, setSummaryRegion] = useState(regionOptions[0] || '');
   const [summaryTitle, setSummaryTitle] = useState('');
   const [summaryNotes, setSummaryNotes] = useState('');
   const [summaryLink, setSummaryLink] = useState('https://drive.google.com/');
@@ -92,7 +79,7 @@ export const HFMasterDataRegionalUploadModal: React.FC<HFMasterDataRegionalUploa
           plant: item.plant,
           plantName: item.plantName || item.plant,
           count: 0,
-          currentRegion: item.additionalAttributes?.region || 'Ethiopia'
+          currentRegion: item.additionalAttributes?.region || ''
         };
       }
       facilitiesMap[item.plant].count += item.qty;
@@ -403,7 +390,7 @@ export const HFMasterDataRegionalUploadModal: React.FC<HFMasterDataRegionalUploa
                       Select Region to Assign:
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {REGION_OPTIONS.map((region) => (
+                      {regionOptions.map((region) => (
                         <button
                           key={region}
                           type="button"
@@ -607,7 +594,7 @@ export const HFMasterDataRegionalUploadModal: React.FC<HFMasterDataRegionalUploa
                       onChange={(e) => setSummaryRegion(e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none"
                     >
-                      {REGION_OPTIONS.map((r) => (
+                      {regionOptions.map((r) => (
                         <option key={r} value={r}>{r}</option>
                       ))}
                     </select>

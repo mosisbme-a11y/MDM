@@ -33,6 +33,7 @@ import {
   normalizeDspStatus
 } from '../utils/dspStatusDefinitions';
 import { UserAccessScope, matchesRegionText, regionNamesMatch } from '../utils/accessScope';
+import { extractHfRegions, isValidFacilityRegionLabel, resolveHfRegionName } from '../utils/hfRegions';
 
 interface Props {
   records: DspWorkflowRecord[];
@@ -50,11 +51,6 @@ interface Props {
     }
   ) => void;
 }
-
-const ALL_REGIONS = [
-  'Addis Ababa', 'Afar', 'Amhara', 'Benishangul-Gumuz', 'Central Ethiopia', 'Dire Dawa',
-  'Gambella', 'Harari', 'Oromia', 'Sidama', 'Somali', 'South Ethiopia', 'South West Ethiopia', 'SNNPR', 'Tigray'
-];
 
 export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   records,
@@ -208,20 +204,33 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     return Object.values(columnTotals).reduce((a, b) => a + b, 0);
   }, [columnTotals]);
 
+  const hfAvailableRegions = useMemo(() => {
+    const extracted = extractHfRegions(hfListItems || []);
+    if (isRhbScopedUser && accessScope) {
+      return extracted.filter(reg => matchesRegionText(reg, accessScope));
+    }
+    return extracted;
+  }, [hfListItems, isRhbScopedUser, accessScope]);
+
   const availableRegionsInDossier = useMemo(() => {
+    const hfRegions = extractHfRegions(hfListItems || []);
     const set = new Set<string>();
-    matrixRows.forEach(r => {
-      if (r.region && (!isRhbScopedUser || !accessScope || matchesRegionText(r.region, accessScope))) {
-        set.add(r.region);
+    const addIfValid = (raw?: string) => {
+      if (!raw || !isValidFacilityRegionLabel(raw)) return;
+      if (hfRegions.length > 0) {
+        const resolved = resolveHfRegionName(raw, hfRegions);
+        if (!resolved) return;
+        if (!isRhbScopedUser || !accessScope || matchesRegionText(resolved, accessScope)) {
+          set.add(resolved);
+        }
+      } else if (!isRhbScopedUser || !accessScope || matchesRegionText(raw, accessScope)) {
+        set.add(raw.trim());
       }
-    });
-    selectedDossier?.targetedRegions?.forEach(reg => {
-      if (reg && (!isRhbScopedUser || !accessScope || matchesRegionText(reg, accessScope))) {
-        set.add(reg);
-      }
-    });
-    return Array.from(set);
-  }, [matrixRows, selectedDossier, isRhbScopedUser, accessScope]);
+    };
+    matrixRows.forEach(r => addIfValid(r.region));
+    selectedDossier?.targetedRegions?.forEach(reg => addIfValid(reg));
+    return Array.from(set).sort();
+  }, [matrixRows, selectedDossier, hfListItems, isRhbScopedUser, accessScope]);
 
   // Primary Action: Break Item for Facility (Stage 3.2) using exact regional quota for the chosen region
   const handleBreakItemForFacility = (dossier: DspWorkflowRecord) => {
@@ -548,8 +557,8 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
               onChange={e => setSelectedRegion(e.target.value)}
               className="bg-slate-900 text-white border border-slate-700 rounded-xl px-3 py-2 text-xs font-black focus:outline-none focus:border-amber-400 cursor-pointer shadow-inner"
             >
-              <option value="all">ALL REGIONS (NATIONAL VIEW)</option>
-              {ALL_REGIONS.map(reg => (
+              <option value="all">ALL HF REGIONS ({hfAvailableRegions.length > 0 ? `${hfAvailableRegions.length}` : 'NATIONAL VIEW'})</option>
+              {(hfAvailableRegions.length > 0 ? hfAvailableRegions : availableRegionsInDossier).map(reg => (
                 <option key={reg} value={reg}>
                   {reg.toUpperCase()} {selectedRegion === reg ? ' (🔒 Active Privacy Scope)' : ''}
                 </option>
@@ -622,142 +631,6 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Dossiers Table matching requested format */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-amber-600" />
-                <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                  MOH Sent to RHB Dossiers ({filteredDossiers.length})
-                </h3>
-                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                  MOH ➔ RHB • Proceed to Facility
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search ref, DSP name, region, item..."
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsFullScreen(prev => !prev)}
-                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition"
-                  title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
-                >
-                  {isFullScreen ? <Minimize2 className="w-4 h-4 text-amber-600" /> : <Maximize2 className="w-4 h-4 text-slate-600" />}
-                  <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto bg-white">
-              <table className="w-full text-left border-collapse text-xs border border-slate-900">
-                <thead>
-                  <tr className="bg-white text-slate-950 font-bold italic text-xs select-none">
-                    <th className="py-2 px-3 border border-slate-900 w-14">S/N</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[100px]">Date</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[180px]">DSP Name</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[150px]">Authorized person</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[130px]">Role</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[150px]">Status</th>
-                    <th className="py-2 px-3 border border-slate-900 w-24">View</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[155px]">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="font-medium text-slate-900">
-                  {filteredDossiers.map((dossier, idx) => {
-                    const isSelected = dossier.id === selectedDossier?.id;
-                    const statusDef = getDspStatusDefinition(dossier.status, dossier.subStage, dossier.stage);
-                    const normalizedStatus = normalizeDspStatus(dossier.status, dossier.subStage, dossier.stage);
-
-                    return (
-                      <tr
-                        key={dossier.id}
-                        onClick={() => setSelectedDossierId(dossier.id)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected ? 'bg-amber-50/80' : 'bg-white hover:bg-slate-50'
-                        }`}
-                      >
-                        <td className="py-2 px-3 border border-slate-900 font-semibold text-slate-900">
-                          {idx + 1}
-                        </td>
-                        <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800 whitespace-nowrap">
-                          {dossier.dateSubmitted || ''}
-                        </td>
-                        <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
-                          {dossier.dspName || dossier.subject || dossier.dspRefNumber}
-                        </td>
-                        <td className="py-2 px-3 border border-slate-900 text-slate-900">
-                          {dossier.authorizedPerson || dossier.signatory || dossier.senderOrg || ''}
-                        </td>
-                        <td className="py-2 px-3 border border-slate-900 text-slate-800">
-                          {dossier.role || dossier.signatoryRole || ''}
-                        </td>
-                        <td className="py-2 px-3 border border-slate-900 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <select
-                            value={normalizedStatus}
-                            onChange={(e) => {
-                              const nextStatus = e.target.value;
-                              setRecords(prev => prev.map(r => r.id === dossier.id ? { ...r, status: nextStatus } : r));
-                              showToast(`✓ Updated dossier status to "${nextStatus}"`);
-                            }}
-                            title={statusDef.description}
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer focus:outline-none ${statusDef.badgeClasses}`}
-                          >
-                            {DSP_STATUS_ORDER.map(st => (
-                              <option key={st} value={st} className="bg-white text-slate-900">
-                                {st}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className="py-2 px-3 border border-slate-900">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedDossierId(dossier.id);
-                            }}
-                            className={`px-2.5 py-1 rounded font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition ${
-                              isSelected
-                                ? 'bg-amber-400 text-slate-950'
-                                : 'bg-slate-900 hover:bg-black text-white'
-                            }`}
-                          >
-                            <Eye className="w-3 h-3" />
-                            <span>{isSelected ? 'Viewing' : 'View'}</span>
-                          </button>
-                        </td>
-                        <td className="py-2 px-3 border border-slate-900">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedDossierId(dossier.id);
-                              handleBreakItemForFacility(dossier);
-                            }}
-                            className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer transition"
-                          >
-                            <Zap className="w-3 h-3 text-amber-300 fill-amber-300" />
-                            <span>Proceed to Facility</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
           {/* Selected Dossier Exact MOH-to-RHB Matrix */}
           <div className="space-y-4">
             {selectedDossier && (
@@ -857,7 +730,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                 </div>
 
                 {/* EXACT MOH REGIONAL QUOTA HORIZONTAL MATRIX (SENT FROM 2.2) */}
-                <div className="px-4 pb-4 space-y-4">
+                <div className="p-4 space-y-4">
                   <div className="space-y-2">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
@@ -867,27 +740,59 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
                         </h4>
                       </div>
 
-                      <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 shadow-3xs">
-                        <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
-                        <span className="text-[10px] font-black text-slate-500 uppercase">Region View:</span>
-                        {isRhbScopedUser ? (
-                          <span className="text-[11px] font-black text-indigo-900 uppercase">
-                            {lockedRegion} (RHB Scoped)
-                          </span>
-                        ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {receivedMohDossiers.length > 1 && (
                           <select
-                            value={effectiveSelectedRegion}
-                            onChange={e => setSelectedRegion(e.target.value)}
-                            className="bg-transparent border-none text-[11px] font-black text-slate-900 focus:ring-0 cursor-pointer outline-none"
+                            value={selectedDossier.id}
+                            onChange={(e) => setSelectedDossierId(e.target.value)}
+                            className="bg-white border border-slate-200 text-xs text-slate-700 font-bold rounded-xl px-2.5 py-1.5 cursor-pointer max-w-[220px]"
                           >
-                            <option value="all">ALL SENT REGIONS ({matrixRows.length})</option>
-                            {availableRegionsInDossier.map(reg => (
-                              <option key={reg} value={reg}>
-                                {reg.toUpperCase()}
+                            {receivedMohDossiers.map((d, idx) => (
+                              <option key={d.id} value={d.id}>
+                                #{idx + 1} {d.dspName || d.dspRefNumber} ({d.dateSubmitted || ''})
                               </option>
                             ))}
                           </select>
                         )}
+                        <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 shadow-3xs">
+                          <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                          <span className="text-[10px] font-black text-slate-500 uppercase">Region View:</span>
+                          {isRhbScopedUser ? (
+                            <span className="text-[11px] font-black text-indigo-900 uppercase">
+                              {lockedRegion} (RHB Scoped)
+                            </span>
+                          ) : (
+                            <select
+                              value={effectiveSelectedRegion}
+                              onChange={e => setSelectedRegion(e.target.value)}
+                              className="bg-transparent border-none text-[11px] font-black text-slate-900 focus:ring-0 cursor-pointer outline-none"
+                            >
+                              <option value="all">ALL SENT REGIONS ({matrixRows.length})</option>
+                              {availableRegionsInDossier.map(reg => (
+                                <option key={reg} value={reg}>
+                                  {reg.toUpperCase()}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsFullScreen(prev => !prev)}
+                          className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1 cursor-pointer shadow-xs transition"
+                          title={isFullScreen ? 'Exit full screen' : 'Expand full screen'}
+                        >
+                          {isFullScreen ? <Minimize2 className="w-3.5 h-3.5 text-amber-600" /> : <Maximize2 className="w-3.5 h-3.5 text-slate-600" />}
+                          <span>{isFullScreen ? 'Exit Full' : 'Expand'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleBreakItemForFacility(selectedDossier)}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer transition shadow-xs"
+                        >
+                          <Zap className="w-3 h-3 text-amber-300 fill-amber-300" />
+                          <span>Proceed to Facility</span>
+                        </button>
                       </div>
                     </div>
 

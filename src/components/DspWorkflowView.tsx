@@ -113,6 +113,7 @@ import { isProgramHpStockItem } from '../data/defaultDspRequestTemplateData';
 import { mapFacilityToHub, getHubByCode } from '../data/epssHubs';
 import { RhbBreakdownAggregationView } from './RhbBreakdownAggregationView';
 import { aggregateRhbSubmissionsToMoh, isRhbSubmittedToMohRecord } from '../utils/rhbAggregation';
+import { extractHfRegions, regionNamesMatch, resolveHfRegionName } from '../utils/hfRegions';
 import {
   getDspStatusDefinition,
   DSP_STATUS_DEFINITIONS,
@@ -481,22 +482,7 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
     !accessScope.isAdmin
   );
   const lockedRhbRegion = isRhbScopedUser ? accessScope!.regions[0] : '';
-const ALL_ETHIOPIAN_REGIONS = [
-  'Afar',
-  'Amhara',
-  'Benishangul-Gumuz',
-  'Central Ethiopia',
-  'Gambela',
-  'Harari',
-  'Oromia',
-  'Sidama',
-  'Somali',
-  'South Ethiopia',
-  'South West Ethiopia',
-  'Tigray',
-  'Addis Ababa',
-  'Dire Dawa'
-];
+  const hfAvailableRegions = useMemo(() => extractHfRegions(hfListItems || []), [hfListItems]);
 
   const records = dspRecords;
   const setRecords = setDspRecords || (() => {});
@@ -773,7 +759,7 @@ _Official Dossier Resend Protocol_`;
     });
   };
 
-  const handleSelectAllRegions = () => setSelectedRegionsFilter([...ALL_ETHIOPIAN_REGIONS]);
+  const handleSelectAllRegions = () => setSelectedRegionsFilter([...hfAvailableRegions]);
   const handleClearAllRegions = () => setSelectedRegionsFilter([]);
 
 
@@ -1374,9 +1360,9 @@ _Official Dossier Resend Protocol_`;
       }
 
       const matchRegion = selectedRegionsFilter.length === 0 || 
-        selectedRegionsFilter.length === ALL_ETHIOPIAN_REGIONS.length ||
+        (hfAvailableRegions.length > 0 && selectedRegionsFilter.length === hfAvailableRegions.length) ||
         r.targetedRegions.some(reg => 
-          selectedRegionsFilter.some(sel => sel.toLowerCase() === reg.toLowerCase() || reg.toLowerCase().includes(sel.toLowerCase()))
+          selectedRegionsFilter.some(sel => regionNamesMatch(reg, sel))
         );
 
       const matchStageFilter =
@@ -1386,7 +1372,7 @@ _Official Dossier Resend Protocol_`;
 
       return matchStage && matchSubStep && matchSearch && matchStatus && matchAging && matchRegion && matchStageFilter;
     });
-  }, [records, currentStage, currentSubStep, searchQuery, statusFilter, agingFilter, selectedRegionsFilter, stageFilter]);
+  }, [records, currentStage, currentSubStep, searchQuery, statusFilter, agingFilter, selectedRegionsFilter, stageFilter, hfAvailableRegions]);
 
   const totalValuation = useMemo(() => filteredRecords.reduce((s, r) => s + r.totalValuationETB, 0), [filteredRecords]);
   const totalUnits = useMemo(() => filteredRecords.reduce((s, r) => s + r.totalQuantity, 0), [filteredRecords]);
@@ -1394,16 +1380,14 @@ _Official Dossier Resend Protocol_`;
 
   const regionalFrequencyData = useMemo(() => {
     const freq: Record<string, number> = {};
-    ALL_ETHIOPIAN_REGIONS.forEach(r => { freq[r] = 0; });
+    hfAvailableRegions.forEach(r => { freq[r] = 0; });
     
     records.forEach(r => {
       if (r.targetedRegions && r.targetedRegions.length > 0) {
         r.targetedRegions.forEach(reg => {
-          if (freq[reg] !== undefined) {
-            freq[reg]++;
-          } else {
-            const match = ALL_ETHIOPIAN_REGIONS.find(ar => ar.toLowerCase() === reg.toLowerCase());
-            if (match) freq[match]++;
+          const matched = resolveHfRegionName(reg, hfAvailableRegions);
+          if (matched) {
+            freq[matched] = (freq[matched] || 0) + 1;
           }
         });
       }
@@ -1413,7 +1397,7 @@ _Official Dossier Resend Protocol_`;
       .map(([region, count]) => ({ region, count }))
       .filter(d => d.count > 0)
       .sort((a, b) => b.count - a.count);
-  }, [records, ALL_ETHIOPIAN_REGIONS]);
+  }, [records, hfAvailableRegions]);
 
   // Stage 1 Specific Date Count & Action KPI Metrics
   const epssToMohRecords = useMemo(() => records.filter(r => r.stage === 'moh-to-epss'), [records]);
@@ -1668,6 +1652,7 @@ _Official Dossier Resend Protocol_`;
         isOpen={isBreakdownModalOpen}
         onClose={() => setIsBreakdownModalOpen(false)}
         items={multipleStockItems || []}
+        hfListItems={hfListItems}
         epssToMohRecords={records.filter(r => isDossierInTier(r, 'moh-osp-management') && canonicalizeSubStage(r.subStage, r.stage) === '2.1')}
         currentUser={currentUser}
         onSaveDraft={(data) => {
@@ -1893,7 +1878,7 @@ _Official Dossier Resend Protocol_`;
                 <Filter className="w-3.5 h-3.5" />
               </div>
               <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                Ethiopian Regions Dynamic Filter ({selectedRegionsFilter.length}/{ALL_ETHIOPIAN_REGIONS.length} Selected)
+                HF Regions Filter ({selectedRegionsFilter.length}/{hfAvailableRegions.length} Selected)
               </span>
             </div>
 
@@ -1902,7 +1887,7 @@ _Official Dossier Resend Protocol_`;
                 onClick={handleSelectAllRegions}
                 className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-amber-700 font-bold transition cursor-pointer border border-slate-200"
               >
-                Select All ({ALL_ETHIOPIAN_REGIONS.length} Regions)
+                Select All ({hfAvailableRegions.length} Regions)
               </button>
               <button
                 onClick={handleClearAllRegions}
@@ -1914,8 +1899,10 @@ _Official Dossier Resend Protocol_`;
           </div>
 
           <div className="flex flex-wrap gap-1.5 pt-1">
-            {ALL_ETHIOPIAN_REGIONS.map((reg) => {
-              const isSelected = selectedRegionsFilter.some(r => r.toLowerCase() === reg.toLowerCase());
+            {hfAvailableRegions.length === 0 ? (
+              <span className="text-xs text-slate-400 italic">No Health Facility regions loaded yet.</span>
+            ) : hfAvailableRegions.map((reg) => {
+              const isSelected = selectedRegionsFilter.some(r => regionNamesMatch(r, reg));
               return (
                 <button
                   key={reg}
@@ -2594,6 +2581,7 @@ _Official Dossier Resend Protocol_`;
           records={records}
           setRecords={setRecords}
           multipleStockItems={multipleStockItems}
+          hfListItems={hfListItems}
           isMohScoped={isMohScopedUser}
           initialColumns={dsp22Columns}
           initialRows={dsp22Rows}
@@ -2819,8 +2807,8 @@ _Official Dossier Resend Protocol_`;
         />
       ) : (
         <>
-          {/* Filter and Search Bar */}
-          <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
+          {/* Filter and Search Bar — Hidden from view per user request */}
+          <div className="hidden bg-white border border-slate-200 rounded-xl p-3 flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
             <div className="relative w-full sm:w-80">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -2953,7 +2941,7 @@ _Official Dossier Resend Protocol_`;
                             <td colSpan={7} className="py-12 text-center border border-slate-900 bg-slate-50/30">
                               <div className="flex flex-col items-center gap-2">
                                 <FileText className="w-8 h-8 text-slate-200" />
-                                <p className="text-slate-400 font-medium italic">No dossiers match the current filters.</p>
+                                <p className="text-slate-400 font-medium italic">No archived documents match the current filters.</p>
                               </div>
                             </td>
                           </tr>
@@ -2982,7 +2970,7 @@ _Official Dossier Resend Protocol_`;
                                     type="button"
                                     onClick={() => { setSelectedRecord(rec); setIsDossierDetailModalOpen(true); }}
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-900 hover:bg-black text-white text-[11px] font-bold cursor-pointer"
-                                    title="View dossier details"
+                                    title="View archived document details"
                                   >
                                     <Eye className="w-3 h-3" />
                                     <span>View</span>
@@ -2993,7 +2981,7 @@ _Official Dossier Resend Protocol_`;
                                     type="button"
                                     onClick={() => handleOpenActionModal(rec)}
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-600 text-slate-950 text-[10px] font-black uppercase cursor-pointer"
-                                    title="Take action on dossier"
+                                    title="Take action on archived document"
                                   >
                                     <Zap className="w-3 h-3" />
                                     <span>Action</span>
@@ -3088,7 +3076,7 @@ _Official Dossier Resend Protocol_`;
                         <td colSpan={7} className="py-12 text-center border border-slate-900 bg-slate-50/30">
                           <div className="flex flex-col items-center gap-2">
                             <FileText className="w-8 h-8 text-slate-200" />
-                            <p className="text-slate-400 font-medium italic">No dossiers match the current filters.</p>
+                            <p className="text-slate-400 font-medium italic">No archived documents match the current filters.</p>
                           </div>
                         </td>
                       </tr>
@@ -3117,7 +3105,7 @@ _Official Dossier Resend Protocol_`;
                                 type="button"
                                 onClick={() => { setSelectedRecord(rec); setIsDossierDetailModalOpen(true); }}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-900 hover:bg-black text-white text-[11px] font-bold cursor-pointer"
-                                title="View dossier details"
+                                title="View archived document details"
                               >
                                 <Eye className="w-3 h-3" />
                                 <span>View</span>
@@ -3128,7 +3116,7 @@ _Official Dossier Resend Protocol_`;
                                 type="button"
                                 onClick={() => handleOpenActionModal(rec)}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-600 text-slate-950 text-[10px] font-black uppercase cursor-pointer"
-                                title="Take action on dossier"
+                                title="Take action on archived document"
                               >
                                 <Zap className="w-3 h-3" />
                                 <span>Action</span>
@@ -3930,7 +3918,7 @@ _Official Dossier Resend Protocol_`;
                     <div className="flex gap-2">
                        <button 
                         type="button"
-                        onClick={() => setActionFormRegions([...ALL_ETHIOPIAN_REGIONS])}
+                        onClick={() => setActionFormRegions([...hfAvailableRegions])}
                         className="text-[9px] font-bold text-indigo-600 hover:underline cursor-pointer"
                        >
                          Select All
@@ -3945,7 +3933,9 @@ _Official Dossier Resend Protocol_`;
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5 max-h-32 overflow-y-auto pr-2 scrollbar-thin">
-                    {ALL_ETHIOPIAN_REGIONS.map(reg => (
+                    {hfAvailableRegions.length === 0 ? (
+                      <span className="col-span-3 text-[11px] text-slate-500 italic">No Health Facility regions available.</span>
+                    ) : hfAvailableRegions.map(reg => (
                       <label key={reg} className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white/60 transition cursor-pointer group">
                         <input
                           type="checkbox"

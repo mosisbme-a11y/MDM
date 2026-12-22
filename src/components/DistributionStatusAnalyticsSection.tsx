@@ -23,13 +23,19 @@ import {
   Legend,
   CartesianGrid
 } from 'recharts';
-import { DistributionDataRecord } from '../types';
+import { DistributionDataRecord, HealthFacilityRecord } from '../types';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import {
   getDistributionFundStream,
   resolveExactDistributionRecord
 } from '../data/defaultDistributionData';
 import { parseExactPostingDate } from '../data/defaultReceivingData';
+import {
+  extractHfRegions,
+  isValidFacilityRegionLabel,
+  regionNamesMatch,
+  resolveHfRegionName
+} from '../utils/hfRegions';
 
 export function getPlantSymbol(plant?: string): string {
   const raw = (plant || '').trim();
@@ -107,6 +113,7 @@ export function formatCompactEtb(val: number): string {
 
 interface DistributionStatusAnalyticsSectionProps {
   distributionRecords: DistributionDataRecord[];
+  hfListItems?: HealthFacilityRecord[];
   selectedDeliveryYear?: string;
   onChangeSelectedDeliveryYear?: React.Dispatch<React.SetStateAction<string>>;
   selectedRegion?: string;
@@ -121,6 +128,7 @@ interface DistributionStatusAnalyticsSectionProps {
 
 export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnalyticsSectionProps> = ({
   distributionRecords = [],
+  hfListItems = [],
   selectedDeliveryYear: controlledYear,
   onChangeSelectedDeliveryYear,
   selectedRegion: controlledRegion,
@@ -155,9 +163,39 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
   const setSearchQuery: React.Dispatch<React.SetStateAction<string>> =
     onChangeSearchQuery || setInternalSearch;
 
+  const hfRegions = useMemo(() => extractHfRegions(hfListItems), [hfListItems]);
+
+  const hfRegionByCustomer = useMemo(() => {
+    const map = new Map<string, string>();
+    hfListItems.forEach(hf => {
+      const cust = (hf.customerDescription || hf.customer || '').trim().toLowerCase();
+      const resolved = resolveHfRegionName(hf.region, hfRegions);
+      if (cust && resolved) {
+        map.set(cust, resolved);
+      }
+    });
+    return map;
+  }, [hfListItems, hfRegions]);
+
+  const resolveRecordHfRegion = (r: DistributionDataRecord): string => {
+    if (hfRegions.length > 0) {
+      const direct = resolveHfRegionName(r.regionDescr, hfRegions);
+      if (direct) return direct;
+      const custKey = (r.customerName || '').trim().toLowerCase();
+      if (custKey && hfRegionByCustomer.has(custKey)) {
+        return hfRegionByCustomer.get(custKey) || '';
+      }
+      return '';
+    }
+    const raw = (r.regionDescr || '').trim();
+    return isValidFacilityRegionLabel(raw) ? raw : '';
+  };
+
   const activeRecords: DistributionDataRecord[] = useMemo(() => {
-    return (distributionRecords || []).map(resolveExactDistributionRecord);
-  }, [distributionRecords]);
+    const resolved = (distributionRecords || []).map(resolveExactDistributionRecord);
+    if (hfRegions.length === 0) return resolved;
+    return resolved.filter(r => Boolean(resolveRecordHfRegion(r)));
+  }, [distributionRecords, hfRegions, hfRegionByCustomer]);
 
   const deliveryYearsList = useMemo(() => {
     const years = Array.from(
@@ -195,7 +233,8 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
       if (selectedDeliveryYear !== 'all' && yr !== selectedDeliveryYear) return;
       if (selectedPlant !== 'all' && r.plant !== selectedPlant && getPlantSymbol(r.plant) !== selectedPlant) return;
 
-      const regName = (r.regionDescr || '').trim() || 'Unspecified Region';
+      const regName = resolveRecordHfRegion(r);
+      if (!regName) return;
       const val = Number(r.netValue) || 0;
       const qty = Number(r.quantity) || 0;
       const uKey = getUniqueItemKey(r);
@@ -275,7 +314,7 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
           ? b.uniqueItems - a.uniqueItems || b.totalValue - a.totalValue
           : b.totalValue - a.totalValue || b.uniqueItems - a.uniqueItems;
       });
-  }, [activeRecords, selectedDeliveryYear, selectedPlant, distStatusMetricMode, distStatusSortOrder]);
+  }, [activeRecords, selectedDeliveryYear, selectedPlant, distStatusMetricMode, distStatusSortOrder, hfRegions, hfRegionByCustomer]);
 
   // Distribution Status for Hub (grouped by Hub Code with Total Value, RDF/HP Value, Unique Line of Items, Units, Regions)
   const distributionByHubData = useMemo(() => {
@@ -299,7 +338,8 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
     activeRecords.forEach(r => {
       const yr = extractDeliveryYear(r.deliveryDate, r.rawImportedRow);
       if (selectedDeliveryYear !== 'all' && yr !== selectedDeliveryYear) return;
-      if (selectedRegion !== 'all' && r.regionDescr !== selectedRegion) return;
+      const recRegion = resolveRecordHfRegion(r);
+      if (selectedRegion !== 'all' && !regionNamesMatch(recRegion || r.regionDescr, selectedRegion)) return;
 
       const hubCode = getPlantSymbol(r.plant) || 'UNSPECIFIED';
       const val = Number(r.netValue) || 0;
@@ -321,12 +361,12 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         existing.lineRows += 1;
         existing.uniqueKeys.add(uKey);
         if (r.plant?.trim()) existing.rawPlants.add(r.plant.trim());
-        if (r.regionDescr?.trim()) existing.regions.add(r.regionDescr.trim());
+        if (recRegion) existing.regions.add(recRegion);
       } else {
         const rawPlants = new Set<string>();
         if (r.plant?.trim()) rawPlants.add(r.plant.trim());
         const regions = new Set<string>();
-        if (r.regionDescr?.trim()) regions.add(r.regionDescr.trim());
+        if (recRegion) regions.add(recRegion);
         map.set(hubCode, {
           hubCode,
           rawPlants,
@@ -395,7 +435,8 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
     >();
 
     activeRecords.forEach(r => {
-      if (selectedRegion !== 'all' && r.regionDescr !== selectedRegion) return;
+      const recRegion = resolveRecordHfRegion(r);
+      if (selectedRegion !== 'all' && !regionNamesMatch(recRegion || r.regionDescr, selectedRegion)) return;
       if (selectedPlant !== 'all' && r.plant !== selectedPlant && getPlantSymbol(r.plant) !== selectedPlant) return;
 
       const yr = extractDeliveryYear(r.deliveryDate, r.rawImportedRow);
@@ -422,11 +463,11 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
           existing.hpLines += 1;
           existing.hpUniqueKeys.add(uKey);
         }
-        if (r.regionDescr?.trim()) existing.regions.add(r.regionDescr.trim());
+        if (recRegion) existing.regions.add(recRegion);
         if (hubSym && hubSym !== '—') existing.hubs.add(hubSym);
       } else {
         const regions = new Set<string>();
-        if (r.regionDescr?.trim()) regions.add(r.regionDescr.trim());
+        if (recRegion) regions.add(recRegion);
         const hubs = new Set<string>();
         if (hubSym && hubSym !== '—') hubs.add(hubSym);
         map.set(yr, {
@@ -503,7 +544,8 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
     let scopedHpValue = 0;
 
     activeRecords.forEach(r => {
-      if (selectedRegion !== 'all' && r.regionDescr !== selectedRegion) return;
+      const recRegion = resolveRecordHfRegion(r);
+      if (selectedRegion !== 'all' && !regionNamesMatch(recRegion || r.regionDescr, selectedRegion)) return;
       if (selectedPlant !== 'all' && r.plant !== selectedPlant && getPlantSymbol(r.plant) !== selectedPlant) return;
 
       const yr = extractDeliveryYear(r.deliveryDate, r.rawImportedRow);
@@ -569,7 +611,8 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
     activeRecords.forEach(r => {
       const yr = extractDeliveryYear(r.deliveryDate, r.rawImportedRow);
       if (selectedDeliveryYear !== 'all' && yr !== selectedDeliveryYear) return;
-      if (selectedRegion !== 'all' && r.regionDescr !== selectedRegion) return;
+      const recRegion = resolveRecordHfRegion(r);
+      if (selectedRegion !== 'all' && !regionNamesMatch(recRegion || r.regionDescr, selectedRegion)) return;
       if (selectedPlant !== 'all' && r.plant !== selectedPlant && getPlantSymbol(r.plant) !== selectedPlant) return;
 
       const uKey = getUniqueItemKey(r);
@@ -583,12 +626,12 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
         existing.totalValue += val;
         existing.totalUnits += qty;
         existing.lineRows += 1;
-        if (r.regionDescr?.trim()) existing.regions.add(r.regionDescr.trim());
+        if (recRegion) existing.regions.add(recRegion);
         if (hubSym && hubSym !== '—') existing.hubs.add(hubSym);
         if (yr !== 'Unspecified') existing.years.add(yr);
       } else {
         const regions = new Set<string>();
-        if (r.regionDescr?.trim()) regions.add(r.regionDescr.trim());
+        if (recRegion) regions.add(recRegion);
         const hubs = new Set<string>();
         if (hubSym && hubSym !== '—') hubs.add(hubSym);
         const years = new Set<string>();
@@ -680,126 +723,119 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
                   ? 'Distribution Status Analytics — By Region, For Hub & RDF/HP Valuation'
                   : 'Distribution Status Analytics — By Region, For Hub, By Year & RDF/HP Valuation'}
               </h3>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">
-                <ArrowDownWideNarrow className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Reformed High &rarr; Low</span>
-              </span>
+              {!isDashboardEmbedded && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  <ArrowDownWideNarrow className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Reformed High &rarr; Low</span>
+                </span>
+              )}
             </div>
-            <p className="text-xs text-slate-500">
-              {isDashboardEmbedded
-                ? 'Regional destinations and EPSS hubs ranked from High to Low.'
-                : 'Click any Region, Hub, or Year bar to cross-filter the MD Deliver to HF ledger below.'}
-            </p>
+            {!isDashboardEmbedded && (
+              <p className="text-xs text-slate-500">
+                Click any Region, Hub, or Year bar to cross-filter the MD Deliver to HF ledger below.
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Year Filter */}
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
-            <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-            <span className="text-[10px] font-bold text-slate-500 uppercase">Year:</span>
-            <select
-              value={selectedDeliveryYear}
-              onChange={(e) => setSelectedDeliveryYear(e.target.value)}
-              className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
-            >
-              <option value="all">All Years ({deliveryYearsList.length})</option>
-              {deliveryYearsList.map(yr => (
-                <option key={yr} value={yr}>{yr}</option>
-              ))}
-            </select>
-          </div>
+        {!isDashboardEmbedded && (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Year Filter */}
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
+              <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+              <span className="text-[10px] font-bold text-slate-500 uppercase">Year:</span>
+              <select
+                value={selectedDeliveryYear}
+                onChange={(e) => setSelectedDeliveryYear(e.target.value)}
+                className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                <option value="all">All Years ({deliveryYearsList.length})</option>
+                {deliveryYearsList.map(yr => (
+                  <option key={yr} value={yr}>{yr}</option>
+                ))}
+              </select>
+            </div>
 
-          {/* Metric Toggle */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
-            <button
-              type="button"
-              onClick={() => setDistStatusMetricMode('combined')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-                distStatusMetricMode === 'combined'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Value &amp; Items
-            </button>
-            <button
-              type="button"
-              onClick={() => setDistStatusMetricMode('value')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-                distStatusMetricMode === 'value'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Value (ETB)
-            </button>
-            <button
-              type="button"
-              onClick={() => setDistStatusMetricMode('unique-items')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-                distStatusMetricMode === 'unique-items'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Unique Items
-            </button>
-          </div>
+            {/* Metric Toggle */}
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+              <button
+                type="button"
+                onClick={() => setDistStatusMetricMode('combined')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                  distStatusMetricMode === 'combined'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Value &amp; Items
+              </button>
+              <button
+                type="button"
+                onClick={() => setDistStatusMetricMode('value')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                  distStatusMetricMode === 'value'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Value (ETB)
+              </button>
+              <button
+                type="button"
+                onClick={() => setDistStatusMetricMode('unique-items')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                  distStatusMetricMode === 'unique-items'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Unique Items
+              </button>
+            </div>
 
-          {/* Sort Order Selector (Defaults to High to Low) */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
-            <button
-              type="button"
-              onClick={() => setDistStatusSortOrder('high-to-low')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-                distStatusSortOrder === 'high-to-low'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="Display all distribution status data sorted from High to Low (highest valuation/volume first)"
-            >
-              <ArrowDownWideNarrow className="w-3.5 h-3.5" />
-              <span>High &rarr; Low</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDistStatusSortOrder('latest-year')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-                distStatusSortOrder === 'latest-year'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="Sort latest/highest year first (High to Low)"
-            >
-              <span>Latest Year</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDistStatusSortOrder('low-to-high')}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-                distStatusSortOrder === 'low-to-high'
-                  ? 'bg-slate-700 text-white shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Sort Low to High"
-            >
-              <ArrowUpNarrowWide className="w-3 h-3" />
-              <span>Low &rarr; High</span>
-            </button>
+            {/* Sort Order Selector (Defaults to High to Low) */}
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+              <button
+                type="button"
+                onClick={() => setDistStatusSortOrder('high-to-low')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                  distStatusSortOrder === 'high-to-low'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="Display all distribution status data sorted from High to Low (highest valuation/volume first)"
+              >
+                <ArrowDownWideNarrow className="w-3.5 h-3.5" />
+                <span>High &rarr; Low</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDistStatusSortOrder('latest-year')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                  distStatusSortOrder === 'latest-year'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="Sort latest/highest year first (High to Low)"
+              >
+                <span>Latest Year</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDistStatusSortOrder('low-to-high')}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
+                  distStatusSortOrder === 'low-to-high'
+                    ? 'bg-slate-700 text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+                title="Sort Low to High"
+              >
+                <ArrowUpNarrowWide className="w-3 h-3" />
+                <span>Low &rarr; High</span>
+              </button>
+            </div>
           </div>
-
-          {isDashboardEmbedded && onNavigateToDistribution && (
-            <button
-              type="button"
-              onClick={onNavigateToDistribution}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition cursor-pointer shrink-0"
-            >
-              <span>Open Ledger</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
       {/* Active Dimension Cross-Filter Strip */}
@@ -848,14 +884,18 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
                 <Building2 className="w-4 h-4 text-blue-600" />
                 <span>Distribution Status by Region (Value &amp; Unique Line of Items)</span>
               </h4>
-              <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded font-mono">
-                {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
-              </span>
+              {!isDashboardEmbedded && (
+                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded font-mono">
+                  {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
+                </span>
+              )}
             </div>
-            <p className="text-[11px] text-slate-500">
-              {distributionByRegionData.length} regions ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; {formatNumber(uniqueItemsByValueSummary.totalUniqueCount)} total unique line items
-              {selectedDeliveryYear !== 'all' ? ` • Filtered to Year ${selectedDeliveryYear}` : ''}
-            </p>
+            {!isDashboardEmbedded && (
+              <p className="text-[11px] text-slate-500">
+                {distributionByRegionData.length} regions ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; {formatNumber(uniqueItemsByValueSummary.totalUniqueCount)} total unique line items
+                {selectedDeliveryYear !== 'all' ? ` • Filtered to Year ${selectedDeliveryYear}` : ''}
+              </p>
+            )}
           </div>
           <span className="text-[11px] font-mono font-bold text-slate-600">
             Total: {formatCompactEtb(distributionByRegionData.reduce((s, r) => s + r.totalValue, 0))}
@@ -1004,13 +1044,17 @@ export const DistributionStatusAnalyticsSection: React.FC<DistributionStatusAnal
                   <Warehouse className="w-4 h-4 text-purple-600" />
                   <span>Distribution Status for Hub (Value &amp; Unique Items)</span>
                 </h4>
-                <span className="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-1.5 py-0.2 rounded font-mono">
-                  {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
-                </span>
+                {!isDashboardEmbedded && (
+                  <span className="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-1.5 py-0.2 rounded font-mono">
+                    {distStatusSortOrder === 'low-to-high' ? 'Low → High' : 'High → Low'}
+                  </span>
+                )}
               </div>
-              <p className="text-[11px] text-slate-500">
-                {distributionByHubData.length} EPSS Hubs ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; Click hub bar to filter
-              </p>
+              {!isDashboardEmbedded && (
+                <p className="text-[11px] text-slate-500">
+                  {distributionByHubData.length} EPSS Hubs ranked {distStatusSortOrder === 'low-to-high' ? 'from lowest to highest' : 'from highest to lowest'} &bull; Click hub bar to filter
+                </p>
+              )}
             </div>
           </div>
 

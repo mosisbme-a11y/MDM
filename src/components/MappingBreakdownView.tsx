@@ -52,12 +52,6 @@ interface MappingBreakdownViewProps {
   onUpdateMatrixData?: (data: RegionBreakdownMatrixData) => void;
 }
 
-const KNOWN_ETHIOPIAN_REGIONS = [
-  'addis ababa', 'oromia', 'amhara', 'tigray', 'sidama', 'snnpr', 
-  'afar', 'somali', 'harari', 'dire dawa', 'gambella', 'benishangul', 
-  'south ethiopia', 'central ethiopia', 'south west ethiopia', 'south west'
-];
-
 /**
  * Universal Zero-Fail Analyzer for ANY Uploaded File (Excel, CSV, Text)
  * Automatically detects or infers Facility Name, Region, Zone, Woreda, and Equipment/Quantities.

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { HealthFacilityRecord, MultipleStockRecord, DspWorkflowRecord, AuthUser } from '../types';
 import { formatCurrency, formatNumber, downloadCSV } from '../utils/formatters';
+import { extractHfRegions, regionNamesMatch } from '../utils/hfRegions';
 import { 
   Layers, 
   Search, 
@@ -54,25 +55,17 @@ export const RegionalDataAggregator: React.FC<Props> = ({
   const [selectedFacilities, setSelectedFacilities] = useState<string[]>([]);
   const [reportType, setReportType] = useState<'region' | 'facility'>('region');
 
-  // Unique regions from HF List
+  // Unique regions strictly from Health Facility Master List
   const uniqueRegions = useMemo(() => {
-    const set = new Set<string>();
-    hfListItems.forEach(hf => {
-      if (hf.region) set.add(hf.region.trim());
-    });
-    // Fallback to Stage 3 regions if HF list is empty
-    if (set.size === 0) {
-        dspRecords.filter(r => r.stage === 'rhb-to-moh').forEach(r => {
-            r.targetedRegions.forEach(reg => set.add(reg));
-        });
-    }
-    return Array.from(set).sort();
-  }, [hfListItems, dspRecords]);
+    return extractHfRegions(hfListItems);
+  }, [hfListItems]);
 
-  // Facilities filtered by selected regions
+  // Facilities filtered by selected HF regions
   const filteredFacilitiesList = useMemo(() => {
     if (selectedRegions.length === 0) return hfListItems;
-    return hfListItems.filter(hf => selectedRegions.includes(hf.region));
+    return hfListItems.filter(hf =>
+      selectedRegions.some(sel => regionNamesMatch(hf.region, sel))
+    );
   }, [hfListItems, selectedRegions]);
 
   // Aggregate Stage 2 & 3 Regional Data

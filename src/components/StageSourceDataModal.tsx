@@ -181,7 +181,7 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search dossiers by reference, subject, sender, or recipient..."
+                placeholder="Search archived documents by reference, subject, sender, or recipient..."
                 className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
@@ -189,7 +189,7 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
 
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-600 font-mono bg-white px-3 py-2 rounded-xl border border-slate-200">
-              {filteredRecords.length} Dossier{filteredRecords.length === 1 ? '' : 's'} Found
+              {filteredRecords.length} Archived Document{filteredRecords.length === 1 ? '' : 's'} Found
             </span>
             <button
               onClick={handleExportCSV}
@@ -206,7 +206,7 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
           {filteredRecords.length === 0 ? (
             <div className="text-center py-16 text-slate-400">
               <FileText className="w-12 h-12 mx-auto mb-3 opacity-40 text-slate-300" />
-              <p className="text-sm font-bold text-slate-600">No source dossiers found for this stage.</p>
+              <p className="text-sm font-bold text-slate-600">No source archived documents found for this stage.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3">
@@ -390,7 +390,7 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
                 </div>
 
                 <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-                  <span>Showing exact source line items for dossier {selectedRecordDetail.dspRefNumber}</span>
+                  <span>Showing exact source line items for archived document {selectedRecordDetail.dspRefNumber}</span>
                   <button
                     onClick={() => setSelectedRecordDetail(null)}
                     className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold transition cursor-pointer shadow-sm"
@@ -405,7 +405,7 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
 
         {/* Footer */}
         <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-          <span>Double-click inspection mode active for stage dossiers.</span>
+          <span>Double-click inspection mode active for stage archived documents.</span>
           <button
             onClick={onClose}
             className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold transition cursor-pointer"

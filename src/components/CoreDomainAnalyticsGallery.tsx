@@ -455,13 +455,15 @@ export const CoreDomainAnalyticsGallery: React.FC<CoreDomainAnalyticsGalleryProp
       totalTurnkeyCost += Number(r.unitTurnkeyCost) || 0;
       totalPayableLc += Number(r.payableAmountLc) || 0;
 
-      const reg = (r.region || 'Unspecified Region').trim();
-      const prevReg = regionMap.get(reg) || { region: reg, poQty: 0, hfQty: 0, installedQty: 0, sites: 0 };
-      prevReg.poQty += poQ;
-      prevReg.hfQty += hfQ;
-      prevReg.installedQty += instQ;
-      prevReg.sites += 1;
-      regionMap.set(reg, prevReg);
+      const reg = (r.region || '').trim();
+      if (reg && reg.toLowerCase() !== 'unspecified region' && reg.toLowerCase() !== 'unassigned') {
+        const prevReg = regionMap.get(reg) || { region: reg, poQty: 0, hfQty: 0, installedQty: 0, sites: 0 };
+        prevReg.poQty += poQ;
+        prevReg.hfQty += hfQ;
+        prevReg.installedQty += instQ;
+        prevReg.sites += 1;
+        regionMap.set(reg, prevReg);
+      }
 
       const st = (r.installationStatus || r.status || 'Pending').trim();
       const prevSt = statusMap.get(st) || { name: st, value: 0, installedQty: 0 };
