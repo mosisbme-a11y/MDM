@@ -241,9 +241,7 @@ async function fetchManifest(): Promise<Manifest> {
 }
 
 // ------------------------------------------------------------------------------
-// PERSISTENT CHUNK CACHE (IndexedDB)
-// Chunks downloaded/uploaded on this device are kept across hard refreshes, so a reload
-// shows data instantly and only downloads what changed on the server.
+// IN-MEMORY CHUNK CACHE (Browser IndexedDB disabled; Supabase is the source of truth)
 // ------------------------------------------------------------------------------
 const CHUNK_PREFIX = 'chunk:';
 const META_KEY = 'meta';

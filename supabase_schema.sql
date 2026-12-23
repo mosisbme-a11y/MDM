@@ -4,7 +4,7 @@
 -- ==============================================================================
 -- This SQL script creates all required database tables, indexes, triggers,
 -- and Row Level Security (RLS) policies for Supabase or any standard PostgreSQL instance.
--- Compatible with PostgreSQL 13+, Supabase, and Google Cloud SQL.
+-- Compatible with PostgreSQL 13+ and Supabase.
 
 -- 1. Enable Required Extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -24,7 +24,7 @@ $$ LANGUAGE plpgsql;
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  uid TEXT NOT NULL UNIQUE, -- Firebase Auth UID or Supabase Auth User ID
+  uid TEXT NOT NULL UNIQUE, -- Supabase Auth User ID
   email TEXT NOT NULL UNIQUE,
   full_name TEXT,
   role TEXT NOT NULL DEFAULT 'viewer', -- 'admin', 'supervisor', 'pharmacist', 'bme_engineer', 'viewer'

@@ -2,7 +2,7 @@
 -- ETHIOPIAN PHARMACEUTICAL SUPPLY SERVICE (EPSS) & MOH MEDICAL DEVICE MANAGEMENT
 -- UNIFIED POSTGRESQL & SUPABASE PRODUCTION SCHEMA
 -- ==============================================================================
--- Compatible with PostgreSQL 13+, Supabase, and Google Cloud SQL.
+-- Compatible with PostgreSQL 13+ and Supabase.
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";

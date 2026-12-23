@@ -174,7 +174,7 @@ export const UploadAllVisibleSqlModal: React.FC<UploadAllVisibleSqlModalProps> =
       '-- EPSS & MOH MEDICAL DEVICE MANAGEMENT - FULL DATABASE DUMP & INITIAL SEED',
       `-- Generated at: ${new Date().toISOString()}`,
       `-- Total Visible Records: ${totalVisibleCount.toLocaleString()}`,
-      '-- Target: Supabase / PostgreSQL 13+ / Google Cloud SQL',
+      '-- Target: Supabase / PostgreSQL 13+',
       '-- ==============================================================================\n',
       '-- Enable UUID extension',
       'CREATE EXTENSION IF NOT EXISTS "uuid-ossp";',

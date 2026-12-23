@@ -36,9 +36,6 @@ export default defineConfig({
             if (id.includes('pdfjs-dist')) {
               return 'vendor-pdf';
             }
-            if (id.includes('firebase') || id.includes('@firebase')) {
-              return 'vendor-firebase';
-            }
             if (id.includes('@supabase')) {
               return 'vendor-supabase';
             }

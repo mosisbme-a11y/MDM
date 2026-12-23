@@ -178,7 +178,6 @@ import {
   saveHFMasterListToServer,
   fetchHFMasterListFromServer
 } from './utils/centralSyncService';
-import { requestPersistentStorageQuota } from './utils/indexedDbCache';
 
 
 // Background Renderer for Image/Video Themes

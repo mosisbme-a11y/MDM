@@ -221,26 +221,6 @@ export const Header: React.FC<HeaderProps> = ({
   const t = translations[language];
   const navTheme = getHeaderNavThemeById(headerNavThemeId);
 
-  useEffect(() => {
-    const handleSyncStart = () => {
-      setIsSyncing(true);
-      setSyncProgress(15);
-    };
-    const handleProgress = (e: any) => {
-      if (e.detail && typeof e.detail.progress === 'number') {
-        setSyncProgress(e.detail.progress);
-      }
-    };
-    const handleUpdated = () => {
-      setSyncProgress(100);
-      setTimeout(() => {
-        setIsSyncing(false);
-        // We don't reset progress to 0 immediately to let the 100% state be visible for a moment
-      }, 1000);
-    };
-
-    // IndexedDB events disabled - Supabase Cloud native storage used exclusively
-  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -366,7 +346,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={onOpenActiveServerDataModal}
                 className="text-[11px] text-emerald-200 hover:text-white font-semibold flex items-center gap-1.5 px-2.5 py-1 bg-gradient-to-r from-emerald-800/80 to-teal-800/80 hover:from-emerald-700 hover:to-teal-700 border border-emerald-400/40 rounded-lg shadow-sm transition-all cursor-pointer"
-                title="View and inspect all currently activated server data, datasets & Firestore state"
+                title="View and inspect all currently activated server data, datasets & Supabase state"
               >
                 <Server className="w-3.5 h-3.5 text-emerald-300 animate-pulse" />
                 <span className="hidden sm:inline">Activated Server Data</span>

@@ -67,7 +67,7 @@ export const ActiveServerDataModal: React.FC<ActiveServerDataModalProps> = ({ is
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-mono">
-                Real-time activated datasets from server storage & Firebase Firestore
+                Real-time activated datasets from server storage & Supabase Cloud
               </p>
             </div>
           </div>
@@ -96,16 +96,16 @@ export const ActiveServerDataModal: React.FC<ActiveServerDataModalProps> = ({ is
           <div className="flex items-center gap-4 flex-wrap">
             <span className="flex items-center gap-1.5 text-slate-300">
               <Database className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Firestore DB:</span>
+              <span>Database Backend:</span>
               <strong className="text-cyan-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
-                ai-studio-medicaldeviceman-ec848d15-6ca6-48e1-ae91-fb5eeddae66b
+                Supabase Cloud (PostgreSQL)
               </strong>
             </span>
             <span className="flex items-center gap-1.5 text-slate-300">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Project ID:</span>
+              <span>Auth Provider:</span>
               <strong className="text-emerald-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
-                imposing-carver-487611-h9
+                Supabase Auth
               </strong>
             </span>
           </div>

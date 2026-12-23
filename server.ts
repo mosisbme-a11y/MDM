@@ -250,10 +250,7 @@ app.get('/api/active-app-data', asyncRoute(async (_req: AuthedRequest, res: Resp
   res.json({
     status: 'ACTIVATED',
     serverTime: new Date().toISOString(),
-    firebaseConfig: {
-      projectId: 'imposing-carver-487611-h9',
-      firestoreDatabaseId: 'ai-studio-medicaldeviceman-ec848d15-6ca6-48e1-ae91-fb5eeddae66b'
-    },
+    databaseBackend: 'supabase',
     version: masterData.version || 0,
     lastUpdated: masterData.lastUpdated,
     lastUpdatedBy: masterData.lastUpdatedBy,
