@@ -1777,7 +1777,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* TAB CONTENT: 5. BACKUP, RESTORE & DATA STORAGE */}
       {activeSection === 'backup' && (
         <div className="space-y-6">
-          {/* Supabase & Cloud SQL Hub Banner */}
+          {/* Supabase Hub Banner */}
           <div className="bg-gradient-to-r from-[#334155] via-[#475569] to-[#1e3a5f] rounded-2xl p-6 border border-slate-500/40 shadow-md space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15 pb-4">
               <div className="flex items-center gap-3">
@@ -1786,7 +1786,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-white flex items-center gap-2">
-                    PostgreSQL & Supabase SQL Hub
+                    Supabase Cloud Database Hub
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 font-mono">
                       13 Tables Configured
                     </span>
@@ -1800,7 +1800,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="px-4 py-2.5 bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer"
                 >
                   <Upload className="w-4 h-4" />
-                  <span>Open Unified Upload & SQL Hub</span>
+                  <span>Open Unified Supabase Upload Hub</span>
                 </button>
               </div>
             </div>
@@ -3364,7 +3364,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ]
               },
               {
-                groupTitle: 'MOH, DSP Workflows, Letters & Cloud SQL',
+                groupTitle: 'MOH, DSP Workflows, Letters & Supabase',
                 groupBadge: '7 Upload Tools',
                 cards: [
                   {
@@ -3444,11 +3444,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   },
                   {
                     id: 'sql-sync',
-                    title: 'Unified All-Visible Cloud SQL Sync Upload',
+                    title: 'Unified All-Visible Supabase Sync Upload',
                     targetView: 'Supabase Cloud Database',
                     countLabel: 'All Tables Sync',
-                    desc: 'Push all active tables, inventory items, facilities, receiving, distribution, and DSP records to Supabase Cloud SQL.',
-                    buttonLabel: 'Sync All Visible to SQL',
+                    desc: 'Push all active tables, inventory items, facilities, receiving, distribution, and DSP records to Supabase Cloud.',
+                    buttonLabel: 'Sync All Visible to Supabase',
                     icon: Database,
                     color: 'text-violet-700 bg-violet-50 border-violet-200',
                     action: () => setIsSqlUploadOpen(true)

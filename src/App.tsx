@@ -4065,20 +4065,7 @@ export function App() {
         </div>
       )}
 
-      {/* Offline Mode Banner */}
-      {!isOnline && (
-        <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-950 px-4 py-2.5 shadow-2xs">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
-              <WifiOff className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>
-                <strong>Offline Mode Active:</strong> You are currently disconnected. The application is serving{' '}
-                <strong>{items.length.toLocaleString()}</strong> medical device records from your cloud-synchronized session. All views, filters, defect trackers, and regional hubs are fully operational.
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+
 
       {/* Main Container */}
       <main className={`flex-1 w-full ${activeTab === 'inventory' ? 'px-2 sm:px-3 lg:px-4' : 'px-4 sm:px-6 lg:px-8'} pt-6 pb-12 min-w-0 ${
