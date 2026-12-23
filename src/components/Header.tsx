@@ -239,15 +239,7 @@ export const Header: React.FC<HeaderProps> = ({
       }, 1000);
     };
 
-    window.addEventListener('epss:indexeddb:sync-start', handleSyncStart);
-    window.addEventListener('epss:indexeddb:progress', handleProgress);
-    window.addEventListener('epss:indexeddb:updated', handleUpdated);
-
-    return () => {
-      window.removeEventListener('epss:indexeddb:sync-start', handleSyncStart);
-      window.removeEventListener('epss:indexeddb:progress', handleProgress);
-      window.removeEventListener('epss:indexeddb:updated', handleUpdated);
-    };
+    // IndexedDB events disabled - Supabase Cloud native storage used exclusively
   }, []);
 
   useEffect(() => {

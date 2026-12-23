@@ -261,23 +261,7 @@ export const runLiveSystemDiagnostics = async (): Promise<DiagnosticReport> => {
     value: `Cloud Native`
   });
 
-  // 3. StorageManager API Quota Check (IndexedDB / Cache)
-  if (navigator.storage && navigator.storage.estimate) {
-    try {
-      const estimate = await navigator.storage.estimate();
-      const usageMb = ((estimate.usage || 0) / (1024 * 1024)).toFixed(2);
-      const quotaMb = ((estimate.quota || 0) / (1024 * 1024)).toFixed(0);
-      items.push({
-        id: 'indexeddb',
-        name: 'Browser Persistent Quota (IndexedDB)',
-        status: 'optimal',
-        details: `Consuming ${usageMb} MB of ${quotaMb} MB allocated quota`,
-        value: `${usageMb} MB / ${quotaMb} MB`
-      });
-    } catch {
-      // fallback
-    }
-  }
+
 
   // 4. Web Audio Engine Readiness
   const audioSupported = !!(window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
