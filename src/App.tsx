@@ -176,7 +176,10 @@ import {
   CentralMasterData,
   getLastSyncMetadata as getLastCentralSyncMeta,
   saveHFMasterListToServer,
-  fetchHFMasterListFromServer
+  fetchHFMasterListFromServer,
+  hasPendingCentralPushes,
+  flushQueuedPushes,
+  SUPABASE_SYNC_EVENT
 } from './utils/centralSyncService';
 
 
@@ -433,6 +436,8 @@ export function App() {
   // Signature of the DSP data the server already has. Data that came FROM the server must never be
   // pushed back TO it (that caused a pointless "Synced to Supabase" flash after every refresh/poll).
   const lastSyncedDspSigRef = useRef<string>('');
+  const dspHasUnsavedEditsRef = useRef<boolean>(false);
+  const dspLatestRecordsRef = useRef<DspWorkflowRecord[]>([]);
   const cleanDspForSync = (records: DspWorkflowRecord[]) =>
     records.map(rec => {
       const c: any = { ...rec };
@@ -446,16 +451,54 @@ export function App() {
     }
     if (combinedRemote.length === 0) return;
     const normalized = combinedRemote.map(normalizeDspRecord);
-    try { lastSyncedDspSigRef.current = JSON.stringify(cleanDspForSync(normalized)); } catch { lastSyncedDspSigRef.current = ''; }
+    const prevList = dspLatestRecordsRef.current;
+
+    // Detect if a team member pushed a newer draft edit while the user has unsaved local edits
+    let preservedLocalDrafts: DspWorkflowRecord[] = [];
+    if (dspHasUnsavedEditsRef.current && prevList.length > 0) {
+      normalized.forEach(remoteRec => {
+        const localRec = prevList.find(p => p.id === remoteRec.id);
+        if (!localRec) return;
+        const isDraft = (localRec.status as string) === 'Draft' || (localRec.status as string) === 'Saved Draft';
+        if (!isDraft) return;
+        const remoteTs = remoteRec.lastEditedAt ? new Date(remoteRec.lastEditedAt).getTime() : 0;
+        const localTs = localRec.lastEditedAt ? new Date(localRec.lastEditedAt).getTime() : 0;
+        const remoteRev = remoteRec.draftRevision || 0;
+        const localRev = localRec.draftRevision || 0;
+        const editedByOther =
+          Boolean(remoteRec.lastEditedBy || remoteRec.lastEditedByEmail) &&
+          remoteRec.lastEditedByEmail !== currentUser?.email &&
+          remoteRec.lastEditedBy !== currentUser?.name;
+        const isRemoteNewer = remoteTs > localTs || remoteRev > localRev;
+        if (editedByOther && isRemoteNewer && JSON.stringify(localRec.facilityMatrixData) !== JSON.stringify(remoteRec.facilityMatrixData)) {
+          preservedLocalDrafts.push(localRec);
+          try {
+            window.dispatchEvent(new CustomEvent('epss:dsp_draft_conflict', {
+              detail: { localRecord: localRec, remoteRecord: remoteRec }
+            }));
+          } catch {}
+        }
+      });
+    }
+
+    if (preservedLocalDrafts.length === 0) {
+      try { lastSyncedDspSigRef.current = JSON.stringify(cleanDspForSync(normalized)); } catch { lastSyncedDspSigRef.current = ''; }
+      dspHasUnsavedEditsRef.current = false;
+    }
+
     setDspRecords(prev => {
       const nowMs = Date.now();
-      const remoteIds = new Set(normalized.map(r => r.id));
+      const preservedIds = new Set(preservedLocalDrafts.map(r => r.id));
+      const mergedRemote = normalized.map(r => preservedIds.has(r.id) ? preservedLocalDrafts.find(p => p.id === r.id)! : r);
+      const remoteIds = new Set(mergedRemote.map(r => r.id));
       const pendingRecentLocal = prev.filter(r => {
         if (remoteIds.has(r.id)) return false;
+        const isDraft = (r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft';
+        if (dspHasUnsavedEditsRef.current && isDraft) return true;
         const ts = r.createdAt ? new Date(r.createdAt).getTime() : 0;
         return ts > 0 && nowMs - ts < 15000;
       });
-      return pendingRecentLocal.length > 0 ? [...pendingRecentLocal, ...normalized] : normalized;
+      return pendingRecentLocal.length > 0 ? [...pendingRecentLocal, ...mergedRemote] : mergedRemote;
     });
   };
 
@@ -1980,25 +2023,102 @@ export function App() {
 
   // Health Facility (HF List) Master Data is initialized above resolveUserAccessScope
   const [dspRecords, setDspRecords] = useState<DspWorkflowRecord[]>([]);
+  useEffect(() => {
+    dspLatestRecordsRef.current = dspRecords;
+  }, [dspRecords]);
 
-  // Save DSP workflow changes to Supabase (debounced; unchanged chunks are skipped automatically)
+  // Save DSP workflow changes to Supabase (debounced; commits signature ONLY when push succeeds)
   useEffect(() => {
     if (!currentUser || !dspSyncReadyRef.current || dspRecords.length === 0) return;
-    const timer = setTimeout(() => {
-      const clean = cleanDspForSync(dspRecords);
-      // Identical to what the server already has (e.g. just downloaded) -> nothing to save
-      let sig = '';
-      try { sig = JSON.stringify(clean); } catch {}
-      if (sig && sig === lastSyncedDspSigRef.current) return;
-      lastSyncedDspSigRef.current = sig;
-      pushCentralMasterData({
+    const clean = cleanDspForSync(dspRecords);
+    let sig = '';
+    try { sig = JSON.stringify(clean); } catch {}
+    if (sig && sig === lastSyncedDspSigRef.current) {
+      dspHasUnsavedEditsRef.current = false;
+      return;
+    }
+    dspHasUnsavedEditsRef.current = true;
+
+    const timer = setTimeout(async () => {
+      const res = await pushCentralMasterData({
         dspWorkflowRecords: clean,
         updatedBy: currentUser.name || currentUser.email,
         updateKind: 'DSP Workflow Update'
       });
+      if (res) {
+        lastSyncedDspSigRef.current = sig;
+        dspHasUnsavedEditsRef.current = false;
+      }
     }, 1500);
     return () => clearTimeout(timer);
   }, [dspRecords, currentUser?.id]);
+
+  // Immediate Save Draft listener + Reconnect auto-flush + Tab-Close guard for unsaved edits
+  useEffect(() => {
+    const handleForceSaveNow = async (e: Event) => {
+      const custom = e as CustomEvent<{ reason?: string }>;
+      if (!currentUser || dspLatestRecordsRef.current.length === 0) return;
+      const clean = cleanDspForSync(dspLatestRecordsRef.current);
+      let sig = '';
+      try { sig = JSON.stringify(clean); } catch {}
+      const res = await pushCentralMasterData({
+        dspWorkflowRecords: clean,
+        updatedBy: currentUser.name || currentUser.email,
+        updateKind: custom.detail?.reason || 'DSP Manual Draft Save'
+      });
+      if (res && sig) {
+        lastSyncedDspSigRef.current = sig;
+        dspHasUnsavedEditsRef.current = false;
+      }
+    };
+
+    const handleOnlineFlush = async () => {
+      await flushQueuedPushes();
+      if (currentUser && dspHasUnsavedEditsRef.current && dspLatestRecordsRef.current.length > 0) {
+        const clean = cleanDspForSync(dspLatestRecordsRef.current);
+        let sig = '';
+        try { sig = JSON.stringify(clean); } catch {}
+        const res = await pushCentralMasterData({
+          dspWorkflowRecords: clean,
+          updatedBy: currentUser.name || currentUser.email,
+          updateKind: 'DSP Offline Recovery Sync'
+        });
+        if (res && sig) {
+          lastSyncedDspSigRef.current = sig;
+          dspHasUnsavedEditsRef.current = false;
+        }
+      }
+    };
+
+    const handleSyncSucceeded = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.state === 'synced' && !hasPendingCentralPushes() && dspLatestRecordsRef.current.length > 0) {
+        try {
+          lastSyncedDspSigRef.current = JSON.stringify(cleanDspForSync(dspLatestRecordsRef.current));
+          dspHasUnsavedEditsRef.current = false;
+        } catch {}
+      }
+    };
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasPendingCentralPushes() || dspHasUnsavedEditsRef.current) {
+        e.preventDefault();
+        e.returnValue = 'You have unsaved DSP breakdown changes or offline queued updates that have not synced yet.';
+        return e.returnValue;
+      }
+    };
+
+    window.addEventListener('epss:force_save_dsp_now', handleForceSaveNow);
+    window.addEventListener('online', handleOnlineFlush);
+    window.addEventListener(SUPABASE_SYNC_EVENT, handleSyncSucceeded);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('epss:force_save_dsp_now', handleForceSaveNow);
+      window.removeEventListener('online', handleOnlineFlush);
+      window.removeEventListener(SUPABASE_SYNC_EVENT, handleSyncSucceeded);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [currentUser?.id]);
 
 
 

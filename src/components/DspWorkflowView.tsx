@@ -84,6 +84,7 @@ import { StageSourceDataModal } from './StageSourceDataModal';
 import { SavedDraftsManagerModal } from './SavedDraftsManagerModal';
 import { DspSubStepsStepper } from './DspSubStepsStepper';
 import { DspStatusDonutOverview } from './DspStatusDonutOverview';
+import { DspSlaTurnaroundPanel } from './DspSlaTurnaroundPanel';
 import { 
     MedicalDeviceItem, 
     EpssSubTab, 
@@ -1675,6 +1676,10 @@ _Official Dossier Resend Protocol_`;
             officialLetterRef: '',
             signatory: currentUser?.name || '',
             signatoryRole: currentUser?.role || '',
+            lastEditedBy: currentUser?.name || currentUser?.email || 'Team User',
+            lastEditedByEmail: currentUser?.email || '',
+            lastEditedAt: new Date().toISOString(),
+            draftRevision: 1,
             itemsIncluded: data.selectedDevices.map((d: any) => ({
               material: d.material,
               description: d.materialDescription,
@@ -1686,7 +1691,11 @@ _Official Dossier Resend Protocol_`;
               date: data.date,
               region: data.regionRows[0]?.region || '',
               columns: data.selectedDevices.map((d: any) => ({ id: d.id, name: d.materialDescription, code: d.material })),
-              rows: data.regionRows
+              rows: data.regionRows,
+              lastEditedBy: currentUser?.name || currentUser?.email || 'Team User',
+              lastEditedByEmail: currentUser?.email || '',
+              lastEditedAt: new Date().toISOString(),
+              draftRevision: 1
             }
           };
           setRecords(prev => {
@@ -1845,6 +1854,14 @@ _Official Dossier Resend Protocol_`;
           }
           onSelectSubTab?.(sub.subTab);
         }}
+      />
+
+      {/* Stage Bottleneck & SLA Turnaround Tracking */}
+      <DspSlaTurnaroundPanel
+        records={records}
+        hfListItems={hfListItems}
+        currentStage={currentStage}
+        onSelectSubTab={onSelectSubTab}
       />
 
 
@@ -2093,6 +2110,18 @@ _Official Dossier Resend Protocol_`;
           allowedTier="rhb-breakdown-management"
           allowedSubStages={['3.2']}
           hierarchyScopeTitle="3. RHB Breakdown Management (3.2 Submit Breakdown to MOH Only)"
+          currentUserName={currentUser?.name || currentUser?.email || ''}
+          currentUserEmail={currentUser?.email || ''}
+          currentUserRole={currentUser?.role || ''}
+          activeDraftRecord={
+            records.find(
+              r =>
+                isDossierInTier(r, 'rhb-breakdown-management') &&
+                canonicalizeSubStage(r.subStage, r.stage) === '3.2' &&
+                ((r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft') &&
+                (!isRhbScopedUser || rhbScopedRecords.some(sr => sr.id === r.id))
+            ) || null
+          }
           selectedBreakdownRequestId={
             (selectedRecord &&
             isDossierInTier(selectedRecord, 'rhb-breakdown-management') &&
@@ -2123,7 +2152,130 @@ _Official Dossier Resend Protocol_`;
             );
             setTimeout(() => setActionFeedbackToast(null), 5000);
           }}
+          onSaveDraft={(draftMatrix) => {
+            const nowIso = new Date().toISOString();
+            const editorName = currentUser?.name || currentUser?.email || 'Regional Coordinator';
+            const editorEmail = currentUser?.email || '';
+            setRecords(prev => {
+              const isEditableDraft = (r: DspWorkflowRecord) =>
+                (r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft';
+
+              const target32Id =
+                (selectedRecord &&
+                isDossierInTier(selectedRecord, 'rhb-breakdown-management') &&
+                canonicalizeSubStage(selectedRecord.subStage, selectedRecord.stage) === '3.2' &&
+                isEditableDraft(selectedRecord)
+                  ? selectedRecord.id
+                  : undefined) ||
+                prev.find(
+                  r =>
+                    isDossierInTier(r, 'rhb-breakdown-management') &&
+                    canonicalizeSubStage(r.subStage, r.stage) === '3.2' &&
+                    isEditableDraft(r) &&
+                    (!isRhbScopedUser || records.some(sr => sr.id === r.id))
+                )?.id;
+
+              const existingIdx = target32Id ? prev.findIndex(r => r.id === target32Id) : -1;
+              const computedTotalQty = draftMatrix.rows.reduce((sum, r) => {
+                return sum + draftMatrix.columns.reduce((csum, c) => csum + (Number(r.quantities[c.id]) || 0), 0);
+              }, 0);
+              const updatedRegions = lockedRhbRegion
+                ? [lockedRhbRegion]
+                : Array.from(
+                    new Set(
+                      draftMatrix.rows
+                        .map(r => (r.region || '').trim())
+                        .filter(reg => reg && reg.toLowerCase() !== 'all')
+                    )
+                  );
+              const nextRev = Math.max(
+                draftMatrix.draftRevision || 0,
+                (existingIdx >= 0 ? (prev[existingIdx].draftRevision || 0) : 0) + 1
+              );
+              const stampedMatrix: RegionBreakdownMatrixData = {
+                ...draftMatrix,
+                region: updatedRegions.join(', '),
+                lastEditedBy: editorName,
+                lastEditedByEmail: editorEmail,
+                lastEditedAt: nowIso,
+                draftRevision: nextRev
+              };
+
+              if (existingIdx >= 0) {
+                const updatedRec: DspWorkflowRecord = {
+                  ...prev[existingIdx],
+                  facilityMatrixData: stampedMatrix,
+                  targetedFacilitiesCount: draftMatrix.rows.length,
+                  targetedRegions: updatedRegions,
+                  totalDevices: draftMatrix.columns.length,
+                  totalQuantity: computedTotalQty,
+                  lastEditedBy: editorName,
+                  lastEditedByEmail: editorEmail,
+                  lastEditedAt: nowIso,
+                  draftRevision: nextRev
+                };
+                const copy = [...prev];
+                copy[existingIdx] = updatedRec;
+                return copy;
+              }
+
+              const base31 =
+                (selectedRecord &&
+                isDossierInTier(selectedRecord, 'rhb-breakdown-management') &&
+                canonicalizeSubStage(selectedRecord.subStage, selectedRecord.stage) === '3.1'
+                  ? selectedRecord
+                  : undefined) ||
+                rhbScopedRecords.find(r => canonicalizeSubStage(r.subStage, r.stage) === '3.1');
+
+              const regionSlugSource = lockedRhbRegion || updatedRegions[0] || '';
+              const regionSlug = regionSlugSource ? `-${regionSlugSource.toLowerCase().replace(/\s+/g, '-')}` : '';
+              const draft32Id = base31 ? `dsp-rhb-draft-${base31.id}${regionSlug}` : `dsp-rhb-3-2-working${regionSlug}`;
+
+              const newDraft32: DspWorkflowRecord = {
+                id: draft32Id,
+                dspRefNumber: base31?.dspRefNumber || `RHB/BRK/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
+                dspName: base31?.dspName || resolveCanonicalEpssDspName(prev) || undefined,
+                stage: 'rhb-breakdown-management',
+                subStage: '3.2',
+                stageTitle: '3.2 Submit Breakdown to MOH',
+                senderOrg: lockedRhbRegion ? `${lockedRhbRegion} Regional Health Bureau` : 'Regional Health Bureau',
+                recipientOrg: 'Ministry of Health (PMD Directorate)',
+                subject: `DSP [${base31?.dspName || 'RHB Facility Breakdown'}]: Draft Health Facility Breakdown`,
+                status: 'Draft',
+                dateSubmitted: draftMatrix.date || new Date().toISOString().split('T')[0],
+                createdAt: nowIso,
+                totalDevices: draftMatrix.columns.length,
+                totalQuantity: computedTotalQty,
+                totalValuationETB: 0,
+                targetedRegions: updatedRegions,
+                targetedFacilitiesCount: draftMatrix.rows.length,
+                officialLetterRef: base31?.officialLetterRef || '',
+                signatory: editorName,
+                signatoryRole: currentUser?.role || '',
+                lastEditedBy: editorName,
+                lastEditedByEmail: editorEmail,
+                lastEditedAt: nowIso,
+                draftRevision: nextRev,
+                itemsIncluded: draftMatrix.columns.map(c => ({
+                  material: c.code,
+                  description: c.name,
+                  quantity: draftMatrix.rows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0),
+                  plant: ''
+                })),
+                facilityMatrixData: stampedMatrix
+              };
+              return [newDraft32, ...prev];
+            });
+            setTimeout(() => {
+              try {
+                window.dispatchEvent(new CustomEvent('epss:force_save_dsp_now', { detail: { reason: 'Stage 3.2 Manual Draft Save' } }));
+              } catch {}
+            }, 60);
+          }}
           onUpdateData={(updated) => {
+            const nowIso = updated.lastEditedAt || new Date().toISOString();
+            const editorName = updated.lastEditedBy || currentUser?.name || currentUser?.email || 'Regional Coordinator';
+            const editorEmail = updated.lastEditedByEmail ?? (currentUser?.email || '');
             setRecords(prev => {
               const isEditableDraft = (r: DspWorkflowRecord) =>
                 (r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft';
@@ -2156,18 +2308,27 @@ _Official Dossier Resend Protocol_`;
                         .filter(reg => reg && reg.toLowerCase() !== 'all')
                     )
                   );
+              const nextRev = updated.draftRevision || (existingIdx >= 0 ? (prev[existingIdx].draftRevision || 0) + 1 : 1);
 
               if (existingIdx >= 0) {
                 const updatedRec: DspWorkflowRecord = {
                   ...prev[existingIdx],
                   facilityMatrixData: {
                     ...updated,
-                    region: updatedRegions.join(', ')
+                    region: updatedRegions.join(', '),
+                    lastEditedBy: editorName,
+                    lastEditedByEmail: editorEmail,
+                    lastEditedAt: nowIso,
+                    draftRevision: nextRev
                   },
                   targetedFacilitiesCount: updated.rows.length,
                   targetedRegions: updatedRegions,
                   totalDevices: updated.columns.length,
-                  totalQuantity: computedTotalQty
+                  totalQuantity: computedTotalQty,
+                  lastEditedBy: editorName,
+                  lastEditedByEmail: editorEmail,
+                  lastEditedAt: nowIso,
+                  draftRevision: nextRev
                 };
                 const copy = [...prev];
                 copy[existingIdx] = updatedRec;
@@ -2203,6 +2364,7 @@ _Official Dossier Resend Protocol_`;
                 subject: `DSP [${base31?.dspName || 'RHB Facility Breakdown'}]: Draft Health Facility Breakdown`,
                 status: 'Draft',
                 dateSubmitted: updated.date || new Date().toISOString().split('T')[0],
+                createdAt: nowIso,
                 totalDevices: updated.columns.length,
                 totalQuantity: computedTotalQty,
                 totalValuationETB: 0,
@@ -2212,15 +2374,25 @@ _Official Dossier Resend Protocol_`;
                     : Array.from(new Set(updated.rows.map(r => r.region).filter(Boolean))),
                 targetedFacilitiesCount: updated.rows.length,
                 officialLetterRef: base31?.officialLetterRef || '',
-                signatory: currentUser?.name || '',
+                signatory: editorName,
                 signatoryRole: currentUser?.role || '',
+                lastEditedBy: editorName,
+                lastEditedByEmail: editorEmail,
+                lastEditedAt: nowIso,
+                draftRevision: nextRev,
                 itemsIncluded: updated.columns.map(c => ({
                   material: c.code,
                   description: c.name,
                   quantity: updated.rows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0),
                   plant: ''
                 })),
-                facilityMatrixData: updated
+                facilityMatrixData: {
+                  ...updated,
+                  lastEditedBy: editorName,
+                  lastEditedByEmail: editorEmail,
+                  lastEditedAt: nowIso,
+                  draftRevision: nextRev
+                }
               };
               return [newDraft32, ...prev];
             });

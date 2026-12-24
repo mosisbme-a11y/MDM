@@ -39,12 +39,23 @@ import {
   RefreshCw,
   Printer,
   Archive,
-  FolderArchive
+  FolderArchive,
+  Save,
+  Upload,
+  WifiOff,
+  Clock,
+  Users
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { formatNumber, formatCurrency } from '../utils/formatters';
 import { HealthFacilityRecord, DspWorkflowRecord } from '../types';
-import { pushCentralMasterData } from '../utils/centralSyncService';
+import {
+  pushCentralMasterData,
+  SUPABASE_SYNC_EVENT,
+  SupabaseSyncEventDetail,
+  getCentralSyncSnapshot,
+  flushQueuedPushes
+} from '../utils/centralSyncService';
 import { getDossierDisplayInfo, resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
 import {
   DspHierarchyTierId,
@@ -82,6 +93,10 @@ export interface RegionBreakdownMatrixData {
   region: string;
   columns: RegionBreakdownColumn[];
   rows: RegionBreakdownRow[];
+  lastEditedBy?: string;
+  lastEditedByEmail?: string;
+  lastEditedAt?: string;
+  draftRevision?: number;
 }
 
 const stripFacilityIdSuffix = (val?: string): string => {
@@ -199,6 +214,11 @@ interface RegionBreakdownMatrixTableProps {
   onDeleteRecord?: (recordId: string) => void;
   onVisibleMatrixChange?: (visibleMatrix: RegionBreakdownMatrixData) => void;
   accessScope?: UserAccessScope;
+  currentUserName?: string;
+  currentUserEmail?: string;
+  currentUserRole?: string;
+  onSaveDraft?: (draftMatrix: RegionBreakdownMatrixData) => void;
+  activeDraftRecord?: DspWorkflowRecord | null;
 }
 
 export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProps> = ({
@@ -226,7 +246,12 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   hideEquipmentConfigurator = false,
   onDeleteRecord,
   onVisibleMatrixChange,
-  accessScope
+  accessScope,
+  currentUserName = '',
+  currentUserEmail = '',
+  currentUserRole = '',
+  onSaveDraft,
+  activeDraftRecord = null
 }) => {
   const isRhbScopedUser = Boolean(
     accessScope &&
@@ -319,6 +344,92 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   };
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [recentlyLoadedToken, setRecentlyLoadedToken] = useState<number>(0);
+
+  // Sync Status, Offline Guard, Collaboration & Conflict Protection State
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [isDirty, setIsDirty] = useState<boolean>(false);
+  const [syncIndicatorState, setSyncIndicatorState] = useState<
+    'up_to_date' | 'saving' | 'unsaved' | 'unsaved_offline' | 'error'
+  >(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'unsaved_offline' : 'up_to_date'));
+  const [lastSyncedAtIso, setLastSyncedAtIso] = useState<string | null>(() => {
+    const snap = getCentralSyncSnapshot();
+    return activeDraftRecord?.lastEditedAt || data?.lastEditedAt || snap.lastSyncedAt || null;
+  });
+  const [draftConflict, setDraftConflict] = useState<{
+    localRecord: DspWorkflowRecord;
+    remoteRecord: DspWorkflowRecord;
+  } | null>(null);
+  const excelImportInputRef = useRef<HTMLInputElement | null>(null);
+  const [excelImportPreview, setExcelImportPreview] = useState<{
+    fileName: string;
+    date: string;
+    columns: RegionBreakdownColumn[];
+    rows: RegionBreakdownRow[];
+    matchedFacilityCount: number;
+    unmatchedRegionRows: { rowIdx: number; rawRegion: string; facility: string }[];
+    unmatchedFacilityRows: { rowIdx: number; region: string; rawFacility: string }[];
+  } | null>(null);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (isDirty) {
+        setSyncIndicatorState('saving');
+        void flushQueuedPushes();
+      } else {
+        setSyncIndicatorState('up_to_date');
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setSyncIndicatorState((prev) => (isDirty || prev === 'saving' ? 'unsaved_offline' : 'unsaved_offline'));
+    };
+    const handleSyncEvent = (e: Event) => {
+      const detail = (e as CustomEvent<SupabaseSyncEventDetail>).detail;
+      if (!detail) return;
+      if (detail.state === 'syncing') {
+        setSyncIndicatorState('saving');
+      } else if (detail.state === 'synced') {
+        setIsDirty(false);
+        setSyncIndicatorState('up_to_date');
+        setLastSyncedAtIso(detail.timestamp || new Date().toISOString());
+      } else if (detail.state === 'offline_queued') {
+        setSyncIndicatorState('unsaved_offline');
+      } else if (detail.state === 'error') {
+        setSyncIndicatorState(navigator.onLine ? 'error' : 'unsaved_offline');
+      }
+    };
+    const handleConflictEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ localRecord: DspWorkflowRecord; remoteRecord: DspWorkflowRecord }>).detail;
+      if (detail?.remoteRecord) {
+        setDraftConflict(detail);
+      }
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener(SUPABASE_SYNC_EVENT, handleSyncEvent);
+    window.addEventListener('epss:dsp_draft_conflict', handleConflictEvent);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener(SUPABASE_SYNC_EVENT, handleSyncEvent);
+      window.removeEventListener('epss:dsp_draft_conflict', handleConflictEvent);
+    };
+  }, [isDirty]);
+
+  useEffect(() => {
+    if (!effectiveEditable || !isDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = 'You have unsaved facility breakdown changes.';
+      return e.returnValue;
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [effectiveEditable, isDirty]);
 
   // Action Modals State: Send TO MOH, Via Email, WhatsApp
   const [isTransmitModalOpen, setIsTransmitModalOpen] = useState(false);
@@ -1245,23 +1356,57 @@ Notes: ${dossier.notes || ''}`;
     notifyChange(internalDate, updated, rows);
   };
 
-  // Sync external data changes
+  // Sync external data changes (respecting dirty local edits unless user explicitly switches or remote isn't mid-edit)
   React.useEffect(() => {
-    if (data) {
+    if (data && !isDirty) {
       if (data.date) setInternalDate(data.date);
       if (Array.isArray(data.columns)) setColumns(data.columns);
       if (Array.isArray(data.rows)) setRows(data.rows);
+      if (data.lastEditedAt) setLastSyncedAtIso(data.lastEditedAt);
     }
-  }, [data]);
+  }, [data, isDirty]);
+
+  const buildMatrixPayload = (newDate: string, newCols: RegionBreakdownColumn[], newRows: RegionBreakdownRow[]): RegionBreakdownMatrixData => {
+    const baseRev = activeDraftRecord?.draftRevision || data?.draftRevision || 0;
+    return {
+      date: newDate,
+      region: selectedRegionFilter !== 'all' ? selectedRegionFilter : (newRows[0]?.region || ''),
+      columns: newCols,
+      rows: newRows,
+      lastEditedBy: currentUserName || activeDraftRecord?.lastEditedBy || data?.lastEditedBy || undefined,
+      lastEditedByEmail: currentUserEmail || activeDraftRecord?.lastEditedByEmail || data?.lastEditedByEmail || undefined,
+      lastEditedAt: new Date().toISOString(),
+      draftRevision: baseRev + 1
+    };
+  };
 
   const notifyChange = (newDate: string, newCols: RegionBreakdownColumn[], newRows: RegionBreakdownRow[]) => {
+    setIsDirty(true);
+    setSyncIndicatorState(typeof navigator !== 'undefined' && !navigator.onLine ? 'unsaved_offline' : 'unsaved');
     if (onUpdateData) {
-      onUpdateData({
-        date: newDate,
-        region: selectedRegionFilter !== 'all' ? selectedRegionFilter : (newRows[0]?.region || ''),
-        columns: newCols,
-        rows: newRows
-      });
+      onUpdateData(buildMatrixPayload(newDate, newCols, newRows));
+    }
+  };
+
+  const handleManualSaveDraft = () => {
+    const payload = buildMatrixPayload(internalDate, columns, rows);
+    const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+    setSyncIndicatorState(offline ? 'unsaved_offline' : 'saving');
+    if (onSaveDraft) {
+      onSaveDraft(payload);
+    } else if (onUpdateData) {
+      onUpdateData(payload);
+      try {
+        window.dispatchEvent(new CustomEvent('epss:force_save_dsp_now', { detail: { reason: 'Explicit Save Draft' } }));
+      } catch {}
+    }
+    if (offline) {
+      setIsDirty(true);
+      showToast('⚠️ Saved locally (Offline). Changes are queued and will sync automatically when reconnected.');
+    } else {
+      setIsDirty(false);
+      setLastSyncedAtIso(new Date().toISOString());
+      showToast('✓ Draft saved & syncing to cloud!');
     }
   };
 
@@ -1478,6 +1623,63 @@ Notes: ${dossier.notes || ''}`;
     });
     return list;
   }, [columns, columnTotals, itemBenchmarks, derivedDspBenchmarks]);
+
+  const quotaReconciliation = useMemo(() => {
+    return columns.map(col => {
+      const assigned = columnTotals[col.id] || 0;
+      const quota = getItemBenchmarkLimit(col);
+      const remaining = quota !== null ? quota - assigned : null;
+      const status: 'over' | 'exact' | 'under' | 'uncapped' =
+        quota === null
+          ? 'uncapped'
+          : assigned > quota
+            ? 'over'
+            : assigned === quota
+              ? 'exact'
+              : 'under';
+      return { col, assigned, quota, remaining, status };
+    });
+  }, [columns, columnTotals, itemBenchmarks, derivedDspBenchmarks]);
+
+  const facilityValidation = useMemo(() => {
+    const hfRegions = extractHfRegions(hfListItems || []);
+    const invalidRegionRowIds = new Set<string>();
+    const unmatchedFacilityRowIds = new Set<string>();
+    const invalidRegionRows: { rowId: string; rowIdx: number; region: string; facility: string }[] = [];
+    const unmatchedFacilityRows: { rowId: string; rowIdx: number; region: string; facility: string }[] = [];
+
+    filteredRows.forEach((r, idx) => {
+      const reg = (r.region || '').trim();
+      const fac = (r.healthFacility || r.customerDescription || '').trim();
+      if (hfRegions.length > 0 && reg) {
+        const matchedReg = resolveHfRegionName(reg, hfRegions);
+        if (!matchedReg) {
+          invalidRegionRowIds.add(r.id);
+          invalidRegionRows.push({ rowId: r.id, rowIdx: idx + 1, region: reg, facility: fac });
+        }
+      }
+      if (masterHfItems.length > 0 && fac) {
+        const normFac = fac.toLowerCase();
+        const foundHf = masterHfItems.find(h => {
+          const desc = (h.customerDescription || '').trim().toLowerCase();
+          const cust = (h.customer || '').trim().toLowerCase();
+          const regOk = !reg || isRegionMatch(h.region, reg);
+          return regOk && (desc === normFac || cust === normFac || desc.includes(normFac) || normFac.includes(desc));
+        });
+        if (!foundHf) {
+          unmatchedFacilityRowIds.add(r.id);
+          unmatchedFacilityRows.push({ rowId: r.id, rowIdx: idx + 1, region: reg, facility: fac });
+        }
+      }
+    });
+
+    return {
+      invalidRegionRowIds,
+      unmatchedFacilityRowIds,
+      invalidRegionRows,
+      unmatchedFacilityRows
+    };
+  }, [filteredRows, hfListItems, masterHfItems]);
 
   // Auto Rebalance / Trim handler to meet EPSS Base Benchmarks
   const handleAutoTrimToBaseBenchmark = () => {
@@ -2011,6 +2213,214 @@ Notes: ${dossier.notes || ''}`;
     showToast(`✓ Exported ${filename}`);
   };
 
+  // Offline Excel Round-Trip ("Resume from Excel"): parse uploaded workbook & validate against HF Master
+  const handleExcelFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const firstSheet = wb.SheetNames[0];
+      if (!firstSheet) {
+        showToast('⚠️ Empty workbook — no sheets found.');
+        return;
+      }
+      const aoa: any[][] = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '' }) as any[][];
+      if (!aoa || aoa.length < 2) {
+        showToast('⚠️ Could not read header rows from Excel file.');
+        return;
+      }
+
+      // Extract optional Date row on row 0
+      let parsedDate = internalDate;
+      let headerRowIdx = 0;
+      const r0First = String(aoa[0]?.[0] || '').trim().toLowerCase();
+      if (r0First === 'date' && aoa[0]?.[1]) {
+        const rawDate = String(aoa[0][1]).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) parsedDate = rawDate.slice(0, 10);
+        headerRowIdx = 1;
+      }
+      // Scan up to row 4 for header row containing "Region" or "Name of health facility" / "Customer Description"
+      for (let i = headerRowIdx; i < Math.min(aoa.length, 5); i++) {
+        const cells = (aoa[i] || []).map((c: any) => String(c || '').trim().toLowerCase());
+        if (cells.includes('region') || cells.some(c => c.includes('health facility') || c.includes('customer description'))) {
+          headerRowIdx = i;
+          break;
+        }
+      }
+
+      const headerRow = (aoa[headerRowIdx] || []).map((c: any) => String(c || '').trim());
+      const nextRow = (aoa[headerRowIdx + 1] || []).map((c: any) => String(c || '').trim());
+      const hasSecondCodeRow =
+        nextRow.length > 0 &&
+        !nextRow[0] &&
+        !nextRow[1] &&
+        nextRow.some((cell, cIdx) => cIdx >= 4 && Boolean(cell) && !/^\d+(\.\d+)?$/.test(cell));
+
+      const codeRow = hasSecondCodeRow ? nextRow : [];
+      const dataStartIdx = headerRowIdx + (hasSecondCodeRow ? 2 : 1);
+
+      const findColIdx = (preds: ((s: string) => boolean)[]) =>
+        headerRow.findIndex(h => {
+          const low = h.toLowerCase();
+          return preds.some(p => p(low));
+        });
+
+      const idxRegion = findColIdx([s => s === 'region']);
+      const idxZone = findColIdx([s => s === 'zone']);
+      const idxWoreda = findColIdx([s => s === 'woreda']);
+      const idxFacility = findColIdx([s => s.includes('health facility'), s => s.includes('customer description'), s => s === 'facility']);
+      const idxPackages = findColIdx([s => s.includes('pack')]);
+      const idxHub = findColIdx([s => s === 'hub' || s === 'epss hub']);
+      const idxDateCol = findColIdx([s => s === 'date']);
+      const idxSn = findColIdx([s => s === 's/n' || s === 'sn' || s === '#']);
+
+      const metaIndices = new Set([idxRegion, idxZone, idxWoreda, idxFacility, idxPackages, idxHub, idxDateCol, idxSn].filter(i => i >= 0));
+      const equipColMappings: { excelIdx: number; col: RegionBreakdownColumn }[] = [];
+      const resolvedColumns: RegionBreakdownColumn[] = [...columns];
+
+      headerRow.forEach((hName, cIdx) => {
+        if (metaIndices.has(cIdx)) return;
+        const cleanName = hName.trim();
+        const cleanCode = (codeRow[cIdx] || '').trim();
+        if (!cleanName || cleanName.toLowerCase() === 'row total' || cleanName.toLowerCase() === 'total') return;
+
+        let matchedCol = resolvedColumns.find(
+          c =>
+            (cleanCode && c.code && c.code.trim().toLowerCase() === cleanCode.toLowerCase()) ||
+            c.name.trim().toLowerCase() === cleanName.toLowerCase()
+        );
+        if (!matchedCol) {
+          matchedCol = {
+            id: `col-xls-${Date.now()}-${cIdx}`,
+            name: cleanName,
+            code: cleanCode
+          };
+          resolvedColumns.push(matchedCol);
+        }
+        equipColMappings.push({ excelIdx: cIdx, col: matchedCol });
+      });
+
+      if (equipColMappings.length === 0) {
+        showToast('⚠️ No equipment quantity columns detected in the uploaded spreadsheet.');
+        return;
+      }
+
+      const hfRegions = extractHfRegions(hfListItems || []);
+      const parsedRows: RegionBreakdownRow[] = [];
+      const unmatchedRegionRows: { rowIdx: number; rawRegion: string; facility: string }[] = [];
+      const unmatchedFacilityRows: { rowIdx: number; region: string; rawFacility: string }[] = [];
+      let matchedFacilityCount = 0;
+
+      for (let rIdx = dataStartIdx; rIdx < aoa.length; rIdx++) {
+        const rawRow = aoa[rIdx] || [];
+        const firstNonEmpty = rawRow.find(c => String(c || '').trim() !== '');
+        if (!firstNonEmpty) continue;
+        const firstStr = String(rawRow[0] || '').trim().toUpperCase();
+        if (firstStr === 'TOTAL' || firstStr.startsWith('GRAND TOTAL')) break;
+
+        const rawRegion = idxRegion >= 0 ? String(rawRow[idxRegion] || '').trim() : '';
+        const rawZone = idxZone >= 0 ? String(rawRow[idxZone] || '').trim() : '';
+        const rawWoreda = idxWoreda >= 0 ? String(rawRow[idxWoreda] || '').trim() : '';
+        const rawFacility = idxFacility >= 0 ? String(rawRow[idxFacility] || '').trim() : '';
+        const rawPkg = idxPackages >= 0 ? String(rawRow[idxPackages] || '').trim() : '';
+        const rawHub = idxHub >= 0 ? String(rawRow[idxHub] || '').trim() : '';
+
+        if (!rawRegion && !rawFacility) continue;
+
+        let canonicalRegion = rawRegion;
+        if (hfRegions.length > 0 && rawRegion) {
+          const hit = resolveHfRegionName(rawRegion, hfRegions);
+          if (hit) canonicalRegion = hit;
+          else unmatchedRegionRows.push({ rowIdx: rIdx + 1, rawRegion, facility: rawFacility });
+        }
+
+        const normFac = rawFacility.toLowerCase();
+        const matchedHf = masterHfItems.find(h => {
+          const desc = (h.customerDescription || '').trim().toLowerCase();
+          const cust = (h.customer || '').trim().toLowerCase();
+          const regOk = !canonicalRegion || isRegionMatch(h.region, canonicalRegion);
+          return regOk && normFac && (desc === normFac || cust === normFac);
+        });
+
+        if (matchedHf) {
+          matchedFacilityCount += 1;
+        } else if (masterHfItems.length > 0 && rawFacility) {
+          unmatchedFacilityRows.push({ rowIdx: rIdx + 1, region: canonicalRegion || rawRegion, rawFacility });
+        }
+
+        const quantities: Record<string, number> = {};
+        resolvedColumns.forEach(c => { quantities[c.id] = 0; });
+        equipColMappings.forEach(({ excelIdx, col }) => {
+          const num = Number(rawRow[excelIdx]);
+          quantities[col.id] = !isNaN(num) && num > 0 ? num : 0;
+        });
+
+        const cleanFac = resolveFacilityNameOnly(matchedHf?.customerDescription, rawFacility, rawFacility);
+        parsedRows.push({
+          id: `row-xls-${Date.now()}-${rIdx}`,
+          date: parsedDate,
+          region: canonicalRegion || matchedHf?.region || '',
+          zone: matchedHf?.zoneDescription || matchedHf?.zoneCode || rawZone,
+          woreda: matchedHf?.woredaDescription || matchedHf?.woreda || rawWoreda,
+          hub: (matchedHf?.deliveringPlant && matchedHf.deliveringPlant !== 'HO01' ? matchedHf.deliveringPlant : rawHub) || '',
+          healthFacility: cleanFac,
+          customerDescription: cleanFac,
+          packages: rawPkg,
+          quantities
+        });
+      }
+
+      if (parsedRows.length === 0) {
+        showToast('⚠️ No valid facility rows found in uploaded Excel sheet.');
+        return;
+      }
+
+      setExcelImportPreview({
+        fileName: file.name,
+        date: parsedDate,
+        columns: resolvedColumns,
+        rows: parsedRows,
+        matchedFacilityCount,
+        unmatchedRegionRows,
+        unmatchedFacilityRows
+      });
+    } catch (err) {
+      console.error('Excel import parse error:', err);
+      showToast('❌ Could not parse Excel file. Please upload a valid .xlsx, .xls, or .csv breakdown sheet.');
+    }
+  };
+
+  const applyExcelImportPreview = (mode: 'replace' | 'merge') => {
+    if (!excelImportPreview) return;
+    setIsEditingMode(true);
+    let nextRows: RegionBreakdownRow[] = [];
+    if (mode === 'replace') {
+      nextRows = excelImportPreview.rows;
+    } else {
+      const existingByKey = new Map(
+        rows.map(r => [`${(r.region || '').trim().toLowerCase()}::${(r.healthFacility || r.customerDescription || '').trim().toLowerCase()}`, r])
+      );
+      const mergedMap = new Map<string, RegionBreakdownRow>();
+      rows.forEach(r => {
+        mergedMap.set(`${(r.region || '').trim().toLowerCase()}::${(r.healthFacility || r.customerDescription || '').trim().toLowerCase()}`, r);
+      });
+      excelImportPreview.rows.forEach(imp => {
+        const key = `${(imp.region || '').trim().toLowerCase()}::${(imp.healthFacility || imp.customerDescription || '').trim().toLowerCase()}`;
+        const prevRow = existingByKey.get(key);
+        mergedMap.set(key, prevRow ? { ...prevRow, packages: imp.packages || prevRow.packages, quantities: { ...prevRow.quantities, ...imp.quantities } } : imp);
+      });
+      nextRows = Array.from(mergedMap.values());
+    }
+    setInternalDate(excelImportPreview.date);
+    setColumns(excelImportPreview.columns);
+    setRows(nextRows);
+    notifyChange(excelImportPreview.date, excelImportPreview.columns, nextRows);
+    showToast(`✓ Resumed draft from Excel (${excelImportPreview.rows.length} facility rows ${mode === 'replace' ? 'loaded' : 'merged'})!`);
+    setExcelImportPreview(null);
+  };
+
   // Export to CSV matching the full matrix columns
   const handleExportCSV = () => {
     const esc = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
@@ -2312,6 +2722,86 @@ Notes: ${dossier.notes || ''}`;
               </div>
             )}
 
+            {/* Collaboration Metadata + Sync Status + Explicit Save Draft Button */}
+            <div className="flex flex-wrap items-center gap-2 mr-1">
+              {(activeDraftRecord?.lastEditedBy || data?.lastEditedBy || lastSyncedAtIso) && (
+                <span
+                  className="hidden xl:inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-mono tabular-nums"
+                  title="Draft collaboration edit history"
+                >
+                  <Users className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <span>
+                    Last edited by{' '}
+                    <strong className="text-slate-800 font-sans">
+                      {activeDraftRecord?.lastEditedBy || data?.lastEditedBy || currentUserName || 'Team'}
+                    </strong>
+                    {lastSyncedAtIso
+                      ? ` at ${new Date(lastSyncedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                      : ''}
+                    {(activeDraftRecord?.draftRevision || data?.draftRevision)
+                      ? ` · Rev #${activeDraftRecord?.draftRevision || data?.draftRevision}`
+                      : ''}
+                  </span>
+                </span>
+              )}
+
+              <div
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-mono tabular-nums font-semibold ${
+                  syncIndicatorState === 'unsaved_offline' || !isOnline
+                    ? 'bg-rose-50 text-rose-800 border-rose-200'
+                    : syncIndicatorState === 'saving'
+                      ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                      : syncIndicatorState === 'error'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : syncIndicatorState === 'unsaved' || isDirty
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                }`}
+              >
+                {syncIndicatorState === 'unsaved_offline' || !isOnline ? (
+                  <>
+                    <WifiOff className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                    <span>Unsaved — Offline (Queued)</span>
+                  </>
+                ) : syncIndicatorState === 'saving' ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 text-indigo-600 animate-spin shrink-0" />
+                    <span>Saving changes...</span>
+                  </>
+                ) : syncIndicatorState === 'error' ? (
+                  <>
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Sync Retry Pending</span>
+                  </>
+                ) : syncIndicatorState === 'unsaved' || isDirty ? (
+                  <>
+                    <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Unsaved edits</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      Up to date
+                      {lastSyncedAtIso
+                        ? ` at ${new Date(lastSyncedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                        : ''}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleManualSaveDraft}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95"
+                title="Save current breakdown progress immediately as an editable draft"
+              >
+                <Save className="w-3.5 h-3.5 text-amber-400" />
+                <span>Save Draft</span>
+              </button>
+            </div>
+
             {onOpenSavedDrafts && (
               <button
                 type="button"
@@ -2328,102 +2818,71 @@ Notes: ${dossier.notes || ''}`;
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setIsSubmitDropdownOpen(!isSubmitDropdownOpen)}
-              className="flex items-center gap-3 px-6 py-2.5 bg-[#0a0f1d] hover:bg-black text-white rounded-full font-black text-xs sm:text-sm shadow-xl hover:shadow-emerald-900/40 transition-all transform active:scale-95 border border-slate-700/80 cursor-pointer tracking-wider uppercase group"
-              title={activeHubMapped ? "Submit official breakdown matrix to EPSS Hubs and Branches for distribution execution" : "Submit official breakdown matrix to MOH via System Transmittal, Email, or WhatsApp"}
-            >
-              <span className={`w-3.5 h-3.5 rounded-full animate-pulse shrink-0 ${activeHubMapped ? 'bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,1)]' : 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,1)]'}`} />
-              <span className={`tracking-widest font-black text-white transition-colors ${activeHubMapped ? 'group-hover:text-emerald-300' : 'group-hover:text-amber-300'}`}>
-                {activeHubMapped ? 'SUBMIT BREAKDOWN FOR HUB/BRANCHES' : 'SUBMIT BREAKDOWN TO MOH'}
-              </span>
-              <span className={`w-6 h-6 rounded-full text-slate-950 flex items-center justify-center font-black text-xs shadow-inner shrink-0 ml-1 ${activeHubMapped ? 'bg-emerald-400' : 'bg-amber-400'}`}>
-                3
-              </span>
-              <ChevronDown className={`w-4 h-4 transition-transform ${activeHubMapped ? 'text-emerald-400' : 'text-amber-400'} ${isSubmitDropdownOpen ? 'rotate-180' : ''}`} />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsSubmitDropdownOpen(!isSubmitDropdownOpen)}
+                className="flex items-center gap-3 px-6 py-2.5 bg-[#0a0f1d] hover:bg-black text-white rounded-full font-black text-xs sm:text-sm shadow-xl hover:shadow-emerald-900/40 transition-all transform active:scale-95 border border-slate-700/80 cursor-pointer tracking-wider uppercase group"
+                title={activeHubMapped ? "Submit official breakdown matrix to EPSS Hubs and Branches for distribution execution" : "Submit official breakdown matrix to MOH via System Transmittal, Email, or WhatsApp"}
+              >
+                <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${activeHubMapped ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                <span className={`tracking-widest font-black text-white transition-colors ${activeHubMapped ? 'group-hover:text-emerald-300' : 'group-hover:text-amber-300'}`}>
+                  {activeHubMapped ? 'SUBMIT BREAKDOWN FOR HUB/BRANCHES' : 'SUBMIT BREAKDOWN TO MOH'}
+                </span>
+                <span className={`w-6 h-6 rounded-full text-slate-950 flex items-center justify-center font-black text-xs shadow-inner shrink-0 ml-1 ${activeHubMapped ? 'bg-emerald-400' : 'bg-amber-400'}`}>
+                  3
+                </span>
+                <ChevronDown className={`w-4 h-4 transition-transform ${activeHubMapped ? 'text-emerald-400' : 'text-amber-400'} ${isSubmitDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
 
-            {/* Submission Channels Dropdown Popover */}
-            {isSubmitDropdownOpen && (
-              <div className={`absolute right-0 mt-2 w-80 bg-[#0a0f1d] border-2 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 ${activeHubMapped ? 'border-emerald-400/80' : 'border-amber-400/80'}`}>
-                <div className="px-3 py-2 border-b border-slate-800">
-                  <span className={`text-[10px] font-black uppercase tracking-wider block ${activeHubMapped ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {activeHubMapped ? 'Select Hub / Branch Submission Channel:' : 'Select MOH Submission Channel:'}
-                  </span>
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    {activeHubMapped ? 'Official dispatch routes for EPSS Hubs & Delivering Branches' : 'Official dispatch routes for PMD MOH'}
-                  </span>
+              {/* Submission Channels Dropdown Popover */}
+              {isSubmitDropdownOpen && (
+                <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-2.5 px-2 z-50 animate-in fade-in slide-in-from-top-2">
+                  <div className="px-2.5 pb-2 mb-1 border-b border-slate-100">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700 block">
+                      {activeHubMapped ? 'SUBMIT TO HUBS & BRANCHES' : 'SUBMIT TO PMD MOH'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSubmitDropdownOpen(false);
+                        setTransmittalDestination(activeHubMapped ? 'EPSS' : 'MOH');
+                        setIsTransmitModalFullView(true);
+                        setIsTransmitModalOpen(true);
+                      }}
+                      className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 text-left transition cursor-pointer text-sm font-semibold text-slate-900"
+                    >
+                      Submit Now
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSubmitDropdownOpen(false);
+                        setIsEmailModalOpen(true);
+                      }}
+                      className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 text-left transition cursor-pointer text-sm font-semibold text-slate-900"
+                    >
+                      Submit via Email
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSubmitDropdownOpen(false);
+                        setIsWhatsAppModalOpen(true);
+                      }}
+                      className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-100 text-left transition cursor-pointer text-sm font-semibold text-slate-900"
+                    >
+                      Submit via WhatsApp
+                    </button>
+                  </div>
                 </div>
-
-                <div className="space-y-1 pt-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSubmitDropdownOpen(false);
-                      setTransmittalDestination(activeHubMapped ? 'EPSS' : 'MOH');
-                      setIsTransmitModalFullView(true);
-                      setIsTransmitModalOpen(true);
-                    }}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left transition cursor-pointer text-xs group"
-                  >
-                    <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
-                      <Send className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-bold text-white group-hover:text-emerald-300">
-                        {activeHubMapped ? '1. Direct System Transmittal to Hubs/Branches' : '1. Direct System Transmittal'}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {activeHubMapped ? 'Digital authorization & branch warehouse manifests' : 'Digital authorization & audit log'}
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSubmitDropdownOpen(false);
-                      setIsEmailModalOpen(true);
-                    }}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left transition cursor-pointer text-xs group"
-                  >
-                    <div className="p-2 rounded-lg bg-cyan-500/20 text-cyan-400 group-hover:bg-cyan-500 group-hover:text-slate-950 transition">
-                      <Mail className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-bold text-white group-hover:text-cyan-300">
-                        {activeHubMapped ? '2. Send via Email to Hub Managers' : '2. Send via Email'}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {activeHubMapped ? 'Dispatch to EPSS Hub Managers & Branches' : 'Dispatch via email client'}
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSubmitDropdownOpen(false);
-                      setIsWhatsAppModalOpen(true);
-                    }}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left transition cursor-pointer text-xs group"
-                  >
-                    <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
-                      <MessageCircle className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-bold text-white group-hover:text-emerald-300">
-                        {activeHubMapped ? '3. Send via WhatsApp Hub Desk' : '3. Send via WhatsApp Desk'}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {activeHubMapped ? 'Regional Hub Coordinators & Logistics Network' : 'Web dispatch & auto Excel matrix'}
-                      </div>
-                    </div>
-                  </button>
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
@@ -3039,7 +3498,32 @@ Notes: ${dossier.notes || ''}`;
           </div>
 
           {effectiveEditable && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={excelImportInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleExcelFileSelected}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title="Download working breakdown as Excel (.xlsx) for offline editing"
+              >
+                <FileSpreadsheet size={14} />
+                <span>Export Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => excelImportInputRef.current?.click()}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title="Import an edited Excel breakdown back into this active draft with Health Facility validation"
+              >
+                <Upload size={14} className="text-slate-700" />
+                <span>Resume from Excel</span>
+              </button>
               <button
                 type="button"
                 onClick={handleAddRow}
@@ -3581,6 +4065,159 @@ Notes: ${dossier.notes || ''}`;
           </div>
         </div>
       ) : (
+        <div className="space-y-3">
+          {/* Collaboration Conflict Protection Banner */}
+          {draftConflict && (
+            <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>Collaboration Conflict: Newer team draft detected on server</span>
+                </div>
+                <p className="text-[11px] text-amber-900 font-mono">
+                  Remote edited by <strong className="font-sans">{draftConflict.remoteRecord.lastEditedBy || 'Team Member'}</strong>
+                  {draftConflict.remoteRecord.lastEditedAt
+                    ? ` at ${new Date(draftConflict.remoteRecord.lastEditedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    : ''}
+                  {` (Rev #${draftConflict.remoteRecord.draftRevision || 1}) · Your unsaved local changes have been protected.`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const remoteMatrix = draftConflict.remoteRecord.facilityMatrixData;
+                    if (remoteMatrix) {
+                      setInternalDate(remoteMatrix.date || internalDate);
+                      setColumns(remoteMatrix.columns || []);
+                      setRows(remoteMatrix.rows || []);
+                      setIsDirty(false);
+                      setLastSyncedAtIso(draftConflict.remoteRecord.lastEditedAt || new Date().toISOString());
+                      onUpdateData?.(remoteMatrix);
+                    }
+                    setDraftConflict(null);
+                    showToast('✓ Loaded newer team draft version.');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer transition"
+                >
+                  Load Newer Team Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const bumpedRev = Math.max(
+                      (draftConflict.remoteRecord.draftRevision || 0) + 1,
+                      (draftConflict.localRecord.draftRevision || 0) + 1
+                    );
+                    const payload = { ...buildMatrixPayload(internalDate, columns, rows), draftRevision: bumpedRev };
+                    onSaveDraft?.(payload);
+                    setDraftConflict(null);
+                    showToast('✓ Kept your local edits and pushed overwrite revision.');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-bold cursor-pointer transition"
+                >
+                  Keep &amp; Overwrite with Mine
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Live Quota Reconciliation & HF Validation Strip */}
+          {effectiveEditable && matrixTemplateFormat !== 'item' && columns.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                  <CheckCircle2 className="w-4 h-4 text-slate-700 shrink-0" />
+                  <span>Live Quota Reconciliation &amp; Health Facility Verification</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-slate-600">
+                  <span>
+                    Assigned: <strong className="text-slate-900">{formatNumber(grandTotalUnits)}</strong>
+                  </span>
+                  <span>·</span>
+                  <span>
+                    HF Matched:{' '}
+                    <strong className={facilityValidation.invalidRegionRows.length > 0 ? 'text-rose-700' : 'text-emerald-700'}>
+                      {filteredRows.length - facilityValidation.unmatchedFacilityRows.length}/{filteredRows.length}
+                    </strong>
+                  </span>
+                  {facilityValidation.invalidRegionRows.length > 0 && (
+                    <>
+                      <span>·</span>
+                      <span className="text-rose-700 font-bold">
+                        {facilityValidation.invalidRegionRows.length} Invalid Region{facilityValidation.invalidRegionRows.length === 1 ? '' : 's'}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {quotaReconciliation.map(({ col, assigned, quota, remaining, status }) => (
+                  <div
+                    key={`quota-${col.id}`}
+                    className={`px-2.5 py-2 rounded-lg border text-xs ${
+                      status === 'over'
+                        ? 'bg-rose-50 border-rose-300 text-rose-950'
+                        : status === 'exact'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                          : 'bg-slate-50 border-slate-200 text-slate-900'
+                    }`}
+                  >
+                    <div className="font-semibold text-[11px] truncate" title={col.name}>
+                      {col.name}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 mt-1 font-mono tabular-nums text-[11px]">
+                      <span>
+                        Assigned <strong>{formatNumber(assigned)}</strong>
+                        {quota !== null ? ` / ${formatNumber(quota)}` : ''}
+                      </span>
+                      <span
+                        className={`font-bold ${
+                          status === 'over'
+                            ? 'text-rose-700'
+                            : status === 'exact'
+                              ? 'text-emerald-700'
+                              : status === 'under'
+                                ? 'text-amber-700'
+                                : 'text-slate-500'
+                        }`}
+                      >
+                        {remaining === null
+                          ? 'No Cap'
+                          : remaining < 0
+                            ? `Over +${formatNumber(Math.abs(remaining))}`
+                            : remaining === 0
+                              ? 'Exact Quota'
+                              : `${formatNumber(remaining)} left`}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {(facilityValidation.invalidRegionRows.length > 0 || facilityValidation.unmatchedFacilityRows.length > 0) && (
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                    <span>
+                      {facilityValidation.invalidRegionRows.length > 0 && (
+                        <>
+                          <strong>{facilityValidation.invalidRegionRows.length} row(s)</strong> use regions outside the Health Facility Master List ({facilityValidation.invalidRegionRows.slice(0, 3).map(r => r.region || `Row ${r.rowIdx}`).join(', ')}).{' '}
+                        </>
+                      )}
+                      {facilityValidation.unmatchedFacilityRows.length > 0 && (
+                        <>
+                          <strong>{facilityValidation.unmatchedFacilityRows.length} facility name(s)</strong> did not match HF Master records.
+                        </>
+                      )}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
         <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse font-sans">
@@ -4069,6 +4706,7 @@ Notes: ${dossier.notes || ''}`;
           </table>
         </div>
       </div>
+      </div>
       )}
 
 
@@ -4460,6 +5098,36 @@ Notes: ${dossier.notes || ''}`;
               </div>
             </div>
 
+            {(overAllocatedColumns.length > 0 || facilityValidation.invalidRegionRows.length > 0) && (
+              <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-xs text-rose-950 space-y-1.5 shrink-0">
+                <div className="flex items-center justify-between gap-2 font-bold">
+                  <span className="flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" />
+                    <span>Pre-Submission Validation Warnings</span>
+                  </span>
+                  {overAllocatedColumns.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleAutoTrimToBaseBenchmark}
+                      className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold cursor-pointer"
+                    >
+                      Auto-Rebalance Over-Allocations
+                    </button>
+                  )}
+                </div>
+                {overAllocatedColumns.length > 0 && (
+                  <p className="text-[11px] font-mono">
+                    Over-allocated: {overAllocatedColumns.map(o => `${o.col.name} (+${o.excess} over ${o.base})`).join('; ')}
+                  </p>
+                )}
+                {facilityValidation.invalidRegionRows.length > 0 && (
+                  <p className="text-[11px]">
+                    {facilityValidation.invalidRegionRows.length} row(s) contain regions not present in the Health Facility Master List.
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 shrink-0">
               <button
                 type="button"
@@ -4470,7 +5138,12 @@ Notes: ${dossier.notes || ''}`;
               </button>
               <button
                 type="button"
+                disabled={overAllocatedColumns.length > 0}
                 onClick={() => {
+                  if (overAllocatedColumns.length > 0) {
+                    alert('Please rebalance over-allocated equipment quantities to match the quota before transmitting.');
+                    return;
+                  }
                   if (!manualSignatoryName.trim() || !manualSignatoryRole.trim()) {
                     alert('Please fill in Authorized Person and Role before transmitting.');
                     return;
@@ -4941,6 +5614,98 @@ Notes: ${dossier.notes || ''}`;
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* RESUME FROM EXCEL VALIDATION MODAL */}
+      {excelImportPreview && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <FileSpreadsheet className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Resume from Excel — Master List Validation</h3>
+                  <p className="text-[11px] text-slate-500 font-mono">{excelImportPreview.fileName}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExcelImportPreview(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono tabular-nums">
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-[10px] text-slate-500 font-sans">Parsed Rows</div>
+                <div className="text-base font-bold text-slate-900">{excelImportPreview.rows.length}</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div className="text-[10px] text-emerald-700 font-sans">HF Master Matched</div>
+                <div className="text-base font-bold text-emerald-900">{excelImportPreview.matchedFacilityCount}</div>
+              </div>
+              <div className={`p-2.5 rounded-xl border ${excelImportPreview.unmatchedRegionRows.length > 0 ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'}`}>
+                <div className="text-[10px] text-slate-600 font-sans">Invalid Regions</div>
+                <div className={`text-base font-bold ${excelImportPreview.unmatchedRegionRows.length > 0 ? 'text-rose-700' : 'text-slate-900'}`}>
+                  {excelImportPreview.unmatchedRegionRows.length}
+                </div>
+              </div>
+              <div className={`p-2.5 rounded-xl border ${excelImportPreview.unmatchedFacilityRows.length > 0 ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
+                <div className="text-[10px] text-slate-600 font-sans">Unmatched Facilities</div>
+                <div className={`text-base font-bold ${excelImportPreview.unmatchedFacilityRows.length > 0 ? 'text-amber-700' : 'text-slate-900'}`}>
+                  {excelImportPreview.unmatchedFacilityRows.length}
+                </div>
+              </div>
+            </div>
+
+            {(excelImportPreview.unmatchedRegionRows.length > 0 || excelImportPreview.unmatchedFacilityRows.length > 0) && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 space-y-1 max-h-36 overflow-y-auto">
+                <div className="font-bold flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                  <span>Master List Exceptions Detected (You can still import and fix inline):</span>
+                </div>
+                {excelImportPreview.unmatchedRegionRows.slice(0, 6).map((item, idx) => (
+                  <div key={`ur-${idx}`} className="font-mono">
+                    Row {item.rowIdx}: Region &ldquo;{item.rawRegion}&rdquo; not in HF Master ({item.facility || 'No facility'})
+                  </div>
+                ))}
+                {excelImportPreview.unmatchedFacilityRows.slice(0, 6).map((item, idx) => (
+                  <div key={`uf-${idx}`} className="font-mono">
+                    Row {item.rowIdx}: Facility &ldquo;{item.rawFacility}&rdquo; not matched in {item.region || 'selected region'}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setExcelImportPreview(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => applyExcelImportPreview('merge')}
+                className="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold cursor-pointer"
+              >
+                Merge Into Current Draft
+              </button>
+              <button
+                type="button"
+                onClick={() => applyExcelImportPreview('replace')}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold cursor-pointer"
+              >
+                Replace Active Draft ({excelImportPreview.rows.length} Rows)
+              </button>
             </div>
           </div>
         </div>

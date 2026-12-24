@@ -452,25 +452,30 @@ async function finishFetch(data: CentralMasterData): Promise<CentralMasterData> 
   }
 }
 
-export type SupabaseSyncState = 'syncing' | 'synced' | 'error';
+export type SupabaseSyncState = 'syncing' | 'synced' | 'error' | 'offline_queued';
 export interface SupabaseSyncEventDetail {
   state: SupabaseSyncState;
   pending: number;
   kind?: string;
   version?: number;
   message?: string;
-  /** Set on 'error' events: true while an automatic retry is scheduled. */
+  /** Set on 'error' or 'offline_queued' events: true while retry/flush is pending. */
   willRetry?: boolean;
   attempt?: number;
+  timestamp?: string;
   /** Chunk upload progress for the current push. */
   progress?: { done: number; total: number };
 }
 export const SUPABASE_SYNC_EVENT = 'epss_supabase_sync';
 
 let pendingPushes = 0;
+let lastSyncedTimestamp: string | null = null;
 function emitSyncEvent(detail: SupabaseSyncEventDetail): void {
+  if (detail.state === 'synced') {
+    lastSyncedTimestamp = detail.timestamp || new Date().toISOString();
+  }
   try {
-    window.dispatchEvent(new CustomEvent(SUPABASE_SYNC_EVENT, { detail }));
+    window.dispatchEvent(new CustomEvent(SUPABASE_SYNC_EVENT, { detail: { ...detail, timestamp: detail.timestamp || lastSyncedTimestamp || undefined } }));
   } catch {}
 }
 
@@ -482,6 +487,52 @@ type PushUpdates = Partial<CentralMasterData> & {
   updatedBy?: string;
   updateKind?: string;
 };
+
+let queuedUpdates: PushUpdates | null = null;
+let isFlushingQueue = false;
+
+function enqueueFailedUpdates(updates: PushUpdates): void {
+  queuedUpdates = {
+    ...(queuedUpdates || {}),
+    ...updates
+  };
+}
+
+function clearCommittedUpdatesFromQueue(committed: PushUpdates): void {
+  if (!queuedUpdates) return;
+  const remaining: PushUpdates = { ...queuedUpdates };
+  (Object.keys(committed) as (keyof PushUpdates)[]).forEach((k) => {
+    if (k !== 'updatedBy' && k !== 'updateKind') {
+      delete remaining[k];
+    }
+  });
+  const hasPayloadKeys = (Object.keys(remaining) as (keyof PushUpdates)[]).some(
+    (k) => k !== 'updatedBy' && k !== 'updateKind' && remaining[k] !== undefined
+  );
+  queuedUpdates = hasPayloadKeys ? remaining : null;
+}
+
+export function hasPendingCentralPushes(): boolean {
+  return pendingPushes > 0 || queuedUpdates !== null;
+}
+
+export function getLastCentralSyncTime(): string | null {
+  return lastSyncedTimestamp;
+}
+
+export function getCentralSyncSnapshot(): {
+  pending: number;
+  hasQueue: boolean;
+  lastSyncedAt: string | null;
+  online: boolean;
+} {
+  return {
+    pending: pendingPushes,
+    hasQueue: queuedUpdates !== null,
+    lastSyncedAt: lastSyncedTimestamp,
+    online: typeof navigator !== 'undefined' ? navigator.onLine : true
+  };
+}
 
 // Details of the most recent failed attempt (read by the retry wrapper below).
 let lastPushFailure: { message: string; status?: number } | null = null;
@@ -707,17 +758,49 @@ const isRetryableFailure = (f: { status?: number }) =>
  * Pushes updates to the central server. Retries network errors, timeouts, 429 and 5xx
  * with exponential backoff + jitter. 4xx errors (bad request, auth, forbidden) are NOT retried.
  * Chunks that already uploaded are skipped on retry (content-hash comparison), so retries are cheap.
+ * When offline or retries exhaust, queues changes in memory and auto-flushes as soon as connectivity returns.
  */
 export async function pushCentralMasterData(updates: PushUpdates): Promise<CentralSyncStatus | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    enqueueFailedUpdates(updates);
+    lastPushFailure = { message: 'Offline — changes queued for automatic sync' };
+    emitSyncEvent({
+      state: 'offline_queued',
+      pending: pendingPushes + 1,
+      kind: updates.updateKind,
+      message: 'Offline — changes queued to auto-sync when connection returns',
+      willRetry: true
+    });
+    return null;
+  }
+
   for (let attempt = 1; attempt <= MAX_PUSH_ATTEMPTS; attempt++) {
     const result = await pushOnce(updates, true);
-    if (result) return result;
+    if (result) {
+      clearCommittedUpdatesFromQueue(updates);
+      return result;
+    }
 
     const failure = lastPushFailure || { message: 'Sync failed' };
-    const canRetry = isRetryableFailure(failure) && attempt < MAX_PUSH_ATTEMPTS;
+    const retryable = isRetryableFailure(failure);
+    const canRetry = retryable && attempt < MAX_PUSH_ATTEMPTS && (typeof navigator === 'undefined' || navigator.onLine !== false);
+    if (!canRetry && retryable) {
+      enqueueFailedUpdates(updates);
+      emitSyncEvent({
+        state: 'offline_queued',
+        pending: pendingPushes + 1,
+        kind: updates.updateKind,
+        message: 'Connection interrupted — changes queued for automatic retry',
+        willRetry: true,
+        attempt
+      });
+      return null;
+    }
+
     emitSyncEvent({
       state: 'error',
       pending: pendingPushes,
+      kind: updates.updateKind,
       message: failure.message,
       willRetry: canRetry,
       attempt
@@ -728,6 +811,37 @@ export async function pushCentralMasterData(updates: PushUpdates): Promise<Centr
     await new Promise((r) => setTimeout(r, delay));
   }
   return null;
+}
+
+export async function flushQueuedPushes(): Promise<CentralSyncStatus | null> {
+  if (!queuedUpdates || isFlushingQueue) return null;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+  isFlushingQueue = true;
+  try {
+    const snapshot = queuedUpdates;
+    const res = await pushCentralMasterData(snapshot);
+    return res;
+  } finally {
+    isFlushingQueue = false;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    if (queuedUpdates) {
+      void flushQueuedPushes();
+    }
+  });
+  window.addEventListener('offline', () => {
+    if (hasPendingCentralPushes()) {
+      emitSyncEvent({
+        state: 'offline_queued',
+        pending: Math.max(1, pendingPushes),
+        message: 'Connection lost — unsaved edits queued until online',
+        willRetry: true
+      });
+    }
+  });
 }
 
 /**

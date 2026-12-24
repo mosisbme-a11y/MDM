@@ -174,10 +174,17 @@ export const SavedDraftsManagerModal: React.FC<SavedDraftsManagerModalProps> = (
                       {draft.notes || 'No custom remarks or justification provided.'}
                     </p>
 
-                    <div className="flex items-center gap-4 pt-1 text-[11px] text-slate-500 font-medium">
-                      <span>Items Included: <strong className="text-slate-800">{draft.itemsIncluded?.length || draft.totalDevices}</strong></span>
-                      <span>Total Qty: <strong className="text-slate-800">{formatNumber(draft.totalQuantity)} Units</strong></span>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] text-slate-500 font-medium">
+                      <span>Items Included: <strong className="text-slate-800 font-mono tabular-nums">{draft.itemsIncluded?.length || draft.totalDevices}</strong></span>
+                      <span>Total Qty: <strong className="text-slate-800 font-mono tabular-nums">{formatNumber(draft.totalQuantity)} Units</strong></span>
                       <span>Regions: <strong className="text-slate-800">{draft.targetedRegions?.join(', ') || ''}</strong></span>
+                      {(draft.lastEditedBy || draft.lastEditedAt) && (
+                        <span className="text-slate-600 font-mono tabular-nums">
+                          Last edited by <strong className="text-slate-800 font-sans">{draft.lastEditedBy || 'Team Member'}</strong>
+                          {draft.lastEditedAt ? ` at ${new Date(draft.lastEditedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                          {typeof draft.draftRevision === 'number' && draft.draftRevision > 0 ? ` · Rev #${draft.draftRevision}` : ''}
+                        </span>
+                      )}
                     </div>
                   </div>
 

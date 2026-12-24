@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { ProcurementRequestRecord, ProcurementWorkflowKey } from '../types';
 import { formatNumber, downloadCSV } from '../utils/formatters';
+import { MxcdToDmdCostingView } from './MxcdToDmdCostingView';
 
 export interface ProcurementWorkflowMeta {
   key: ProcurementWorkflowKey;
@@ -116,7 +117,7 @@ export const PROCUREMENT_WORKFLOW_META: Record<ProcurementWorkflowKey, Procureme
     key: 'mxcd-to-dmd',
     title: 'MXCD TO DMD',
     shortLabel: 'MXCD TO DMD',
-    description: 'Procurement feedback, requests, and status lists submitted from MXCD to DMD',
+    description: '15-column costing and price build-up sent from MXCD to DMD (FOB, NBE, LC, Freight, Storage, Custom, Insurance, Provision 11%, PMS 19.75%, Margin 10%, Final Price)',
     filePrefix: 'MXCD_TO_DMD',
     accentBg: 'bg-purple-600',
     accentText: 'text-purple-700',
@@ -305,7 +306,7 @@ interface MohProcRequestViewProps {
   isAdmin?: boolean;
 }
 
-export const MohProcRequestView: React.FC<MohProcRequestViewProps> = ({
+const MohProcRequestStandardView: React.FC<MohProcRequestViewProps> = ({
   workflowKey,
   records = [],
   onUploadData,
@@ -2186,3 +2187,21 @@ export const MohProcRequestView: React.FC<MohProcRequestViewProps> = ({
     </div>
   );
 };
+
+export const MohProcRequestView: React.FC<MohProcRequestViewProps> = (props) => {
+  if (props.workflowKey === 'mxcd-to-dmd') {
+    return (
+      <MxcdToDmdCostingView
+        records={props.records}
+        onUploadData={props.onUploadData}
+        onAddRecord={props.onAddRecord}
+        onUpdateRecord={props.onUpdateRecord}
+        onDeleteRecord={props.onDeleteRecord}
+        onClearData={props.onClearData}
+        isAdmin={props.isAdmin}
+      />
+    );
+  }
+  return <MohProcRequestStandardView {...props} />;
+};
+

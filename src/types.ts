@@ -426,6 +426,19 @@ export interface ProcurementRequestRecord {
   remark?: string;
   uploadedAt?: string;
   sourceFile?: string;
+  // MXCD TO DMD 15-column official costing format fields
+  currency?: string;
+  fobPrice?: number;
+  nbe?: number;
+  lc?: number;
+  freight?: number;
+  storage?: number;
+  custom?: number;
+  insurance?: number;
+  provision11?: number;
+  pms1975?: number;
+  margin10?: number;
+  finalPrice?: number;
 }
 
 export interface PipelineStageMetric {
@@ -809,6 +822,10 @@ export interface RegionBreakdownMatrixData {
   region: string;
   columns: RegionBreakdownColumn[];
   rows: RegionBreakdownRow[];
+  lastEditedBy?: string;
+  lastEditedByEmail?: string;
+  lastEditedAt?: string;
+  draftRevision?: number;
 }
 
 export type DspDossierStatus =
@@ -896,6 +913,10 @@ export interface DspWorkflowRecord {
   authorizedPerson?: string;
   organization?: string;
   role?: string;
+  lastEditedBy?: string;
+  lastEditedByEmail?: string;
+  lastEditedAt?: string;
+  draftRevision?: number;
 }
 
 export interface SupplyPlanRecord {

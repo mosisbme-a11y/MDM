@@ -30,6 +30,7 @@ import { NationalSpecView } from './NationalSpecView';
 import { ProcurementTeamView } from './ProcurementTeamView';
 import { MohMdView } from './MohMdView';
 import { MohProcRequestView, PROCUREMENT_WORKFLOW_META } from './MohProcRequestView';
+import { MxcdToDmdCostingView } from './MxcdToDmdCostingView';
 
 export type ProcurementSubTabKey =
   | 'hp'
@@ -563,16 +564,28 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
 
         {isWorkflowView && (
           <div key={`view-workflow-${activeKey}`} className="w-full">
-            <MohProcRequestView
-              workflowKey={activeKey as ProcurementWorkflowKey}
-              records={procurementWorkflowRecords}
-              onUploadData={onUploadProcurementWorkflowData}
-              onAddRecord={onAddProcurementWorkflowRecord}
-              onUpdateRecord={onUpdateProcurementWorkflowRecord}
-              onDeleteRecord={onDeleteProcurementWorkflowRecord}
-              onClearData={onClearProcurementWorkflowData}
-              isAdmin={isAdmin}
-            />
+            {activeKey === 'mxcd-to-dmd' ? (
+              <MxcdToDmdCostingView
+                records={procurementWorkflowRecords}
+                onUploadData={onUploadProcurementWorkflowData}
+                onAddRecord={onAddProcurementWorkflowRecord}
+                onUpdateRecord={onUpdateProcurementWorkflowRecord}
+                onDeleteRecord={onDeleteProcurementWorkflowRecord}
+                onClearData={onClearProcurementWorkflowData}
+                isAdmin={isAdmin}
+              />
+            ) : (
+              <MohProcRequestView
+                workflowKey={activeKey as ProcurementWorkflowKey}
+                records={procurementWorkflowRecords}
+                onUploadData={onUploadProcurementWorkflowData}
+                onAddRecord={onAddProcurementWorkflowRecord}
+                onUpdateRecord={onUpdateProcurementWorkflowRecord}
+                onDeleteRecord={onDeleteProcurementWorkflowRecord}
+                onClearData={onClearProcurementWorkflowData}
+                isAdmin={isAdmin}
+              />
+            )}
           </div>
         )}
       </ProcurementErrorBoundary>
