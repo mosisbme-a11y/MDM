@@ -28,12 +28,11 @@ import {
   Wifi,
   WifiOff,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Printer,
   Sun,
   Moon,
-  PanelLeftClose,
-  PanelLeft,
   Search,
   X,
   RefreshCw,
@@ -491,11 +490,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {!isCollapsed && (
             <button
+              type="button"
               onClick={onToggleCollapse}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer shrink-0"
+              className="p-1.5 rounded-lg bg-[#2f455c] hover:bg-[#3a5572] text-sky-100 hover:text-white border-r-2 border-sky-500 transition cursor-pointer shrink-0 shadow-xs"
               title="Collapse Sidebar"
+              aria-label="Collapse Sidebar"
             >
-              <PanelLeftClose className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" />
             </button>
           )}
         </div>
@@ -504,15 +505,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {isCollapsed && (
           <div className="mt-2 flex justify-center">
             <button
+              type="button"
               onClick={onToggleCollapse}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 rounded-lg bg-[#2f455c] hover:bg-[#3a5572] text-sky-100 hover:text-white border-r-2 border-sky-500 transition cursor-pointer shadow-xs"
               title="Expand Sidebar"
+              aria-label="Expand Sidebar"
             >
-              <PanelLeft className="w-4 h-4 text-cyan-400" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         )}
       </div>
+
+      {/* Edge Toggle Handle for Quick Sidebar Collapse / Expand */}
+      <button
+        type="button"
+        onClick={onToggleCollapse}
+        title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+        aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+        className={`hidden md:flex items-center justify-center fixed top-5 z-50 w-7 h-9 rounded-r-lg bg-[#2f455c] hover:bg-[#3a5572] text-sky-100 hover:text-white border-r-2 border-sky-500 shadow-md transition-all duration-300 cursor-pointer ${
+          isCollapsed ? 'left-20' : 'left-76'
+        }`}
+      >
+        {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+      </button>
 
       {/* 4. SCROLLABLE MIDDLE SECTION (NAVIGATION & SHEET CONTROLS) */}
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-2 scrollbar-thin scrollbar-thumb-slate-700">

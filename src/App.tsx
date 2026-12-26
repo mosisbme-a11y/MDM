@@ -18,6 +18,7 @@ import {
   Download,
   Upload,
   ChevronDown,
+  ChevronLeft,
   Target,
   Truck,
   Building2,
@@ -103,6 +104,7 @@ import {
   getScopePendingTaskSummary,
   getFirstAllowedRoute,
   isRouteAllowedByScope,
+  hasSidebarActivityAccess,
   buildServingPlantIndex,
   regionNamesMatch
 } from './utils/accessScope';
@@ -4310,6 +4312,18 @@ export function App() {
             }
             language={activeTab === 'dashboard' ? 'en' : language}
           />
+        )}
+
+        {activeTab !== 'dashboard' && hasSidebarActivityAccess(userAccessScope, 'dashboard') && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('dashboard')}
+            className="mb-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2f455c] hover:bg-[#3a5572] text-sky-100 hover:text-white border-r-4 border-sky-500 text-xs font-bold shadow-xs transition cursor-pointer"
+            title="Back to Dashboard"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>Back to Dashboard</span>
+          </button>
         )}
 
         <React.Suspense fallback={
