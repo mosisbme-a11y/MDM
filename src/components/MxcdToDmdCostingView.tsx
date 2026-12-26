@@ -851,17 +851,9 @@ export const MxcdToDmdCostingView: React.FC<MxcdToDmdCostingViewProps> = ({
             <Warehouse className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
-                MXCD TO DMD
-              </h3>
-              <span className="text-[11px] font-mono tabular-nums text-slate-500">
-                · 15 Columns · Price Build-Up &amp; Costing Sheet
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Official costing breakdown sent from MXCD to DMD (FOB, NBE, LC, Freight, Storage, Custom, Insurance, Provision 11%, PMS 19.75%, Margin 10%, Final Price).
-            </p>
+            <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
+              MXCD TO DMD
+            </h3>
           </div>
         </div>
 

@@ -1022,15 +1022,9 @@ const MohProcRequestStandardView: React.FC<MohProcRequestViewProps> = ({
             <Icon className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
-                {meta.title}
-              </h3>
-              <span className="text-[11px] font-mono tabular-nums text-slate-500">
-                · 13 Columns · Smart Ledger
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 mt-0.5">{meta.description}</p>
+            <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
+              {meta.title}
+            </h3>
           </div>
         </div>
 
