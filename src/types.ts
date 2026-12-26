@@ -849,6 +849,8 @@ export type DspDossierStatus =
 export interface DspWorkflowRecord {
   id: string;
   dspRefNumber: string;
+  sourceDossierId?: string;
+  sourceDspRefNumber?: string;
   stage: 
     | 'head-office-dsp' 
     | 'moh-osp-management' 

@@ -219,6 +219,7 @@ interface RegionBreakdownMatrixTableProps {
   currentUserRole?: string;
   onSaveDraft?: (draftMatrix: RegionBreakdownMatrixData) => void;
   activeDraftRecord?: DspWorkflowRecord | null;
+  proceedNonce?: number;
 }
 
 export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProps> = ({
@@ -251,7 +252,8 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   currentUserEmail = '',
   currentUserRole = '',
   onSaveDraft,
-  activeDraftRecord = null
+  activeDraftRecord = null,
+  proceedNonce = 0
 }) => {
   const isRhbScopedUser = Boolean(
     accessScope &&
@@ -283,7 +285,14 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const [columns, setColumns] = useState<RegionBreakdownColumn[]>(data?.columns || DEFAULT_STAGE_3_COLUMNS);
   const [rows, setRows] = useState<RegionBreakdownRow[]>(data?.rows || DEFAULT_STAGE_3_ROWS);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedRegionFilter, setSelectedRegionFilter] = useState<string>(() => lockedRhbRegion || 'all');
+  const [selectedRegionFilter, setSelectedRegionFilter] = useState<string>(() => {
+    if (lockedRhbRegion) return lockedRhbRegion;
+    const initReg = (data?.region || '').trim();
+    if (initReg && initReg.toLowerCase() !== 'all' && !initReg.includes(',')) {
+      return initReg;
+    }
+    return 'all';
+  });
   useEffect(() => {
     if (lockedRhbRegion && selectedRegionFilter !== lockedRhbRegion) {
       setSelectedRegionFilter(lockedRhbRegion);
@@ -910,16 +919,20 @@ Notes: ${dossier.notes || ''}`;
         return sub === '3.1' || sub === '2.2';
       })
       .sort((a, b) => {
-        // Prefer active dossier's linked 3.1/2.2 ref/name first, then 3.1 before 2.2, then newest
+        // Prefer active dossier's linked 3.1/2.2 sourceDossierId / ref / name first, then 3.1 before 2.2, then newest
         const aMatchesActive =
           activeDossier &&
-          ((activeDossier.dspRefNumber && a.dspRefNumber === activeDossier.dspRefNumber) ||
+          ((activeDossier.sourceDossierId && a.id === activeDossier.sourceDossierId) ||
+            (activeDossier.sourceDspRefNumber && a.dspRefNumber === activeDossier.sourceDspRefNumber) ||
+            (activeDossier.dspRefNumber && a.dspRefNumber === activeDossier.dspRefNumber) ||
             (activeDossier.dspName && a.dspName === activeDossier.dspName) ||
             a.id === activeDossier.id ||
             (activeDossier.id && activeDossier.id.includes(a.id)));
         const bMatchesActive =
           activeDossier &&
-          ((activeDossier.dspRefNumber && b.dspRefNumber === activeDossier.dspRefNumber) ||
+          ((activeDossier.sourceDossierId && b.id === activeDossier.sourceDossierId) ||
+            (activeDossier.sourceDspRefNumber && b.dspRefNumber === activeDossier.sourceDspRefNumber) ||
+            (activeDossier.dspRefNumber && b.dspRefNumber === activeDossier.dspRefNumber) ||
             (activeDossier.dspName && b.dspName === activeDossier.dspName) ||
             b.id === activeDossier.id ||
             (activeDossier.id && activeDossier.id.includes(b.id)));
@@ -953,9 +966,20 @@ Notes: ${dossier.notes || ''}`;
         activeTableRegions.length === 0 &&
         data?.region &&
         data.region.trim() &&
+        data.region.trim().toLowerCase() !== 'all' &&
         data.region.trim().toLowerCase() !== 'multi-region'
       ) {
         activeTableRegions.push(data.region.trim());
+      }
+      if (activeTableRegions.length === 0 && activeDossier?.targetedRegions?.length) {
+        activeDossier.targetedRegions.forEach((reg) => {
+          const cleaned = (reg || '').trim();
+          const key = normalizeRegionName(cleaned);
+          if (cleaned && cleaned.toLowerCase() !== 'all' && key && !seen.has(key)) {
+            seen.add(key);
+            activeTableRegions.push(cleaned);
+          }
+        });
       }
     }
 
@@ -1182,20 +1206,50 @@ Notes: ${dossier.notes || ''}`;
     }
   }, [breakdownRequests, scopedBreakdownRequests, selectedRequestId, selectedBreakdownRequestId]);
 
+  const lastProceedKeyRef = useRef<string>('');
   useEffect(() => {
-    if (selectedBreakdownRequestId) {
-      setSelectedRequestId(selectedBreakdownRequestId);
-      handleSelectBreakdownRequest(selectedBreakdownRequestId);
+    const syncKey = `${selectedBreakdownRequestId || ''}:${proceedNonce}`;
+    const isProceedTriggered = proceedNonce > 0 && lastProceedKeyRef.current !== syncKey;
+    if (selectedBreakdownRequestId || isProceedTriggered) {
+      if (lastProceedKeyRef.current === syncKey) return;
+      lastProceedKeyRef.current = syncKey;
+      if (selectedBreakdownRequestId) {
+        setSelectedRequestId(selectedBreakdownRequestId);
+        handleSelectBreakdownRequest(selectedBreakdownRequestId, isProceedTriggered);
+      } else if (isProceedTriggered && data) {
+        setIsDirty(false);
+        setSyncIndicatorState(typeof navigator !== 'undefined' && !navigator.onLine ? 'unsaved_offline' : 'up_to_date');
+        setInternalDate(data.date || internalDate);
+        setColumns(Array.isArray(data.columns) ? data.columns : []);
+        setRows(Array.isArray(data.rows) ? data.rows : []);
+        if (!lockedRhbRegion) {
+          const nextReg = (data.region || '').trim();
+          setSelectedRegionFilter(nextReg && nextReg.toLowerCase() !== 'all' && !nextReg.includes(',') ? nextReg : 'all');
+        }
+      }
     }
-  }, [selectedBreakdownRequestId]);
+  }, [selectedBreakdownRequestId, proceedNonce]);
 
-  const handleSelectBreakdownRequest = (reqId: string) => {
+  const handleSelectBreakdownRequest = (reqId: string, resetDirtyAndFilters = false) => {
     setSelectedRequestId(reqId);
-    if (!scopedBreakdownRequests) return;
-    const matched = scopedBreakdownRequests.find(r => r.id === reqId);
-    if (!matched) return;
+    const candidatePools = [
+      ...(scopedBreakdownRequests || []),
+      ...(breakdownRequests || []),
+      ...(dspSourceRecords || [])
+    ];
+    const matched = candidatePools.find(r => r.id === reqId);
+    if (!matched) {
+      if (resetDirtyAndFilters && data) {
+        setIsDirty(false);
+        setSyncIndicatorState(typeof navigator !== 'undefined' && !navigator.onLine ? 'unsaved_offline' : 'up_to_date');
+        setInternalDate(data.date || internalDate);
+        setColumns(Array.isArray(data.columns) ? data.columns : []);
+        setRows(Array.isArray(data.rows) ? data.rows : []);
+      }
+      return;
+    }
 
-    const resolvedName = resolveCanonicalEpssDspName(breakdownRequests || scopedBreakdownRequests, matched);
+    const resolvedName = resolveCanonicalEpssDspName(breakdownRequests || scopedBreakdownRequests || dspSourceRecords, matched);
     if (resolvedName) {
       setDspProjectName(resolvedName);
     }
@@ -1204,18 +1258,33 @@ Notes: ${dossier.notes || ''}`;
       onSelectBreakdownRequest(reqId, matched);
     }
 
+    if (resetDirtyAndFilters) {
+      setIsDirty(false);
+      setSyncIndicatorState(typeof navigator !== 'undefined' && !navigator.onLine ? 'unsaved_offline' : 'up_to_date');
+      setSearchQuery('');
+      setSelectedZone('all');
+      setSelectedPackage('all');
+      setSelectedHubFilter('all');
+      setSelectedAutoRegions([]);
+      setSelectedAutoFacilityIds([]);
+    }
+
     if (matched.facilityMatrixData) {
       setInternalDate(matched.facilityMatrixData.date || internalDate);
-      if (matched.facilityMatrixData.columns && matched.facilityMatrixData.columns.length > 0) {
-        setColumns(matched.facilityMatrixData.columns);
-      }
-      if (matched.facilityMatrixData.rows && matched.facilityMatrixData.rows.length > 0) {
-        setRows(matched.facilityMatrixData.rows);
+      setColumns(Array.isArray(matched.facilityMatrixData.columns) ? matched.facilityMatrixData.columns : []);
+      setRows(Array.isArray(matched.facilityMatrixData.rows) ? matched.facilityMatrixData.rows : []);
+      if (!lockedRhbRegion) {
+        const nextReg = (matched.facilityMatrixData.region || '').trim();
+        if (nextReg && nextReg.toLowerCase() !== 'all' && !nextReg.includes(',')) {
+          setSelectedRegionFilter(nextReg);
+        } else {
+          setSelectedRegionFilter('all');
+        }
       }
       // Update Base Benchmarks dynamically from matched DSP dossier itemsIncluded
       if (matched.itemsIncluded && matched.itemsIncluded.length > 0) {
         const newBenchmarks: Record<string, number> = {};
-        const colsToUse = matched.facilityMatrixData.columns || columns;
+        const colsToUse = matched.facilityMatrixData.columns || [];
         colsToUse.forEach((col: RegionBreakdownColumn) => {
           const item = matched.itemsIncluded.find(
             (i: any) =>
@@ -5148,7 +5217,12 @@ Notes: ${dossier.notes || ''}`;
                     alert('Please fill in Authorized Person and Role before transmitting.');
                     return;
                   }
-                  const cleanDspName = resolveCanonicalEpssDspName(breakdownRequests || scopedBreakdownRequests, scopedBreakdownRequests.find(r => r.id === selectedRequestId)) || dspProjectName || '';
+                  const matchedSourceRec =
+                    activeDraftRecord ||
+                    [...(scopedBreakdownRequests || []), ...(breakdownRequests || []), ...(dspSourceRecords || [])].find(
+                      r => r.id === selectedRequestId
+                    );
+                  const cleanDspName = resolveCanonicalEpssDspName(breakdownRequests || scopedBreakdownRequests, matchedSourceRec) || dspProjectName || '';
                   const year = new Date().getFullYear();
                   const randNum = Math.floor(100 + Math.random() * 900);
                   const brkRef = `RHB/MOH-BRK/${year}/${randNum}`;
@@ -5181,6 +5255,8 @@ Notes: ${dossier.notes || ''}`;
                   const rhbRecord: DspWorkflowRecord = {
                     id: `dsp-rhb-moh-${Date.now()}`,
                     dspRefNumber: brkRef,
+                    sourceDossierId: matchedSourceRec?.sourceDossierId || matchedSourceRec?.id,
+                    sourceDspRefNumber: matchedSourceRec?.sourceDspRefNumber || matchedSourceRec?.dspRefNumber,
                     stage: 'rhb-to-moh',
                     subStage: '3.2',
                     stageTitle: '3.2 Submit Breakdown to MOH',

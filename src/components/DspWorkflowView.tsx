@@ -508,6 +508,8 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
   const [selectedRhbDossierIds, setSelectedRhbDossierIds] = useState<string[]>([]);
   const [proceededToRhbDossierId, setProceededToRhbDossierId] = useState<string>('');
   const [proceededToRhbNonce, setProceededToRhbNonce] = useState<number>(0);
+  const [proceededToFacilityDossierId, setProceededToFacilityDossierId] = useState<string>('');
+  const [proceededToFacilityNonce, setProceededToFacilityNonce] = useState<number>(0);
 
 
   // Take Action modal state for EPSS to MOH requests
@@ -2037,6 +2039,8 @@ _Official Dossier Resend Protocol_`;
           preferredDossierId={selectedRecord?.id || proceededToRhbDossierId || undefined}
           onSelectRecordForBreakdown={(rec) => {
             setSelectedRecord(rec);
+            setProceededToFacilityDossierId(rec.id);
+            setProceededToFacilityNonce(n => n + 1);
             setStage3ViewMode('matrix');
           }}
           onTriggerCloudSync={onTriggerCloudSync}
@@ -2045,10 +2049,12 @@ _Official Dossier Resend Protocol_`;
         <RegionBreakdownMatrixTable
           key="rhb-breakdown-matrix"
           accessScope={accessScope}
+          proceedNonce={proceededToFacilityNonce}
           data={
             (() => {
-              const liveSelected = selectedRecord
-                ? records.find(r => r.id === selectedRecord.id) || selectedRecord
+              const targetId = selectedRecord?.id || proceededToFacilityDossierId;
+              const liveSelected = targetId
+                ? records.find(r => r.id === targetId) || (selectedRecord?.id === targetId ? selectedRecord : undefined)
                 : undefined;
               if (
                 liveSelected &&
@@ -2101,27 +2107,55 @@ _Official Dossier Resend Protocol_`;
           currentUserEmail={currentUser?.email || ''}
           currentUserRole={currentUser?.role || ''}
           activeDraftRecord={
-            records.find(
-              r =>
-                isDossierInTier(r, 'rhb-breakdown-management') &&
-                canonicalizeSubStage(r.subStage, r.stage) === '3.2' &&
-                ((r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft') &&
-                (!isRhbScopedUser || rhbScopedRecords.some(sr => sr.id === r.id))
-            ) || null
+            (() => {
+              const targetId = selectedRecord?.id || proceededToFacilityDossierId;
+              const liveSelectedDraft = targetId
+                ? records.find(
+                    r =>
+                      r.id === targetId &&
+                      isDossierInTier(r, 'rhb-breakdown-management') &&
+                      canonicalizeSubStage(r.subStage, r.stage) === '3.2' &&
+                      ((r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft') &&
+                      (!isRhbScopedUser || rhbScopedRecords.some(sr => sr.id === r.id))
+                  )
+                : undefined;
+              if (liveSelectedDraft) return liveSelectedDraft;
+              return (
+                records.find(
+                  r =>
+                    isDossierInTier(r, 'rhb-breakdown-management') &&
+                    canonicalizeSubStage(r.subStage, r.stage) === '3.2' &&
+                    ((r.status as string) === 'Draft' || (r.status as string) === 'Saved Draft') &&
+                    (!isRhbScopedUser || rhbScopedRecords.some(sr => sr.id === r.id))
+                ) || null
+              );
+            })()
           }
           selectedBreakdownRequestId={
-            (selectedRecord &&
-            isDossierInTier(selectedRecord, 'rhb-breakdown-management') &&
-            canonicalizeSubStage(selectedRecord.subStage, selectedRecord.stage) === '3.2'
-              ? selectedRecord.id
-              : rhbScopedRecords.find(
+            (() => {
+              const targetId = selectedRecord?.id || proceededToFacilityDossierId;
+              const liveTarget = targetId
+                ? records.find(r => r.id === targetId) || (selectedRecord?.id === targetId ? selectedRecord : undefined)
+                : undefined;
+              if (
+                liveTarget &&
+                isDossierInTier(liveTarget, 'rhb-breakdown-management') &&
+                canonicalizeSubStage(liveTarget.subStage, liveTarget.stage) === '3.2'
+              ) {
+                return liveTarget.id;
+              }
+              return (
+                rhbScopedRecords.find(
                   r => canonicalizeSubStage(r.subStage, r.stage) === '3.2'
-                )?.id) || ''
+                )?.id || ''
+              );
+            })()
           }
           onSelectBreakdownRequest={(reqId) => {
             const req = rhbScopedRecords.find(r => r.id === reqId);
             if (req) {
               setSelectedRecord(req);
+              setProceededToFacilityDossierId(req.id);
             }
           }}
           onTransmitRecord={(newRec) => {
@@ -2221,6 +2255,8 @@ _Official Dossier Resend Protocol_`;
               const newDraft32: DspWorkflowRecord = {
                 id: draft32Id,
                 dspRefNumber: base31?.dspRefNumber || `RHB/BRK/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
+                sourceDossierId: base31?.id,
+                sourceDspRefNumber: base31?.dspRefNumber,
                 dspName: base31?.dspName || resolveCanonicalEpssDspName(prev) || undefined,
                 stage: 'rhb-breakdown-management',
                 subStage: '3.2',
@@ -2342,6 +2378,8 @@ _Official Dossier Resend Protocol_`;
               const newDraft32: DspWorkflowRecord = {
                 id: draft32Id,
                 dspRefNumber: base31?.dspRefNumber || `RHB/BRK/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
+                sourceDossierId: base31?.id,
+                sourceDspRefNumber: base31?.dspRefNumber,
                 dspName: base31?.dspName || resolveCanonicalEpssDspName(prev) || undefined,
                 stage: 'rhb-breakdown-management',
                 subStage: '3.2',

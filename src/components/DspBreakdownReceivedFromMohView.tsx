@@ -19,7 +19,8 @@ import {
   Paperclip,
   Check,
   X,
-  Trash2
+  Trash2,
+  Printer
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import {
@@ -198,8 +199,24 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   const effectiveSelectedRegion = lockedRegion || selectedRegion;
   const [searchQuery, setSearchQuery] = useState('');
   const [checkedDossierIds, setCheckedDossierIds] = useState<string[]>([]);
+  const [selectedMatrixRegions, setSelectedMatrixRegions] = useState<string[]>([]);
+  const [showProceededSection, setShowProceededSection] = useState(true);
+  const [selectedProceededId, setSelectedProceededId] = useState<string>('');
+  const [proceededSearchQuery, setProceededSearchQuery] = useState('');
+  const [confirmDeleteProceededId, setConfirmDeleteProceededId] = useState<string | null>(null);
+  const [scopeProceededToSelection, setScopeProceededToSelection] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
+
+  useEffect(() => {
+    setSelectedMatrixRegions([]);
+    setSelectedProceededId('');
+    setProceededSearchQuery('');
+  }, [selectedDossierId]);
+
+  useEffect(() => {
+    setSelectedMatrixRegions([]);
+  }, [effectiveSelectedRegion]);
 
   const selectedDossier = useMemo(() => {
     return (
@@ -308,7 +325,166 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     return Array.from(set).sort();
   }, [matrixRows, selectedDossier, hfListItems, isRhbScopedUser, accessScope]);
 
-  // Primary Action: Break Item for Facility (Stage 3.2) using exact regional quota for the chosen region
+  const activeSelectionRegions = useMemo(() => {
+    if (isRhbScopedUser && lockedRegion) return [lockedRegion];
+    if (selectedMatrixRegions.length > 0) return selectedMatrixRegions;
+    if (effectiveSelectedRegion && effectiveSelectedRegion !== 'all') return [effectiveSelectedRegion];
+    return [];
+  }, [isRhbScopedUser, lockedRegion, selectedMatrixRegions, effectiveSelectedRegion]);
+
+  const allProceededForActiveDossier = useMemo(() => {
+    if (!selectedDossier) return [];
+    const draftPrefix = `dsp-rhb-draft-${selectedDossier.id}-`;
+    const activeRef = (selectedDossier.dspRefNumber || '').trim();
+    const activeName = (selectedDossier.dspName || '').trim().toLowerCase();
+
+    return records
+      .filter((r) => {
+        if (canonicalizeSubStage(r.subStage, r.stage) !== '3.2') return false;
+        if (!isDossierInTier(r, 'rhb-breakdown-management')) return false;
+        if (r.sourceDossierId && r.sourceDossierId === selectedDossier.id) return true;
+        if (r.id && r.id.startsWith(draftPrefix)) return true;
+        if (r.sourceDspRefNumber && activeRef && r.sourceDspRefNumber.trim() === activeRef) return true;
+        if (r.dspRefNumber && activeRef && r.dspRefNumber.trim() === activeRef) return true;
+        if (r.dspName && activeName && r.dspName.trim().toLowerCase() === activeName) return true;
+        return false;
+      })
+      .sort((a, b) => {
+        const ta = new Date(a.lastEditedAt || a.createdAt || a.dateSubmitted || 0).getTime() || 0;
+        const tb = new Date(b.lastEditedAt || b.createdAt || b.dateSubmitted || 0).getTime() || 0;
+        return tb - ta;
+      });
+  }, [records, selectedDossier]);
+
+  const proceededForActiveDossier = useMemo(() => {
+    if (!scopeProceededToSelection || activeSelectionRegions.length === 0) {
+      return allProceededForActiveDossier;
+    }
+    return allProceededForActiveDossier.filter((r) => {
+      const targetMatch = (r.targetedRegions || []).some((reg) =>
+        activeSelectionRegions.some((sel) => regionNamesMatch(reg, sel))
+      );
+      const rowMatch = (r.facilityMatrixData?.rows || []).some((row) =>
+        activeSelectionRegions.some((sel) => regionNamesMatch(row.region, sel))
+      );
+      const matrixReg = (r.facilityMatrixData?.region || '').trim();
+      const matrixMatch =
+        matrixReg &&
+        matrixReg.toLowerCase() !== 'all' &&
+        activeSelectionRegions.some((sel) => regionNamesMatch(matrixReg, sel));
+      return targetMatch || rowMatch || matrixMatch;
+    });
+  }, [allProceededForActiveDossier, scopeProceededToSelection, activeSelectionRegions]);
+
+  const activeProceededDossier = useMemo(() => {
+    if (proceededForActiveDossier.length === 0) return null;
+    return (
+      proceededForActiveDossier.find((d) => d.id === selectedProceededId) ||
+      proceededForActiveDossier[0]
+    );
+  }, [proceededForActiveDossier, selectedProceededId]);
+
+  const buildProceededMatrix = (dossierRec: DspWorkflowRecord) => {
+    const rawCols = dossierRec.facilityMatrixData?.columns || [];
+    const cols: RegionBreakdownColumn[] =
+      rawCols.length > 0
+        ? rawCols.map((c, idx) => ({
+            id: String(c.id || `col-${idx}`),
+            name: String(c.name || ''),
+            code: String(c.code || ''),
+          }))
+        : (dossierRec.itemsIncluded || []).map((it, idx) => ({
+            id: `col-${idx}-${it.material || ''}`,
+            name: String(it.description || it.materialDescription || ''),
+            code: String(it.material || ''),
+          }));
+    const rawRows = dossierRec.facilityMatrixData?.rows || [];
+    const rows: RegionBreakdownRow[] =
+      isRhbScopedUser && accessScope
+        ? rawRows.filter((r) => !r.region || matchesRegionText(r.region, accessScope))
+        : rawRows;
+    return { columns: cols, rows };
+  };
+
+  const activeProceededMatrix = useMemo(() => {
+    if (!activeProceededDossier) {
+      return { columns: [] as RegionBreakdownColumn[], rows: [] as RegionBreakdownRow[] };
+    }
+    return buildProceededMatrix(activeProceededDossier);
+  }, [activeProceededDossier, isRhbScopedUser, accessScope]);
+
+  const filteredProceededMatrixRows = useMemo(() => {
+    const q = proceededSearchQuery.trim().toLowerCase();
+    if (!q) return activeProceededMatrix.rows;
+    return activeProceededMatrix.rows.filter(
+      (r) =>
+        (r.healthFacility || r.customerDescription || '').toLowerCase().includes(q) ||
+        (r.region || '').toLowerCase().includes(q) ||
+        (r.zone || '').toLowerCase().includes(q) ||
+        (r.woreda || '').toLowerCase().includes(q) ||
+        (r.packages || '').toLowerCase().includes(q) ||
+        (r.date || '').toLowerCase().includes(q)
+    );
+  }, [activeProceededMatrix.rows, proceededSearchQuery]);
+
+  const handleDeleteProceededDossier = (dossierRec: DspWorkflowRecord) => {
+    const nextRecords = records.filter((r) => r.id !== dossierRec.id);
+    setRecords((prev) => prev.filter((r) => r.id !== dossierRec.id));
+    setConfirmDeleteProceededId(null);
+    if (selectedProceededId === dossierRec.id) {
+      setSelectedProceededId('');
+    }
+    try {
+      const cleaned = nextRecords.map((rec) => {
+        const c: any = { ...rec };
+        ['excelFile', 'pdfFile', 'zipFile'].forEach((k) => {
+          if (c[k]) c[k] = { name: c[k].name };
+        });
+        return c;
+      });
+      pushCentralMasterData({
+        dspWorkflowRecords: cleaned,
+        updateKind: `Remove Proceeded 3.2 Dossier (${dossierRec.dspRefNumber})`,
+      });
+    } catch {}
+    showToast(`✓ Removed proceeded dossier ${dossierRec.dspName || dossierRec.dspRefNumber}`);
+  };
+
+  const handleExportProceededExcel = (dossierRec: DspWorkflowRecord) => {
+    const mat = buildProceededMatrix(dossierRec);
+    const wb = XLSX.utils.book_new();
+    if (mat.rows.length > 0 && mat.columns.length > 0) {
+      const h1 = ['S/N', 'Date', 'Region', 'Zone', 'Woreda', 'Name of health facility', 'List of Packages', ...mat.columns.map(c => c.name), 'Row Total'];
+      const h2 = ['', '', '', '', '', '', 'List of Packages', ...mat.columns.map(c => c.code), 'Units'];
+      const dataRows = mat.rows.map((r, idx) => {
+        const rowSum = mat.columns.reduce((s, c) => s + (Number(r.quantities?.[c.id] ?? r.quantities?.[c.code]) || 0), 0);
+        return [
+          idx + 1,
+          r.date || dossierRec.dateSubmitted || '',
+          r.region || '',
+          r.zone || '',
+          r.woreda || '',
+          r.healthFacility || r.customerDescription || '',
+          r.packages || '',
+          ...mat.columns.map(c => Number(r.quantities?.[c.id] ?? r.quantities?.[c.code]) || 0),
+          rowSum
+        ];
+      });
+      const colSums = mat.columns.map(c => mat.rows.reduce((s, r) => s + (Number(r.quantities?.[c.id] ?? r.quantities?.[c.code]) || 0), 0));
+      const grandTotal = colSums.reduce((a, b) => a + b, 0);
+      const totalRow = ['TOTAL', '', '', '', '', `${mat.rows.length} Facilities`, '', ...colSums, grandTotal];
+      const ws = XLSX.utils.aoa_to_sheet([h1, h2, ...dataRows, totalRow]);
+      XLSX.utils.book_append_sheet(wb, ws, 'Proceeded_Facility_Matrix');
+    } else {
+      const h = ['S/N', 'Material', 'Description', 'Quota Qty'];
+      const d = (dossierRec.itemsIncluded || []).map((it, idx) => [idx + 1, it.material || '', it.description || '', Number(it.quantity) || 0]);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([h, ...d]), 'Selected_Items');
+    }
+    XLSX.writeFile(wb, `Proceeded_Facility_Dossier_${(dossierRec.dspRefNumber || 'DSP').replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
+    showToast(`✓ Downloaded Excel for proceeded dossier ${dossierRec.dspRefNumber}`);
+  };
+
+  // Primary Action: Break Item for Facility (Stage 3.2) strictly scoped to selected dossier & selected region(s)
   const handleBreakItemForFacility = (dossier: DspWorkflowRecord) => {
     const cols: RegionBreakdownColumn[] =
       dossier.facilityMatrixData?.columns && dossier.facilityMatrixData.columns.length > 0
@@ -319,79 +495,148 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
             code: item.material
           }));
 
-    const regionName =
-      effectiveSelectedRegion && effectiveSelectedRegion !== 'all'
-        ? effectiveSelectedRegion
-        : dossier.facilityMatrixData?.rows?.[0]?.region || dossier.targetedRegions?.[0] || '';
+    const allDossierRegions = Array.from(
+      new Set([
+        ...((dossier.facilityMatrixData?.rows || []).map(r => (r.region || '').trim()).filter(Boolean)),
+        ...((dossier.targetedRegions || []).map(reg => (reg || '').trim()).filter(Boolean))
+      ])
+    );
 
-    // Exact quota row for this region from MOH's 2.2 Regional Quota Matrix
-    const regionRow = dossier.facilityMatrixData?.rows?.find(
-      r => regionNamesMatch(r.region, regionName)
+    const selectedRegionsForProceed: string[] =
+      isRhbScopedUser && lockedRegion
+        ? [lockedRegion]
+        : selectedMatrixRegions.length > 0
+          ? selectedMatrixRegions
+          : effectiveSelectedRegion && effectiveSelectedRegion !== 'all'
+            ? [effectiveSelectedRegion]
+            : allDossierRegions;
+
+    const isExplicitRegionScope =
+      isRhbScopedUser ||
+      selectedMatrixRegions.length > 0 ||
+      Boolean(effectiveSelectedRegion && effectiveSelectedRegion !== 'all');
+
+    const scopeSlug =
+      isExplicitRegionScope && selectedRegionsForProceed.length > 0
+        ? selectedRegionsForProceed
+            .map(r => r.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'))
+            .sort()
+            .join('_')
+        : 'all-regions';
+
+    const matchedQuotaRows = (dossier.facilityMatrixData?.rows || []).filter(
+      r =>
+        selectedRegionsForProceed.length === 0 ||
+        selectedRegionsForProceed.some(sel => regionNamesMatch(r.region, sel))
     );
 
     const getRegionalQuotaForColumn = (col: RegionBreakdownColumn, idx: number): number => {
-      if (regionRow && regionRow.quantities && regionRow.quantities[col.id] !== undefined) {
-        return Number(regionRow.quantities[col.id]) || 0;
+      if (matchedQuotaRows.length > 0) {
+        return matchedQuotaRows.reduce((sum, r) => sum + (Number(r.quantities?.[col.id]) || 0), 0);
       }
       const dossierItem =
         dossier.itemsIncluded?.find(i => i.material === col.code) || dossier.itemsIncluded?.[idx];
       return dossierItem ? Number(dossierItem.quantity) || 0 : 0;
     };
 
-    const regionFacilities = regionName
-      ? hfListItems.filter(h => regionNamesMatch(h.region, regionName))
-      : [];
+    const draftId = `dsp-rhb-draft-${dossier.id}-${scopeSlug}`;
+    const existingDraft = records.find(r => r.id === draftId);
+
+    const hasReusableRows =
+      existingDraft?.facilityMatrixData?.rows &&
+      existingDraft.facilityMatrixData.rows.length > 0 &&
+      (existingDraft.facilityMatrixData.columns || []).length === cols.length;
 
     let facilityRows: RegionBreakdownRow[] = [];
 
-    if (regionFacilities.length > 0) {
-      const targetFacilities = regionFacilities.slice(0, Math.min(10, regionFacilities.length));
-      facilityRows = targetFacilities.map((hf, fIdx) => {
+    if (hasReusableRows && existingDraft?.facilityMatrixData?.rows) {
+      facilityRows = existingDraft.facilityMatrixData.rows.map(row => {
+        const syncedQuantities: Record<string, number> = {};
+        cols.forEach(c => {
+          syncedQuantities[c.id] = Number(row.quantities?.[c.id] ?? row.quantities?.[c.code]) || 0;
+        });
+        return {
+          ...row,
+          quantities: syncedQuantities
+        };
+      });
+    } else if (selectedRegionsForProceed.length > 0 && hfListItems.length > 0) {
+      const perRegionLimit = selectedRegionsForProceed.length === 1 ? 10 : Math.max(2, Math.floor(15 / selectedRegionsForProceed.length));
+      const collectedFacilities: HealthFacilityRecord[] = [];
+      selectedRegionsForProceed.forEach(regName => {
+        const regFacs = hfListItems.filter(h => regionNamesMatch(h.region, regName));
+        collectedFacilities.push(...regFacs.slice(0, perRegionLimit));
+      });
+      facilityRows = collectedFacilities.map((hf, fIdx) => {
         const qObj: Record<string, number> = {};
         cols.forEach((col) => {
           qObj[col.id] = 0;
         });
+        const regRow = matchedQuotaRows.find(r => regionNamesMatch(r.region, hf.region));
         return {
-          id: `row-hf-${hf.id || fIdx}-${Date.now()}`,
+          id: `row-hf-${hf.id || fIdx}-${Date.now()}-${fIdx}`,
           date: new Date().toISOString().split('T')[0],
-          region: hf.region || regionName,
+          region: hf.region || selectedRegionsForProceed[0] || '',
           zone: hf.zoneDescription || hf.zoneCode || '',
           woreda: hf.woredaDescription || hf.woreda || '',
           healthFacility: hf.customerDescription || hf.customer || '',
           customerDescription: hf.customerDescription || hf.customer,
           customerId: hf.customer,
           hub: hf.deliveringPlant || '',
-          packages: regionRow?.packages || '',
+          packages: regRow?.packages || '',
           quantities: qObj
         };
       });
     }
 
+    const regionLabel =
+      selectedRegionsForProceed.length === 1
+        ? selectedRegionsForProceed[0]
+        : selectedRegionsForProceed.length > 1
+          ? selectedRegionsForProceed.join(', ')
+          : '';
+
     const facilityMatrixData: RegionBreakdownMatrixData = {
-      date: new Date().toISOString().split('T')[0],
-      region: regionName,
+      date: existingDraft?.facilityMatrixData?.date || new Date().toISOString().split('T')[0],
+      region: selectedRegionsForProceed.length === 1 ? selectedRegionsForProceed[0] : 'all',
       columns: cols,
       rows: facilityRows
     };
 
+    const totalAssignedInRows = facilityRows.reduce(
+      (sum, row) => sum + cols.reduce((cs, c) => cs + (Number(row.quantities?.[c.id]) || 0), 0),
+      0
+    );
+
     const updatedRecord: DspWorkflowRecord = {
       ...dossier,
-      id: `dsp-rhb-draft-${dossier.id}-${(regionName || 'selected').replace(/\s+/g, '-')}`,
+      id: draftId,
+      sourceDossierId: dossier.id,
+      sourceDspRefNumber: dossier.dspRefNumber,
       stage: 'rhb-breakdown-management',
       subStage: '3.2',
       stageTitle: '3.2 Submit Breakdown to MOH',
-      senderOrg: regionName ? `${regionName} Regional Health Bureau` : dossier.senderOrg,
+      senderOrg:
+        selectedRegionsForProceed.length === 1
+          ? `${selectedRegionsForProceed[0]} Regional Health Bureau`
+          : regionLabel
+            ? `${regionLabel} Regional Health Bureaus`
+            : dossier.senderOrg,
       recipientOrg: 'Ministry of Health (PMD Directorate)',
-      status: 'Draft',
+      status: existingDraft?.status || 'Draft',
+      createdAt: existingDraft?.createdAt || new Date().toISOString(),
       facilityMatrixData,
-      targetedRegions: regionName ? [regionName] : [],
+      targetedRegions: selectedRegionsForProceed,
       targetedFacilitiesCount: facilityRows.length,
-      totalQuantity: cols.reduce((s, c, cIdx) => s + getRegionalQuotaForColumn(c, cIdx), 0),
+      totalDevices: cols.length,
+      totalQuantity: totalAssignedInRows > 0
+        ? totalAssignedInRows
+        : cols.reduce((s, c, cIdx) => s + getRegionalQuotaForColumn(c, cIdx), 0),
       itemsIncluded: cols.map((c, cIdx) => ({
         material: c.code,
         description: c.name,
         quantity: getRegionalQuotaForColumn(c, cIdx),
-        plant: regionRow?.hub || ''
+        plant: matchedQuotaRows[0]?.hub || ''
       }))
     };
 
@@ -402,20 +647,21 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
       }
       return [updatedRecord, ...prev];
     });
+    setSelectedProceededId(updatedRecord.id);
 
     if (onSelectRecordForBreakdown) {
       onSelectRecordForBreakdown(updatedRecord);
     }
 
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`✓ Successfully Sent MOH Dossier ${dossier.dspRefNumber} (${regionName} quota) to Stage 3.2 Breakdown Matrix!`, {
+      onTriggerCloudSync(`✓ Successfully Sent MOH Dossier ${dossier.dspRefNumber} (${regionLabel || 'All Sent Regions'}) to Stage 3.2 Breakdown Matrix!`, {
         type: 'UPDATE',
         title: `Breakdown for Facilities (${dossier.dspRefNumber})`,
         payload: updatedRecord
       });
     }
 
-    showToast(`✓ Successfully Sent ${cols.length} items for ${regionName} to Stage 3.2 Breakdown Matrix!`);
+    showToast(`✓ Proceeded ${cols.length} items (${regionLabel || 'All Sent Regions'}) to Stage 3.2 Facility Breakdown Matrix!`);
     if (onSelectSubTab) {
       onSelectSubTab('dsp-rhb-3-2');
     }
@@ -1126,7 +1372,11 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                           className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer transition shadow-xs"
                         >
                           <Zap className="w-3 h-3 text-amber-300 fill-amber-300" />
-                          <span>Proceed to Facility</span>
+                          <span>
+                            {selectedMatrixRegions.length > 0
+                              ? `Proceed to Facility (${selectedMatrixRegions.length} Selected)`
+                              : 'Proceed to Facility'}
+                          </span>
                         </button>
                       </div>
                     </div>
@@ -1135,6 +1385,28 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr className="border-b border-slate-300 text-xs font-medium bg-[#ffedd5]">
+                            <th className="p-2.5 border-r border-slate-300 text-center w-10">
+                              <input
+                                type="checkbox"
+                                checked={
+                                  filteredMatrixRows.length > 0 &&
+                                  filteredMatrixRows.every(r =>
+                                    selectedMatrixRegions.some(sel => regionNamesMatch(sel, r.region))
+                                  )
+                                }
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedMatrixRegions(
+                                      Array.from(new Set(filteredMatrixRows.map(r => r.region).filter(Boolean)))
+                                    );
+                                  } else {
+                                    setSelectedMatrixRegions([]);
+                                  }
+                                }}
+                                title="Select all visible regions to proceed to facility"
+                                className="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                              />
+                            </th>
                             <th className="p-2.5 italic text-slate-900 border-r border-slate-300 font-semibold min-w-[95px]">
                               Date
                             </th>
@@ -1159,6 +1431,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                             </th>
                           </tr>
                           <tr className="border-b border-slate-300 bg-white font-mono text-[11px]">
+                            <th className="p-2 bg-[#fff7ed] border-r border-slate-300 text-center text-[10px] font-bold text-slate-500">Sel</th>
                             <th className="p-2 bg-[#fff7ed] border-r border-slate-300"></th>
                             <th className="p-2 bg-[#fff7ed] border-r border-slate-300"></th>
                             <th className="p-2 bg-[#eff6ff] text-blue-900 border-r border-slate-300 text-center font-bold text-[10px]">
@@ -1175,7 +1448,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                         <tbody className="divide-y divide-slate-200">
                           {filteredMatrixRows.length === 0 ? (
                             <tr>
-                              <td colSpan={matrixColumns.length + 4} className="p-8 text-center text-slate-400 font-semibold">
+                              <td colSpan={matrixColumns.length + 5} className="p-8 text-center text-slate-400 font-semibold">
                                 No rows match the selected region filter in this dossier.
                               </td>
                             </tr>
@@ -1185,8 +1458,48 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                                 (sum, col) => sum + (Number(row.quantities?.[col.id]) || 0),
                                 0
                               );
+                              const isRowChecked = selectedMatrixRegions.some(sel =>
+                                regionNamesMatch(sel, row.region)
+                              );
                               return (
-                                <tr key={row.id || rIdx} className="hover:bg-amber-50/30 transition-colors">
+                                <tr
+                                  key={row.id || rIdx}
+                                  onClick={() => {
+                                    if (!row.region) return;
+                                    setSelectedMatrixRegions(prev =>
+                                      prev.some(sel => regionNamesMatch(sel, row.region))
+                                        ? prev.filter(sel => !regionNamesMatch(sel, row.region))
+                                        : [...prev, row.region]
+                                    );
+                                  }}
+                                  className={`cursor-pointer transition-colors ${
+                                    isRowChecked ? 'bg-emerald-50/80 hover:bg-emerald-100/60' : 'hover:bg-amber-50/30'
+                                  }`}
+                                >
+                                  <td
+                                    className="p-2.5 border-r border-slate-200 text-center"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isRowChecked}
+                                      onChange={(e) => {
+                                        if (!row.region) return;
+                                        if (e.target.checked) {
+                                          setSelectedMatrixRegions(prev =>
+                                            prev.some(sel => regionNamesMatch(sel, row.region))
+                                              ? prev
+                                              : [...prev, row.region]
+                                          );
+                                        } else {
+                                          setSelectedMatrixRegions(prev =>
+                                            prev.filter(sel => !regionNamesMatch(sel, row.region))
+                                          );
+                                        }
+                                      }}
+                                      className="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                    />
+                                  </td>
                                   <td className="p-2.5 border-r border-slate-200 font-mono text-slate-600 whitespace-nowrap">
                                     {row.date || selectedDossier.facilityMatrixData?.date || selectedDossier.dateSubmitted}
                                   </td>
@@ -1214,7 +1527,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                         </tbody>
                         <tfoot>
                           <tr className="bg-slate-900 font-bold border-t-2 border-slate-400 text-white text-xs">
-                            <td colSpan={2} className="p-2.5 border-r border-slate-700 uppercase tracking-wider font-black text-[11px]">
+                            <td colSpan={3} className="p-2.5 border-r border-slate-700 uppercase tracking-wider font-black text-[11px]">
                               Total Regional Quota ({filteredMatrixRows.length} Region{filteredMatrixRows.length === 1 ? '' : 's'}):
                             </td>
                             <td className="p-2.5 border-r border-slate-700 text-center font-mono text-[10px] text-cyan-300">
@@ -1235,6 +1548,432 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                         </tfoot>
                       </table>
                     </div>
+                  </div>
+
+                  {/* Proceeded to Facility Dossiers (Stage 3.2) inside Active Dossier */}
+                  <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+                    <div className="px-4 py-3 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700">
+                      <button
+                        type="button"
+                        onClick={() => setShowProceededSection(prev => !prev)}
+                        className="flex items-center gap-2.5 flex-wrap cursor-pointer text-left"
+                      >
+                        <FolderArchive className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                          Proceeded to Facility Dossiers (Stage 3.2)
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-emerald-100 text-emerald-900 border border-emerald-200">
+                          {proceededForActiveDossier.length} {proceededForActiveDossier.length === 1 ? 'Dossier' : 'Dossiers'}
+                        </span>
+                        {activeSelectionRegions.length > 0 && scopeProceededToSelection && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                            Selection: {activeSelectionRegions.join(', ')}
+                          </span>
+                        )}
+                      </button>
+
+                      <div className="flex items-center gap-2">
+                        {activeSelectionRegions.length > 0 && allProceededForActiveDossier.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setScopeProceededToSelection(prev => !prev)}
+                            className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-bold cursor-pointer transition"
+                          >
+                            {scopeProceededToSelection
+                              ? `Show All in Dossier (${allProceededForActiveDossier.length})`
+                              : 'Filter to Selection'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowProceededSection(prev => !prev)}
+                          className="flex items-center gap-1 text-slate-500 font-bold cursor-pointer"
+                        >
+                          <span>{showProceededSection ? 'Hide' : 'Show'}</span>
+                          <ChevronDown className={`w-4 h-4 transition-transform ${showProceededSection ? 'rotate-180' : ''}`} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {showProceededSection && (
+                      <div className="p-4 border-t border-slate-200 space-y-4">
+                        {proceededForActiveDossier.length === 0 ? (
+                          <div className="p-5 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-1.5">
+                            <FileText className="w-5 h-5 text-slate-300 mx-auto" />
+                            <p className="text-xs font-bold text-slate-700">
+                              {activeSelectionRegions.length > 0 && scopeProceededToSelection
+                                ? `No facility breakdowns proceeded yet for ${activeSelectionRegions.join(', ')} inside this dossier.`
+                                : 'No facility breakdowns proceeded yet inside this active dossier.'}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              Select a region (or check region rows above) and click <strong className="text-emerald-700">Proceed to Facility</strong> to create and track its Stage 3.2 dossier here.
+                            </p>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="overflow-x-auto bg-white">
+                              <table className="w-full border-collapse text-left text-xs bg-white border border-slate-900">
+                                <thead>
+                                  <tr className="bg-slate-100 text-slate-950 font-bold italic text-xs select-none">
+                                    <th className="py-2 px-3 w-12 border border-slate-900 text-center">S/N</th>
+                                    <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Date</th>
+                                    <th className="py-2 px-3 border border-slate-900">DSP Name</th>
+                                    <th className="py-2 px-3 border border-slate-900">Selected Region(s)</th>
+                                    <th className="py-2 px-3 border border-slate-900 text-center">Facilities</th>
+                                    <th className="py-2 px-3 border border-slate-900 text-right">Units</th>
+                                    <th className="py-2 px-3 border border-slate-900 text-center">Status</th>
+                                    <th className="py-2 px-3 border border-slate-900 text-center">Actions</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="font-medium text-slate-900">
+                                  {proceededForActiveDossier.map((procRec, idx) => {
+                                    const isProcSelected = activeProceededDossier?.id === procRec.id;
+                                    const procInfo = getDossierDisplayInfo(procRec, idx);
+                                    const procRegions = (procRec.targetedRegions && procRec.targetedRegions.length > 0)
+                                      ? procRec.targetedRegions.join(', ')
+                                      : Array.from(new Set((procRec.facilityMatrixData?.rows || []).map(r => r.region).filter(Boolean))).join(', ');
+                                    const facCount = procRec.facilityMatrixData?.rows?.length ?? procRec.targetedFacilitiesCount ?? 0;
+                                    const matCols = procRec.facilityMatrixData?.columns || [];
+                                    const matRows = procRec.facilityMatrixData?.rows || [];
+                                    const assignedUnits = matRows.reduce(
+                                      (sum, r) => sum + matCols.reduce((cs, c) => cs + (Number(r.quantities?.[c.id] ?? r.quantities?.[c.code]) || 0), 0),
+                                      0
+                                    );
+                                    const displayUnits = assignedUnits > 0 ? assignedUnits : (procRec.totalQuantity || 0);
+                                    return (
+                                      <tr
+                                        key={procRec.id}
+                                        onClick={() => setSelectedProceededId(procRec.id)}
+                                        className={`cursor-pointer transition-colors ${
+                                          isProcSelected ? 'bg-emerald-50/90' : 'bg-white hover:bg-slate-50'
+                                        }`}
+                                      >
+                                        <td className="py-2 px-3 border border-slate-900 text-center font-mono font-bold">
+                                          {idx + 1}
+                                        </td>
+                                        <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono text-slate-800">
+                                          {procRec.dateSubmitted || procRec.facilityMatrixData?.date || '-'}
+                                        </td>
+                                        <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
+                                          <div>{procRec.dspName || procInfo.dspName || procRec.subject || procRec.dspRefNumber}</div>
+                                          <div className="text-[10px] font-mono text-slate-500">{procRec.dspRefNumber}</div>
+                                        </td>
+                                        <td className="py-2 px-3 border border-slate-900 font-semibold text-indigo-900">
+                                          {procRegions || 'All Sent Regions'}
+                                        </td>
+                                        <td className="py-2 px-3 border border-slate-900 text-center font-mono font-bold">
+                                          {facCount}
+                                        </td>
+                                        <td className="py-2 px-3 border border-slate-900 text-right font-mono font-black text-emerald-800">
+                                          {formatNumber(displayUnits)}
+                                        </td>
+                                        <td className="py-2 px-3 border border-slate-900 text-center whitespace-nowrap">
+                                          {(() => {
+                                            const statusDef = getDspStatusDefinition(procRec.status, procRec.subStage, procRec.stage);
+                                            return (
+                                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusDef.badgeClasses}`}>
+                                                {statusDef.label}
+                                              </span>
+                                            );
+                                          })()}
+                                        </td>
+                                        <td className="py-2 px-3 border border-slate-900" onClick={(e) => e.stopPropagation()}>
+                                          <div className="flex items-center justify-center gap-1.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => setSelectedProceededId(procRec.id)}
+                                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer transition ${
+                                                isProcSelected
+                                                  ? 'bg-emerald-600 text-white'
+                                                  : 'bg-slate-900 hover:bg-black text-white'
+                                              }`}
+                                            >
+                                              <Eye className="w-3 h-3" />
+                                              <span>{isProcSelected ? 'Viewing' : 'View'}</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                onSelectRecordForBreakdown?.(procRec);
+                                                onSelectSubTab?.('dsp-rhb-3-2');
+                                              }}
+                                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer transition"
+                                              title="Open this proceeded breakdown in Stage 3.2 Facility Matrix"
+                                            >
+                                              <ArrowRight className="w-3 h-3" />
+                                              <span>Open 3.2</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleExportProceededExcel(procRec)}
+                                              className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
+                                              title="Download Proceeded Facility Matrix (.xlsx)"
+                                            >
+                                              <FileSpreadsheet className="w-3.5 h-3.5" />
+                                            </button>
+                                            {confirmDeleteProceededId === procRec.id ? (
+                                              <div className="inline-flex items-center gap-1 bg-rose-50 border border-rose-300 rounded px-1 py-0.5">
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleDeleteProceededDossier(procRec)}
+                                                  className="p-1 rounded bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                                                  title="Confirm Delete"
+                                                >
+                                                  <Check className="w-3 h-3" />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setConfirmDeleteProceededId(null)}
+                                                  className="p-1 rounded bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 cursor-pointer"
+                                                  title="Cancel"
+                                                >
+                                                  <X className="w-3 h-3" />
+                                                </button>
+                                              </div>
+                                            ) : (
+                                              <button
+                                                type="button"
+                                                onClick={() => setConfirmDeleteProceededId(procRec.id)}
+                                                className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
+                                                title="Remove Proceeded Dossier"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            )}
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+
+                            {activeProceededDossier && (
+                              <div className="border-2 border-slate-900 rounded-2xl overflow-hidden bg-white shadow-sm">
+                                <div className="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                  <div className="text-xs font-bold flex items-center gap-2 flex-wrap">
+                                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-mono text-[10px] uppercase">
+                                      Active Proceeded Dossier
+                                    </span>
+                                    <span>{activeProceededDossier.dspName || activeProceededDossier.dspRefNumber}</span>
+                                    <span className="text-slate-400 font-mono text-[11px]">
+                                      • {(activeProceededDossier.targetedRegions || []).join(', ') || 'All Sent Regions'}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onSelectRecordForBreakdown?.(activeProceededDossier);
+                                        onSelectSubTab?.('dsp-rhb-3-2');
+                                      }}
+                                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <ArrowRight className="w-3.5 h-3.5" />
+                                      <span>Open in 3.2 Matrix</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleExportProceededExcel(activeProceededDossier)}
+                                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                                      <span>Excel</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => window.print()}
+                                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
+                                      title="Print Proceeded Dossier"
+                                    >
+                                      <Printer className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {activeProceededMatrix.rows.length > 0 && (
+                                  <div className="bg-slate-50 border-b border-slate-200 p-2.5 flex items-center justify-end">
+                                    <div className="relative w-full md:w-72">
+                                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                      <input
+                                        type="text"
+                                        value={proceededSearchQuery}
+                                        onChange={(e) => setProceededSearchQuery(e.target.value)}
+                                        placeholder="Search facility, region, zone, woreda..."
+                                        className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500"
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+
+                                <div className="overflow-x-auto bg-white">
+                                  {activeProceededMatrix.rows.length > 0 && activeProceededMatrix.columns.length > 0 ? (
+                                    <table className="w-full border-collapse text-xs select-text">
+                                      <thead>
+                                        <tr className="bg-[#fed7aa] border-b border-slate-300 text-slate-900 font-bold">
+                                          <th className="py-2 px-3 text-center border-r border-slate-300 w-12">S/N</th>
+                                          <th className="py-2 px-3 text-left border-r border-slate-300 min-w-[95px] italic">Date</th>
+                                          <th className="py-2 px-3 text-left border-r border-slate-300 min-w-[120px]">Region</th>
+                                          <th className="py-2 px-3 text-left border-r border-slate-300 min-w-[120px]">Zone</th>
+                                          <th className="py-2 px-3 text-center border-r border-slate-300 min-w-[90px]">Woreda</th>
+                                          <th className="py-2 px-3 text-left border-r border-slate-300 min-w-[200px]">Name of health facility</th>
+                                          <th className="py-2 px-3 text-center border-r border-slate-300 min-w-[110px] bg-[#dbeafe]">List of Packages</th>
+                                          {activeProceededMatrix.columns.map((col) => (
+                                            <th key={`proc-h1-${col.id}`} className="py-1.5 px-2 text-center border-r border-slate-300 min-w-[150px] bg-[#fed7aa] font-bold leading-tight">
+                                              {col.name}
+                                            </th>
+                                          ))}
+                                          <th className="py-2 px-3 text-center bg-yellow-200 text-slate-950 font-black w-24">Row Total</th>
+                                        </tr>
+                                        <tr className="bg-white border-b-2 border-slate-900 text-slate-700 font-mono text-[10px]">
+                                          <th className="bg-[#ffedd5] border-r border-slate-200"></th>
+                                          <th className="bg-[#ffedd5] border-r border-slate-200"></th>
+                                          <th className="bg-[#ffedd5] border-r border-slate-200"></th>
+                                          <th className="bg-[#ffedd5] border-r border-slate-200"></th>
+                                          <th className="bg-[#ffedd5] border-r border-slate-200"></th>
+                                          <th className="bg-[#ffedd5] border-r border-slate-200 font-sans text-[10px] text-slate-500 px-3 text-left font-bold uppercase">
+                                            Facility Breakdown
+                                          </th>
+                                          <th className="bg-[#eff6ff] border-r border-slate-200 font-sans text-[10px] text-slate-600 px-2 text-center italic">
+                                            Package
+                                          </th>
+                                          {activeProceededMatrix.columns.map((col) => (
+                                            <th key={`proc-h2-${col.id}`} className="py-1 px-2 text-center border-r border-slate-300 font-bold text-slate-900">
+                                              {col.code}
+                                            </th>
+                                          ))}
+                                          <th className="bg-yellow-100 text-center text-[10px] font-bold text-slate-800">Units</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {filteredProceededMatrixRows.length === 0 ? (
+                                          <tr>
+                                            <td colSpan={activeProceededMatrix.columns.length + 8} className="py-6 text-center text-slate-500 font-bold">
+                                              No matching health facilities found in this proceeded dossier.
+                                            </td>
+                                          </tr>
+                                        ) : (
+                                          filteredProceededMatrixRows.map((row, idx) => {
+                                            const rowSum = activeProceededMatrix.columns.reduce(
+                                              (sum, col) => sum + (Number(row.quantities[col.id] ?? row.quantities[col.code]) || 0),
+                                              0
+                                            );
+                                            return (
+                                              <tr key={row.id || idx} className="border-b border-slate-200 hover:bg-emerald-50/40">
+                                                <td className="py-2 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-600">
+                                                  {idx + 1}
+                                                </td>
+                                                <td className="py-2 px-3 border-r border-slate-200 font-mono text-slate-700 whitespace-nowrap">
+                                                  {row.date || activeProceededDossier.dateSubmitted || '-'}
+                                                </td>
+                                                <td className="py-2 px-3 border-r border-slate-200 font-bold text-slate-900">
+                                                  {row.region || '-'}
+                                                </td>
+                                                <td className="py-2 px-3 border-r border-slate-200 text-slate-700">
+                                                  {row.zone || '-'}
+                                                </td>
+                                                <td className="py-2 px-3 border-r border-slate-200 text-center font-mono text-slate-700">
+                                                  {row.woreda || '-'}
+                                                </td>
+                                                <td className="py-2 px-3 border-r border-slate-200 font-bold text-slate-900">
+                                                  {row.healthFacility || row.customerDescription || '-'}
+                                                </td>
+                                                <td className="py-2 px-3 border-r border-slate-200 text-center font-mono font-bold text-blue-900 bg-[#dbeafe]/30">
+                                                  {row.packages || '-'}
+                                                </td>
+                                                {activeProceededMatrix.columns.map((col) => {
+                                                  const val = Number(row.quantities[col.id] ?? row.quantities[col.code]) || 0;
+                                                  return (
+                                                    <td
+                                                      key={`proc-cell-${row.id}-${col.id}`}
+                                                      className={`py-2 px-2 border-r border-slate-200 text-center font-mono font-bold ${
+                                                        val > 0 ? 'text-slate-950 font-black' : 'text-slate-400'
+                                                      }`}
+                                                    >
+                                                      {formatNumber(val)}
+                                                    </td>
+                                                  );
+                                                })}
+                                                <td className="py-2 px-3 text-center font-mono font-black text-amber-950 bg-amber-50">
+                                                  {formatNumber(rowSum)}
+                                                </td>
+                                              </tr>
+                                            );
+                                          })
+                                        )}
+                                      </tbody>
+                                      {filteredProceededMatrixRows.length > 0 && (
+                                        <tfoot>
+                                          <tr className="bg-slate-900 text-white font-black text-xs">
+                                            <td colSpan={7} className="py-2.5 px-3 text-right uppercase tracking-wider text-amber-400 font-mono">
+                                              Total Assigned ({filteredProceededMatrixRows.length} Facilities):
+                                            </td>
+                                            {activeProceededMatrix.columns.map((col) => {
+                                              const cTotal = filteredProceededMatrixRows.reduce(
+                                                (sum, r) => sum + (Number(r.quantities[col.id] ?? r.quantities[col.code]) || 0),
+                                                0
+                                              );
+                                              return (
+                                                <td key={`proc-tot-${col.id}`} className="py-2.5 px-2 text-center border-r border-slate-700 font-mono text-cyan-300">
+                                                  {formatNumber(cTotal)}
+                                                </td>
+                                              );
+                                            })}
+                                            <td className="py-2.5 px-3 text-center font-mono text-emerald-300 bg-emerald-950">
+                                              {formatNumber(
+                                                filteredProceededMatrixRows.reduce(
+                                                  (sum, r) =>
+                                                    sum +
+                                                    activeProceededMatrix.columns.reduce(
+                                                      (cs, col) => cs + (Number(r.quantities[col.id] ?? r.quantities[col.code]) || 0),
+                                                      0
+                                                    ),
+                                                  0
+                                                )
+                                              )}
+                                            </td>
+                                          </tr>
+                                        </tfoot>
+                                      )}
+                                    </table>
+                                  ) : (
+                                    <table className="w-full border-collapse text-xs select-text">
+                                      <thead>
+                                        <tr className="bg-[#FFA500] text-black italic font-bold text-xs border-b-2 border-black">
+                                          <th className="py-2 px-3 text-center border-r border-black w-12">S/N</th>
+                                          <th className="py-2 px-3 text-left border-r border-black font-mono">Material</th>
+                                          <th className="py-2 px-3 text-left border-r border-black">Material Description</th>
+                                          <th className="py-2 px-3 text-right">Quota Qty</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {(activeProceededDossier.itemsIncluded || []).length === 0 ? (
+                                          <tr>
+                                            <td colSpan={4} className="py-6 text-center text-slate-500 font-bold">
+                                              No facility rows recorded yet — click Open in 3.2 Matrix to allocate facilities.
+                                            </td>
+                                          </tr>
+                                        ) : (
+                                          (activeProceededDossier.itemsIncluded || []).map((it, idx) => (
+                                            <tr key={`proc-fb-${idx}`} className="border-b border-slate-200 hover:bg-amber-50/40">
+                                              <td className="py-2 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-600">{idx + 1}</td>
+                                              <td className="py-2 px-3 border-r border-slate-200 font-mono font-bold text-indigo-900">{it.material}</td>
+                                              <td className="py-2 px-3 border-r border-slate-200 font-semibold text-slate-900">{it.description || it.materialDescription}</td>
+                                              <td className="py-2 px-3 text-right font-mono font-bold text-emerald-800">{formatNumber(Number(it.quantity ?? it.qty) || 0)}</td>
+                                            </tr>
+                                          ))
+                                        )}
+                                      </tbody>
+                                    </table>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Equipment Allocation Summary for Selected Dossier / Region */}
