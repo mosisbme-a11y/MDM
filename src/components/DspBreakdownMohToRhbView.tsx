@@ -92,7 +92,63 @@ interface Props {
   ) => void;
   onOpenSavedDrafts?: () => void;
   savedDraftsCount?: number;
+  preferredDossierId?: string;
+  proceedNonce?: number;
+  onSelectRecordForBreakdown?: (record: DspWorkflowRecord) => void;
 }
+
+const buildColumnsFromDossier = (dossier: DspWorkflowRecord): MatrixColumn[] => {
+  const cols: MatrixColumn[] = [];
+  const rawItems = Array.isArray(dossier.itemsIncluded) ? dossier.itemsIncluded : [];
+  if (rawItems.length > 0) {
+    rawItems.forEach((it: any, idx: number) => {
+      const code = String(it.material || it.materialCode || '').trim();
+      const desc = String(it.description || it.materialDescription || '').trim();
+      const qty = Number(it.quantity ?? it.qty ?? it.rawRowData?.['Qty'] ?? 0) || 0;
+      if (!code && !desc) return;
+      const existing = cols.find(
+        c =>
+          (code && c.materialCode.toLowerCase() === code.toLowerCase()) ||
+          (!code && desc && c.description.toLowerCase() === desc.toLowerCase())
+      );
+      if (existing) {
+        existing.receivedQty = (existing.receivedQty || 0) + qty;
+      } else {
+        cols.push({
+          id: `mat-req-${dossier.id}-${idx}-${code || 'item'}`,
+          materialCode: code,
+          description: desc,
+          receivedQty: qty > 0 ? qty : undefined
+        });
+      }
+    });
+    return cols;
+  }
+
+  const exactRows = Array.isArray((dossier as any).exactRows) ? (dossier as any).exactRows : [];
+  exactRows.forEach((er: any, idx: number) => {
+    const code = String(er['Material'] || er.material || er.materialCode || '').trim();
+    const desc = String(er['Material Description'] || er.materialDescription || er.description || '').trim();
+    const qty = Number(er['Qty'] ?? er.qty ?? er.quantity ?? 0) || 0;
+    if (!code && !desc) return;
+    const existing = cols.find(
+      c =>
+        (code && c.materialCode.toLowerCase() === code.toLowerCase()) ||
+        (!code && desc && c.description.toLowerCase() === desc.toLowerCase())
+    );
+    if (existing) {
+      existing.receivedQty = (existing.receivedQty || 0) + qty;
+    } else {
+      cols.push({
+        id: `mat-req-${dossier.id}-${idx}-${code || 'item'}`,
+        materialCode: code,
+        description: desc,
+        receivedQty: qty > 0 ? qty : undefined
+      });
+    }
+  });
+  return cols;
+};
 
 export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   records,
@@ -106,11 +162,24 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   dspReceivedMohRows,
   onTriggerCloudSync,
   onOpenSavedDrafts,
-  savedDraftsCount = 0
+  savedDraftsCount = 0,
+  preferredDossierId,
+  proceedNonce = 0,
+  onSelectRecordForBreakdown
 }) => {
   const availableHfRegions = useMemo(() => extractHfRegions(hfListItems), [hfListItems]);
-  // 1. Columns (Materials) - STRICTLY user-imported or saved columns from EPSS transmittal
+  const preferredDossier = useMemo(() => {
+    if (!preferredDossierId) return null;
+    return (records || []).find(r => r.id === preferredDossierId) || null;
+  }, [records, preferredDossierId]);
+
+  // 1. Columns (Materials) - STRICTLY scoped to the proceeded 2.1 dossier when navigated via Proceed to 2.2
   const [columns, setColumns] = useState<MatrixColumn[]>(() => {
+    if (preferredDossier) {
+      const exactCols = buildColumnsFromDossier(preferredDossier);
+      if (exactCols.length > 0) return exactCols;
+    }
+
     // If initialColumns passed and NOT using dummy mock items
     if (initialColumns && initialColumns.length > 0) {
       const isDummy = initialColumns.some(c => c.id === 'mat-1' || c.description?.includes('Anesthesia machine'));
@@ -135,6 +204,17 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
 
   // 2. Rows (Regions)
   const [rows, setRows] = useState<MatrixRow[]>(() => {
+    if (preferredDossierId) {
+      try {
+        const savedSourceId = localStorage.getItem('epss_dsp_22_active_source_id');
+        if (savedSourceId !== preferredDossierId) {
+          return [];
+        }
+      } catch {
+        return [];
+      }
+    }
+
     if (initialRows && initialRows.length > 0) {
       const hasDummyKey = initialRows.some(r => r.quantities && ('mat-1' in r.quantities));
       if (!hasDummyKey) return initialRows;
@@ -206,7 +286,45 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   });
 
   // Breakdown Request Source Data Selector State
-  const [selectedBreakdownRequestId, setSelectedBreakdownRequestId] = useState<string>('');
+  const [selectedBreakdownRequestId, setSelectedBreakdownRequestId] = useState<string>(
+    preferredDossierId || ''
+  );
+
+  // Sync RHB Matrix strictly to the exact dossier proceeded from 2.1 DSP Received from EPSS
+  const lastProceedAppliedKeyRef = useRef<string>('');
+  useEffect(() => {
+    if (!preferredDossierId) return;
+    const applyKey = `${preferredDossierId}:${proceedNonce}`;
+    if (lastProceedAppliedKeyRef.current === applyKey) return;
+    const req = (records || []).find(r => r.id === preferredDossierId);
+    if (!req) return;
+    lastProceedAppliedKeyRef.current = applyKey;
+
+    const exactCols = buildColumnsFromDossier(req);
+    setSelectedBreakdownRequestId(req.id);
+    setColumns(exactCols);
+
+    let shouldResetRows = true;
+    try {
+      const savedSourceId = localStorage.getItem('epss_dsp_22_active_source_id');
+      if (savedSourceId === req.id) shouldResetRows = false;
+      localStorage.setItem('epss_dsp_22_active_source_id', req.id);
+      localStorage.setItem('epss_dsp_received_epss_cols', JSON.stringify(exactCols));
+      if (shouldResetRows) {
+        localStorage.setItem('epss_dsp_received_epss_matrix_rows', JSON.stringify([]));
+      }
+    } catch {}
+    if (shouldResetRows) {
+      setRows([]);
+    }
+
+    const dspInfo = getDossierDisplayInfo(req);
+    const canonicalName = resolveCanonicalEpssDspName(records, req);
+    if (canonicalName || dspInfo.dspName) setManualDspName(canonicalName || dspInfo.dspName);
+    if (dspInfo.authorizedPerson) setManualSignatoryName(dspInfo.authorizedPerson);
+    if (dspInfo.role) setManualSignatoryRole(dspInfo.role);
+    setManualOrganization('MOH');
+  }, [preferredDossierId, proceedNonce, records]);
 
   const handleSelectBreakdownRequestSource = (reqId: string) => {
     setSelectedBreakdownRequestId(reqId);
@@ -220,16 +338,14 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
       if (dspInfo.role) setManualSignatoryRole(dspInfo.role);
       setManualOrganization('MOH');
 
-      if (Array.isArray(req.itemsIncluded) && req.itemsIncluded.length > 0) {
-        const newCols: MatrixColumn[] = req.itemsIncluded.map((it: any, idx: number) => ({
-          id: `mat-req-${req.id}-${idx}-${it.material || it.materialCode || ''}`,
-          materialCode: it.material || it.materialCode || '',
-          description: it.description || it.materialDescription || '',
-          receivedQty: Number(it.quantity ?? it.qty ?? it.rawRowData?.['Qty'] ?? 0) || undefined
-        }));
+      const newCols = buildColumnsFromDossier(req);
+      if (newCols.length > 0) {
         setColumns(newCols);
+        setRows([]);
         try {
+          localStorage.setItem('epss_dsp_22_active_source_id', req.id);
           localStorage.setItem('epss_dsp_received_epss_cols', JSON.stringify(newCols));
+          localStorage.setItem('epss_dsp_received_epss_matrix_rows', JSON.stringify([]));
         } catch {}
         showToast(`✓ Loaded ${newCols.length} equipment items from selected request [${dspInfo.dspName || req.dspRefNumber}] into matrix columns!`);
       }
@@ -297,6 +413,10 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   };
 
   useEffect(() => {
+    try {
+      localStorage.setItem('epss_dsp_received_epss_cols', JSON.stringify(columns));
+      localStorage.setItem('epss_dsp_received_epss_matrix_rows', JSON.stringify(rows));
+    } catch {}
     const timer = setTimeout(() => {
       pushCentralMasterData({
         dsp22Columns: columns,
@@ -1802,6 +1922,22 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     {/* Active Sent Dossier Header */}
                     <div className="bg-slate-900 text-white p-4 flex flex-col lg:flex-row lg:items-center justify-end gap-3">
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {onSelectSubTab && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onSelectRecordForBreakdown) {
+                                onSelectRecordForBreakdown(activeSentDossier);
+                              }
+                              onSelectSubTab('dsp-rhb-3-1');
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm transition active:scale-95"
+                            title="Open this breakdown inside RHB Stage 3.1"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5" />
+                            <span>Proceed to RHB (Stage 3.1)</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleDownloadSentDossierSummaryOrLetter(activeSentDossier)}

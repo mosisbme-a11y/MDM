@@ -14,7 +14,12 @@ import {
   Mail,
   MessageCircle,
   Maximize2,
-  Minimize2
+  Minimize2,
+  ChevronDown,
+  Paperclip,
+  Check,
+  X,
+  Trash2
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import {
@@ -32,6 +37,8 @@ import {
   DSP_STATUS_ORDER,
   normalizeDspStatus
 } from '../utils/dspStatusDefinitions';
+import { getDossierDisplayInfo } from '../utils/dspDisplayUtils';
+import { pushCentralMasterData } from '../utils/centralSyncService';
 import { UserAccessScope, matchesRegionText, regionNamesMatch } from '../utils/accessScope';
 import { extractHfRegions, isValidFacilityRegionLabel, resolveHfRegionName } from '../utils/hfRegions';
 
@@ -42,6 +49,7 @@ interface Props {
   onSelectSubTab?: (tab: EpssSubTab) => void;
   onSelectRecordForBreakdown?: (record: DspWorkflowRecord) => void;
   accessScope?: UserAccessScope;
+  preferredDossierId?: string;
   onTriggerCloudSync?: (
     successMsg: string,
     mutation: {
@@ -59,6 +67,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   onSelectSubTab,
   onSelectRecordForBreakdown,
   accessScope,
+  preferredDossierId,
   onTriggerCloudSync
 }) => {
   const isRhbScopedUser = Boolean(
@@ -69,39 +78,106 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   );
   const lockedRegion = isRhbScopedUser ? accessScope!.regions[0] : '';
 
-  // Strictly isolated to RHB Breakdown Management (Sub-step 3.1: Breakdown Received from MOH) — excludes EPSS 1.x, MOH 2.x, Branch 4.x
+  // Received MOH Dossiers: includes all breakdown dossiers officially dispatched to RHBs (Stage 3.1 & Stage 2.2 sent to RHB)
   const receivedMohDossiers = useMemo(() => {
-    return records
-      .filter(r => {
-        const sub = canonicalizeSubStage(r.subStage, r.stage);
-        if (!isDossierInTier(r, 'rhb-breakdown-management') || sub !== '3.1') return false;
-        if (isRhbScopedUser && accessScope) {
-          const rawStatus = String(r.status || '').trim();
-          if (rawStatus === 'Draft' || rawStatus === 'Saved Draft') return false;
-          const rowMatch = (r.facilityMatrixData?.rows || []).some(row => matchesRegionText(row.region, accessScope));
-          const targetMatch = (r.targetedRegions || []).some(reg => matchesRegionText(reg, accessScope));
-          const orgMatch =
-            matchesRegionText(r.recipientOrg, accessScope) ||
-            matchesRegionText(r.senderOrg, accessScope);
-          return rowMatch || targetMatch || orgMatch;
+    const rawList = records.filter(r => {
+      const sub = canonicalizeSubStage(r.subStage, r.stage);
+      const isExplicit31 = isDossierInTier(r, 'rhb-breakdown-management') && sub === '3.1';
+      const isSentFromMoh22 =
+        (isDossierInTier(r, 'moh-osp-management') || r.stage === 'moh-to-rhb') &&
+        (sub === '2.2' || r.status === 'Sent to RHB') &&
+        r.status !== 'Draft' &&
+        r.status !== 'Saved Draft';
+
+      if (!isExplicit31 && !isSentFromMoh22) return false;
+
+      if (isRhbScopedUser && accessScope) {
+        const rawStatus = String(r.status || '').trim();
+        if (rawStatus === 'Draft' || rawStatus === 'Saved Draft') return false;
+        const rowMatch = (r.facilityMatrixData?.rows || []).some(row => matchesRegionText(row.region, accessScope));
+        const targetMatch = (r.targetedRegions || []).some(reg => matchesRegionText(reg, accessScope));
+        const orgMatch =
+          matchesRegionText(r.recipientOrg, accessScope) ||
+          matchesRegionText(r.senderOrg, accessScope);
+        return rowMatch || targetMatch || orgMatch;
+      }
+      return true;
+    });
+
+    // Deduplicate by dspRefNumber or dspName (preferring explicit 3.1 records)
+    const seenRefs = new Set<string>();
+    const deduplicated: DspWorkflowRecord[] = [];
+
+    // Pass 1: explicit 3.1 records
+    rawList
+      .filter(r => isDossierInTier(r, 'rhb-breakdown-management') && canonicalizeSubStage(r.subStage, r.stage) === '3.1')
+      .forEach(r => {
+        const refKey = r.dspRefNumber || r.dspName || r.id;
+        if (!seenRefs.has(refKey)) {
+          seenRefs.add(refKey);
+          deduplicated.push(r);
         }
-        return true;
-      })
-      .sort((a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime());
+      });
+
+    // Pass 2: sent from MOH 2.2 records if not already represented
+    rawList
+      .filter(r => !(isDossierInTier(r, 'rhb-breakdown-management') && canonicalizeSubStage(r.subStage, r.stage) === '3.1'))
+      .forEach(r => {
+        const refKey = r.dspRefNumber || r.dspName || r.id;
+        if (!seenRefs.has(refKey)) {
+          seenRefs.add(refKey);
+          deduplicated.push({
+            ...r,
+            stage: 'rhb-breakdown-management',
+            subStage: '3.1',
+            stageTitle: '3.1 Breakdown Received from MOH',
+            status: r.status === 'Draft' ? 'Draft' : 'Received by RHB'
+          });
+        }
+      });
+
+    return deduplicated.sort((a, b) => {
+      const getSortTs = (r: DspWorkflowRecord) => {
+        if (r.createdAt) {
+          const ts = new Date(r.createdAt).getTime();
+          if (!Number.isNaN(ts)) return ts;
+        }
+        const idMatch = (r.id || '').match(/(\d{10,})$/);
+        if (idMatch) return Number(idMatch[1]);
+        return new Date(r.dateSubmitted || 0).getTime();
+      };
+      const dateDiff = new Date(b.dateSubmitted || 0).getTime() - new Date(a.dateSubmitted || 0).getTime();
+      if (dateDiff !== 0) return dateDiff;
+      return getSortTs(b) - getSortTs(a);
+    });
   }, [records, isRhbScopedUser, accessScope]);
 
   // Selected dossier
   const [selectedDossierId, setSelectedDossierId] = useState<string>(
-    receivedMohDossiers[0]?.id || ''
+    preferredDossierId || receivedMohDossiers[0]?.id || ''
   );
+  const [showDossiersList, setShowDossiersList] = useState(true);
+  const [confirmDeleteDossierId, setConfirmDeleteDossierId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (preferredDossierId) {
+      const match = receivedMohDossiers.find(
+        d =>
+          d.id === preferredDossierId ||
+          (d.dspRefNumber &&
+            d.dspRefNumber === records.find(r => r.id === preferredDossierId)?.dspRefNumber)
+      );
+      if (match) {
+        setSelectedDossierId(match.id);
+        return;
+      }
+    }
     if (receivedMohDossiers.length > 0 && !receivedMohDossiers.some(d => d.id === selectedDossierId)) {
       setSelectedDossierId(receivedMohDossiers[0].id);
     } else if (receivedMohDossiers.length === 0 && selectedDossierId !== '') {
       setSelectedDossierId('');
     }
-  }, [receivedMohDossiers, selectedDossierId]);
+  }, [receivedMohDossiers, selectedDossierId, preferredDossierId, records]);
 
   // Security: Regional Access Filter & Privacy Isolation Scope
   const [selectedRegion, setSelectedRegion] = useState<string>(() => {
@@ -466,6 +542,262 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     showToast(`✓ Opened WhatsApp to Resend Dossier [${dossier.dspRefNumber}]`);
   };
 
+  const handleDownloadDossierLetter = (dossier: DspWorkflowRecord) => {
+    const dspInfo = getDossierDisplayInfo(dossier);
+    const dspTitle = dossier.dspName || dspInfo.dspName || dossier.subject || dossier.dspRefNumber;
+    const authPerson = dossier.authorizedPerson || dossier.signatory || dspInfo.authorizedPerson || 'Authorized Official';
+    const authRole = dossier.role || dossier.signatoryRole || dspInfo.role || 'Logistics Officer';
+    const targetScope = dossier.targetedRegions?.join(', ') || 'All Regions';
+    const totalUnits = dossier.facilityMatrixData?.rows
+      ? dossier.facilityMatrixData.rows.reduce(
+          (sum, r) =>
+            sum +
+            Object.values(r.quantities || {}).reduce((s: number, q: any) => s + (Number(q) || 0), 0),
+          0
+        )
+      : dossier.totalQuantity || displayedTotalUnits || 0;
+
+    const content = `FEDERAL DEMOCRATIC REPUBLIC OF ETHIOPIA
+MINISTRY OF HEALTH (MOH) — PMD DIRECTORATE
+OFFICIAL MEDICAL EQUIPMENT REGIONAL BREAKDOWN DOSSIER
+========================================================================
+
+DSP Name / Subject: ${dspTitle}
+DSP Reference Number: ${dossier.dspRefNumber}
+Official Letter Reference: ${dossier.officialLetterRef || 'MOH/PMD/DSP/OFFICIAL'}
+Date Dispatched: ${dossier.dateSubmitted}
+Current Stage: 3. RHB Breakdown Management • 3.1 Breakdown Received from MOH
+Status: ${dossier.status || 'Received by RHB'}
+
+SENDER / ISSUING AUTHORITY:
+Organization: ${dossier.senderOrg || 'Ministry of Health (PMD Directorate)'}
+Authorized Person: ${authPerson}
+Designation / Role: ${authRole}
+
+RECIPIENT:
+Recipient Organization: ${dossier.recipientOrg || 'Regional Health Bureaus (RHB)'}
+Targeted Regions: ${targetScope}
+
+ALLOCATION SUMMARY:
+Total Allocated Equipment Units: ${formatNumber(totalUnits)}
+Equipment Material Codes: ${(dossier.facilityMatrixData?.columns || []).map(c => c.name || c.code).join('; ') || 'See detailed breakdown matrix'}
+
+OFFICIAL NOTES & PROTOCOL:
+${dossier.notes || 'Official MOH regional breakdown transmittal. Proceed to Stage 3.2 to break quota for Health Facilities.'}
+========================================================================
+Generated by EPSS & MOH National Medical Equipment Distribution System
+`;
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = dossier.pdfFile?.name || `MOH_to_RHB_Dossier_Letter_${(dossier.dspRefNumber || 'Summary').replace(/[\/\s]/g, '_')}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`✓ Downloaded summary for ${dspTitle}`);
+  };
+
+  const handleDeleteDossier = (dossier: DspWorkflowRecord) => {
+    const nextRecords = records.filter(r => r.id !== dossier.id && r.dspRefNumber !== dossier.dspRefNumber);
+    setRecords(prev => prev.filter(r => r.id !== dossier.id && r.dspRefNumber !== dossier.dspRefNumber));
+    setConfirmDeleteDossierId(null);
+    if (selectedDossierId === dossier.id) {
+      const remaining = receivedMohDossiers.filter(r => r.id !== dossier.id && r.dspRefNumber !== dossier.dspRefNumber);
+      setSelectedDossierId(remaining[0]?.id || '');
+    }
+    try {
+      const cleaned = nextRecords.map((rec) => {
+        const c: any = { ...rec };
+        ['excelFile', 'pdfFile', 'zipFile'].forEach((k) => {
+          if (c[k]) c[k] = { name: c[k].name };
+        });
+        return c;
+      });
+      pushCentralMasterData({
+        dspWorkflowRecords: cleaned,
+        updateKind: `Remove 3.1 Breakdown Received from MOH Dossier (${dossier.dspRefNumber})`
+      });
+    } catch {}
+    if (onTriggerCloudSync) {
+      onTriggerCloudSync(`✓ Removed dossier ${dossier.dspName || dossier.dspRefNumber}`, {
+        type: 'DELETE',
+        title: `Removed ${dossier.dspRefNumber}`,
+        payload: dossier
+      });
+    } else {
+      showToast(`✓ Removed dossier ${dossier.dspName || dossier.dspRefNumber}`);
+    }
+  };
+
+  const renderDossiersArchiveTable = () => (
+    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+      <button
+        type="button"
+        onClick={() => setShowDossiersList(prev => !prev)}
+        className="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 transition flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer"
+      >
+        <div className="flex items-center gap-2 flex-wrap">
+          <FolderArchive className="w-4 h-4 text-cyan-600 shrink-0" />
+          <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+            Received Dossiers from MOH
+          </span>
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-cyan-100 text-cyan-900 border border-cyan-200">
+            {receivedMohDossiers.length} {receivedMohDossiers.length === 1 ? 'Dossier' : 'Dossiers'}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
+          <span>{showDossiersList ? 'Hide Dossiers' : 'Show Dossiers'}</span>
+          <ChevronDown className={`w-4 h-4 transition-transform ${showDossiersList ? 'rotate-180' : ''}`} />
+        </div>
+      </button>
+
+      {showDossiersList && (
+        <div className="p-4 border-t border-slate-200">
+          {receivedMohDossiers.length === 0 ? (
+            <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-1.5">
+              <FileText className="w-6 h-6 text-slate-300 mx-auto" />
+              <p className="text-xs font-bold text-slate-700">
+                {isRhbScopedUser
+                  ? `No MOH breakdown dossiers sent to ${lockedRegion} RHB yet.`
+                  : 'No breakdown dossiers received from MOH yet.'}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto bg-white">
+              <table className="w-full border-collapse text-left text-xs bg-white border border-slate-900">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-950 font-bold italic text-xs select-none">
+                    <th className="py-2 px-3 w-12 border border-slate-900 text-center">S/N</th>
+                    <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Date</th>
+                    <th className="py-2 px-3 border border-slate-900">DSP Name</th>
+                    <th className="py-2 px-3 border border-slate-900">Authorized Person</th>
+                    <th className="py-2 px-3 border border-slate-900">Role</th>
+                    <th className="py-2 px-3 border border-slate-900 text-center">Status</th>
+                    <th className="py-2 px-3 border border-slate-900 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="font-medium text-slate-900">
+                  {receivedMohDossiers.map((dossier, idx) => {
+                    const isSelected = selectedDossier?.id === dossier.id;
+                    const dspInfo = getDossierDisplayInfo(dossier, idx);
+                    return (
+                      <tr
+                        key={dossier.id}
+                        onClick={() => setSelectedDossierId(dossier.id)}
+                        className={`cursor-pointer transition-colors ${
+                          isSelected ? 'bg-cyan-50/90' : 'bg-white hover:bg-slate-50'
+                        }`}
+                      >
+                        <td className="py-2 px-3 border border-slate-900 text-center font-mono font-bold">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono text-slate-800">
+                          {dossier.dateSubmitted || '-'}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
+                          <div>{dossier.dspName || dspInfo.dspName || dossier.subject || dossier.dspRefNumber}</div>
+                          {dossier.pdfFile?.name && (
+                            <div className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-medium text-amber-800">
+                              <Paperclip className="w-3 h-3" />
+                              <span>{dossier.pdfFile.name}</span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-900 text-slate-900">
+                          {dossier.authorizedPerson || dossier.signatory || dspInfo.authorizedPerson || '-'}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-900 text-slate-800">
+                          {dossier.role || dossier.signatoryRole || dspInfo.role || '-'}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-900 text-center whitespace-nowrap">
+                          {(() => {
+                            const statusDef = getDspStatusDefinition(dossier.status, dossier.subStage, dossier.stage);
+                            return (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusDef.badgeClasses}`}
+                                title={statusDef.description}
+                              >
+                                {statusDef.label}
+                              </span>
+                            );
+                          })()}
+                        </td>
+                        <td className="py-2 px-3 border border-slate-900" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDossierId(dossier.id)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer transition ${
+                                isSelected
+                                  ? 'bg-cyan-500 text-white'
+                                  : 'bg-slate-900 hover:bg-black text-white'
+                              }`}
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>{isSelected ? 'Viewing' : 'View'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleExportDossierExcel(dossier)}
+                              className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
+                              title="Download Dossier Excel (.xlsx)"
+                            >
+                              <FileSpreadsheet className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadDossierLetter(dossier)}
+                              className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
+                              title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Dossier Summary'}
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                            {confirmDeleteDossierId === dossier.id ? (
+                              <div className="inline-flex items-center gap-1 bg-rose-50 border border-rose-300 rounded px-1 py-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteDossier(dossier)}
+                                  className="p-1 rounded bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                                  title="Confirm Delete"
+                                >
+                                  <Check className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteDossierId(null)}
+                                  className="p-1 rounded bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 cursor-pointer"
+                                  title="Cancel"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteDossierId(dossier.id)}
+                                className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
+                                title="Remove Dossier"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className={`space-y-4 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
       {/* Toast Notification */}
@@ -603,6 +935,9 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* Dossiers Archive Table (Stage 3.1 Received Dossiers from MOH) */}
+      {renderDossiersArchiveTable()}
 
       {receivedMohDossiers.length === 0 ? (
         <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-3">

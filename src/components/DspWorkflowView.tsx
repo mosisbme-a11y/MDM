@@ -84,7 +84,6 @@ import { StageSourceDataModal } from './StageSourceDataModal';
 import { SavedDraftsManagerModal } from './SavedDraftsManagerModal';
 import { DspSubStepsStepper } from './DspSubStepsStepper';
 import { DspStatusDonutOverview } from './DspStatusDonutOverview';
-import { DspSlaTurnaroundPanel } from './DspSlaTurnaroundPanel';
 import { 
     MedicalDeviceItem, 
     EpssSubTab, 
@@ -502,11 +501,13 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
   const [stage5ViewMode, setStage5ViewMode] = useState<'hub-aggregation' | 'ledger'>('hub-aggregation');
   const [stageFilter, setStageFilter] = useState('all');
   const [inspectStageInfo, setInspectStageInfo] = useState<{ stageKey: string; stageTitle: string } | null>(null);
-  const [showHeadOfficeSummaryMatrix, setShowHeadOfficeSummaryMatrix] = useState(false);
-  const [showStageSummaryMatrix, setShowStageSummaryMatrix] = useState(false);
+  const [showHeadOfficeSummaryMatrix, setShowHeadOfficeSummaryMatrix] = useState(true);
+  const [showStageSummaryMatrix, setShowStageSummaryMatrix] = useState(true);
   const [isLedgerFullScreen, setIsLedgerFullScreen] = useState(false);
   const [selectedStageKey, setSelectedStageKey] = useState<string>('head-office-dsp');
   const [selectedRhbDossierIds, setSelectedRhbDossierIds] = useState<string[]>([]);
+  const [proceededToRhbDossierId, setProceededToRhbDossierId] = useState<string>('');
+  const [proceededToRhbNonce, setProceededToRhbNonce] = useState<number>(0);
 
 
   // Take Action modal state for EPSS to MOH requests
@@ -1855,21 +1856,6 @@ _Official Dossier Resend Protocol_`;
           onSelectSubTab?.(sub.subTab);
         }}
       />
-
-      {/* Stage Bottleneck & SLA Turnaround Tracking */}
-      <DspSlaTurnaroundPanel
-        records={records}
-        hfListItems={hfListItems}
-        currentStage={currentStage}
-        onSelectSubTab={onSelectSubTab}
-      />
-
-
-
-
-
-
-
       {/* Action Notification Banner */}
       {actionFeedbackToast && (
         <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 rounded-xl flex items-center justify-between shadow-sm animate-in fade-in">
@@ -2048,6 +2034,7 @@ _Official Dossier Resend Protocol_`;
           hfListItems={hfListItems}
           onSelectSubTab={onSelectSubTab}
           accessScope={accessScope}
+          preferredDossierId={selectedRecord?.id || proceededToRhbDossierId || undefined}
           onSelectRecordForBreakdown={(rec) => {
             setSelectedRecord(rec);
             setStage3ViewMode('matrix');
@@ -2740,6 +2727,8 @@ _Official Dossier Resend Protocol_`;
           onSelectSubTab={onSelectSubTab}
           onProceedToBreakdown={(dossier21) => {
             setSelectedRecord(dossier21);
+            setProceededToRhbDossierId(dossier21.id);
+            setProceededToRhbNonce(n => n + 1);
             setActionFeedbackToast(
               `✓ Successfully Sent "${dossier21.dspName || dossier21.dspRefNumber}" from 2.1 DSP Received from EPSS to 2.2 Breakdown from MOH to RHB!`
             );
@@ -2757,8 +2746,14 @@ _Official Dossier Resend Protocol_`;
           isMohScoped={isMohScopedUser}
           initialColumns={dsp22Columns}
           initialRows={dsp22Rows}
+          preferredDossierId={proceededToRhbDossierId || undefined}
+          proceedNonce={proceededToRhbNonce}
           dspReceivedEpssRows={
-            records.find(r => isDossierInTier(r, 'moh-osp-management') && canonicalizeSubStage(r.subStage, r.stage) === '2.1')?.itemsIncluded || []
+            (proceededToRhbDossierId
+              ? records.find(r => r.id === proceededToRhbDossierId)?.itemsIncluded
+              : undefined) ||
+            records.find(r => isDossierInTier(r, 'moh-osp-management') && canonicalizeSubStage(r.subStage, r.stage) === '2.1')?.itemsIncluded ||
+            []
           }
           dspReceivedMohRows={
             records.find(r => isDossierInTier(r, 'head-office-dsp') && canonicalizeSubStage(r.subStage, r.stage) === '1.2')?.itemsIncluded || []
@@ -2771,6 +2766,10 @@ _Official Dossier Resend Protocol_`;
             return isDossierInTier(r, 'moh-osp-management');
           }).length}
           onOpenSavedDrafts={() => setIsSavedDraftsManagerOpen(true)}
+          onSelectRecordForBreakdown={(rec) => {
+            setSelectedRecord(rec);
+            setProceededToRhbDossierId(rec.id);
+          }}
         />
       ) : (currentSubStep === '2.3' || currentSubTab === 'dsp-moh-2-3') ? (
         <RegionalSubmittedDataView
