@@ -811,11 +811,11 @@ export function App() {
     };
 
     // Start listening only after the first load finished, so the first status check does not trigger a second full download.
-    // Supabase Realtime pushes changes instantly; the 10s poll is only a safety net.
+    // Supabase Realtime pushes changes instantly; the 5-minute poll is a safety net.
     let unsubscribePolling: () => void = () => {};
     hydrateFromCentralServer().finally(() => {
       if (!isMounted) return;
-      unsubscribePolling = subscribeCentralSync(onRemoteDataUpdate, 10000);
+      unsubscribePolling = subscribeCentralSync(onRemoteDataUpdate, 300000);
     });
 
     // 3. Fallback broadcast listener for same-browser multi-tab events (silent)

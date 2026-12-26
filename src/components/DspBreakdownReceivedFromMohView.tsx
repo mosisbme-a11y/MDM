@@ -598,9 +598,12 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
 
     const facilityMatrixData: RegionBreakdownMatrixData = {
       date: existingDraft?.facilityMatrixData?.date || new Date().toISOString().split('T')[0],
-      region: selectedRegionsForProceed.length === 1 ? selectedRegionsForProceed[0] : 'all',
+      region: regionLabel || selectedRegionsForProceed[0] || 'all',
       columns: cols,
-      rows: facilityRows
+      rows: facilityRows.map(r => ({
+        ...r,
+        region: (r.region || '').trim() || selectedRegionsForProceed[0] || ''
+      }))
     };
 
     const totalAssignedInRows = facilityRows.reduce(
