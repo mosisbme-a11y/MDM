@@ -798,7 +798,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       .join('\n');
 
     const content = `REGIONAL HEALTH BUREAU (RHB)
-OFFICIAL SENT FACILITY BREAKDOWN DOSSIER TO MOH (Sub-step 3.2)
+OFFICIAL SENT FACILITY BREAKDOWN DOSSIER TO MOH (Submit Breakdown to MOH)
 ================================================================================
 DSP Reference Number: ${dossier.dspRefNumber}
 DSP Name: ${dossier.dspName || dossier.subject}
@@ -2668,7 +2668,7 @@ Notes: ${dossier.notes || ''}`;
                 type="button"
                 onClick={() => setIsRequestModalOpen(true)}
                 className="bg-white hover:bg-amber-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-slate-900 font-bold cursor-pointer transition flex items-center gap-1.5 max-w-xs truncate"
-                title="Select 1.2 / 1.3.1 Dossier"
+                title="Select DSP Received from MOH / Map HF to Hub Dossier"
               >
                 <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <span className="truncate">
@@ -2784,7 +2784,7 @@ Notes: ${dossier.notes || ''}`;
                     }}
                     className="px-5 py-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow-xl transition-all active:scale-95 cursor-pointer tracking-wider uppercase flex items-center gap-2 border border-amber-300"
                   >
-                    <span>Save & Aggregate by Plant (1.3.3)</span>
+                    <span>Save &amp; Aggregate by Plant (Item Aggregation)</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 )}
@@ -5259,7 +5259,7 @@ Notes: ${dossier.notes || ''}`;
                     sourceDspRefNumber: matchedSourceRec?.sourceDspRefNumber || matchedSourceRec?.dspRefNumber,
                     stage: 'rhb-to-moh',
                     subStage: '3.2',
-                    stageTitle: '3.2 Submit Breakdown to MOH',
+                    stageTitle: 'Submit Breakdown to MOH',
                     senderOrg: cleanOrg,
                     organization: cleanOrg,
                     recipientOrg: targetOrg,
@@ -5296,7 +5296,7 @@ Notes: ${dossier.notes || ''}`;
                       quantity: filteredRows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0),
                       plant: filteredRows[0]?.hub || ''
                     })),
-                    notes: `Official Health Facility Breakdown Matrix submitted by ${manualSignatoryName} (${manualSignatoryRole}${cleanOrg ? `, ${cleanOrg}` : ''}) to Ministry of Health (PMD Directorate). Stored in 2.3 Breakdown Received from RHB & 2.4 Breakdown Aggregation by RHB.`
+                    notes: `Official Health Facility Breakdown Matrix submitted by ${manualSignatoryName} (${manualSignatoryRole}${cleanOrg ? `, ${cleanOrg}` : ''}) to Ministry of Health (PMD Directorate). Stored in Breakdown Received from RHB & Breakdown Aggregation by RHB.`
                   };
 
                   onTransmitRecord?.(rhbRecord);
@@ -5313,7 +5313,7 @@ Notes: ${dossier.notes || ''}`;
                     console.warn(e);
                   }
                   setIsTransmitModalOpen(false);
-                  showToast(`✓ Successfully Sent Regional Breakdown Matrix (${filteredRows.length} Facilities) to Ministry of Health! Archived in Sent Dossiers (3.2) & stored in 2.3 / 2.4.`);
+                  showToast(`✓ Successfully Sent Regional Breakdown Matrix (${filteredRows.length} Facilities) to Ministry of Health! Archived in Sent Dossiers & stored in Breakdown Received from RHB / Breakdown Aggregation by RHB.`);
                 }}
                 className="px-5 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-1.5 shadow-md active:scale-95 text-xs bg-slate-900 hover:bg-black text-amber-400"
               >
@@ -5552,7 +5552,7 @@ Notes: ${dossier.notes || ''}`;
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-black text-slate-900">
-                      {isHeadOfficeHubMapMode ? 'Select EPSS DSP Dossier (1.2 / 1.3.1)' : 'Select Breakdown Request Source Data'}
+                      {isHeadOfficeHubMapMode ? 'Select EPSS DSP Dossier (DSP Received from MOH / Map HF to Hub)' : 'Select Breakdown Request Source Data'}
                     </h3>
                     {hierarchyScopeTitle && (
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-orange-50 text-orange-800 border border-orange-200">

@@ -686,7 +686,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
       .join('\n');
 
     const content = `MINISTRY OF HEALTH (MOH) — PMD DIRECTORATE
-OFFICIAL SENT DSP BREAKDOWN DOSSIER TO RHBs (Sub-step 2.2)
+OFFICIAL SENT DSP BREAKDOWN DOSSIER TO RHBs (DSP Request to RHB)
 ================================================================================
 DSP Reference Number: ${dossier.dspRefNumber}
 DSP Name: ${dossier.dspName || dossier.subject}
@@ -1315,7 +1315,7 @@ SUMMARY:
 • Total Equipment Groups: ${columns.length} Items
 • Total Allocated Units: ${formatNumber(totalUnitsAll)} Units
 • Issuance Date: ${TODAY_ISO_DATE}
-• Protocol: Official MOH Regional Breakdown Quota Matrix (Sub-step 2.2)
+• Protocol: Official MOH Regional Breakdown Quota Matrix (DSP Request to RHB)
 
 ${uploadedLetter ? `Attached Official Covering Letter: ${uploadedLetter.name}\n` : ''}Attached: Official Regional Quota Breakdown Excel Dossier.
 
@@ -1389,7 +1389,7 @@ ${itemSummary}
 
 *TOTAL ALLOCATION:* 
 • Total Units: *${formatNumber(totalUnitsAll)} Units*
-• Protocol: Standard MOH Regional Quota Matrix (Sub-step 2.2)
+• Protocol: Standard MOH Regional Quota Matrix (DSP Request to RHB)
 ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : ''}`;
   }, [rows, columns, totals, totalUnitsAll, uploadedLetter]);
 
@@ -1537,7 +1537,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
       id: `dsp-rhb-rcv-${Date.now() + 1}`,
       stage: 'rhb-breakdown-management',
       subStage: '3.1',
-      stageTitle: '3.1 Breakdown Received from MOH',
+      stageTitle: 'Breakdown Received from MOH',
       subject: `DSP [${finalDspName}]: Breakdown Received from MOH (${approvedRows.length} Regions, ${columns.length} Materials)`,
       status: 'Received by RHB'
     };
@@ -1545,7 +1545,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
     setRecords(prev => [rhbIncomingRecord, newRecord, ...prev]);
 
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`✓ Successfully Sent Breakdown Request ${refNum} to ${targetedActiveRegions.length} Ethiopian Region(s) (RHB 3.1)!`, {
+      onTriggerCloudSync(`✓ Successfully Sent Breakdown Request ${refNum} to ${targetedActiveRegions.length} Ethiopian Region(s) (Breakdown Received from MOH)!`, {
         type: 'CREATE',
         title: `Breakdown Request ${refNum}`,
         payload: rhbIncomingRecord
@@ -1555,7 +1555,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
     setSelectedSentDossierId(newRecord.id);
     setShowSentDossiersSection(true);
     setIsTransmitModalOpen(false);
-    showToast(`✓ Successfully Sent Breakdown Request ${refNum} for ${targetedActiveRegions.length} approved region(s)! Saved in Sent Dossiers (2.2) & stored in RHB 3.1.`);
+    showToast(`✓ Successfully Sent Breakdown Request ${refNum} for ${targetedActiveRegions.length} approved region(s)! Saved in Sent Dossiers & stored in Breakdown Received from MOH.`);
   };
 
   return (
@@ -1594,13 +1594,13 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
             <div>
               <div className="hidden text-[10px] font-bold text-slate-400 uppercase tracking-widest flex flex-wrap items-center gap-2">
                 <span className="px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-400/30 font-black">
-                  2. MOH DSP Management • 2.2 DSP Request to RHB
+                  MOH DSP Management • DSP Request to RHB
                 </span>
                 <span>MOH PMD Directorate | Regional Health Bureaus</span>
                 <span className="text-emerald-400 font-mono font-bold">• All 15 Ethiopian Regions Active</span>
               </div>
               <div className="hidden text-xs font-semibold text-slate-200 mt-0.5">
-                Official Quota Breakdown Matrix Template (Sub-step 2.2 — Isolated MOH Tier)
+                Official Quota Breakdown Matrix Template (DSP Request to RHB — Isolated MOH Tier)
               </div>
             </div>
           </div>
@@ -1932,10 +1932,10 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                               onSelectSubTab('dsp-rhb-3-1');
                             }}
                             className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm transition active:scale-95"
-                            title="Open this breakdown inside RHB Stage 3.1"
+                            title="Open this breakdown inside Breakdown Received from MOH"
                           >
                             <ArrowRight className="w-3.5 h-3.5" />
-                            <span>Proceed to RHB (Stage 3.1)</span>
+                            <span>Proceed to Breakdown Received from MOH</span>
                           </button>
                         )}
                         <button
@@ -2485,7 +2485,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                           className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                         >
                           <Send className="w-3.5 h-3.5" />
-                          <span>{isMohScoped ? 'Go to 2.1 Received from EPSS' : 'Go to Sub-step 1.1'}</span>
+                          <span>{isMohScoped ? 'Go to DSP Received from EPSS' : 'Go to DSP Request to MOH'}</span>
                         </button>
                         <button
                           type="button"
@@ -3144,7 +3144,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                       Confirm & Submit DSP Breakdown to RHBs
                     </h3>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-900 border border-amber-200">
-                      Sub-step 2.2 ➔ 3.1
+                      DSP Request to RHB ➔ Breakdown Received from MOH
                     </span>
                     <span className="hidden">
                       Full Columns Confirmation Active
@@ -3913,7 +3913,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                     <td colSpan={4} className="py-4 px-4 font-bold border-l border-slate-900/20 text-[10px]">
                       <div className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-slate-950" />
-                        <span>Official equipment quota transmission received from EPSS HO (Sub-step 2.1)</span>
+                        <span>Official equipment quota transmission received from EPSS HO (DSP Received from EPSS)</span>
                       </div>
                     </td>
                   </tr>
@@ -3964,7 +3964,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-black text-slate-900">Select Breakdown Request to RHB</h3>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-50 text-teal-800 border border-teal-200">
-                      Isolated: 2. MOH DSP Management (2.2 Breakdown Request to RHB Only)
+                      Isolated: MOH DSP Management (DSP Request to RHB Only)
                     </span>
                   </div>
                 </div>
@@ -4017,7 +4017,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                   {mohBreakdownToRhbDossiers.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-12 text-center border border-slate-900 text-slate-400 font-medium italic">
-                        No Breakdown Request to RHB (Sub-step 2.2) dossiers available yet.
+                        No DSP Request to RHB dossiers available yet.
                       </td>
                     </tr>
                   ) : (
@@ -4056,7 +4056,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer transition ${
                                 isSelected ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 hover:bg-black text-white'
                               }`}
-                              title="View this MOH 2.1 dossier"
+                              title="View this DSP Received from EPSS dossier"
                             >
                               <Eye className="w-3 h-3" />
                               <span>{isSelected ? 'Viewing' : 'View'}</span>

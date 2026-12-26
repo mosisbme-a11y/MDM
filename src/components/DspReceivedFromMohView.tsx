@@ -426,7 +426,7 @@ Attachment: ${folder.letterFileName}`;
       )
     );
     setSelectedDossierId('');
-    showToast(`✓ Cleared ${is21 ? '2.1 Received from EPSS' : '1.2 Received from MOH'} dossiers`);
+    showToast(`✓ Cleared ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'} dossiers`);
   };
 
   const handleDeleteDossier = (dossier: DspWorkflowRecord) => {
@@ -447,7 +447,7 @@ Attachment: ${folder.letterFileName}`;
       });
       pushCentralMasterData({
         dspWorkflowRecords: cleaned,
-        updateKind: `Remove ${is21 ? '2.1 Received from EPSS' : '1.2 Received from MOH'} Dossier (${dossier.dspRefNumber})`
+        updateKind: `Remove ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'} Dossier (${dossier.dspRefNumber})`
       });
     } catch {}
     if (onTriggerCloudSync) {
@@ -938,7 +938,7 @@ Attachment: ${folder.letterFileName}`;
                 <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase border ${
                   is21 ? 'bg-teal-50 text-teal-800 border-teal-200' : 'bg-blue-50 text-blue-800 border-blue-200'
                 }`}>
-                  {is21 ? '2. MOH DSP Management • 2.1' : '1. Head Office DSP Management • 1.2'}
+                  {is21 ? 'MOH DSP Management • DSP Received from EPSS' : 'Head Office DSP Management • DSP Received from MOH'}
                 </span>
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                   {is21 ? 'EPSS → MOH Official Request Dossiers' : 'MOH → EPSS Health Facility Breakdown Dossiers'}
@@ -952,8 +952,8 @@ Attachment: ${folder.letterFileName}`;
                 {activeRecord
                   ? `Active Dossier: ${activeRecord.dspName || activeRecord.dspRefNumber}`
                   : is21
-                  ? 'Awaiting DSP Request from EPSS HO (1.1)'
-                  : 'Awaiting Aggregated Breakdown Matrix from MOH (2.5)'}
+                  ? 'Awaiting DSP Request from EPSS HO (DSP Request to MOH)'
+                  : 'Awaiting Aggregated Breakdown Matrix from MOH (DSP Aggr. Submitted to EPSS)'}
               </div>
             </div>
           </div>
@@ -966,7 +966,7 @@ Attachment: ${folder.letterFileName}`;
             >
               <span className="w-2 h-2 rounded-full bg-[#F59E0B]" />
               <span className="uppercase font-black">
-                {is21 ? '1.1 DSP Request to MOH' : '2.5 MOH Submission'}
+                {is21 ? 'DSP Request to MOH' : 'DSP Aggr. Submitted to EPSS'}
               </span>
             </button>
 
@@ -994,7 +994,7 @@ Attachment: ${folder.letterFileName}`;
               className="hidden"
             >
               <span className="uppercase font-black">
-                Proceed to {is21 ? '2.2 Request to RHB' : '1.3.1 Map HF to Hub'}
+                Proceed to {is21 ? 'DSP Request to RHB' : 'Map HF to Hub'}
               </span>
               <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
             </button>
@@ -1256,7 +1256,7 @@ Attachment: ${folder.letterFileName}`;
                   onClick={() => onSelectSubTab?.('dsp-ho-1-1')}
                   className="px-4 py-2 rounded-xl bg-[#0B1527] text-amber-300 text-xs font-black uppercase cursor-pointer"
                 >
-                  Go to 1.1 DSP Request to MOH
+                  Go to DSP Request to MOH
                 </button>
               )}
             </div>
@@ -1271,13 +1271,13 @@ Attachment: ${folder.letterFileName}`;
           {receivedRecords.length === 0 ? (
             <div className="bg-white p-10 text-center border-2 border-dashed border-slate-200 rounded-2xl space-y-3">
               <FileSpreadsheet className="w-10 h-10 text-slate-300 mx-auto" />
-              <p className="text-sm font-black text-slate-700">No MOH Breakdown Dossiers Received Yet (Sub-step 1.2)</p>
+              <p className="text-sm font-black text-slate-700">No MOH Breakdown Dossiers Received Yet (DSP Received from MOH)</p>
               <button
                 type="button"
                 onClick={() => onSelectSubTab?.('dsp-moh-2-5')}
                 className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black uppercase cursor-pointer"
               >
-                Go to 2.5 DSP Aggr. Submitted to EPSS
+                Go to DSP Aggr. Submitted to EPSS
               </button>
             </div>
           ) : activeRecord && (
@@ -1617,7 +1617,7 @@ Attachment: ${folder.letterFileName}`;
             }}
             className="px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-xs uppercase tracking-widest transition-all cursor-pointer shadow-lg flex items-center gap-2 shrink-0"
           >
-            <span>Proceed to {is21 ? '2.2 Request to RHB' : '1.3.1 Map HF to Hub'}</span>
+            <span>Proceed to {is21 ? 'DSP Request to RHB' : 'Map HF to Hub'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

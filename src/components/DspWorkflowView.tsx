@@ -988,12 +988,13 @@ _Official Dossier Resend Protocol_`;
       dspName: dossierTitle,
       stage: 'head-office-dsp',
       subStage: '1.2',
-      stageTitle: '1.2 DSP Received from MOH',
+      stageTitle: 'DSP Received from MOH',
       senderOrg: metadata.organization,
       recipientOrg: 'EPSS Head Office (Medical Equipment Directorate)',
       subject: `DSP [${dossierTitle}]: Received from MOH (${cleanMatrixData.rows.length} Facilities, ${totalUnits} Units)`,
       status: 'Received by EPSS HO',
       dateSubmitted: metadata.date,
+      createdAt: new Date(ts).toISOString(),
       totalDevices: cleanMatrixData.columns.length,
       totalQuantity: totalUnits,
       totalValuationETB: 0,
@@ -1011,20 +1012,23 @@ _Official Dossier Resend Protocol_`;
       notes: `Exact Health Facility Breakdown Matrix transmitted from ${metadata.organization} to EPSS Head Office (${cleanMatrixData.columns.length} equipment columns, ${cleanMatrixData.rows.length} facilities). Signatory: ${metadata.signatory} (${metadata.role}).`
     };
 
-    // 2. Linked record for 1.3.1 Map HF to Hub
+    // 2. Linked record for Map HF to Hub
     const map131Record: DspWorkflowRecord = {
       ...received12Record,
       id: `dsp-moh-to-epss-12-${ts}-map-131`,
       stage: 'head-office-dsp',
       subStage: '1.3.1',
-      stageTitle: '1.3.1 Map HF to Hub',
-      status: 'Received by EPSS HO'
+      stageTitle: 'Map HF to Hub',
+      status: 'Received by EPSS HO',
+      createdAt: new Date(ts).toISOString()
     };
 
     setRecords(prev => [map131Record, received12Record, ...prev]);
-    setSelectedRecord(received12Record);
+    if (!isMohScopedUser) {
+      setSelectedRecord(received12Record);
+    }
     onTriggerCloudSync?.(
-      `✓ Successfully Sent MOH Health Facility Breakdown (${cleanMatrixData.rows.length} facilities, ${cleanMatrixData.columns.length} columns, ${totalUnits} units) to 1.2 DSP Received from MOH!`,
+      `✓ Successfully Sent MOH Health Facility Breakdown (${cleanMatrixData.rows.length} facilities, ${cleanMatrixData.columns.length} columns, ${totalUnits} units) to DSP Received from MOH!`,
       {
         type: 'CREATE',
         title: `MOH to EPSS Dossier: ${refNum}`,
@@ -1032,10 +1036,71 @@ _Official Dossier Resend Protocol_`;
       }
     );
     setActionFeedbackToast(
-      `✓ Successfully Sent exact ${cleanMatrixData.rows.length}-facility × ${cleanMatrixData.columns.length}-column Matrix to EPSS & stored dossier in 1.2 DSP Received from MOH!`
+      `✓ Successfully Sent exact ${cleanMatrixData.rows.length}-facility × ${cleanMatrixData.columns.length}-column Matrix to EPSS & archived under Sent Dossiers to EPSS (stored in DSP Received from MOH)!`
     );
     setTimeout(() => setActionFeedbackToast(null), 5000);
-    onSelectSubTab?.('dsp-ho-1-2');
+    onSelectSubTab?.(isMohScopedUser ? 'dsp-moh-2-5' : 'dsp-ho-1-2');
+  };
+
+  const sentToEpssDossiers = useMemo(() => {
+    const source = allDspRecords || records;
+    const sent12 = source.filter((r) => {
+      if (!isDossierInTier(r, 'head-office-dsp')) return false;
+      const sub = canonicalizeSubStage(r.subStage, r.stage);
+      return sub === '1.2' && !String(r.id || '').endsWith('-map-131');
+    });
+
+    const seenRefs = new Set(
+      sent12.map((r) => String(r.dspRefNumber || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const archived25 = source.filter((r) => {
+      if (!isDossierInTier(r, 'moh-osp-management')) return false;
+      const sub = canonicalizeSubStage(r.subStage, r.stage);
+      if (sub !== '2.5') return false;
+      if (r.id === 'dsp-moh-aggr-2-5') return false;
+      const ref = String(r.dspRefNumber || '').trim().toLowerCase();
+      if (ref && seenRefs.has(ref)) return false;
+      return true;
+    });
+
+    const getSortTs = (r: DspWorkflowRecord): number => {
+      if (r.createdAt) {
+        const parsed = new Date(r.createdAt).getTime();
+        if (!Number.isNaN(parsed)) return parsed;
+      }
+      const idMatch = String(r.id || '').match(/(\d{13})/);
+      if (idMatch?.[1]) return Number(idMatch[1]);
+      if (r.dateSubmitted) {
+        const parsed = new Date(r.dateSubmitted).getTime();
+        if (!Number.isNaN(parsed)) return parsed;
+      }
+      return 0;
+    };
+
+    return [...sent12, ...archived25].sort((a, b) => getSortTs(b) - getSortTs(a));
+  }, [allDspRecords, records]);
+
+  const handleDeleteSentEpssDossier = (dossierId: string) => {
+    const fullSource = allDspRecords || records;
+    const linkedMapId = `${dossierId}-map-131`;
+    const nextRecords = fullSource.filter(r => r.id !== dossierId && r.id !== linkedMapId);
+    setRecords(prev => prev.filter(r => r.id !== dossierId && r.id !== linkedMapId));
+    if (selectedRecord?.id === dossierId || selectedRecord?.id === linkedMapId) {
+      setSelectedRecord(null);
+    }
+    try {
+      const cleaned = nextRecords.map((rec) => {
+        const c: any = { ...rec };
+        ['excelFile', 'pdfFile', 'zipFile'].forEach((k) => {
+          if (c[k]) c[k] = { name: c[k].name };
+        });
+        return c;
+      });
+      pushCentralMasterData({
+        dspWorkflowRecords: cleaned,
+        updateKind: `Remove Sent EPSS Dossier (${dossierId})`
+      });
+    } catch {}
   };
 
   const rhbScopedRecords = useMemo(
@@ -1185,7 +1250,7 @@ _Official Dossier Resend Protocol_`;
                 id: `${activeStage131Record.id}-map-131`,
                 stage: 'head-office-dsp',
                 subStage: '1.3.1',
-                stageTitle: '1.3.1 Map HF to Hub'
+                stageTitle: 'Map HF to Hub'
               }
             : records.find(r => r.id === 'dsp-ho-1-3-1-mapped'));
 
@@ -1214,7 +1279,7 @@ _Official Dossier Resend Protocol_`;
           dspRefNumber: `EPSS/MAP-HUB/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
           stage: 'head-office-dsp',
           subStage: '1.3.1',
-          stageTitle: '1.3.1 Map HF to Hub',
+          stageTitle: 'Map HF to Hub',
           senderOrg: 'EPSS Head Office (Supply Planning)',
           recipientOrg: 'EPSS Branch Hubs',
           subject: `Map HF to Hub Allocation (${newAllocations.length} Mapped Facilities across ${new Set(newAllocations.map(a => a.hubCode).filter(Boolean)).size} Plants)`,
@@ -1539,7 +1604,7 @@ _Official Dossier Resend Protocol_`;
             role: resolvedRole,
             stage: 'head-office-dsp',
             subStage: '1.1',
-            stageTitle: '1.1 DSP Request to MOH',
+            stageTitle: 'DSP Request to MOH',
             senderOrg: 'EPSS Head Office (Medical Equipment Directorate)',
             recipientOrg: metadata.recipient || '',
             subject: metadata.subject || `DSP [${resolvedDspName}]: Request to MOH (${removedItems.length} Materials)`,
@@ -1573,7 +1638,7 @@ _Official Dossier Resend Protocol_`;
             recipientOrg: 'Ministry of Health (PMD Directorate)',
             status: 'Received by MOH',
             subject: `DSP [${resolvedDspName}]: Received from EPSS (${removedItems.length} Items)`,
-            notes: `DSP Name: ${resolvedDspName}. Stored inside DSP Received from EPSS (Sub-step 2.1) with exact ${exactColumns.length} columns from Request Ref ${refNum}.`
+            notes: `DSP Name: ${resolvedDspName}. Stored inside DSP Received from EPSS with exact ${exactColumns.length} columns from Request Ref ${refNum}.`
           };
 
           const fullSource = allDspRecords || records;
@@ -1613,7 +1678,7 @@ _Official Dossier Resend Protocol_`;
 
           if (onTriggerCloudSync) {
             onTriggerCloudSync(
-              `✓ Successfully Sent DSP Request ${refNum} to MOH & stored in 2.1 (DSP Received from EPSS)!`,
+              `✓ Successfully Sent DSP Request ${refNum} to MOH & stored in DSP Received from EPSS!`,
               {
                 type: 'CREATE',
                 title: `DSP Request ${refNum}`,
@@ -1622,7 +1687,7 @@ _Official Dossier Resend Protocol_`;
             );
           }
           setActionFeedbackToast(
-            `✓ Successfully Sent DSP Request ${refNum} to MOH (2.1 DSP Received from EPSS)!`
+            `✓ Successfully Sent DSP Request ${refNum} to MOH (DSP Received from EPSS)!`
           );
           setTimeout(() => setActionFeedbackToast(null), 5000);
 
@@ -2102,7 +2167,7 @@ _Official Dossier Resend Protocol_`;
           dsp22Rows={dsp22Rows}
           allowedTier="rhb-breakdown-management"
           allowedSubStages={['3.2']}
-          hierarchyScopeTitle="3. RHB Breakdown Management (3.2 Submit Breakdown to MOH Only)"
+          hierarchyScopeTitle="RHB Breakdown Management (Submit Breakdown to MOH)"
           currentUserName={currentUser?.name || currentUser?.email || ''}
           currentUserEmail={currentUser?.email || ''}
           currentUserRole={currentUser?.role || ''}
@@ -2169,7 +2234,7 @@ _Official Dossier Resend Protocol_`;
               }
             );
             setActionFeedbackToast(
-              `✓ Successfully Sent ${newRec.targetedRegions?.[0] ? `${newRec.targetedRegions[0]} ` : ''}breakdown to ${newRec.recipientOrg}. Now visible in 2.3 & 2.4 Aggregation.`
+              `✓ Successfully Sent ${newRec.targetedRegions?.[0] ? `${newRec.targetedRegions[0]} ` : ''}breakdown to ${newRec.recipientOrg}. Now visible in Breakdown Received from RHB & Breakdown Aggregation by RHB.`
             );
             setTimeout(() => setActionFeedbackToast(null), 5000);
           }}
@@ -2260,7 +2325,7 @@ _Official Dossier Resend Protocol_`;
                 dspName: base31?.dspName || resolveCanonicalEpssDspName(prev) || undefined,
                 stage: 'rhb-breakdown-management',
                 subStage: '3.2',
-                stageTitle: '3.2 Submit Breakdown to MOH',
+                stageTitle: 'Submit Breakdown to MOH',
                 senderOrg: lockedRhbRegion ? `${lockedRhbRegion} Regional Health Bureau` : 'Regional Health Bureau',
                 recipientOrg: 'Ministry of Health (PMD Directorate)',
                 subject: `DSP [${base31?.dspName || 'RHB Facility Breakdown'}]: Draft Health Facility Breakdown`,
@@ -2383,7 +2448,7 @@ _Official Dossier Resend Protocol_`;
                 dspName: base31?.dspName || resolveCanonicalEpssDspName(prev) || undefined,
                 stage: 'rhb-breakdown-management',
                 subStage: '3.2',
-                stageTitle: '3.2 Submit Breakdown to MOH',
+                stageTitle: 'Submit Breakdown to MOH',
                 senderOrg: lockedRhbRegion ? `${lockedRhbRegion} Regional Health Bureau` : 'Regional Health Bureau',
                 recipientOrg: 'Ministry of Health (PMD Directorate)',
                 subject: `DSP [${base31?.dspName || 'RHB Facility Breakdown'}]: Draft Health Facility Breakdown`,
@@ -2491,6 +2556,8 @@ _Official Dossier Resend Protocol_`;
               isDossierInTier(r, 'moh-osp-management') &&
               canonicalizeSubStage(r.subStage, r.stage) === '2.5'
           )}
+          sentDossiers={sentToEpssDossiers}
+          onDeleteSentDossier={handleDeleteSentEpssDossier}
           selectedDossierId={
             (selectedRecord &&
             isDossierInTier(selectedRecord, 'moh-osp-management') &&
@@ -2592,7 +2659,7 @@ _Official Dossier Resend Protocol_`;
               setSelectedRecord(new131);
             }
             setActionFeedbackToast(
-              `✓ Successfully Sent "${dossier12.dspName || dossier12.dspRefNumber}" from 1.2 DSP Received from MOH to 1.3.1 Map HF to Hub!`
+              `✓ Successfully Sent "${dossier12.dspName || dossier12.dspRefNumber}" from DSP Received from MOH to Map HF to Hub!`
             );
             setTimeout(() => setActionFeedbackToast(null), 5000);
             onSelectSubTab?.('dsp-ho-1-3-1');
@@ -2612,13 +2679,13 @@ _Official Dossier Resend Protocol_`;
               onClick={() => {
                 const visibleSubset = latest131VisibleMatrixRef.current || activeStage131MatrixData;
                 commitStage131MappedData(activeStage131MatrixData, visibleSubset);
-                setActionFeedbackToast('✓ Successfully Sent mapped Health Facility data from 1.3.1 Map HF to Hub to 1.3.3 Item Aggregation!');
+                setActionFeedbackToast('✓ Successfully Sent mapped Health Facility data from Map HF to Hub to Item Aggregation!');
                 setTimeout(() => setActionFeedbackToast(null), 5000);
                 onSelectSubTab?.('dsp-ho-1-3-3');
               }}
               className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5 shadow-xs"
             >
-              <span>Proceed to Item Aggregation (1.3.3)</span>
+              <span>Proceed to Item Aggregation</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -2636,7 +2703,7 @@ _Official Dossier Resend Protocol_`;
             dsp22Rows={dsp22Rows}
             allowedTier="head-office-dsp"
             allowedSubStages={['1.2', '1.3.1']}
-            hierarchyScopeTitle="1. Head Office DSP Management (1.2 & 1.3.1 Only)"
+            hierarchyScopeTitle="Head Office DSP Management (DSP Received from MOH & Map HF to Hub)"
             selectedBreakdownRequestId={activeStage131Record?.id || ''}
             onSelectBreakdownRequest={(reqId) => {
               const req = hoMapScopedRecords.find(r => r.id === reqId);
@@ -2650,7 +2717,7 @@ _Official Dossier Resend Protocol_`;
             onProceedToAggregation={() => {
               const visibleSubset = latest131VisibleMatrixRef.current || activeStage131MatrixData;
               commitStage131MappedData(activeStage131MatrixData, visibleSubset);
-              setActionFeedbackToast('✓ Successfully Sent mapped Health Facility data from 1.3.1 Map HF to Hub to 1.3.3 Item Aggregation!');
+              setActionFeedbackToast('✓ Successfully Sent mapped Health Facility data from Map HF to Hub to Item Aggregation!');
               setTimeout(() => setActionFeedbackToast(null), 5000);
               onSelectSubTab?.('dsp-ho-1-3-3');
             }}
@@ -2666,6 +2733,27 @@ _Official Dossier Resend Protocol_`;
           hfListItems={hfListItems}
           onSelectSubTab={onSelectSubTab}
           onTriggerCloudSync={onTriggerCloudSync}
+          onDeleteSentDossier={(dossierId) => {
+            const fullSource = allDspRecords || records;
+            const nextRecords = fullSource.filter(r => r.id !== dossierId);
+            setRecords(prev => prev.filter(r => r.id !== dossierId));
+            if (selectedRecord?.id === dossierId) {
+              setSelectedRecord(null);
+            }
+            try {
+              const cleaned = nextRecords.map((rec) => {
+                const c: any = { ...rec };
+                ['excelFile', 'pdfFile', 'zipFile'].forEach((k) => {
+                  if (c[k]) c[k] = { name: c[k].name };
+                });
+                return c;
+              });
+              pushCentralMasterData({
+                dspWorkflowRecords: cleaned,
+                updateKind: `Remove Sent Branch Dossier (${dossierId})`
+              });
+            } catch {}
+          }}
           onSentSuccess={(msg) => {
             setActionFeedbackToast(msg);
             setTimeout(() => setActionFeedbackToast(null), 5000);
@@ -2683,7 +2771,7 @@ _Official Dossier Resend Protocol_`;
           onNavigateToItemAggregation={() => onSelectSubTab?.('dsp-ho-1-3-3')}
           onProceedToOrderProcess={(proceededDossier) => {
             if (proceededDossier) setSelectedRecord(proceededDossier);
-            setActionFeedbackToast(`✓ Successfully Sent ${proceededDossier?.dspName || proceededDossier?.dspRefNumber || 'aggregated items'} from 1.3.3 Item Aggregation to 1.3.4 Order Process!`);
+            setActionFeedbackToast(`✓ Successfully Sent ${proceededDossier?.dspName || proceededDossier?.dspRefNumber || 'aggregated items'} from Item Aggregation to Order process!`);
             setTimeout(() => setActionFeedbackToast(null), 5000);
             onSelectSubTab?.('dsp-ho-1-3-4');
           }}
@@ -2701,7 +2789,7 @@ _Official Dossier Resend Protocol_`;
           onNavigateToItemAggregation={() => onSelectSubTab?.('dsp-ho-1-3-3')}
           onProceedToOrderProcess={(proceededDossier) => {
             if (proceededDossier) setSelectedRecord(proceededDossier);
-            setActionFeedbackToast(`✓ Successfully Sent ${proceededDossier?.dspName || proceededDossier?.dspRefNumber || 'aggregated items'} from 1.3.3 Item Aggregation to 1.3.4 Order Process!`);
+            setActionFeedbackToast(`✓ Successfully Sent ${proceededDossier?.dspName || proceededDossier?.dspRefNumber || 'aggregated items'} from Item Aggregation to Order process!`);
             setTimeout(() => setActionFeedbackToast(null), 5000);
             onSelectSubTab?.('dsp-ho-1-3-4');
           }}
@@ -2768,7 +2856,7 @@ _Official Dossier Resend Protocol_`;
             setProceededToRhbDossierId(dossier21.id);
             setProceededToRhbNonce(n => n + 1);
             setActionFeedbackToast(
-              `✓ Successfully Sent "${dossier21.dspName || dossier21.dspRefNumber}" from 2.1 DSP Received from EPSS to 2.2 Breakdown from MOH to RHB!`
+              `✓ Successfully Sent "${dossier21.dspName || dossier21.dspRefNumber}" from DSP Received from EPSS to DSP Request to RHB!`
             );
             setTimeout(() => setActionFeedbackToast(null), 5000);
             onSelectSubTab?.('dsp-moh-2-2');
@@ -2839,7 +2927,7 @@ _Official Dossier Resend Protocol_`;
                   : `MOH/EPSS-AGGR/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
               stage: 'moh-osp-management',
               subStage: '2.5',
-              stageTitle: '2.5 DSP Aggr. Submitted to EPSS',
+              stageTitle: 'DSP Aggr. Submitted to EPSS',
               senderOrg: 'Ministry of Health (PMD Directorate)',
               recipientOrg: 'EPSS Head Office',
               dspName:
@@ -2869,7 +2957,7 @@ _Official Dossier Resend Protocol_`;
                 ...matrixData,
                 region: summary.regions.join(', ')
               },
-              notes: `Consolidated directly from Sub-step 2.4 RHB Submissions (${summary.regions.length} regions: ${summary.regions.join(', ')}, ${summary.facilityCount} facilities, ${summary.columnCount} equipment columns, ${summary.totalUnits} total units).`
+              notes: `Consolidated directly from Breakdown Aggregation by RHB (${summary.regions.length} regions: ${summary.regions.join(', ')}, ${summary.facilityCount} facilities, ${summary.columnCount} equipment columns, ${summary.totalUnits} total units).`
             };
 
             setRecords((prev) => {
@@ -2883,14 +2971,14 @@ _Official Dossier Resend Protocol_`;
             });
             setSelectedRecord(aggrRecord);
             onTriggerCloudSync?.(
-              `✓ Successfully Sent ${summary.regions.length} RHB submission(s) (${summary.facilityCount} facilities, ${summary.totalUnits} units) to 2.5 DSP Aggr. Submitted to EPSS!`,
+              `✓ Successfully Sent ${summary.regions.length} RHB submission(s) (${summary.facilityCount} facilities, ${summary.totalUnits} units) to DSP Aggr. Submitted to EPSS!`,
               {
                 type: 'UPDATE',
                 title: `Aggregated ${summary.regions.length} RHB Submissions for EPSS`
               }
             );
             setActionFeedbackToast(
-              `✓ Successfully Sent aggregated ${summary.regions.length} region(s) & ${summary.facilityCount} facilities to 2.5 DSP Aggr. Submitted to EPSS!`
+              `✓ Successfully Sent aggregated ${summary.regions.length} region(s) & ${summary.facilityCount} facilities to DSP Aggr. Submitted to EPSS!`
             );
             setTimeout(() => setActionFeedbackToast(null), 5000);
             onSelectSubTab?.('dsp-moh-2-5');
@@ -2918,6 +3006,8 @@ _Official Dossier Resend Protocol_`;
               isDossierInTier(r, 'moh-osp-management') &&
               canonicalizeSubStage(r.subStage, r.stage) === '2.5'
           )}
+          sentDossiers={sentToEpssDossiers}
+          onDeleteSentDossier={handleDeleteSentEpssDossier}
           selectedDossierId={
             (selectedRecord &&
             isDossierInTier(selectedRecord, 'moh-osp-management') &&
@@ -2985,7 +3075,7 @@ _Official Dossier Resend Protocol_`;
                 dspName: resolveCanonicalEpssDspName(prev) || undefined,
                 stage: 'moh-osp-management',
                 subStage: '2.5',
-                stageTitle: '2.5 DSP Aggr. Submitted to EPSS',
+                stageTitle: 'DSP Aggr. Submitted to EPSS',
                 senderOrg: 'Ministry of Health (PMD Directorate)',
                 recipientOrg: 'EPSS Head Office',
                 subject: `DSP Aggregated RHB Breakdown (${updated.rows.length} Facilities)`,

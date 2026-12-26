@@ -30,7 +30,7 @@ export const DSP_HIERARCHY_TIERS: Record<
   'head-office-dsp': {
     tierNumber: 1,
     tierLabel: 'Head Office DSP Management',
-    shortTierLabel: '1. EPSS Head Office',
+    shortTierLabel: 'EPSS Head Office',
     badgeClasses: 'bg-blue-50 text-blue-800 border-blue-200',
     subSteps: {
       '1.1': 'DSP Request to MOH',
@@ -44,7 +44,7 @@ export const DSP_HIERARCHY_TIERS: Record<
   'moh-osp-management': {
     tierNumber: 2,
     tierLabel: 'MOH DSP Management',
-    shortTierLabel: '2. MOH PMD',
+    shortTierLabel: 'MOH PMD',
     badgeClasses: 'bg-teal-50 text-teal-800 border-teal-200',
     subSteps: {
       '2.1': 'DSP Received from EPSS',
@@ -57,7 +57,7 @@ export const DSP_HIERARCHY_TIERS: Record<
   'rhb-breakdown-management': {
     tierNumber: 3,
     tierLabel: 'RHB Breakdown Management',
-    shortTierLabel: '3. RHB Breakdown',
+    shortTierLabel: 'RHB Breakdown',
     badgeClasses: 'bg-orange-50 text-orange-800 border-orange-200',
     subSteps: {
       '3.1': 'Breakdown Received from MOH',
@@ -67,7 +67,7 @@ export const DSP_HIERARCHY_TIERS: Record<
   'branches-dsp-management': {
     tierNumber: 4,
     tierLabel: 'Branches DSP Management',
-    shortTierLabel: '4. EPSS Branches',
+    shortTierLabel: 'EPSS Branches',
     badgeClasses: 'bg-purple-50 text-purple-800 border-purple-200',
     subSteps: {
       '4.1': 'Received DSP',
@@ -149,7 +149,7 @@ export const getDspHierarchyInfo = (
     shortTierLabel: tierMeta.shortTierLabel,
     subStep,
     subStepLabel,
-    badgeText: `${tierMeta.shortTierLabel} • ${subStep} ${subStepLabel}`,
+    badgeText: `${tierMeta.shortTierLabel} • ${subStepLabel}`,
     badgeClasses: tierMeta.badgeClasses,
   };
 };

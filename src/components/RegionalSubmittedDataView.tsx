@@ -312,7 +312,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                 onClick={() => onSelectSubTab('dsp-moh-2-4')}
                 className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition"
               >
-                <span>Proceed to 2.4 Aggregation ({checkedDossierIds.length})</span>
+                <span>Proceed to Breakdown Aggregation by RHB ({checkedDossierIds.length})</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}

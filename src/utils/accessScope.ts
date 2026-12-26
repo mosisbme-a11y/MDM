@@ -145,40 +145,40 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
   // 2. OUT BOUND OPERATION -> DSP Management
   {
     id: 'inventory:dsp:head-office-dsp',
-    label: '1. Head Office DSP Management',
+    label: 'Head Office DSP Management',
     group: 'Out Bound Operation',
     section: 'DSP Management',
-    viewDescription: 'EPSS HO workspace: 1.1 Request to MOH, 1.2 Received from MOH, 1.3.1–1.3.4 Hub Mapping & Order Process',
+    viewDescription: 'EPSS HO workspace: DSP Request to MOH, DSP Received from MOH, Map HF to Hub, Item Aggregation, Order Process & Send DSP to Hub',
     activeTab: 'inventory',
     epssSubTab: 'head-office-dsp',
     recommendedRoles: ['national']
   },
   {
     id: 'inventory:dsp:moh-osp-management',
-    label: '2. MOH DSP Management',
+    label: 'MOH DSP Management',
     group: 'Out Bound Operation',
     section: 'DSP Management',
-    viewDescription: 'MOH DSP workspace: 2.1 Received from EPSS, 2.2 Request to RHB, 2.3–2.5 RHB Aggregation & Submit to EPSS',
+    viewDescription: 'MOH DSP workspace: DSP Received from EPSS, DSP Request to RHB, Breakdown Received from RHB, Breakdown Aggregation by RHB & DSP Aggr. Submitted to EPSS',
     activeTab: 'inventory',
     epssSubTab: 'dsp-moh-2-1',
     recommendedRoles: ['moh', 'national']
   },
   {
     id: 'inventory:dsp:rhb-breakdown-management',
-    label: '3. RHB Breakdown Management',
+    label: 'RHB Breakdown Management',
     group: 'Out Bound Operation',
     section: 'DSP Management',
-    viewDescription: 'Regional Health Bureau workspace: 3.1 Breakdown Received from MOH & 3.2 Submit Breakdown to MOH',
+    viewDescription: 'Regional Health Bureau workspace: Breakdown Received from MOH & Submit Breakdown to MOH',
     activeTab: 'inventory',
     epssSubTab: 'dsp-rhb-3-1',
     recommendedRoles: ['region', 'national']
   },
   {
     id: 'inventory:dsp:branches-dsp-management',
-    label: '4. Branches DSP Management',
+    label: 'Branches DSP Management',
     group: 'Out Bound Operation',
     section: 'DSP Management',
-    viewDescription: 'EPSS Branch Hub workspace: 4.1 Received DSP, 4.2 Stock Analysis & 4.3 DSP Distribution Status',
+    viewDescription: 'EPSS Branch Hub workspace: Received DSP, Analysis & Compare with DSP & DSP Distribution Status',
     activeTab: 'inventory',
     epssSubTab: 'dsp-branches-4-1',
     recommendedRoles: ['hub', 'national']
@@ -760,7 +760,7 @@ export const ACCESS_ROLE_PRESETS = [
     roleValue: 'MOH Program Officer',
     defaultIsAdmin: false,
     defaultHub: 'Ministry of Health (MOH Federal)',
-    description: 'MOH DSP Stages 2.1–2.5 & federal oversight'
+    description: 'MOH DSP Management & federal oversight'
   },
   {
     id: 'hub',

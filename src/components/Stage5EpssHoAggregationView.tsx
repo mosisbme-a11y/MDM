@@ -880,7 +880,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
       dspRefNumber: currentDossier.dspRefNumber.replace('HO-AGG', 'BRANCH-DISP').replace('MOH', 'EPSS-DISP'),
       dspName: canonicalDspName,
       stage: 'epss-to-branch',
-      stageTitle: '6. DSP Dispatched to EPSS Branch',
+      stageTitle: 'Send DSP to Hub',
       senderOrg: 'EPSS Head Office (Central Logistics Directorate)',
       recipientOrg: `EPSS Branch Hubs (${hubSummaries.map(h => h.hub.name).slice(0, 3).join(', ')}${hubSummaries.length > 3 ? '...' : ''})`,
       subject: `Branch Dispatch Packing & Transport Order - ${canonicalDspName}`,
@@ -948,7 +948,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
         <div className="flex flex-wrap items-center gap-3">
           {viewTab === 'aggregated-matrix' && stage5Dossiers.length === 0 && (
             <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-3 py-1 rounded-lg border border-amber-200">
-              No mapped data from 1.3.1 Map HF to Hub yet.
+              No mapped data from Map HF to Hub yet.
             </span>
           )}
           {currentDossier && resolveCanonicalEpssDspName(records, currentDossier) && (
@@ -984,7 +984,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
               </div>
               <div className="space-y-1 max-w-lg mx-auto">
                 <h3 className="text-base font-black text-slate-900">
-                  No Mapped Data Received from 1.3.1 Map HF to Hub Yet
+                  No Mapped Data Received from Map HF to Hub Yet
                 </h3>
               </div>
               {onNavigateToMapHfToHub && (
@@ -994,7 +994,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                   className="px-5 py-2.5 rounded-xl bg-[#0B1527] hover:bg-black text-amber-400 font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer shadow-md transition"
                 >
                   <GitMerge className="w-4 h-4" />
-                  <span>Go to 1.3.1 Map HF to Hub</span>
+                  <span>Go to Map HF to Hub</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -1010,7 +1010,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                 >
                   <Truck className="w-3.5 h-3.5" />
                   <span>
-                    Proceed to Order Process (1.3.4)
+                    Proceed to Order process
                     {filteredPlantRows.length > 0 ? ` • ${selectedAggregatedPlantRows.length} Plants` : ''}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1156,7 +1156,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                 <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                     <span className="text-xs font-black uppercase tracking-wider text-slate-800">
-                      Contributing Health Facilities from 1.3.1 Map HF to Hub ({allocations.length} Facilities)
+                      Contributing Health Facilities from Map HF to Hub ({allocations.length} Facilities)
                     </span>
                     <span className="text-[11px] font-mono text-slate-500">
                       Aggregated into {plantAggregatedRows.length} Plant rows above
@@ -1210,7 +1210,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                   No Aggregated Items Proceeded to Order Process Yet
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Aggregate items by Plant in 1.3.3 Item Aggregation and click &ldquo;Proceed to Order Process (1.3.4)&rdquo; to load only your aggregated items here.
+                  Aggregate items by Plant in Item Aggregation and click &ldquo;Proceed to Order process&rdquo; to load only your aggregated items here.
                 </p>
               </div>
               <button
@@ -1225,7 +1225,7 @@ export const Stage5EpssHoAggregationView: React.FC<Stage5EpssHoAggregationViewPr
                 className="px-5 py-2.5 rounded-xl bg-[#0B1527] hover:bg-black text-amber-400 font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer shadow-md transition"
               >
                 <FileSpreadsheet className="w-4 h-4" />
-                <span>Go to 1.3.3 Item Aggregation</span>
+                <span>Go to Item Aggregation</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

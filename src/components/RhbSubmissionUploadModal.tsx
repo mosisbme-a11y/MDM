@@ -140,7 +140,7 @@ export const RhbSubmissionUploadModal: React.FC<RhbSubmissionUploadModalProps> =
           dspRefNumber: `RHB/MOH-IMP/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
           stage: 'rhb-to-moh',
           subStage: '3.2',
-          stageTitle: '3.2 Submit Breakdown to MOH',
+          stageTitle: 'Submit Breakdown to MOH',
           senderOrg: primaryRegion ? `${primaryRegion} Regional Health Bureau` : '',
           recipientOrg: 'Ministry of Health (PMD Directorate)',
           dspName: resolveCanonicalEpssDspName(existingRecords) || '',

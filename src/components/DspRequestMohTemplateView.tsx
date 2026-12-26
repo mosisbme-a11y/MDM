@@ -307,7 +307,7 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
       .join('\n');
 
     const content = `ETHIOPIAN PHARMACEUTICALS SUPPLY SERVICE (EPSS) — HEAD OFFICE
-OFFICIAL SENT DSP REQUEST DOSSIER (1.1)
+OFFICIAL SENT DSP REQUEST DOSSIER (DSP Request to MOH)
 ================================================================================
 DSP Reference Number: ${dossier.dspRefNumber}
 DSP Name: ${dossier.dspName || dossier.subject}
@@ -343,7 +343,7 @@ Notes: ${dossier.notes || ''}`;
   };
 
   const handleDeleteSentDossier = (dossier: DspWorkflowRecord) => {
-    if (!window.confirm(`Remove sent dossier "${dossier.dspName || dossier.dspRefNumber}" from 1.1 Sent Dossiers?`)) {
+    if (!window.confirm(`Remove sent dossier "${dossier.dspName || dossier.dspRefNumber}" from Sent Dossiers?`)) {
       return;
     }
     const nextRecords = (records || []).filter((r) => r.id !== dossier.id);
@@ -455,7 +455,7 @@ Notes: ${dossier.notes || ''}`;
     {
       id: 'dossier10Col',
       title: '10-Column Request Dossier Schema',
-      desc: 'Standardized 10-column layout validated for direct storage in Sub-step 2.1 (MOH)',
+      desc: 'Standardized 10-column layout validated for direct storage in DSP Received from EPSS',
       isVerified: criteriaAcknowledge.dossier10Col ?? true,
       details: 'S/N, Material, Description, Qty, Valuation, ValType, WBS, Budget, Date, Target',
       required: true
@@ -1046,7 +1046,7 @@ Authorized Directorate Desk`;
       exactColumns,
       exactRows,
       itemsIncluded: exactItemsIncluded,
-      notes: `DSP Name: ${dspName}. Official DSP Dossier received by MOH from EPSS HO (Ref: ${refNum}) with exact ${exactColumns.length} columns. Stored inside DSP Received from EPSS (Sub-step 2.1).${uploadedLetterFile ? ` Includes Official Letter: ${uploadedLetterFile.name}` : ''}`
+      notes: `DSP Name: ${dspName}. Official DSP Dossier received by MOH from EPSS HO (Ref: ${refNum}) with exact ${exactColumns.length} columns. Stored inside DSP Received from EPSS.${uploadedLetterFile ? ` Includes Official Letter: ${uploadedLetterFile.name}` : ''}`
     };
 
     // 3. Store exact transmitted dossier records strictly in 1.1 (EPSS outgoing) and 2.1 (MOH incoming from EPSS)
@@ -1099,7 +1099,7 @@ Authorized Directorate Desk`;
     setSelectedRowIds([]);
 
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`✓ Successfully Sent Official DSP Request ${refNum} to MOH (Sub-step 2.1 DSP Received from EPSS)!`, {
+      onTriggerCloudSync(`✓ Successfully Sent Official DSP Request ${refNum} to MOH (DSP Received from EPSS)!`, {
         type: 'CREATE',
         title: `DSP Transmittal ${refNum}`,
         payload: { request: newRecord11, received21: receivedRecord21 }
@@ -1109,7 +1109,7 @@ Authorized Directorate Desk`;
     setSelectedSentDossierId(newRecord11.id);
     setShowSentDossiersSection(true);
     setIsTransmitModalOpen(false);
-    showToast(`✓ Successfully Sent ${itemsToSend.length} items to MOH! Saved in Sent Dossiers (1.1) and DSP Received from EPSS (2.1).`);
+    showToast(`✓ Successfully Sent ${itemsToSend.length} items to MOH! Saved in Sent Dossiers and DSP Received from EPSS.`);
   };
 
   return (
@@ -1151,7 +1151,7 @@ Authorized Directorate Desk`;
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="hidden px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-blue-50 text-blue-800 border border-blue-200">
-                  1. Head Office DSP Management • 1.1
+                  Head Office DSP Management • DSP Request to MOH
                 </span>
               </div>
             </div>

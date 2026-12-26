@@ -257,7 +257,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
 
   const handleProceed = () => {
     if (filteredFacilityRows.length === 0 || unifiedColumns.length === 0) {
-      showToast('Select at least one RHB submission with facilities to forward to 2.5.');
+      showToast('Select at least one RHB submission with facilities to forward to DSP Aggr. Submitted to EPSS.');
       return;
     }
 
@@ -486,7 +486,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
           >
             <Send className="w-3.5 h-3.5" />
             <span>
-              Proceed to 2.5 ({filteredRegionSummaries.length} Region{filteredRegionSummaries.length !== 1 ? 's' : ''} • {filteredFacilityRows.length} HFs)
+              Proceed to DSP Aggr. Submitted to EPSS ({filteredRegionSummaries.length} Region{filteredRegionSummaries.length !== 1 ? 's' : ''} • {filteredFacilityRows.length} HFs)
             </span>
             <ArrowRight className="w-4 h-4" />
           </button>
@@ -567,7 +567,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                 className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-2 cursor-pointer shadow-sm"
               >
                 <Send className="w-4 h-4" />
-                <span>Go to 3.2 Submit Breakdown to MOH</span>
+                <span>Go to Submit Breakdown to MOH</span>
               </button>
             )}
           </div>
@@ -582,7 +582,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
               No RHB Submissions Selected Yet
             </h3>
             <p className="text-xs text-slate-500">
-              Check one or more RHB dossiers above (or in 2.3 Breakdown Received from RHB) to aggregate only what you select.
+              Check one or more RHB dossiers above (or in Breakdown Received from RHB) to aggregate only what you select.
             </p>
           </div>
           <div>
@@ -1028,7 +1028,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
             onClick={handleProceed}
             className="px-5 py-2.5 rounded-xl bg-[#0B1527] hover:bg-black text-amber-400 font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shrink-0 shadow-md transition"
           >
-            <span>Proceed to 2.5 DSP Aggr. Submitted to EPSS</span>
+            <span>Proceed to DSP Aggr. Submitted to EPSS</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
