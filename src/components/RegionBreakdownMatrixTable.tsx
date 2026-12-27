@@ -520,7 +520,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
   const isStep32Context =
     allowedTier === 'rhb-breakdown-management' ||
     (allowedSubStages || []).includes('3.2');
-  const [showSentDossiersSection, setShowSentDossiersSection] = useState<boolean>(true);
+  const [showSentDossiersSection, setShowSentDossiersSection] = useState<boolean>(false);
   const [selectedSentDossierId, setSelectedSentDossierId] = useState<string>('');
   const [sentDossierSearchQuery, setSentDossierSearchQuery] = useState<string>('');
   const [confirmDeleteSentId, setConfirmDeleteSentId] = useState<string | null>(null);
@@ -5301,7 +5301,6 @@ Notes: ${dossier.notes || ''}`;
 
                   onTransmitRecord?.(rhbRecord);
                   setSelectedSentDossierId(rhbRecord.id);
-                  setShowSentDossiersSection(true);
 
                   try {
                     pushCentralMasterData({

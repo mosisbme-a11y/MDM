@@ -153,7 +153,7 @@ export const Stage4MohSubmittedMatrixTable: React.FC<Stage4MohSubmittedMatrixTab
   );
 
   // Sent Dossiers to EPSS archive state
-  const [showSentDossiersSection, setShowSentDossiersSection] = useState(true);
+  const [showSentDossiersSection, setShowSentDossiersSection] = useState(false);
   const [selectedSentDossierId, setSelectedSentDossierId] = useState<string>('');
   const [sentDossierSearchQuery, setSentDossierSearchQuery] = useState<string>('');
   const [confirmDeleteSentId, setConfirmDeleteSentId] = useState<string | null>(null);

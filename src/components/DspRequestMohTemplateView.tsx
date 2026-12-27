@@ -181,7 +181,7 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
   const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
 
   // Sent Dossiers (1.1 EPSS -> MOH) Viewer State
-  const [showSentDossiersSection, setShowSentDossiersSection] = useState<boolean>(true);
+  const [showSentDossiersSection, setShowSentDossiersSection] = useState<boolean>(false);
   const [selectedSentDossierId, setSelectedSentDossierId] = useState<string>('');
   const [sentDossierSearchQuery, setSentDossierSearchQuery] = useState<string>('');
 
@@ -1107,7 +1107,6 @@ Authorized Directorate Desk`;
     }
 
     setSelectedSentDossierId(newRecord11.id);
-    setShowSentDossiersSection(true);
     setIsTransmitModalOpen(false);
     showToast(`✓ Successfully Sent ${itemsToSend.length} items to MOH! Saved in Sent Dossiers and DSP Received from EPSS.`);
   };

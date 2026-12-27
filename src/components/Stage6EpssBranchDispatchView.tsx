@@ -422,7 +422,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
   };
 
   // Sent Dossiers to Branch archive state
-  const [showSentDossiersSection, setShowSentDossiersSection] = useState(true);
+  const [showSentDossiersSection, setShowSentDossiersSection] = useState(false);
   const [selectedSentDossierId, setSelectedSentDossierId] = useState<string>('');
   const [sentDossierSearchQuery, setSentDossierSearchQuery] = useState<string>('');
   const [confirmDeleteSentId, setConfirmDeleteSentId] = useState<string | null>(null);

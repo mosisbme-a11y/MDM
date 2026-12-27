@@ -98,7 +98,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
   const [viewMode, setViewMode] = useState<'single' | 'consolidated'>('single');
   const [searchQuery, setSearchQuery] = useState('');
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const [showDossiersList, setShowDossiersList] = useState(true);
+  const [showDossiersList, setShowDossiersList] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 

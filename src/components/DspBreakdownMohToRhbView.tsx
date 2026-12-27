@@ -458,7 +458,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
   }, [records]);
 
   // Sent Dossiers (2.2 MOH -> RHB) Archive & Detail Viewer State
-  const [showSentDossiersSection, setShowSentDossiersSection] = useState<boolean>(true);
+  const [showSentDossiersSection, setShowSentDossiersSection] = useState<boolean>(false);
   const [selectedSentDossierId, setSelectedSentDossierId] = useState<string>('');
   const [sentDossierSearchQuery, setSentDossierSearchQuery] = useState<string>('');
   const [confirmDeleteSentId, setConfirmDeleteSentId] = useState<string | null>(null);
@@ -1553,7 +1553,6 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
     }
 
     setSelectedSentDossierId(newRecord.id);
-    setShowSentDossiersSection(true);
     setIsTransmitModalOpen(false);
     showToast(`✓ Successfully Sent Breakdown Request ${refNum} for ${targetedActiveRegions.length} approved region(s)! Saved in Sent Dossiers & stored in Breakdown Received from MOH.`);
   };

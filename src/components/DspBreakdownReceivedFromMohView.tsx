@@ -157,7 +157,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
   const [selectedDossierId, setSelectedDossierId] = useState<string>(
     preferredDossierId || receivedMohDossiers[0]?.id || ''
   );
-  const [showDossiersList, setShowDossiersList] = useState(true);
+  const [showDossiersList, setShowDossiersList] = useState(false);
   const [confirmDeleteDossierId, setConfirmDeleteDossierId] = useState<string | null>(null);
 
   useEffect(() => {

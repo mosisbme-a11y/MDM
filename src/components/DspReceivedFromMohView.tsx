@@ -114,7 +114,7 @@ export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
 
   const [selectedDossierId, setSelectedDossierId] = useState<string>('');
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const [showDossiersList, setShowDossiersList] = useState(true);
+  const [showDossiersList, setShowDossiersList] = useState(false);
   const [confirmDeleteDossierId, setConfirmDeleteDossierId] = useState<string | null>(null);
   const prevTopDossierIdRef = React.useRef<string>('');
 
