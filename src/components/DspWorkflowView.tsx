@@ -2527,6 +2527,28 @@ _Official Dossier Resend Protocol_`;
           checkedDossierIds={selectedRhbDossierIds}
           onChangeCheckedDossierIds={setSelectedRhbDossierIds}
           accessScope={accessScope}
+          onDeleteDossier={(dossierId) => {
+            const fullSource = allDspRecords || records;
+            const nextRecords = fullSource.filter(r => r.id !== dossierId);
+            setRecords(prev => prev.filter(r => r.id !== dossierId));
+            setSelectedRhbDossierIds(prev => prev.filter(id => id !== dossierId));
+            if (selectedRecord?.id === dossierId) {
+              setSelectedRecord(null);
+            }
+            try {
+              const cleaned = nextRecords.map((rec) => {
+                const c: any = { ...rec };
+                ['excelFile', 'pdfFile', 'zipFile'].forEach((k) => {
+                  if (c[k]) c[k] = { name: c[k].name };
+                });
+                return c;
+              });
+              pushCentralMasterData({
+                dspWorkflowRecords: cleaned,
+                updateKind: `Remove RHB Submitted Dossier (${dossierId})`
+              });
+            } catch {}
+          }}
         />
       )
  : currentStage === 'moh-to-epss-ho' && stage4ViewMode === 'matrix' ? (
@@ -2903,6 +2925,28 @@ _Official Dossier Resend Protocol_`;
           onSelectSubTab={onSelectSubTab}
           checkedDossierIds={selectedRhbDossierIds}
           onChangeCheckedDossierIds={setSelectedRhbDossierIds}
+          onDeleteDossier={(dossierId) => {
+            const fullSource = allDspRecords || records;
+            const nextRecords = fullSource.filter(r => r.id !== dossierId);
+            setRecords(prev => prev.filter(r => r.id !== dossierId));
+            setSelectedRhbDossierIds(prev => prev.filter(id => id !== dossierId));
+            if (selectedRecord?.id === dossierId) {
+              setSelectedRecord(null);
+            }
+            try {
+              const cleaned = nextRecords.map((rec) => {
+                const c: any = { ...rec };
+                ['excelFile', 'pdfFile', 'zipFile'].forEach((k) => {
+                  if (c[k]) c[k] = { name: c[k].name };
+                });
+                return c;
+              });
+              pushCentralMasterData({
+                dspWorkflowRecords: cleaned,
+                updateKind: `Remove Received RHB Dossier (${dossierId})`
+              });
+            } catch {}
+          }}
         />
       ) : (currentSubStep === '2.4' || currentSubTab === 'dsp-moh-2-4' || currentSubTab === 'regional-aggregator') ? (
         <RhbBreakdownAggregationView

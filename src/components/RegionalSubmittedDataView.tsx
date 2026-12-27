@@ -12,7 +12,16 @@ import {
   Mail,
   MessageCircle,
   Maximize2,
-  Minimize2
+  Minimize2,
+  FolderArchive,
+  ChevronDown,
+  FileSpreadsheet,
+  Paperclip,
+  Trash2,
+  Check,
+  X,
+  CheckCircle2,
+  MapPin
 } from 'lucide-react';
 import {
   isRhbSubmittedToMohRecord,
@@ -20,6 +29,8 @@ import {
   resolveSubmissionRegions
 } from '../utils/rhbAggregation';
 import { UserAccessScope, matchesRegionText } from '../utils/accessScope';
+import { getDossierDisplayInfo } from '../utils/dspDisplayUtils';
+import { getDspStatusDefinition } from '../utils/dspStatusDefinitions';
 
 interface Props {
   records: DspWorkflowRecord[];
@@ -27,6 +38,7 @@ interface Props {
   checkedDossierIds?: string[];
   onChangeCheckedDossierIds?: React.Dispatch<React.SetStateAction<string[]>>;
   accessScope?: UserAccessScope;
+  onDeleteDossier?: (dossierId: string) => void;
 }
 
 export const RegionalSubmittedDataView: React.FC<Props> = ({
@@ -34,7 +46,8 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
   onSelectSubTab,
   checkedDossierIds: controlledCheckedIds,
   onChangeCheckedDossierIds,
-  accessScope
+  accessScope,
+  onDeleteDossier
 }) => {
   const isRhbScopedUser = Boolean(
     accessScope &&
@@ -43,22 +56,39 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
     accessScope.regions.length > 0
   );
 
-  const regionalRecords = useMemo(
-    () =>
-      records
-        .filter(r => {
-          if (!isRhbSubmittedToMohRecord(r)) return false;
-          if (isRhbScopedUser && accessScope) {
-            const rowMatch = (r.facilityMatrixData?.rows || []).some(row => matchesRegionText(row.region, accessScope));
-            const targetMatch = (r.targetedRegions || []).some(reg => matchesRegionText(reg, accessScope));
-            const orgMatch = matchesRegionText(r.senderOrg, accessScope);
-            return rowMatch || targetMatch || orgMatch;
-          }
-          return true;
-        })
-        .sort((a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime()),
-    [records, isRhbScopedUser, accessScope]
-  );
+  const regionalRecords = useMemo(() => {
+    const getSortTs = (r: DspWorkflowRecord): number => {
+      if (r.createdAt) {
+        const parsed = new Date(r.createdAt).getTime();
+        if (!Number.isNaN(parsed)) return parsed;
+      }
+      const idMatch = String(r.id || '').match(/(\d{13})/);
+      if (idMatch) {
+        const idTs = Number(idMatch[1]);
+        if (!Number.isNaN(idTs)) return idTs;
+      }
+      if (r.dateSubmitted) {
+        const dateTs = new Date(r.dateSubmitted).getTime();
+        if (!Number.isNaN(dateTs)) return dateTs;
+      }
+      return 0;
+    };
+
+    return records
+      .filter(r => {
+        if (!isRhbSubmittedToMohRecord(r)) return false;
+        const statusLower = String(r.status || '').trim().toLowerCase();
+        if (statusLower === 'draft' || statusLower === 'saved draft') return false;
+        if (isRhbScopedUser && accessScope) {
+          const rowMatch = (r.facilityMatrixData?.rows || []).some(row => matchesRegionText(row.region, accessScope));
+          const targetMatch = (r.targetedRegions || []).some(reg => matchesRegionText(reg, accessScope));
+          const orgMatch = matchesRegionText(r.senderOrg, accessScope);
+          return rowMatch || targetMatch || orgMatch;
+        }
+        return true;
+      })
+      .sort((a, b) => getSortTs(b) - getSortTs(a));
+  }, [records, isRhbScopedUser, accessScope]);
 
   const [selectedDossierId, setSelectedDossierId] = useState<string>(() => regionalRecords[0]?.id || '');
   const [internalCheckedIds, setInternalCheckedIds] = useState<string[]>([]);
@@ -68,6 +98,14 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
   const [viewMode, setViewMode] = useState<'single' | 'consolidated'>('single');
   const [searchQuery, setSearchQuery] = useState('');
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [showDossiersList, setShowDossiersList] = useState(true);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
 
   const handleResendEmail = () => {
     if (!selectedDossier) return;
@@ -175,8 +213,51 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
     return aggregateRhbSubmissionsToMoh(records, checkedDossierIds);
   }, [records, checkedDossierIds]);
 
-  const handleExportSelectedExcel = () => {
-    if (!selectedDossier) return;
+  const exportDossierExcel = (dossier: DspWorkflowRecord | null) => {
+    if (!dossier) return;
+    const cols: RegionBreakdownColumn[] =
+      dossier.facilityMatrixData?.columns && dossier.facilityMatrixData.columns.length > 0
+        ? dossier.facilityMatrixData.columns
+        : (dossier.itemsIncluded || []).map((it, idx) => ({
+            id: `rhb-col-${idx}-${it.material}`,
+            name: it.description,
+            code: it.material
+          }));
+
+    let rows: RegionBreakdownRow[] = [];
+    if (dossier.facilityMatrixData?.rows && dossier.facilityMatrixData.rows.length > 0) {
+      rows = dossier.facilityMatrixData.rows;
+    } else if (dossier.itemsIncluded && dossier.itemsIncluded.length > 0) {
+      const qObj: Record<string, number> = {};
+      cols.forEach((c, idx) => {
+        qObj[c.id] = Number(dossier.itemsIncluded[idx]?.quantity) || 0;
+      });
+      rows = [
+        {
+          id: `${dossier.id}-summary`,
+          date: dossier.dateSubmitted,
+          region: dossier.targetedRegions?.[0] || '',
+          zone: '',
+          woreda: '',
+          hub: '',
+          healthFacility: '',
+          packages: dossier.itemsIncluded[0]?.budgetSource || '',
+          quantities: qObj
+        }
+      ];
+    }
+    if (isRhbScopedUser && accessScope) {
+      rows = rows.filter(row => !row.region || matchesRegionText(row.region, accessScope));
+    }
+
+    const colSums: Record<string, number> = {};
+    let totalUnits = 0;
+    cols.forEach(c => {
+      const sum = rows.reduce((acc, r) => acc + (Number(r.quantities?.[c.id]) || 0), 0);
+      colSums[c.id] = sum;
+      totalUnits += sum;
+    });
+
     const header1 = [
       'S/N',
       'Date',
@@ -185,21 +266,21 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
       'Woreda',
       'Name of health facility',
       'List of Packages',
-      ...selectedColumns.map(c => c.name),
+      ...cols.map(c => c.name),
       'Total'
     ];
-    const header2 = ['', '', '', '', '', '', 'Packages', ...selectedColumns.map(c => c.code), 'Units'];
-    const dataRows = filteredSelectedRows.map((row, idx) => {
-      const rTotal = selectedColumns.reduce((s, c) => s + (Number(row.quantities?.[c.id]) || 0), 0);
+    const header2 = ['', '', '', '', '', '', 'Packages', ...cols.map(c => c.code), 'Units'];
+    const dataRows = rows.map((row, idx) => {
+      const rTotal = cols.reduce((s, c) => s + (Number(row.quantities?.[c.id]) || 0), 0);
       return [
         idx + 1,
-        row.date || selectedDossier.facilityMatrixData?.date || selectedDossier.dateSubmitted,
+        row.date || dossier.facilityMatrixData?.date || dossier.dateSubmitted,
         row.region,
         row.zone,
         row.woreda,
         row.healthFacility,
         row.packages || '',
-        ...selectedColumns.map(c => Number(row.quantities?.[c.id]) || 0),
+        ...cols.map(c => Number(row.quantities?.[c.id]) || 0),
         rTotal
       ];
     });
@@ -209,26 +290,274 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
       '',
       '',
       '',
-      `${filteredSelectedRows.length} Facilities`,
+      `${rows.length} Facilities`,
       '',
-      ...selectedColumns.map(c => selectedColumnTotals[c.id] || 0),
-      selectedGrandTotal
+      ...cols.map(c => colSums[c.id] || 0),
+      totalUnits
     ];
 
     const ws = XLSX.utils.aoa_to_sheet([header1, header2, ...dataRows, footerRow]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'RHB_Submitted_Matrix');
-    XLSX.writeFile(wb, `RHB_to_MOH_Dossier_${selectedDossier.dspRefNumber.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
+    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Dossier').replace(/[^a-zA-Z0-9_-]/g, '_');
+    XLSX.writeFile(wb, `RHB_to_MOH_Dossier_${safeRef}.xlsx`);
+    showToast(`✓ Downloaded Excel for ${dossier.dspName || dossier.dspRefNumber}`);
+  };
+
+  const handleDownloadDossierSummary = (dossier: DspWorkflowRecord) => {
+    if (dossier.pdfFile && (dossier.pdfFile as any).blob) {
+      const url = URL.createObjectURL((dossier.pdfFile as any).blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = dossier.pdfFile.name || 'RHB_Submitted_Dossier.pdf';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`✓ Downloaded attachment ${dossier.pdfFile.name}`);
+      return;
+    }
+
+    const dspInfo = getDossierDisplayInfo(dossier);
+    const regionsLabel = resolveSubmissionRegions(dossier).join(', ') || dossier.senderOrg || '-';
+    const cols = dossier.facilityMatrixData?.columns || [];
+    const rows = dossier.facilityMatrixData?.rows || [];
+    const totalUnits = rows.length > 0
+      ? rows.reduce((sum, r) => sum + cols.reduce((cs, c) => cs + (Number(r.quantities?.[c.id]) || 0), 0), 0)
+      : (dossier.totalQuantity || 0);
+    const statusDef = getDspStatusDefinition(dossier.status, dossier.subStage || '2.3', dossier.stage || 'rhb-to-moh');
+
+    const content = [
+      'DSP RECEIVED DOSSIER SUMMARY (RHB -> MOH)',
+      '=======================================',
+      `DSP Name: ${dossier.dspName || dspInfo.dspName || '-'}`,
+      `Reference Number: ${dossier.dspRefNumber || '-'}`,
+      `Official Letter Ref: ${dossier.officialLetterRef || '-'}`,
+      `Date Submitted: ${dossier.dateSubmitted || '-'}`,
+      `Region(s): ${regionsLabel}`,
+      `Sender Organization: ${dossier.senderOrg || dspInfo.organization || '-'}`,
+      `Authorized Person: ${dossier.authorizedPerson || dossier.signatory || dspInfo.authorizedPerson || '-'}`,
+      `Role: ${dossier.role || dossier.signatoryRole || dspInfo.role || '-'}`,
+      `Status: ${statusDef.label}`,
+      `Total Facilities: ${rows.length || dossier.targetedFacilitiesCount || 0}`,
+      `Total Equipment Columns: ${cols.length || dossier.totalDevices || 0}`,
+      `Total Units: ${totalUnits}`,
+      '',
+      'NOTES:',
+      dossier.notes || '-'
+    ].join('\n');
+
+    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Dossier').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `RHB_to_MOH_Summary_${safeRef}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`✓ Downloaded summary for ${dossier.dspName || dossier.dspRefNumber}`);
+  };
+
+  const handleExportSelectedExcel = () => {
+    exportDossierExcel(selectedDossier);
   };
 
   return (
     <div className={`space-y-5 ${isFullScreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-50 p-4 md:p-6 overflow-y-auto' : ''}`}>
-      {regionalRecords.length === 0 ? (
-        <div className="bg-white border border-slate-300 rounded-xl text-center py-12 space-y-2 shadow-sm">
-          <AlertCircle className="w-8 h-8 text-slate-300 mx-auto" />
-          <p className="text-xs font-semibold text-slate-500">No RHB breakdown dossiers submitted to MOH yet.</p>
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span className="text-xs font-semibold">{toastMessage}</span>
         </div>
-      ) : (
+      )}
+
+      {/* RECEIVED DOSSIERS FROM RHB ARCHIVE TABLE */}
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <button
+          type="button"
+          onClick={() => setShowDossiersList(prev => !prev)}
+          className="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 transition flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer text-left"
+        >
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <FolderArchive className="w-4 h-4 text-cyan-600 shrink-0" />
+            <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+              Received Dossiers from RHB
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-cyan-100 text-cyan-900 border border-cyan-200">
+              {regionalRecords.length} {regionalRecords.length === 1 ? 'Dossier' : 'Dossiers'}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
+            <span>{showDossiersList ? 'Hide Dossiers' : 'Show Dossiers'}</span>
+            <ChevronDown className={`w-4 h-4 transition-transform ${showDossiersList ? 'rotate-180' : ''}`} />
+          </div>
+        </button>
+
+        {showDossiersList && (
+          <div className="p-4 border-t border-slate-200">
+            {regionalRecords.length === 0 ? (
+              <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-1.5">
+                <FileText className="w-6 h-6 text-slate-300 mx-auto" />
+                <p className="text-xs font-bold text-slate-700">No RHB breakdown dossiers received yet.</p>
+                <p className="text-[11px] text-slate-500">
+                  Dossiers submitted by Regional Health Bureaus from <strong className="text-slate-700">Submit Breakdown to MOH</strong> will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto bg-white">
+                <table className="w-full border-collapse text-left text-xs bg-white border border-slate-900">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-950 font-bold italic text-xs select-none">
+                      <th className="py-2 px-3 w-12 border border-slate-900 text-center">S/N</th>
+                      <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Date</th>
+                      <th className="py-2 px-3 border border-slate-900">DSP Name</th>
+                      <th className="py-2 px-3 border border-slate-900">Authorized Person</th>
+                      <th className="py-2 px-3 border border-slate-900">Role</th>
+                      <th className="py-2 px-3 border border-slate-900 text-center">Status</th>
+                      <th className="py-2 px-3 border border-slate-900 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="font-medium text-slate-900">
+                    {regionalRecords.map((dossier, idx) => {
+                      const isSelected = selectedDossier?.id === dossier.id && viewMode === 'single';
+                      const dspInfo = getDossierDisplayInfo(dossier, idx);
+                      const regionsLabel = resolveSubmissionRegions(dossier).join(', ');
+                      const statusDef = getDspStatusDefinition(
+                        dossier.status,
+                        dossier.subStage || '2.3',
+                        dossier.stage || 'rhb-to-moh'
+                      );
+                      return (
+                        <tr
+                          key={dossier.id}
+                          onClick={() => {
+                            setSelectedDossierId(dossier.id);
+                            setViewMode('single');
+                          }}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected ? 'bg-cyan-50/90' : 'bg-white hover:bg-slate-50'
+                          }`}
+                        >
+                          <td className="py-2 px-3 border border-slate-900 text-center font-mono font-bold">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2 px-3 border border-slate-900 whitespace-nowrap font-mono text-slate-800">
+                            {dossier.dateSubmitted || '-'}
+                          </td>
+                          <td className="py-2 px-3 border border-slate-900 font-bold text-slate-950">
+                            <div>{dossier.dspName || dspInfo.dspName || dossier.subject || dossier.dspRefNumber}</div>
+                            {regionsLabel && (
+                              <div className="inline-flex items-center gap-1 mt-0.5 mr-2 text-[10px] font-semibold text-amber-800">
+                                <MapPin className="w-3 h-3" />
+                                <span>{regionsLabel}</span>
+                              </div>
+                            )}
+                            {dossier.pdfFile?.name && (
+                              <div className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-medium text-amber-800">
+                                <Paperclip className="w-3 h-3" />
+                                <span>{dossier.pdfFile.name}</span>
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 border border-slate-900 text-slate-900">
+                            {dossier.authorizedPerson || dossier.signatory || dspInfo.authorizedPerson || '-'}
+                          </td>
+                          <td className="py-2 px-3 border border-slate-900 text-slate-800">
+                            {dossier.role || dossier.signatoryRole || dspInfo.role || '-'}
+                          </td>
+                          <td className="py-2 px-3 border border-slate-900 text-center whitespace-nowrap">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusDef.badgeClasses}`}
+                              title={statusDef.description}
+                            >
+                              {statusDef.label}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 border border-slate-900" onClick={e => e.stopPropagation()}>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDossierId(dossier.id);
+                                  setViewMode('single');
+                                }}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer transition ${
+                                  isSelected
+                                    ? 'bg-cyan-500 text-white'
+                                    : 'bg-slate-900 hover:bg-black text-white'
+                                }`}
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>{isSelected ? 'Viewing' : 'View'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => exportDossierExcel(dossier)}
+                                className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
+                                title="Download Dossier Excel (.xlsx)"
+                              >
+                                <FileSpreadsheet className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadDossierSummary(dossier)}
+                                className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
+                                title={dossier.pdfFile?.name ? `Download Attachment / Summary (${dossier.pdfFile.name})` : 'Download Dossier Summary'}
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </button>
+                              {onDeleteDossier && (
+                                confirmDeleteId === dossier.id ? (
+                                  <div className="inline-flex items-center gap-1 bg-rose-50 border border-rose-300 rounded px-1 py-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onDeleteDossier(dossier.id);
+                                        if (selectedDossierId === dossier.id) setSelectedDossierId('');
+                                        setConfirmDeleteId(null);
+                                        showToast(`✓ Removed dossier ${dossier.dspName || dossier.dspRefNumber}`);
+                                      }}
+                                      className="p-1 rounded bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                                      title="Confirm Delete"
+                                    >
+                                      <Check className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteId(null)}
+                                      className="p-1 rounded bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 cursor-pointer"
+                                      title="Cancel"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(dossier.id)}
+                                    className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
+                                    title="Remove Dossier"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {regionalRecords.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-xs">
           <div className="flex flex-wrap items-center gap-2">
             {regionalRecords.length > 1 && (

@@ -64,17 +64,77 @@ interface SourceInspectionTarget {
   categoryFilter?: DspHighLevelCategory;
 }
 
-function getDossierLineItemCount(rec: DspWorkflowRecord): number {
-  if (Array.isArray(rec.exactRows) && rec.exactRows.length > 0) {
-    return rec.exactRows.length;
+function normalizeItemKey(codeVal: unknown, descVal: unknown): string | null {
+  const rawCode = String(codeVal ?? '').trim().toUpperCase();
+  const cleanCode =
+    rawCode &&
+    rawCode !== '-' &&
+    rawCode !== '--' &&
+    rawCode !== 'N/A' &&
+    rawCode !== 'NONE' &&
+    !/^(COL|ROW)-\d+$/i.test(rawCode)
+      ? rawCode.replace(/\s+/g, ' ')
+      : '';
+  if (cleanCode) {
+    return `MAT:${cleanCode}`;
   }
+  const rawDesc = String(descVal ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (rawDesc && rawDesc !== '-' && rawDesc !== '--' && rawDesc !== 'N/A') {
+    return `DESC:${rawDesc}`;
+  }
+  return null;
+}
+
+function getDossierUniqueLineItemKeys(rec: DspWorkflowRecord): string[] {
+  const keys = new Set<string>();
+
   if (Array.isArray(rec.itemsIncluded) && rec.itemsIncluded.length > 0) {
-    return rec.itemsIncluded.length;
+    rec.itemsIncluded.forEach((item: any) => {
+      const key = normalizeItemKey(
+        item?.material ?? item?.materialCode ?? item?.code,
+        item?.description ?? item?.materialDescription ?? item?.name
+      );
+      if (key) keys.add(key);
+    });
   }
+
+  if (Array.isArray(rec.exactRows) && rec.exactRows.length > 0) {
+    rec.exactRows.forEach((row: Record<string, any>) => {
+      const key = normalizeItemKey(
+        row?.material ?? row?.materialCode ?? row?.['Material'] ?? row?.['Material Code'] ?? row?.['Code'],
+        row?.materialDescription ??
+          row?.description ??
+          row?.['Material Description'] ??
+          row?.['Description'] ??
+          row?.['Item Description'] ??
+          row?.['Product']
+      );
+      if (key) keys.add(key);
+    });
+  }
+
   if (Array.isArray(rec.facilityMatrixData?.columns) && rec.facilityMatrixData!.columns.length > 0) {
-    return rec.facilityMatrixData!.columns.length;
+    rec.facilityMatrixData!.columns.forEach((col: any) => {
+      const key = normalizeItemKey(col?.code, col?.name);
+      if (key) keys.add(key);
+    });
   }
-  return Number(rec.totalDevices) || 0;
+
+  if (Array.isArray(rec.stage4MatrixData?.columns) && rec.stage4MatrixData.columns.length > 0) {
+    rec.stage4MatrixData.columns.forEach((col: any) => {
+      const key = normalizeItemKey(col?.code, col?.name);
+      if (key) keys.add(key);
+    });
+  }
+
+  if (keys.size === 0) {
+    const fallbackDevices = Number(rec.totalDevices) || 0;
+    for (let i = 0; i < fallbackDevices; i++) {
+      keys.add(`FALLBACK:${rec.id}:${i}`);
+    }
+  }
+
+  return Array.from(keys);
 }
 
 export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
@@ -99,27 +159,36 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
       'Completed': 0,
       'On Hold / Revision': 0
     };
-    const lineItemsByCategory: Record<DspHighLevelCategory, number> = {
-      'In Progress': 0,
-      'Completed': 0,
-      'On Hold / Revision': 0
+    const uniqueItemsByCategory: Record<DspHighLevelCategory, Set<string>> = {
+      'In Progress': new Set<string>(),
+      'Completed': new Set<string>(),
+      'On Hold / Revision': new Set<string>()
     };
     const countsByStatus: Record<string, number> = {};
-    const lineItemsByStatus: Record<string, number> = {};
+    const uniqueItemsByStatus: Record<string, Set<string>> = {};
+    const allUniqueItems = new Set<string>();
 
     scopedRecords.forEach((rec) => {
       const normalized = normalizeDspStatus(rec.status, rec.subStage, rec.stage);
       const cat = getDspHighLevelCategory(rec.status, rec.subStage, rec.stage);
-      const lineCount = getDossierLineItemCount(rec);
+      const itemKeys = getDossierUniqueLineItemKeys(rec);
 
       countsByCategory[cat] += 1;
-      lineItemsByCategory[cat] += lineCount;
       countsByStatus[normalized] = (countsByStatus[normalized] || 0) + 1;
-      lineItemsByStatus[normalized] = (lineItemsByStatus[normalized] || 0) + lineCount;
+
+      if (!uniqueItemsByStatus[normalized]) {
+        uniqueItemsByStatus[normalized] = new Set<string>();
+      }
+
+      itemKeys.forEach((k) => {
+        uniqueItemsByCategory[cat].add(k);
+        uniqueItemsByStatus[normalized].add(k);
+        allUniqueItems.add(k);
+      });
     });
 
     const total = scopedRecords.length;
-    const sumLineItems = Object.values(lineItemsByCategory).reduce((a, b) => a + b, 0);
+    const totalUniqueLineItems = allUniqueItems.size;
 
     const computedBuckets: BucketSummary[] = DSP_HIGH_LEVEL_CATEGORIES.map((meta) => {
       const count = countsByCategory[meta.key];
@@ -139,7 +208,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
             category: def.category,
             count: stCount,
             pct: stPct,
-            lineItems: lineItemsByStatus[st] || 0
+            lineItems: uniqueItemsByStatus[st]?.size || 0
           };
         });
 
@@ -147,7 +216,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
         ...meta,
         count,
         pct,
-        lineItems: lineItemsByCategory[meta.key],
+        lineItems: uniqueItemsByCategory[meta.key].size,
         allStatuses
       };
     });
@@ -197,7 +266,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
     return {
       buckets: computedBuckets,
       totalCount: total,
-      totalLineItems: sumLineItems,
+      totalLineItems: totalUniqueLineItems,
       innerRingData: innerData,
       outerRingData: outerData
     };
@@ -230,7 +299,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
               DSP Dossier Status Overview
             </h3>
             <span className="text-[11px] font-mono font-bold text-slate-500">
-              ({totalCount} {totalCount === 1 ? 'Dossier' : 'Dossiers'} • {formatNumber(totalLineItems)} {totalLineItems === 1 ? 'Line Item' : 'Line Items'})
+              ({totalCount} {totalCount === 1 ? 'Dossier' : 'Dossiers'} • {formatNumber(totalLineItems)} {totalLineItems === 1 ? 'Unique Line Item' : 'Unique Line Items'})
             </span>
           </div>
         </div>
@@ -288,7 +357,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
               <span className="font-bold text-slate-700">{b.label}:</span>
               <span className="font-mono font-black text-slate-900">{b.count}</span>
               <span className="font-mono text-[11px] text-slate-500">
-                ({b.pct}% · {formatNumber(b.lineItems)} items)
+                ({b.pct}% · {formatNumber(b.lineItems)} {b.lineItems === 1 ? 'unique item' : 'unique items'})
               </span>
             </div>
           ))}
@@ -388,7 +457,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
                           <span className="font-black text-white">{item.pct}%</span>
                         </div>
                         <div className="text-[11px] font-mono text-slate-300">
-                          Line Items: <span className="font-bold text-white">{formatNumber(item.lineItems)} {item.lineItems === 1 ? 'item' : 'items'}</span>
+                          Unique Line Items: <span className="font-bold text-white">{formatNumber(item.lineItems)} {item.lineItems === 1 ? 'line item' : 'line items'}</span>
                         </div>
                         <p className="text-[10px] text-slate-400 leading-snug pt-0.5">
                           {item.description}
