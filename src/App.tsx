@@ -4814,6 +4814,7 @@ export function App() {
               onFontScaleChange={setFontScale}
               userId={getActiveUserId()}
               currentUser={currentUser}
+              accessScope={userAccessScope}
               isAdmin={isAdmin}
               items={items}
               hfListItems={hfListItems}

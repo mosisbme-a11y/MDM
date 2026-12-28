@@ -127,9 +127,12 @@ import {
   SIDEBAR_ACTIVITY_CATALOG,
   SIDEBAR_ACTIVITY_GROUPS,
   AccessScopeType,
+  UserAccessScope,
   getAssignableHubSummaries,
   getAssignableRegionSummaries,
   getDefaultActivitiesForRole,
+  hasSettingsSectionAccess,
+  normalizeAllowedActivitiesList,
   resolveUserAccessScope
 } from '../utils/accessScope';
 
@@ -145,6 +148,7 @@ interface SettingsViewProps {
   onFontScaleChange: (scale: 'normal' | 'large' | 'compact' | 'maximize') => void;
   userId?: string;
   currentUser?: AuthUser | null;
+  accessScope?: UserAccessScope | null;
   isAdmin?: boolean;
   items?: MedicalDeviceItem[];
   hfListItems?: HealthFacilityRecord[];
@@ -203,6 +207,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onFontScaleChange,
   userId,
   currentUser = null,
+  accessScope = null,
   isAdmin = false,
   items = [],
   hfListItems = [],
@@ -279,11 +284,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const masterInventoryInputRef = useRef<HTMLInputElement>(null);
   const [uploadCenterSearch, setUploadCenterSearch] = useState('');
 
+  const hasAdminAccess = Boolean(
+    isAdmin ||
+      currentUser?.isAdmin ||
+      currentUser?.role?.toLowerCase().trim() === 'admin' ||
+      currentUser?.role?.toLowerCase().includes('system admin')
+  );
+
+  const effectiveScope = React.useMemo(
+    () => accessScope || resolveUserAccessScope(currentUser, hfListItems),
+    [accessScope, currentUser, hfListItems]
+  );
+
+  const canAccessSection = React.useCallback(
+    (sectionId: SettingsSection): boolean =>
+      hasAdminAccess || hasSettingsSectionAccess(effectiveScope, sectionId),
+    [hasAdminAccess, effectiveScope]
+  );
+
+  const canManageUsers = canAccessSection('users');
+  const canUseUploadCenter = canAccessSection('upload-center');
+
   useEffect(() => {
-    const handleOpenUploadCenter = () => setActiveSection('upload-center');
+    const handleOpenUploadCenter = () => {
+      if (canUseUploadCenter) {
+        setActiveSection('upload-center');
+      }
+    };
     window.addEventListener('epss:open-upload-center', handleOpenUploadCenter);
     return () => window.removeEventListener('epss:open-upload-center', handleOpenUploadCenter);
-  }, []);
+  }, [canUseUploadCenter]);
 
   useEffect(() => {
     setSettings(prev => (prev.fontScale === fontScale ? prev : { ...prev, fontScale }));
@@ -295,18 +325,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isRunningDiag, setIsRunningDiag] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const hasAdminAccess = Boolean(
-    isAdmin ||
-      currentUser?.isAdmin ||
-      currentUser?.role?.toLowerCase().trim() === 'admin' ||
-      currentUser?.role?.toLowerCase().includes('system admin')
-  );
-
   // User Access & Credential Management State
   const [usersList, setUsersList] = useState<AuthorizedUser[]>([]);
   const [usersError, setUsersError] = useState<string | null>(null);
   const reloadUsers = async () => {
-    if (!hasAdminAccess) return;
+    if (!canManageUsers) return;
     try {
       setUsersList(await fetchAuthorizedUsers());
       setUsersError(null);
@@ -315,10 +338,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
   useEffect(() => {
-    if (hasAdminAccess) {
+    if (canManageUsers) {
       reloadUsers();
     }
-  }, [hasAdminAccess]);
+  }, [canManageUsers]);
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
@@ -377,27 +400,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }));
   }, [language, headerNavThemeId]);
 
-  // Listen to sidebar sub-nav clicks
+  // Listen to sidebar sub-nav clicks & pending navigation state
   useEffect(() => {
+    try {
+      const pending = window.sessionStorage.getItem('epss_pending_settings_section') as SettingsSection | null;
+      if (pending) {
+        window.sessionStorage.removeItem('epss_pending_settings_section');
+        if (canAccessSection(pending)) {
+          setActiveSection(pending);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     const handleSectionSelect = (e: Event) => {
       const customEvent = e as CustomEvent<SettingsSection>;
-      if (customEvent.detail) {
-        if (!hasAdminAccess && (customEvent.detail === 'users' || customEvent.detail === 'upload-center')) {
-          setActiveSection('general');
-          return;
-        }
+      if (customEvent.detail && canAccessSection(customEvent.detail)) {
         setActiveSection(customEvent.detail);
       }
     };
     window.addEventListener('epss_select_settings_section', handleSectionSelect);
     return () => window.removeEventListener('epss_select_settings_section', handleSectionSelect);
-  }, [hasAdminAccess]);
+  }, [canAccessSection]);
 
   useEffect(() => {
-    if (!hasAdminAccess && (activeSection === 'users' || activeSection === 'upload-center')) {
-      setActiveSection('general');
+    if (!canAccessSection(activeSection)) {
+      const allOrder: SettingsSection[] = [
+        'general',
+        'appearance',
+        'theme-creator',
+        'thresholds',
+        'notifications',
+        'backup',
+        'diagnostics',
+        'logs',
+        'moh-history',
+        'users',
+        'upload-center'
+      ];
+      const firstAllowed = allOrder.find(sec => canAccessSection(sec));
+      if (firstAllowed && firstAllowed !== activeSection) {
+        setActiveSection(firstAllowed);
+      }
     }
-  }, [hasAdminAccess, activeSection]);
+  }, [canAccessSection, activeSection]);
 
   const triggerSuccess = (msg: string) => {
     setSuccessMessage(msg);
@@ -606,9 +653,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setEditUserIsAdmin(Boolean(u.isAdmin));
     setEditUserIsActive(u.isActive !== false);
     setEditUserActivities(
-      Array.isArray(u.allowedActivities)
-        ? [...u.allowedActivities]
-        : getDefaultActivitiesForRole(resolved.scopeType, Boolean(u.isAdmin))
+      normalizeAllowedActivitiesList(u.allowedActivities) ??
+        getDefaultActivitiesForRole(resolved.scopeType, Boolean(u.isAdmin))
     );
     setIsActivityDropdownOpen(false);
     setActivitySearchQuery('');
@@ -736,7 +782,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   />
                 </div>
 
-                <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
+                <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
                   {SIDEBAR_ACTIVITY_GROUPS.map(groupName => {
                     const groupItems = SIDEBAR_ACTIVITY_CATALOG.filter(
                       a =>
@@ -749,9 +795,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     const groupIds = groupItems.map(a => a.id);
                     const selectedInGroup = groupItems.filter(a => selectedIds.includes(a.id)).length;
                     const allGroupSelected = selectedInGroup === groupItems.length;
+                    const distinctSections = Array.from(new Set(groupItems.map(a => a.section)));
+                    const showSectionHeaders = groupName === 'Standalone & Settings' || distinctSections.length > 1;
 
                     return (
-                      <div key={groupName} className="bg-white border border-slate-200 rounded-lg p-2 space-y-1">
+                      <div key={groupName} className="bg-white border border-slate-200 rounded-lg p-2 space-y-1.5">
                         <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
                           <span className="text-[10px] font-extrabold text-slate-800 uppercase tracking-wide">
                             {groupName} ({selectedInGroup}/{groupItems.length})
@@ -764,30 +812,82 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             {allGroupSelected ? 'Uncheck' : 'Check All'}
                           </button>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-                          {groupItems.map(activity => {
-                            const checked = selectedIds.includes(activity.id);
-                            return (
-                              <label
-                                key={activity.id}
-                                title={activity.viewDescription}
-                                className={`flex items-center gap-2 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition ${
-                                  checked
-                                    ? 'bg-cyan-50 border-cyan-200 text-slate-900 font-semibold'
-                                    : 'bg-slate-50/50 border-transparent hover:bg-slate-100 text-slate-600'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => toggleId(activity.id)}
-                                  className="w-3.5 h-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 shrink-0"
-                                />
-                                <span className="truncate">{activity.label}</span>
-                              </label>
-                            );
-                          })}
-                        </div>
+
+                        {showSectionHeaders ? (
+                          <div className="space-y-2">
+                            {distinctSections.map(sectionName => {
+                              const secItems = groupItems.filter(a => a.section === sectionName);
+                              const secIds = secItems.map(a => a.id);
+                              const secSelected = secItems.filter(a => selectedIds.includes(a.id)).length;
+                              const allSecSelected = secSelected === secItems.length;
+                              return (
+                                <div key={sectionName} className="space-y-1">
+                                  <div className="flex items-center justify-between px-1">
+                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                                      {sectionName} ({secSelected}/{secItems.length})
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleGroup(secIds)}
+                                      className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                                    >
+                                      {allSecSelected ? 'Uncheck' : 'Check All'}
+                                    </button>
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                                    {secItems.map(activity => {
+                                      const checked = selectedIds.includes(activity.id);
+                                      return (
+                                        <label
+                                          key={activity.id}
+                                          title={activity.viewDescription}
+                                          className={`flex items-center gap-2 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition ${
+                                            checked
+                                              ? 'bg-cyan-50 border-cyan-200 text-slate-900 font-semibold'
+                                              : 'bg-slate-50/50 border-transparent hover:bg-slate-100 text-slate-600'
+                                          }`}
+                                        >
+                                          <input
+                                            type="checkbox"
+                                            checked={checked}
+                                            onChange={() => toggleId(activity.id)}
+                                            className="w-3.5 h-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 shrink-0"
+                                          />
+                                          <span className="truncate">{activity.label}</span>
+                                        </label>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                            {groupItems.map(activity => {
+                              const checked = selectedIds.includes(activity.id);
+                              return (
+                                <label
+                                  key={activity.id}
+                                  title={activity.viewDescription}
+                                  className={`flex items-center gap-2 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition ${
+                                    checked
+                                      ? 'bg-cyan-50 border-cyan-200 text-slate-900 font-semibold'
+                                      : 'bg-slate-50/50 border-transparent hover:bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleId(activity.id)}
+                                    className="w-3.5 h-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 shrink-0"
+                                  />
+                                  <span className="truncate">{activity.label}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1061,7 +1161,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   };
 
-  // Section tabs configuration
+  // Section tabs configuration (filtered by assigned Settings activities)
   const sections = [
     {
       id: 'general',
@@ -1076,28 +1176,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       desc: language === 'am' ? 'ቀለሞች፣ የሰንጠረዥ ጥግግት' : 'Themes, row density & contrast'
     },
     {
+      id: 'theme-creator',
+      label: language === 'am' ? 'ብጁ የገጽታ ፈጣሪ' : 'Theme Creator',
+      icon: Sparkles,
+      desc: language === 'am' ? 'ብጁ የቀለም ገጽታዎችን ይፍጠሩ' : 'Build and save custom UI color themes'
+    },
+    {
+      id: 'thresholds',
+      label: language === 'am' ? 'የክምችት ወሰኖች' : 'Inventory Thresholds',
+      icon: Sliders,
+      desc: language === 'am' ? 'ዝቅተኛ ክምችት እና የጥገና ክፍተት' : 'Stock alerts, near-expiry & service intervals'
+    },
+    {
       id: 'notifications',
       label: language === 'am' ? 'ድምፅ እና ማሳወቂያዎች' : 'Sound & Notifications',
       icon: Bell,
       desc: language === 'am' ? 'የድምፅ ግብረ-መልስ፣ አውቶ-ማመሳሰል' : 'Audio chime, alerts & auto-sync'
     },
-    ...(hasAdminAccess
-      ? [
-          {
-            id: 'users',
-            label: language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User & Access Management',
-            icon: User,
-            desc: language === 'am' ? 'የግል ኢሜይል እና የአስተዳዳሪ የይለፍ ቃሎች' : 'Manage users, individual email login & passwords'
-          },
-          {
-            id: 'upload-center',
-            label: language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center',
-            icon: Upload,
-            desc: language === 'am' ? 'ሁሉም የፋይል ጭነት አዝራሮች እና መሳሪያዎች' : 'Centralized master data, stock & distribution file upload center'
-          }
-        ]
-      : [])
-  ];
+    {
+      id: 'backup',
+      label: language === 'am' ? 'መጠባበቂያ እና መሸጎጫ' : 'Backup & Cache',
+      icon: Database,
+      desc: language === 'am' ? 'መጠባበቂያ፣ መልሶ ማግኘት እና ዳግም ማስጀመር' : 'Backup export/restore, cache & factory reset'
+    },
+    {
+      id: 'diagnostics',
+      label: language === 'am' ? 'የስርዓት ምርመራ' : 'System Diagnostics',
+      icon: Activity,
+      desc: language === 'am' ? 'የቀጥታ የስርዓት ጤና ፍተሻ' : 'Live health & latency diagnostics'
+    },
+    {
+      id: 'logs',
+      label: language === 'am' ? 'የመረጃ መዝገቦች' : 'Upload Logs',
+      icon: Clock,
+      desc: language === 'am' ? 'የተጫኑ የፋይሎች ታሪክ' : 'Master data spreadsheet upload history'
+    },
+    {
+      id: 'moh-history',
+      label: language === 'am' ? 'የMOH ኤክስፖርት ታሪክ' : 'MOH Export History',
+      icon: ExternalLink,
+      desc: language === 'am' ? 'የMOH የDSP መላኪያ ታሪክ' : 'MOH submission & transmission history'
+    },
+    {
+      id: 'users',
+      label: language === 'am' ? 'የተጠቃሚዎች እና የይለፍ ቃል አስተዳደር' : 'User & Access Management',
+      icon: User,
+      desc: language === 'am' ? 'የግል ኢሜይል እና የአስተዳዳሪ የይለፍ ቃሎች' : 'Manage users, individual email login & passwords'
+    },
+    {
+      id: 'upload-center',
+      label: language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center',
+      icon: Upload,
+      desc: language === 'am' ? 'ሁሉም የፋይል ጭነት አዝራሮች እና መሳሪያዎች' : 'Centralized master data, stock & distribution file upload center'
+    }
+  ].filter(sec => canAccessSection(sec.id as SettingsSection));
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6 pb-16 bg-[#eef2f6] border border-slate-300/80 rounded-3xl shadow-sm">
@@ -1185,7 +1317,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* TAB CONTENT: 1. GENERAL & REGIONAL */}
-      {activeSection === 'general' && (
+      {activeSection === 'general' && canAccessSection('general') && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Language Selection */}
           <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
@@ -1300,7 +1432,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: 2. APPEARANCE & THEMES */}
-      {activeSection === 'appearance' && (
+      {activeSection === 'appearance' && canAccessSection('appearance') && (
         <div className="space-y-6">
           {/* Font Size Selection */}
           <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-5">
@@ -1493,8 +1625,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
 
 
+      {/* TAB CONTENT: 2B. THEME CREATOR (CUSTOM) */}
+      {activeSection === 'theme-creator' && canAccessSection('theme-creator') && (
+        <ThemeCreatorSection
+          language={language}
+          onThemeChange={onThemeChange}
+          onTriggerToast={triggerSuccess}
+        />
+      )}
+
       {/* TAB CONTENT: 3. INVENTORY & THRESHOLDS */}
-      {activeSection === 'thresholds' && (
+      {activeSection === 'thresholds' && canAccessSection('thresholds') && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Critical Low Stock Threshold */}
           <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
@@ -1649,7 +1790,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: 4. SOUND & NOTIFICATIONS */}
-      {activeSection === 'notifications' && (
+      {activeSection === 'notifications' && canAccessSection('notifications') && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Audio Chime Feedback */}
           <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-4">
@@ -1775,7 +1916,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: 5. BACKUP, RESTORE & DATA STORAGE */}
-      {activeSection === 'backup' && (
+      {activeSection === 'backup' && canAccessSection('backup') && (
         <div className="space-y-6">
           {/* Supabase Hub Banner */}
           <div className="bg-gradient-to-r from-[#334155] via-[#475569] to-[#1e3a5f] rounded-2xl p-6 border border-slate-500/40 shadow-md space-y-4">
@@ -1903,7 +2044,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: 6. SYSTEM DIAGNOSTICS & HEALTH */}
-      {activeSection === 'diagnostics' && (
+      {activeSection === 'diagnostics' && canAccessSection('diagnostics') && (
         <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div className="flex items-center gap-3">
@@ -2005,7 +2146,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: 7. MASTER DATA UPLOAD LOGS */}
-      {activeSection === 'logs' && (
+      {activeSection === 'logs' && canAccessSection('logs') && (
         <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
           <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
             <div className="p-3 bg-cyan-50 border border-cyan-200 rounded-xl text-cyan-700">
@@ -2089,7 +2230,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: MOH EXPORT HISTORY */}
-      {activeSection === 'moh-history' && (
+      {activeSection === 'moh-history' && canAccessSection('moh-history') && (
         <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
           <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-700">
@@ -2203,7 +2344,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: 8. USER & ACCESS MANAGEMENT */}
-      {activeSection === 'users' && hasAdminAccess && (() => {
+      {activeSection === 'users' && canManageUsers && (() => {
         const resolvedUsers = usersList.map(u => ({
           user: u,
           scope: resolveUserAccessScope(
@@ -3123,7 +3264,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: DATA UPLOAD CENTER */}
-      {activeSection === 'upload-center' && (
+      {activeSection === 'upload-center' && canUseUploadCenter && (
         <div className="space-y-6">
           <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">

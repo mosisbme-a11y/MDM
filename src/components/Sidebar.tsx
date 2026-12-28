@@ -65,7 +65,13 @@ import { ThemeSelector } from './ThemeSelector';
 import { HeaderNavThemeSelector } from './HeaderNavThemeSelector';
 import { HEADER_NAV_THEMES, getHeaderNavThemeById } from '../utils/headerNavThemes';
 import { QuickScanInput } from './QuickScanInput';
-import { UserAccessScope, SIDEBAR_ACTIVITY_CATALOG, hasSidebarActivityAccess, isRouteAllowedByScope } from '../utils/accessScope';
+import {
+  UserAccessScope,
+  SIDEBAR_ACTIVITY_CATALOG,
+  hasSidebarActivityAccess,
+  hasSettingsSectionAccess,
+  isRouteAllowedByScope
+} from '../utils/accessScope';
 
 export interface SidebarProps {
   activeTab: string;
@@ -1899,133 +1905,118 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 )}
 
                 {/* Sub-Navigation strictly nested inside SETTING */}
-                {item.id === 'defective' && isFeatureOpen && !isCollapsed && (
-                  <div className={`ml-4 pl-3 border-l-2 ${navTheme.sidebarBorder} space-y-1 py-1`}>
-                    <button
-                      onClick={() => {
-                        setActiveTab('defective');
-                        window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: 'general' }));
-                      }}
-                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <Globe className="w-3.5 h-3.5 shrink-0 text-blue-500" />
-                      <span className="truncate">{language === 'am' ? 'አጠቃላይ እና ክልላዊ' : 'General & Regional'}</span>
-                    </button>
+                {item.id === 'defective' && isFeatureOpen && !isCollapsed && (() => {
+                  const openSettingsSection = (sectionId: string) => {
+                    try {
+                      window.sessionStorage.setItem('epss_pending_settings_section', sectionId);
+                    } catch {
+                      // ignore storage errors
+                    }
+                    const needsTabSwitch = activeTab !== 'defective';
+                    setActiveTab('defective');
+                    window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: sectionId }));
+                    if (needsTabSwitch) {
+                      setTimeout(() => {
+                        window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: sectionId }));
+                      }, 40);
+                    }
+                  };
+                  const canSec = (sectionId: string) =>
+                    Boolean(isAdmin || accessScope?.isAdmin) || hasSettingsSectionAccess(accessScope, sectionId);
+                  const btnClass = `w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                  }`;
 
-                    <button
-                      onClick={() => {
-                        setActiveTab('defective');
-                        window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: 'appearance' }));
-                      }}
-                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <Palette className="w-3.5 h-3.5 shrink-0 text-purple-500" />
-                      <span className="truncate">{language === 'am' ? 'ገጽታ እና ማሳያ' : 'Theme & Appearance'}</span>
-                    </button>
+                  return (
+                    <div className={`ml-4 pl-3 border-l-2 ${navTheme.sidebarBorder} space-y-1 py-1`}>
+                      {canSec('general') && (
+                        <button onClick={() => openSettingsSection('general')} className={btnClass}>
+                          <Globe className="w-3.5 h-3.5 shrink-0 text-blue-500" />
+                          <span className="truncate">{language === 'am' ? 'አጠቃላይ እና ክልላዊ' : 'General & Regional'}</span>
+                        </button>
+                      )}
 
-                    <button
-                      onClick={() => {
-                        setActiveTab('defective');
-                        window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: 'theme-creator' }));
-                      }}
-                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <Sparkles className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
-                      <span className="truncate">{language === 'am' ? 'ብጁ የገጽታ ፈጣሪ' : 'Theme Creator (Custom)'}</span>
-                    </button>
+                      {canSec('appearance') && (
+                        <button onClick={() => openSettingsSection('appearance')} className={btnClass}>
+                          <Palette className="w-3.5 h-3.5 shrink-0 text-purple-500" />
+                          <span className="truncate">{language === 'am' ? 'ገጽታ እና ማሳያ' : 'Theme & Appearance'}</span>
+                        </button>
+                      )}
 
-                    <button
-                      onClick={() => {
-                        setActiveTab('defective');
-                        window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: 'thresholds' }));
-                      }}
-                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                      <span className="truncate">{language === 'am' ? 'የክምችት ወሰኖች' : 'Inventory Thresholds'}</span>
-                    </button>
+                      {canSec('theme-creator') && (
+                        <button onClick={() => openSettingsSection('theme-creator')} className={btnClass}>
+                          <Sparkles className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+                          <span className="truncate">{language === 'am' ? 'ብጁ የገጽታ ፈጣሪ' : 'Theme Creator (Custom)'}</span>
+                        </button>
+                      )}
 
-                    <button
-                      onClick={() => {
-                        setActiveTab('defective');
-                        window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: 'notifications' }));
-                      }}
-                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <Sparkles className="w-3.5 h-3.5 shrink-0 text-cyan-500" />
-                      <span className="truncate">{language === 'am' ? 'ድምፅ እና ማሳወቂያ' : 'Sound & Notifications'}</span>
-                    </button>
+                      {canSec('thresholds') && (
+                        <button onClick={() => openSettingsSection('thresholds')} className={btnClass}>
+                          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                          <span className="truncate">{language === 'am' ? 'የክምችት ወሰኖች' : 'Inventory Thresholds'}</span>
+                        </button>
+                      )}
 
-                    <button
-                      onClick={() => {
-                        setActiveTab('defective');
-                        window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: 'backup' }));
-                      }}
-                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <Database className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-                      <span className="truncate">{language === 'am' ? 'መጠባበቂያ እና መሸጎጫ' : 'Backup & Cache'}</span>
-                    </button>
+                      {canSec('notifications') && (
+                        <button onClick={() => openSettingsSection('notifications')} className={btnClass}>
+                          <Sparkles className="w-3.5 h-3.5 shrink-0 text-cyan-500" />
+                          <span className="truncate">{language === 'am' ? 'ድምፅ እና ማሳወቂያ' : 'Sound & Notifications'}</span>
+                        </button>
+                      )}
 
-                    <button
-                      onClick={() => {
-                        setActiveTab('defective');
-                        window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: 'diagnostics' }));
-                      }}
-                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <Activity className="w-3.5 h-3.5 shrink-0 text-rose-500" />
-                      <span className="truncate">{language === 'am' ? 'የስርዓት ምርመራ' : 'System Diagnostics'}</span>
-                    </button>
+                      {canSec('backup') && (
+                        <button onClick={() => openSettingsSection('backup')} className={btnClass}>
+                          <Database className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                          <span className="truncate">{language === 'am' ? 'መጠባበቂያ እና መሸጎጫ' : 'Backup & Cache'}</span>
+                        </button>
+                      )}
 
-                    {(isAdmin || accessScope?.isAdmin) && (
-                    <button
-                      onClick={() => {
-                        setActiveTab('defective');
-                        setTimeout(() => {
-                          window.dispatchEvent(new CustomEvent('epss_select_settings_section', { detail: 'upload-center' }));
-                        }, 40);
-                      }}
-                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-cyan-600 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-cyan-800 hover:bg-cyan-100' : `text-cyan-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <Upload className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
-                      <span className="truncate">{language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center'}</span>
-                    </button>
-                    )}
-                  </div>
-                )}
+                      {canSec('diagnostics') && (
+                        <button onClick={() => openSettingsSection('diagnostics')} className={btnClass}>
+                          <Activity className="w-3.5 h-3.5 shrink-0 text-rose-500" />
+                          <span className="truncate">{language === 'am' ? 'የስርዓት ምርመራ' : 'System Diagnostics'}</span>
+                        </button>
+                      )}
+
+                      {canSec('logs') && (
+                        <button onClick={() => openSettingsSection('logs')} className={btnClass}>
+                          <Clock className="w-3.5 h-3.5 shrink-0 text-sky-400" />
+                          <span className="truncate">{language === 'am' ? 'የመረጃ መዝገቦች' : 'Upload Logs'}</span>
+                        </button>
+                      )}
+
+                      {canSec('moh-history') && (
+                        <button onClick={() => openSettingsSection('moh-history')} className={btnClass}>
+                          <FileText className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                          <span className="truncate">{language === 'am' ? 'የMOH ኤክስፖርት ታሪክ' : 'MOH Export History'}</span>
+                        </button>
+                      )}
+
+                      {canSec('users') && (
+                        <button onClick={() => openSettingsSection('users')} className={btnClass}>
+                          <Users className="w-3.5 h-3.5 shrink-0 text-indigo-400" />
+                          <span className="truncate">{language === 'am' ? 'ተጠቃሚዎች እና ፈቃድ' : 'User & Access Management'}</span>
+                        </button>
+                      )}
+
+                      {canSec('upload-center') && (
+                        <button
+                          onClick={() => openSettingsSection('upload-center')}
+                          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-cyan-600 text-white font-bold shadow-xs'
+                              : (navTheme.category === 'light' ? 'text-cyan-800 hover:bg-cyan-100' : `text-cyan-400 hover:text-white ${navTheme.navInactiveHover}`)
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+                          <span className="truncate">{language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center'}</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}

@@ -575,17 +575,140 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     recommendedRoles: ['national']
   },
   {
-    id: 'defective',
-    label: 'Setting (Preferences & Themes)',
+    id: 'settings:general',
+    label: 'Setting: General & Regional',
     group: 'Standalone & Settings',
     section: 'System Settings',
-    viewDescription: 'Personal language, theme, audio alerts, and (for Admins) User Access Management',
+    viewDescription: 'Display language (English / Amharic) and asset valuation currency (ETB / USD)',
     activeTab: 'defective',
     recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'settings:appearance',
+    label: 'Setting: Appearance & Themes',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Font scaling, visual contrast presets, and header/sidebar theme selection',
+    activeTab: 'defective',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'settings:theme-creator',
+    label: 'Setting: Theme Creator (Custom)',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Build, customize, import, and apply custom color palettes for the workspace',
+    activeTab: 'defective',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'settings:thresholds',
+    label: 'Setting: Inventory Thresholds',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Critical low-stock ceiling, reorder warning threshold, expiry notice window & biomedical service interval',
+    activeTab: 'defective',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'settings:notifications',
+    label: 'Setting: Sound & Notifications',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Operational audio chime toggles, volume controls, and live auto-sync polling frequency',
+    activeTab: 'defective',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'settings:backup',
+    label: 'Setting: Backup & Cache',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Supabase Cloud sync launcher, JSON settings export/restore, cache clearing, and factory reset',
+    activeTab: 'defective',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'settings:diagnostics',
+    label: 'Setting: System Diagnostics',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Live system health checks, network round-trip latency, and diagnostic report export',
+    activeTab: 'defective',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'settings:logs',
+    label: 'Setting: Upload Logs',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Master data spreadsheet upload audit logs, record counts, and source downloads',
+    activeTab: 'defective',
+    recommendedRoles: ['national']
+  },
+  {
+    id: 'settings:moh-history',
+    label: 'Setting: MOH Export History',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'MOH DSP submission & transmission audit history with Excel/PDF/ZIP records',
+    activeTab: 'defective',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
+    id: 'settings:users',
+    label: 'Setting: User & Access Management',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Manage authorized users, email logins, passwords, branch/region scopes, and sidebar activity permissions',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'settings:upload-center',
+    label: 'Setting: Data Upload Center',
+    group: 'Standalone & Settings',
+    section: 'System Settings',
+    viewDescription: 'Centralized Excel/CSV upload hub for master inventory, multiple stock, facilities, procurement, and DSP templates',
+    activeTab: 'defective',
+    recommendedRoles: []
   }
 ];
 
 export const ALL_SIDEBAR_ACTIVITY_IDS: string[] = SIDEBAR_ACTIVITY_CATALOG.map(a => a.id);
+
+export const SETTINGS_ACTIVITY_IDS: string[] = SIDEBAR_ACTIVITY_CATALOG
+  .filter(a => a.activeTab === 'defective')
+  .map(a => a.id);
+
+export const LEGACY_DEFAULT_SETTINGS_ACTIVITY_IDS: string[] = [
+  'settings:general',
+  'settings:appearance',
+  'settings:theme-creator',
+  'settings:thresholds',
+  'settings:notifications',
+  'settings:backup',
+  'settings:diagnostics'
+];
+
+export function normalizeAllowedActivitiesList(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned = raw.filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+  const hasExplicitSettings = cleaned.some(id => id.startsWith('settings:'));
+  const expanded = new Set<string>();
+  for (const id of cleaned) {
+    if (id === 'defective') {
+      if (!hasExplicitSettings) {
+        LEGACY_DEFAULT_SETTINGS_ACTIVITY_IDS.forEach(sid => expanded.add(sid));
+      }
+      continue;
+    }
+    if (ALL_SIDEBAR_ACTIVITY_IDS.includes(id)) {
+      expanded.add(id);
+    }
+  }
+  return Array.from(expanded);
+}
 
 export function getDefaultActivitiesForRole(scopeType: AccessScopeType, isAdmin: boolean): string[] {
   if (isAdmin) return [...ALL_SIDEBAR_ACTIVITY_IDS];
@@ -600,7 +723,29 @@ export function hasSidebarActivityAccess(
 ): boolean {
   if (!scope) return true;
   if (scope.isAdmin || scope.allowedActivities === null) return true;
+  if (activityId === 'defective') {
+    return (
+      scope.allowedActivities.includes('defective') ||
+      scope.allowedActivities.some(id => id.startsWith('settings:'))
+    );
+  }
   return scope.allowedActivities.includes(activityId);
+}
+
+export function hasSettingsSectionAccess(
+  scope: UserAccessScope | null | undefined,
+  sectionId: string
+): boolean {
+  if (!scope || scope.isAdmin || scope.allowedActivities === null) return true;
+  const targetId = `settings:${sectionId}`;
+  if (scope.allowedActivities.includes(targetId)) return true;
+  if (
+    scope.allowedActivities.includes('defective') &&
+    LEGACY_DEFAULT_SETTINGS_ACTIVITY_IDS.includes(targetId)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function getFirstAllowedRoute(scope: UserAccessScope | null | undefined): {
@@ -719,6 +864,9 @@ export function isRouteAllowedByScope(
 ): boolean {
   if (!scope || scope.isAdmin || scope.allowedActivities === null) return true;
   if (scope.allowedActivities.length === 0) return false;
+  if (activeTab === 'defective') {
+    return hasSidebarActivityAccess(scope, 'defective');
+  }
   const activityId = getActivityIdForRoute(activeTab, epssSubTab, deliverySubTab);
   if (!activityId) {
     return SIDEBAR_ACTIVITY_CATALOG.some(
@@ -1275,9 +1423,7 @@ export function resolveUserAccessScope(
     };
   }
 
-  const explicitActivities = Array.isArray(user.allowedActivities)
-    ? user.allowedActivities.filter((id): id is string => typeof id === 'string' && ALL_SIDEBAR_ACTIVITY_IDS.includes(id))
-    : undefined;
+  const explicitActivities = normalizeAllowedActivitiesList(user.allowedActivities);
   const hasExplicitActivityConfig = Boolean(explicitActivities);
 
   const roleStr = String(user.role || 'Viewer').trim();

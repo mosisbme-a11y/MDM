@@ -26,6 +26,7 @@ interface AuthenticatedUser {
   id: string;
   email?: string;
   profile: UserProfile;
+  allowedActivities?: string[];
 }
 
 interface AuthedRequest extends Request {
@@ -194,7 +195,12 @@ async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction
       return res.status(500).json({ error: `Profile lookup failed: ${profileError.message}` });
     }
     if (!profile || profile.is_active === false) return res.status(403).json({ error: 'Account not found or disabled' });
-    req.user = { id: data.user.id, email: data.user.email, profile };
+    req.user = {
+      id: data.user.id,
+      email: data.user.email,
+      profile,
+      allowedActivities: sanitizeAllowedActivities(data.user.user_metadata?.allowed_activities)
+    };
     if (authCache.size > 500) authCache.clear();
     authCache.set(token, { user: req.user, expires: Date.now() + AUTH_CACHE_MS });
     next();
@@ -208,9 +214,22 @@ async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction
   }
 }
 
+function hasDelegatedUserManagement(req: AuthedRequest): boolean {
+  if (!req.user) return false;
+  if (req.user.profile?.is_admin) return true;
+  return Array.isArray(req.user.allowedActivities) && req.user.allowedActivities.includes('settings:users');
+}
+
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   if (!req.user || !req.user.profile || !req.user.profile.is_admin) {
     return res.status(403).json({ error: 'Forbidden: administrator access required' });
+  }
+  next();
+}
+
+function requireUserManagementAccess(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!hasDelegatedUserManagement(req)) {
+    return res.status(403).json({ error: 'Forbidden: administrator or User Management access required' });
   }
   next();
 }
@@ -331,7 +350,7 @@ const MIN_PASSWORD_LENGTH = 8;
 // USER MANAGEMENT (admin only). Passwords are handled by Supabase Auth and are
 // never stored or returned by this app.
 // ------------------------------------------------------------------------------
-app.get('/api/admin/users', requireAdmin, asyncRoute(async (_req: AuthedRequest, res: Response) => {
+app.get('/api/admin/users', requireUserManagementAccess, asyncRoute(async (_req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const { data, error } = await sb.from('users').select('*').order('created_at', { ascending: true });
   if (error) throw error;
@@ -356,9 +375,12 @@ app.get('/api/admin/users', requireAdmin, asyncRoute(async (_req: AuthedRequest,
   });
 }));
 
-app.post('/api/admin/users', requireAdmin, asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.post('/api/admin/users', requireUserManagementAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const { email, password, name, role, hub, isAdmin, allowedActivities } = req.body || {};
+  if (!req.user?.profile?.is_admin && isAdmin) {
+    return res.status(403).json({ error: 'Only System Admins can grant System Admin privileges.' });
+  }
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail || !cleanEmail.includes('@')) {
     return res.status(400).json({ error: 'A valid email address is required.' });
@@ -406,12 +428,21 @@ app.post('/api/admin/users', requireAdmin, asyncRoute(async (req: AuthedRequest,
   res.json({ user: toClientUser(profile, cleanAllowedActivities) });
 }));
 
-app.patch('/api/admin/users/:uid', requireAdmin, asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.patch('/api/admin/users/:uid', requireUserManagementAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const uid = Array.isArray(req.params.uid) ? req.params.uid[0] : req.params.uid;
   const { name, role, hub, isAdmin, isActive, allowedActivities } = req.body || {};
   if (uid === req.user?.id && (isAdmin === false || isActive === false)) {
     return res.status(400).json({ error: 'You cannot remove your own admin access or deactivate yourself.' });
+  }
+  if (!req.user?.profile?.is_admin) {
+    if (isAdmin === true) {
+      return res.status(403).json({ error: 'Only System Admins can grant System Admin privileges.' });
+    }
+    const { data: targetRow } = await sb.from('users').select('is_admin').eq('uid', uid).maybeSingle();
+    if (targetRow?.is_admin) {
+      return res.status(403).json({ error: 'Only System Admins can modify administrator accounts.' });
+    }
   }
   const patch: Record<string, unknown> = {};
   if (name !== undefined) patch.full_name = String(name).trim();
@@ -455,12 +486,19 @@ app.patch('/api/admin/users/:uid', requireAdmin, asyncRoute(async (req: AuthedRe
     if (allowedActivities !== undefined) throw err;
   }
 
+  authCache.clear();
   res.json({ user: toClientUser(data, savedAllowedActivities) });
 }));
 
-app.post('/api/admin/users/:uid/password', requireAdmin, asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.post('/api/admin/users/:uid/password', requireUserManagementAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const uid = Array.isArray(req.params.uid) ? req.params.uid[0] : req.params.uid;
+  if (!req.user?.profile?.is_admin) {
+    const { data: targetRow } = await sb.from('users').select('is_admin').eq('uid', uid).maybeSingle();
+    if (targetRow?.is_admin) {
+      return res.status(403).json({ error: 'Only System Admins can reset administrator passwords.' });
+    }
+  }
   const { password } = req.body || {};
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
     return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
@@ -470,15 +508,22 @@ app.post('/api/admin/users/:uid/password', requireAdmin, asyncRoute(async (req: 
   res.json({ success: true });
 }));
 
-app.delete('/api/admin/users/:uid', requireAdmin, asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.delete('/api/admin/users/:uid', requireUserManagementAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const uid = Array.isArray(req.params.uid) ? req.params.uid[0] : req.params.uid;
   if (uid === req.user?.id) {
     return res.status(400).json({ error: 'You cannot delete your own account.' });
   }
+  if (!req.user?.profile?.is_admin) {
+    const { data: targetRow } = await sb.from('users').select('is_admin').eq('uid', uid).maybeSingle();
+    if (targetRow?.is_admin) {
+      return res.status(403).json({ error: 'Only System Admins can revoke administrator accounts.' });
+    }
+  }
   const { error } = await sb.auth.admin.deleteUser(uid);
   if (error) return res.status(400).json({ error: error.message });
   await sb.from('users').delete().eq('uid', uid);
+  authCache.clear();
   res.json({ success: true });
 }));
 
