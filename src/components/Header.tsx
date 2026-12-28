@@ -50,6 +50,7 @@ import { ThemeSelector } from './ThemeSelector';
 import { HeaderNavThemeSelector } from './HeaderNavThemeSelector';
 import { HEADER_NAV_THEMES, getHeaderNavThemeById } from '../utils/headerNavThemes';
 import { QuickScanInput } from './QuickScanInput';
+import { PWAInstallButton } from './PWAInstallPrompt';
 
 interface HeaderProps {
   activeTab: string;
@@ -365,6 +366,8 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="sm:hidden">Restore</span>
               </button>
             )}
+
+            <PWAInstallButton variant="compact" />
           </div>
 
           {/* Navigation Modules (Tabs Only) */}

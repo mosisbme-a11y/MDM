@@ -90,6 +90,7 @@ import {
 } from './utils/systemSettings';
 import { LoginView } from './components/LoginView';
 import { SupabaseSyncBadge } from './components/SupabaseSyncBadge';
+import { PWAInstallNotificationBanner, OfflineIndicator } from './components/PWAInstallPrompt';
 import { restoreSession, signOut as supabaseSignOut, onSignedOut } from './utils/authService';
 import {
   resolveUserAccessScope,
@@ -3947,6 +3948,8 @@ export function App() {
             onThemeChange={handleThemeChange}
             syncStatus={centralSyncStatus}
           />
+          <PWAInstallNotificationBanner />
+          <OfflineIndicator />
         </div>
       </div>
     );
@@ -4015,6 +4018,8 @@ export function App() {
         systemLayout === 'vertical' ? (isSidebarCollapsed ? 'md:pl-20' : 'md:pl-76') : ''
       }`}>
         <SupabaseSyncBadge />
+        <PWAInstallNotificationBanner />
+        <OfflineIndicator />
 
         {/* Toast Notification */}
         {toastMessage && (

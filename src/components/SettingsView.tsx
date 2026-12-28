@@ -101,6 +101,7 @@ import { Stage4MatrixUploadModal } from './Stage4MatrixUploadModal';
 import { Stage4MatrixData } from './Stage4MohSubmittedMatrixTable';
 import { MappingBreakdownUploadModal } from './MappingBreakdownUploadModal';
 import { RegionBreakdownMatrixData } from './RegionBreakdownMatrixTable';
+import { PWAInstallButton } from './PWAInstallPrompt';
 import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
 import { getDspStatusDefinition, normalizeDspStatus } from '../utils/dspStatusDefinitions';
 import {
@@ -1426,6 +1427,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
                 <span className="text-[10px] text-slate-500 block mt-1">Donor & International Procurement</span>
               </button>
+            </div>
+          </div>
+
+          {/* Install Application (PWA) Card */}
+          <div className="md:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/pwa-192x192.png"
+                alt="EPSS MDM Icon"
+                className="w-11 h-11 rounded-xl border border-slate-200 shadow-xs shrink-0"
+              />
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {language === 'am' ? 'መተግበሪያውን በመሣሪያዎ ላይ ይጫኑ' : 'Install Application on Device'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {language === 'am'
+                    ? 'በቀጥታ ከመነሻ ማያ ገጽ ለመክፈት እና ከመስመር ውጭ መዳረሻ ለማግኘት ይጫኑ።'
+                    : 'Install EPSS MDM on your desktop or phone home screen for standalone launch and offline support.'}
+                </p>
+              </div>
+            </div>
+            <div className="shrink-0">
+              <PWAInstallButton variant="settings" />
             </div>
           </div>
         </div>

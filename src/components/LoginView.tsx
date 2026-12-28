@@ -6,6 +6,7 @@ import { ThemeSelector, THEMES } from './ThemeSelector';
 import { signInWithPassword } from '../utils/authService';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { CentralSyncStatus } from '../utils/centralSyncService';
+import { PWAInstallButton } from './PWAInstallPrompt';
 
 interface LoginViewProps {
   onLogin: (user: AuthUser, remember: boolean) => void;
@@ -58,8 +59,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, currentTheme, onT
     <div 
       className={`min-h-screen flex flex-col justify-center items-center py-8 px-4 relative overflow-hidden bg-cover bg-center bg-no-repeat font-sans ${isMediaTheme ? 'bg-transparent' : (activeTheme?.bgClass || 'bg-gradient-to-br from-sky-100 via-cyan-50 to-teal-100')}`}
     >
-      {/* Theme selector floating top right */}
-      <div className="absolute top-4 right-4 z-30">
+      {/* Install App & Theme selector floating top right */}
+      <div className="absolute top-4 right-4 z-30 flex items-center gap-2">
+        <PWAInstallButton variant="compact" />
         <ThemeSelector currentTheme={currentTheme} onThemeChange={onThemeChange} />
       </div>
 

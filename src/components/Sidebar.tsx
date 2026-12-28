@@ -65,6 +65,7 @@ import { ThemeSelector } from './ThemeSelector';
 import { HeaderNavThemeSelector } from './HeaderNavThemeSelector';
 import { HEADER_NAV_THEMES, getHeaderNavThemeById } from '../utils/headerNavThemes';
 import { QuickScanInput } from './QuickScanInput';
+import { PWAInstallButton } from './PWAInstallPrompt';
 import {
   UserAccessScope,
   SIDEBAR_ACTIVITY_CATALOG,
@@ -2098,6 +2099,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className={`p-3 border-t ${navTheme.sidebarBorder} ${navTheme.sidebarHeaderBg} shrink-0 space-y-2.5`}>
         {!isCollapsed ? (
           <>
+            <PWAInstallButton variant="sidebar" />
             {/* User Account & Logout */}
             {currentUser && (
               <div className="pt-1 flex items-center justify-between">
