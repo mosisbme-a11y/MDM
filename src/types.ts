@@ -439,6 +439,34 @@ export interface ProcurementRequestRecord {
   pms1975?: number;
   margin10?: number;
   finalPrice?: number;
+  // Optional dossier envelope metadata (when recordKind === 'dossier')
+  recordKind?: 'item' | 'dossier';
+  dossierMeta?: ProcurementWorkflowDossierMeta;
+}
+
+export interface ProcurementWorkflowDossierMeta {
+  dossierId: string;
+  dossierName: string;
+  direction: 'sent' | 'received';
+  senderWorkflowKey: ProcurementWorkflowKey;
+  senderLabel: string;
+  receiverWorkflowKey: ProcurementWorkflowKey;
+  receiverLabel: string;
+  authorizedPerson: string;
+  role: string;
+  dateSent: string;
+  status: string;
+  note?: string;
+  attachedLetter?: {
+    fileName: string;
+    fileUrl: string;
+    mimeType?: string;
+    fileSize?: string;
+  };
+  itemCount: number;
+  totalValue: number;
+  schemaType: 'standard-13col' | 'costing-15col';
+  items: ProcurementRequestRecord[];
 }
 
 export interface PipelineStageMetric {

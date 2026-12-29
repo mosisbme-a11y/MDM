@@ -32,9 +32,15 @@ import {
   SlidersHorizontal,
   RotateCcw
 } from 'lucide-react';
-import { ProcurementRequestRecord, ProcurementWorkflowKey } from '../types';
+import { ProcurementRequestRecord, ProcurementTeamRecord, ProcurementWorkflowKey } from '../types';
 import { formatNumber, downloadCSV } from '../utils/formatters';
 import { MxcdToDmdCostingView } from './MxcdToDmdCostingView';
+import {
+  PROCUREMENT_WORKFLOW_ROUTING,
+  ProcurementDossierPanel,
+  SendProcurementDossierModal,
+  isDossierRecord
+} from './ProcurementDossierPanel';
 
 export interface ProcurementWorkflowMeta {
   key: ProcurementWorkflowKey;
@@ -300,9 +306,12 @@ interface MohProcRequestViewProps {
     fileName?: string
   ) => void;
   onAddRecord?: (record: ProcurementRequestRecord) => void;
+  onAddRecordsBatch?: (records: ProcurementRequestRecord[], summaryMessage: string) => void;
+  onSendToProcurementTeam?: (record: ProcurementTeamRecord) => void;
   onUpdateRecord?: (record: ProcurementRequestRecord) => void;
   onDeleteRecord?: (id: string) => void;
   onClearData?: (workflowKey: ProcurementWorkflowKey) => void;
+  currentUserName?: string;
   isAdmin?: boolean;
 }
 
@@ -311,17 +320,22 @@ const MohProcRequestStandardView: React.FC<MohProcRequestViewProps> = ({
   records = [],
   onUploadData,
   onAddRecord,
+  onAddRecordsBatch,
+  onSendToProcurementTeam,
   onUpdateRecord,
   onDeleteRecord,
   onClearData,
+  currentUserName = '',
   isAdmin = true
 }) => {
   const meta = PROCUREMENT_WORKFLOW_META[workflowKey];
+  const routing = PROCUREMENT_WORKFLOW_ROUTING[workflowKey];
   const Icon = meta.icon;
+  const [isSendDossierOpen, setIsSendDossierOpen] = useState(false);
 
-  // Strictly scope records to this single workflow button (zero cross-tab bleed)
+  // Strictly scope line-item records to this single workflow button (exclude dossier envelopes)
   const scopedRecords = useMemo(
-    () => records.filter((r) => r.workflowKey === workflowKey),
+    () => records.filter((r) => r.workflowKey === workflowKey && !isDossierRecord(r)),
     [records, workflowKey]
   );
 
@@ -1039,6 +1053,20 @@ const MohProcRequestStandardView: React.FC<MohProcRequestViewProps> = ({
             <span>Add Row</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setIsSendDossierOpen(true)}
+            className="px-3 py-2 rounded-none text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+            title={`Send selected (or all filtered) rows as a named dossier`}
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>
+              {selectedIds.size > 0
+                ? `${routing.buttonLabel} (${selectedIds.size})`
+                : routing.buttonLabel}
+            </span>
+          </button>
+
           <div className="inline-flex items-center rounded-none border border-slate-300 bg-slate-100 p-0.5">
             <button
               type="button"
@@ -1149,6 +1177,34 @@ const MohProcRequestStandardView: React.FC<MohProcRequestViewProps> = ({
           </button>
         </div>
       )}
+
+      {/* Sent & Received Dossiers Ledger (matches exact S/N | Date | Dossier Name | Authorized Person | Role | Status | Actions format) */}
+      <ProcurementDossierPanel
+        workflowKey={workflowKey}
+        allRecords={records}
+        onDeleteDossier={onDeleteRecord}
+        onOpenSendModal={() => setIsSendDossierOpen(true)}
+        sendButtonLabel={
+          selectedIds.size > 0
+            ? `${routing.buttonLabel} (${selectedIds.size})`
+            : routing.buttonLabel
+        }
+        onLoadDossierItems={
+          onUploadData
+            ? (items, dossierName) => {
+                const cloned = items.map((it, i) => ({
+                  ...it,
+                  id: `loaded-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+                  workflowKey,
+                  recordKind: 'item' as const,
+                  dossierMeta: undefined
+                }));
+                onUploadData(workflowKey, cloned, 'append', `Dossier: ${dossierName}`);
+                setUploadSuccess(`Loaded ${formatNumber(cloned.length)} row(s) from dossier "${dossierName}".`);
+              }
+            : undefined
+        }
+      />
 
       {/* Square KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-0 border border-slate-300 bg-white">
@@ -2178,6 +2234,31 @@ const MohProcRequestStandardView: React.FC<MohProcRequestViewProps> = ({
           </div>
         </div>
       )}
+
+      <SendProcurementDossierModal
+        isOpen={isSendDossierOpen}
+        onClose={() => setIsSendDossierOpen(false)}
+        workflowKey={workflowKey}
+        schemaType="standard-13col"
+        itemsToSend={selectedIds.size > 0 ? selectedRecords : sortedRecords}
+        selectedCount={selectedIds.size}
+        currentUserName={currentUserName}
+        onConfirmSend={({ senderRecord, receiverRecord, pmdInboxRecord, summaryMessage }) => {
+          const batch: ProcurementRequestRecord[] = receiverRecord
+            ? [senderRecord, receiverRecord]
+            : [senderRecord];
+          if (onAddRecordsBatch) {
+            onAddRecordsBatch(batch, summaryMessage);
+          } else if (onAddRecord) {
+            batch.forEach((rec) => onAddRecord(rec));
+          }
+          if (pmdInboxRecord && onSendToProcurementTeam) {
+            onSendToProcurementTeam(pmdInboxRecord);
+          }
+          setSelectedIds(new Set());
+          setUploadSuccess(summaryMessage);
+        }}
+      />
     </div>
   );
 };
@@ -2189,9 +2270,12 @@ export const MohProcRequestView: React.FC<MohProcRequestViewProps> = (props) => 
         records={props.records}
         onUploadData={props.onUploadData}
         onAddRecord={props.onAddRecord}
+        onAddRecordsBatch={props.onAddRecordsBatch}
+        onSendToProcurementTeam={props.onSendToProcurementTeam}
         onUpdateRecord={props.onUpdateRecord}
         onDeleteRecord={props.onDeleteRecord}
         onClearData={props.onClearData}
+        currentUserName={props.currentUserName}
         isAdmin={props.isAdmin}
       />
     );

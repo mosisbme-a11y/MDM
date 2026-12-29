@@ -1331,11 +1331,16 @@ export function App() {
   ) => {
     const tagged = newRecords.map((rec) => ({ ...rec, workflowKey }));
     const others = procurementWorkflowRecords.filter((r) => r.workflowKey !== workflowKey);
-    const existingForKey = procurementWorkflowRecords.filter((r) => r.workflowKey === workflowKey);
+    const existingDossiersForKey = procurementWorkflowRecords.filter(
+      (r) => r.workflowKey === workflowKey && r.recordKind === 'dossier'
+    );
+    const existingItemsForKey = procurementWorkflowRecords.filter(
+      (r) => r.workflowKey === workflowKey && r.recordKind !== 'dossier'
+    );
     const updated =
       mode === 'replace'
-        ? [...tagged, ...others]
-        : [...tagged, ...existingForKey, ...others];
+        ? [...existingDossiersForKey, ...tagged, ...others]
+        : [...existingDossiersForKey, ...tagged, ...existingItemsForKey, ...others];
     setProcurementWorkflowRecords(updated);
     pushCentralMasterData({
       procurementWorkflowRecords: updated,
@@ -1390,8 +1395,28 @@ export function App() {
     });
   };
 
+  const handleAddProcurementWorkflowRecordsBatch = (
+    recordsToAdd: ProcurementRequestRecord[],
+    summaryMessage: string
+  ) => {
+    if (recordsToAdd.length === 0) return;
+    const updated = [...recordsToAdd, ...procurementWorkflowRecords];
+    setProcurementWorkflowRecords(updated);
+    pushCentralMasterData({
+      procurementWorkflowRecords: updated,
+      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+      updateKind: summaryMessage
+    });
+    triggerCloudSyncToast(summaryMessage, {
+      type: 'CREATE',
+      title: 'Send Procurement Dossier'
+    });
+  };
+
   const handleClearProcurementWorkflowData = (workflowKey: ProcurementWorkflowKey) => {
-    const updated = procurementWorkflowRecords.filter((r) => r.workflowKey !== workflowKey);
+    const updated = procurementWorkflowRecords.filter(
+      (r) => r.workflowKey !== workflowKey || r.recordKind === 'dossier'
+    );
     setProcurementWorkflowRecords(updated);
     pushCentralMasterData({
       procurementWorkflowRecords: updated,
@@ -4539,6 +4564,7 @@ export function App() {
               procurementWorkflowRecords={procurementWorkflowRecords}
               onUploadProcurementWorkflowData={handleUploadProcurementWorkflowData}
               onAddProcurementWorkflowRecord={handleAddProcurementWorkflowRecord}
+              onAddProcurementWorkflowRecordsBatch={handleAddProcurementWorkflowRecordsBatch}
               onUpdateProcurementWorkflowRecord={handleUpdateProcurementWorkflowRecord}
               onDeleteProcurementWorkflowRecord={handleDeleteProcurementWorkflowRecord}
               onClearProcurementWorkflowData={handleClearProcurementWorkflowData}

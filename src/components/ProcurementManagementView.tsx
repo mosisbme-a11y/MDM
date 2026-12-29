@@ -150,6 +150,7 @@ interface ProcurementManagementViewProps {
     fileName?: string
   ) => void;
   onAddProcurementWorkflowRecord?: (record: ProcurementRequestRecord) => void;
+  onAddProcurementWorkflowRecordsBatch?: (records: ProcurementRequestRecord[], summaryMessage: string) => void;
   onUpdateProcurementWorkflowRecord?: (record: ProcurementRequestRecord) => void;
   onDeleteProcurementWorkflowRecord?: (id: string) => void;
   onClearProcurementWorkflowData?: (workflowKey: ProcurementWorkflowKey) => void;
@@ -202,6 +203,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   procurementWorkflowRecords = [],
   onUploadProcurementWorkflowData,
   onAddProcurementWorkflowRecord,
+  onAddProcurementWorkflowRecordsBatch,
   onUpdateProcurementWorkflowRecord,
   onDeleteProcurementWorkflowRecord,
   onClearProcurementWorkflowData,
@@ -233,7 +235,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   }, [activeKey, epssSubTab]);
 
   const countForWorkflow = (key: ProcurementWorkflowKey) =>
-    procurementWorkflowRecords.filter((r) => r.workflowKey === key).length;
+    procurementWorkflowRecords.filter((r) => r.workflowKey === key && r.recordKind !== 'dossier').length;
 
   const subTabsConfig: Array<{
     id: ProcurementSubTabKey;
@@ -555,9 +557,12 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
                 records={procurementWorkflowRecords}
                 onUploadData={onUploadProcurementWorkflowData}
                 onAddRecord={onAddProcurementWorkflowRecord}
+                onAddRecordsBatch={onAddProcurementWorkflowRecordsBatch}
+                onSendToProcurementTeam={onAddProcurementTeamRecord}
                 onUpdateRecord={onUpdateProcurementWorkflowRecord}
                 onDeleteRecord={onDeleteProcurementWorkflowRecord}
                 onClearData={onClearProcurementWorkflowData}
+                currentUserName={currentUserName}
                 isAdmin={isAdmin}
               />
             ) : (
@@ -566,9 +571,12 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
                 records={procurementWorkflowRecords}
                 onUploadData={onUploadProcurementWorkflowData}
                 onAddRecord={onAddProcurementWorkflowRecord}
+                onAddRecordsBatch={onAddProcurementWorkflowRecordsBatch}
+                onSendToProcurementTeam={onAddProcurementTeamRecord}
                 onUpdateRecord={onUpdateProcurementWorkflowRecord}
                 onDeleteRecord={onDeleteProcurementWorkflowRecord}
                 onClearData={onClearProcurementWorkflowData}
+                currentUserName={currentUserName}
                 isAdmin={isAdmin}
               />
             )}
