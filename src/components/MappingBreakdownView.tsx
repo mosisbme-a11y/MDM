@@ -1,47 +1,32 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  Layers, 
-  Map as MapIcon, 
-  Search, 
-  Plus, 
-  FileSpreadsheet, 
-  Download, 
-  ArrowRight,
-  ShieldCheck,
-  Building2,
+import React, { useEffect, useMemo, useState } from 'react';
+import {
   AlertCircle,
-  X,
   CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
-  FileText,
-  Sparkles,
-  Info,
-  Send,
-  Mail,
-  MessageCircle,
   ChevronDown,
-  Building,
-  Truck,
-  Check,
-  Share2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Layers,
+  Map as MapIcon,
+  RefreshCw,
+  Search,
+  ShieldCheck,
   Trash2,
-  Upload
+  Upload,
+  X,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { 
-  RegionBreakdownMatrixTable, 
-  RegionBreakdownMatrixData, 
-  RegionBreakdownRow, 
+import levenshtein from 'fast-levenshtein';
+import {
   RegionBreakdownColumn,
-  DEFAULT_STAGE_3_COLUMNS,
-  DEFAULT_STAGE_3_ROWS
+  RegionBreakdownMatrixData,
+  RegionBreakdownRow,
 } from './RegionBreakdownMatrixTable';
 import { HealthFacilityRecord } from '../types';
-import { downloadCSV } from '../utils/formatters';
-import { pushCentralMasterData } from '../utils/centralSyncService';
-
-import { mapFacilityToHub, EPSS_HUBS_REGISTRY } from '../data/epssHubs';
+import { downloadCSV, formatNumber } from '../utils/formatters';
+import { EPSS_HUBS_REGISTRY, getHubByCode } from '../data/epssHubs';
 import { MappingBreakdownUploadModal } from './MappingBreakdownUploadModal';
 
 interface MappingBreakdownViewProps {
@@ -52,12 +37,392 @@ interface MappingBreakdownViewProps {
   onUpdateMatrixData?: (data: RegionBreakdownMatrixData) => void;
 }
 
+const STORAGE_KEY = 'epss_mapping_breakdown_matrix';
+const MAPPED_FLAG_KEY = 'epss_mapping_breakdown_is_mapped';
+
+const GENERIC_FACILITY_WORDS = new Set([
+  'hospital',
+  'hosp',
+  'hsp',
+  'health',
+  'healt',
+  'center',
+  'centre',
+  'cent',
+  'hc',
+  'hf',
+  'clinic',
+  'clin',
+  'general',
+  'gen',
+  'primary',
+  'prim',
+  'specialized',
+  'specialised',
+  'spec',
+  'comprehensive',
+  'comp',
+  'referral',
+  'ref',
+  'medical',
+  'med',
+  'college',
+  'memorial',
+  'teaching',
+  'university',
+  'district',
+  'woreda',
+  'wereda',
+]);
+
+const stripIdSuffix = (val?: string): string =>
+  (val || '')
+    .replace(/\s*\[ID:\s*[^\]]*\]/gi, '')
+    .replace(/\s*\(ID:\s*[^)]*\)/gi, '')
+    .replace(/\s+#\d+\b/g, '')
+    .trim();
+
+/** Collapse case, spaces, and punctuation completely for space/case-insensitive matching */
+const toCompact = (val?: string): string =>
+  stripIdSuffix(val)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
+const toTokens = (val?: string): string[] =>
+  stripIdSuffix(val)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+const toCoreTokens = (tokens: string[]): string[] => {
+  const core = tokens.filter((t) => !GENERIC_FACILITY_WORDS.has(t));
+  return core.length > 0 ? core : tokens;
+};
+
+const normalizeHubCode = (rawPlant?: string): string => {
+  const pCode = (rawPlant || '').toUpperCase().trim();
+  if (!pCode || pCode === 'HO01' || pCode.includes('HEAD')) return '';
+  const hub = getHubByCode(pCode);
+  if (hub && hub.code !== 'HO01') return hub.code;
+  return /^[A-Z]{2,4}\d{1,3}$/.test(pCode) ? pCode : pCode;
+};
+
+interface IndexedHfEntry {
+  record: HealthFacilityRecord;
+  canonicalName: string;
+  compactFull: string;
+  compactCore: string;
+  coreTokens: string[];
+  compactRegion: string;
+  compactZone: string;
+  compactWoreda: string;
+  compactCustomer: string;
+  hubCode: string;
+}
+
+interface HfMasterIndex {
+  entries: IndexedHfEntry[];
+  byCompactFull: Map<string, IndexedHfEntry[]>;
+  byCompactCore: Map<string, IndexedHfEntry[]>;
+  byCompactCustomer: Map<string, IndexedHfEntry>;
+}
+
+export function buildHfMasterIndex(hfMasterData: HealthFacilityRecord[]): HfMasterIndex {
+  const byCompactFull = new Map<string, IndexedHfEntry[]>();
+  const byCompactCore = new Map<string, IndexedHfEntry[]>();
+  const byCompactCustomer = new Map<string, IndexedHfEntry>();
+  const entries: IndexedHfEntry[] = [];
+
+  for (const hf of hfMasterData || []) {
+    const canonicalName = stripIdSuffix(hf.customerDescription) || stripIdSuffix(hf.customer) || '';
+    const compactFull = toCompact(canonicalName);
+    const fullTokens = toTokens(canonicalName);
+    const coreTokens = toCoreTokens(fullTokens);
+    const compactCore = coreTokens.join('');
+    const compactCustomer = toCompact(hf.customer);
+    const hubCode = normalizeHubCode(hf.deliveringPlant || (hf as any).hub);
+
+    const entry: IndexedHfEntry = {
+      record: hf,
+      canonicalName,
+      compactFull,
+      compactCore,
+      coreTokens,
+      compactRegion: toCompact(hf.region),
+      compactZone: toCompact(hf.zoneDescription || hf.zoneCode),
+      compactWoreda: toCompact(hf.woredaDescription || hf.woreda),
+      compactCustomer,
+      hubCode,
+    };
+
+    entries.push(entry);
+
+    if (compactFull) {
+      const list = byCompactFull.get(compactFull) || [];
+      list.push(entry);
+      byCompactFull.set(compactFull, list);
+    }
+    if (compactCore) {
+      const list = byCompactCore.get(compactCore) || [];
+      list.push(entry);
+      byCompactCore.set(compactCore, list);
+    }
+    if (compactCustomer && !byCompactCustomer.has(compactCustomer)) {
+      byCompactCustomer.set(compactCustomer, entry);
+    }
+  }
+
+  return { entries, byCompactFull, byCompactCore, byCompactCustomer };
+}
+
+export interface NearestHfMatchResult {
+  matchedRecord: HealthFacilityRecord | null;
+  facilityName: string;
+  hubCode: string;
+  region: string;
+  zone: string;
+  woreda: string;
+  confidence: number;
+  method: 'exact-space-case' | 'core-space-case' | 'nearest-fuzzy' | 'unmatched';
+}
+
+const geoAlignmentBonus = (
+  entry: IndexedHfEntry,
+  cRegion: string,
+  cZone: string,
+  cWoreda: string
+): number => {
+  let bonus = 0;
+  if (
+    cRegion &&
+    entry.compactRegion &&
+    (entry.compactRegion === cRegion ||
+      entry.compactRegion.includes(cRegion) ||
+      cRegion.includes(entry.compactRegion))
+  ) {
+    bonus += 0.08;
+  }
+  if (
+    cZone &&
+    entry.compactZone &&
+    (entry.compactZone === cZone ||
+      entry.compactZone.includes(cZone) ||
+      cZone.includes(entry.compactZone))
+  ) {
+    bonus += 0.06;
+  }
+  if (
+    cWoreda &&
+    entry.compactWoreda &&
+    (entry.compactWoreda === cWoreda ||
+      entry.compactWoreda.includes(cWoreda) ||
+      cWoreda.includes(entry.compactWoreda))
+  ) {
+    bonus += 0.04;
+  }
+  return bonus;
+};
+
+/**
+ * Maximum Nearest Health Facility Matcher using HF Master List ONLY.
+ * Strictly ignores case sensitivity, spaces, and punctuation, then falls back
+ * to fast-levenshtein + token similarity to select the nearest facility name.
+ */
+export function findNearestHfMasterMatch(
+  rawFacilityName: string,
+  rawRegion: string = '',
+  rawZone: string = '',
+  rawWoreda: string = '',
+  hfMasterData: HealthFacilityRecord[] = [],
+  precomputedIndex?: HfMasterIndex
+): NearestHfMatchResult {
+  const cleanedRawName = stripIdSuffix(rawFacilityName);
+  const cFull = toCompact(cleanedRawName);
+  const inputTokens = toTokens(cleanedRawName);
+  const inputCoreTokens = toCoreTokens(inputTokens);
+  const cCore = inputCoreTokens.join('');
+
+  const cRegion = toCompact(rawRegion);
+  const cZone = toCompact(rawZone);
+  const cWoreda = toCompact(rawWoreda);
+
+  if (!cFull || !hfMasterData || hfMasterData.length === 0) {
+    return {
+      matchedRecord: null,
+      facilityName: cleanedRawName,
+      hubCode: '',
+      region: rawRegion.trim(),
+      zone: rawZone.trim(),
+      woreda: rawWoreda.trim(),
+      confidence: 0,
+      method: 'unmatched',
+    };
+  }
+
+  const index = precomputedIndex || buildHfMasterIndex(hfMasterData);
+
+  const pickBestTie = (candidates: IndexedHfEntry[]): IndexedHfEntry => {
+    if (candidates.length === 1) return candidates[0];
+    let best = candidates[0];
+    let bestScore = -1;
+    for (const c of candidates) {
+      const geo = geoAlignmentBonus(c, cRegion, cZone, cWoreda);
+      const maxLen = Math.max(cFull.length, c.compactFull.length, 1);
+      const fullSim = 1 - levenshtein.get(cFull, c.compactFull) / maxLen;
+      const hubBonus = c.hubCode ? 0.02 : 0;
+      const score = geo + fullSim * 0.1 + hubBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+    return best;
+  };
+
+  // 1. Exact match ignoring case, spaces & punctuation (or customer code)
+  const exactList = index.byCompactFull.get(cFull);
+  if (exactList && exactList.length > 0) {
+    const winner = pickBestTie(exactList);
+    return {
+      matchedRecord: winner.record,
+      facilityName: winner.canonicalName || cleanedRawName,
+      hubCode: winner.hubCode,
+      region: rawRegion.trim() || winner.record.region || '',
+      zone: rawZone.trim() || winner.record.zoneDescription || winner.record.zoneCode || '',
+      woreda: rawWoreda.trim() || winner.record.woredaDescription || winner.record.woreda || '',
+      confidence: 100,
+      method: 'exact-space-case',
+    };
+  }
+
+  const customerMatch = index.byCompactCustomer.get(cFull);
+  if (customerMatch) {
+    return {
+      matchedRecord: customerMatch.record,
+      facilityName: customerMatch.canonicalName || cleanedRawName,
+      hubCode: customerMatch.hubCode,
+      region: rawRegion.trim() || customerMatch.record.region || '',
+      zone: rawZone.trim() || customerMatch.record.zoneDescription || customerMatch.record.zoneCode || '',
+      woreda: rawWoreda.trim() || customerMatch.record.woredaDescription || customerMatch.record.woreda || '',
+      confidence: 100,
+      method: 'exact-space-case',
+    };
+  }
+
+  // 2. Core normalized match ignoring case, spaces & generic descriptors (e.g. "Bole 17 HC" <-> "Bole17 Health Center")
+  if (cCore.length >= 2) {
+    const coreList = index.byCompactCore.get(cCore);
+    if (coreList && coreList.length > 0) {
+      const winner = pickBestTie(coreList);
+      return {
+        matchedRecord: winner.record,
+        facilityName: winner.canonicalName || cleanedRawName,
+        hubCode: winner.hubCode,
+        region: rawRegion.trim() || winner.record.region || '',
+        zone: rawZone.trim() || winner.record.zoneDescription || winner.record.zoneCode || '',
+        woreda: rawWoreda.trim() || winner.record.woredaDescription || winner.record.woreda || '',
+        confidence: 96,
+        method: 'core-space-case',
+      };
+    }
+  }
+
+  // 3. Nearest facility name scoring (maximum match via fast-levenshtein + token similarity + containment)
+  let bestEntry: IndexedHfEntry | null = null;
+  let bestNameSim = 0;
+  let bestTotalScore = 0;
+
+  for (const entry of index.entries) {
+    if (!entry.compactFull) continue;
+
+    // Length ratio guard for ultra-fast filtering only when strings are drastically unrelated and not substrings
+    const lenRatio =
+      Math.min(cCore.length, entry.compactCore.length) /
+      Math.max(cCore.length, entry.compactCore.length, 1);
+    const isSubstring =
+      (cCore.length >= 3 && entry.compactCore.includes(cCore)) ||
+      (entry.compactCore.length >= 3 && cCore.includes(entry.compactCore));
+
+    if (lenRatio < 0.25 && !isSubstring) continue;
+
+    const fullDist = levenshtein.get(cFull, entry.compactFull);
+    const fullSim = 1 - fullDist / Math.max(cFull.length, entry.compactFull.length, 1);
+
+    const coreDist = levenshtein.get(cCore, entry.compactCore);
+    const coreSim = 1 - coreDist / Math.max(cCore.length, entry.compactCore.length, 1);
+
+    // Fuzzy token overlap (handles reordered words or short typos per word)
+    let matchedTokens = 0;
+    for (const t of inputCoreTokens) {
+      const hit = entry.coreTokens.some((et) => {
+        if (et === t) return true;
+        if (t.length >= 3 && (et.startsWith(t) || t.startsWith(et))) return true;
+        if (t.length >= 4 && et.length >= 4 && levenshtein.get(t, et) <= 1) return true;
+        return false;
+      });
+      if (hit) matchedTokens += 1;
+    }
+    const unionCount = Math.max(
+      new Set([...inputCoreTokens, ...entry.coreTokens]).size,
+      1
+    );
+    const tokenSim = matchedTokens / unionCount;
+
+    const containmentScore = isSubstring
+      ? Math.max(0.84, Math.min(0.95, 0.78 + lenRatio * 0.2))
+      : 0;
+
+    const nameSim = Math.max(fullSim, coreSim, tokenSim * 0.94, containmentScore);
+    const geoBonus = geoAlignmentBonus(entry, cRegion, cZone, cWoreda);
+    const hubBonus = entry.hubCode ? 0.01 : 0;
+    const totalScore = nameSim + geoBonus + hubBonus;
+
+    if (totalScore > bestTotalScore) {
+      bestTotalScore = totalScore;
+      bestNameSim = nameSim;
+      bestEntry = entry;
+    }
+  }
+
+  // Require at least 0.54 name similarity (or 0.48 with matching Region/Zone) to avoid bogus matches
+  const minThreshold = cRegion && bestEntry && geoAlignmentBonus(bestEntry, cRegion, cZone, cWoreda) > 0 ? 0.48 : 0.54;
+
+  if (bestEntry && bestNameSim >= minThreshold) {
+    return {
+      matchedRecord: bestEntry.record,
+      facilityName: bestEntry.canonicalName || cleanedRawName,
+      hubCode: bestEntry.hubCode,
+      region: rawRegion.trim() || bestEntry.record.region || '',
+      zone: rawZone.trim() || bestEntry.record.zoneDescription || bestEntry.record.zoneCode || '',
+      woreda: rawWoreda.trim() || bestEntry.record.woredaDescription || bestEntry.record.woreda || '',
+      confidence: Math.round(Math.min(95, bestNameSim * 100)),
+      method: 'nearest-fuzzy',
+    };
+  }
+
+  return {
+    matchedRecord: null,
+    facilityName: cleanedRawName,
+    hubCode: '',
+    region: rawRegion.trim(),
+    zone: rawZone.trim(),
+    woreda: rawWoreda.trim(),
+    confidence: 0,
+    method: 'unmatched',
+  };
+}
+
 /**
  * Universal Zero-Fail Analyzer for ANY Uploaded File (Excel, CSV, Text)
- * Automatically detects or infers Facility Name, Region, Zone, Woreda, and Equipment/Quantities.
- * Preserves exact uploaded item descriptions and item codes.
+ * Reads facility list columns & equipment quantities and resolves maximum nearest
+ * facility names + delivering Hubs from HF Master Data (ignoring case & spaces).
  */
-export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRecord[]): {
+export function processAnyFileRows(
+  rawInput: any,
+  hfMasterData: HealthFacilityRecord[]
+): {
   columns: RegionBreakdownColumn[];
   rows: RegionBreakdownRow[];
   detectedFacilityHeader: string;
@@ -67,14 +432,13 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
     throw new Error('The uploaded file is empty or could not be read.');
   }
 
-  // 1. Convert input to 2D array of rows (aoa)
   let aoa: any[][] = [];
   if (Array.isArray(rawInput)) {
     if (rawInput.length > 0 && Array.isArray(rawInput[0])) {
       aoa = rawInput as any[][];
     } else if (rawInput.length > 0 && typeof rawInput[0] === 'object') {
       const keys = Object.keys(rawInput[0]);
-      aoa = [keys, ...rawInput.map(r => keys.map(k => r[k]))];
+      aoa = [keys, ...rawInput.map((r) => keys.map((k) => r[k]))];
     }
   }
 
@@ -82,8 +446,10 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
     throw new Error('The uploaded file contains no rows.');
   }
 
-  // Helper to extract embedded item code e.g. "Anesthesia machine (403-XRRD-0101)" or "Bed [CODE: 401-WICU-0101]"
-  const extractCodeAndName = (rawText: string, fallbackCode?: string): { name: string; code: string } => {
+  const extractCodeAndName = (
+    rawText: string,
+    fallbackCode?: string
+  ): { name: string; code: string } => {
     const text = (rawText || '').trim();
     if (!text) return { name: '', code: fallbackCode || '' };
 
@@ -101,10 +467,9 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
       return { name: name || text, code };
     }
 
-    return { name: text, code: fallbackCode || text };
+    return { name: text, code: fallbackCode || '' };
   };
 
-  // 2. Scan first 6 rows to locate the administrative header row
   let adminHeaderRowIdx = -1;
   let regionIdx = -1;
   let zoneIdx = -1;
@@ -132,33 +497,63 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
       if (!text) return;
       const tLower = text.toLowerCase();
 
-      // Check Zone
-      if (/^(?:zone|sub[\s_-]?city|district|administrative[\s_-]?zone)$/i.test(text) || 
-          (tLower.includes('zone') && !tLower.includes('facility') && !tLower.includes('item') && !tLower.includes('material'))) {
-        if (tempZone === -1) { tempZone = cIdx; matchScore += 2; }
-      }
-      // Check Woreda
-      else if (/^(?:woreda|wereda|subdistrict|sub[\s_-]?district|town)$/i.test(text) ||
-               (tLower.includes('woreda') && !tLower.includes('facility') && !tLower.includes('item') && !tLower.includes('material'))) {
-        if (tempWoreda === -1) { tempWoreda = cIdx; matchScore += 2; }
-      }
-      // Check Region
-      else if (/^(?:region|rhb|state|province)$/i.test(text) ||
-               (tLower.includes('region') && !tLower.includes('facility') && !tLower.includes('item') && !tLower.includes('material'))) {
-        if (tempRegion === -1) { tempRegion = cIdx; matchScore += 2; }
-      }
-      // Check Health Facility Name
-      else if (/^(?:name\s*of\s*(?:health\s*)?facility|health\s*facility(?:\s*name)?|facility\s*name|hf\s*name|hospital(?:\s*name)?|health\s*center|customer\s*description|customer\s*name|facility|hospital|customer|clinic)$/i.test(text) ||
-               ((tLower.includes('facility') || tLower.includes('hospital') || tLower.includes('hf') || tLower.includes('customer')) && !tLower.includes('item') && !tLower.includes('code') && !tLower.includes('qty'))) {
-        if (tempFacility === -1) { tempFacility = cIdx; matchScore += 3; }
-      }
-      // Check Packages
-      else if (/package|packege|list\s*of\s*pack/i.test(text)) {
-        if (tempPackages === -1) { tempPackages = cIdx; }
-      }
-      // Check Hub / Delivering Plant
-      else if (/^(?:hub|delivering[\s_-]?plant|plant)$/i.test(text)) {
-        if (tempHub === -1) { tempHub = cIdx; }
+      if (
+        /^(?:zone|sub[\s_-]?city|district|administrative[\s_-]?zone)$/i.test(text) ||
+        (tLower.includes('zone') &&
+          !tLower.includes('facility') &&
+          !tLower.includes('item') &&
+          !tLower.includes('material'))
+      ) {
+        if (tempZone === -1) {
+          tempZone = cIdx;
+          matchScore += 2;
+        }
+      } else if (
+        /^(?:woreda|wereda|subdistrict|sub[\s_-]?district|town)$/i.test(text) ||
+        (tLower.includes('woreda') &&
+          !tLower.includes('facility') &&
+          !tLower.includes('item') &&
+          !tLower.includes('material'))
+      ) {
+        if (tempWoreda === -1) {
+          tempWoreda = cIdx;
+          matchScore += 2;
+        }
+      } else if (
+        /^(?:region|rhb|state|province)$/i.test(text) ||
+        (tLower.includes('region') &&
+          !tLower.includes('facility') &&
+          !tLower.includes('item') &&
+          !tLower.includes('material'))
+      ) {
+        if (tempRegion === -1) {
+          tempRegion = cIdx;
+          matchScore += 2;
+        }
+      } else if (
+        /^(?:name\s*of\s*(?:health\s*)?facility|health\s*facility(?:\s*name)?|facility\s*name|hf\s*name|hospital(?:\s*name)?|health\s*center|customer\s*description|customer\s*name|facility|hospital|customer|clinic)$/i.test(
+          text
+        ) ||
+        ((tLower.includes('facility') ||
+          tLower.includes('hospital') ||
+          tLower.includes('hf') ||
+          tLower.includes('customer')) &&
+          !tLower.includes('item') &&
+          !tLower.includes('code') &&
+          !tLower.includes('qty'))
+      ) {
+        if (tempFacility === -1) {
+          tempFacility = cIdx;
+          matchScore += 3;
+        }
+      } else if (/package|packege|list\s*of\s*pack/i.test(text)) {
+        if (tempPackages === -1) {
+          tempPackages = cIdx;
+        }
+      } else if (/^(?:hub|delivering[\s_-]?plant|plant)$/i.test(text)) {
+        if (tempHub === -1) {
+          tempHub = cIdx;
+        }
       }
     });
 
@@ -170,13 +565,16 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
       facilityIdx = tempFacility;
       hubIdx = tempHub;
       packagesIdx = tempPackages;
-      if (tempFacility !== -1) detectedFacilityHeader = String(row[tempFacility] || 'Name of health facility').trim();
-      if (tempRegion !== -1) detectedRegionHeader = String(row[tempRegion] || 'Region').trim();
+      if (tempFacility !== -1) {
+        detectedFacilityHeader = String(row[tempFacility] || 'Name of health facility').trim();
+      }
+      if (tempRegion !== -1) {
+        detectedRegionHeader = String(row[tempRegion] || 'Region').trim();
+      }
       break;
     }
   }
 
-  // Fallback if not detected above
   if (adminHeaderRowIdx === -1) {
     adminHeaderRowIdx = 0;
     const row = aoa[0] || [];
@@ -186,13 +584,18 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
       if (regionIdx === -1 && /region|rhb|state/i.test(text)) regionIdx = cIdx;
       if (zoneIdx === -1 && /zone|district/i.test(text)) zoneIdx = cIdx;
       if (woredaIdx === -1 && /woreda|town/i.test(text)) woredaIdx = cIdx;
-      if (facilityIdx === -1 && /facility|hospital|health|customer|name/i.test(text) && !/item|material|code/i.test(text)) facilityIdx = cIdx;
+      if (
+        facilityIdx === -1 &&
+        /facility|hospital|health|customer|name/i.test(text) &&
+        !/item|material|code/i.test(text)
+      ) {
+        facilityIdx = cIdx;
+      }
       if (hubIdx === -1 && /hub|plant/i.test(text)) hubIdx = cIdx;
-      if (packagesIdx === -1 && /package/i.test(text)) packagesIdx = cIdx;
+      if (packagesIdx === -1 && /package|packege/i.test(text)) packagesIdx = cIdx;
     });
   }
 
-  // If packages column not found in admin row, check previous row (row 0 in 2-tier template)
   if (packagesIdx === -1 && adminHeaderRowIdx > 0) {
     const prevRow = aoa[adminHeaderRowIdx - 1] || [];
     prevRow.forEach((cell, cIdx) => {
@@ -202,44 +605,68 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
     });
   }
 
-  // If facility column still not found, search for column with non-numeric strings
   if (facilityIdx === -1) {
     const row = aoa[adminHeaderRowIdx] || [];
     for (let c = 0; c < row.length; c++) {
-      if (c === regionIdx || c === zoneIdx || c === woredaIdx || c === hubIdx || c === packagesIdx) continue;
+      if (
+        c === regionIdx ||
+        c === zoneIdx ||
+        c === woredaIdx ||
+        c === hubIdx ||
+        c === packagesIdx
+      ) {
+        continue;
+      }
       facilityIdx = c;
       break;
     }
     if (facilityIdx === -1) facilityIdx = 0;
   }
 
-  // 3. Find Equipment Columns
-  const adminColIndices = [regionIdx, zoneIdx, woredaIdx, facilityIdx, hubIdx, packagesIdx].filter(idx => idx >= 0);
-  const maxRowLength = Math.max(...aoa.slice(0, 10).map(r => (Array.isArray(r) ? r.length : 0)));
+  const adminColIndices = [
+    regionIdx,
+    zoneIdx,
+    woredaIdx,
+    facilityIdx,
+    hubIdx,
+    packagesIdx,
+  ].filter((idx) => idx >= 0);
+
+  const maxRowLength = Math.max(
+    ...aoa.slice(0, 10).map((r) => (Array.isArray(r) ? r.length : 0))
+  );
   const equipmentCols: { colIdx: number; name: string; code: string }[] = [];
 
   for (let c = 0; c < maxRowLength; c++) {
     if (adminColIndices.includes(c)) continue;
 
     const cellAdminRow = String(aoa[adminHeaderRowIdx]?.[c] || '').trim();
-    const cellPrevRow = adminHeaderRowIdx > 0 ? String(aoa[adminHeaderRowIdx - 1]?.[c] || '').trim() : '';
+    const cellPrevRow =
+      adminHeaderRowIdx > 0 ? String(aoa[adminHeaderRowIdx - 1]?.[c] || '').trim() : '';
 
-    // Ignore row indexing columns
-    if (/^(?:s\/?n|no|#|index|date)$/i.test(cellAdminRow) || /^(?:s\/?n|no|#|index|date)$/i.test(cellPrevRow)) {
+    if (
+      /^(?:s\/?n|no|#|index|date)$/i.test(cellAdminRow) ||
+      /^(?:s\/?n|no|#|index|date)$/i.test(cellPrevRow)
+    ) {
       continue;
     }
 
     let itemName = '';
     let itemCode = '';
 
-    if (adminHeaderRowIdx > 0 && cellPrevRow && cellPrevRow !== 'List of Packeges') {
-      itemName = cellPrevRow;
-      itemCode = cellAdminRow || '';
+    if (
+      adminHeaderRowIdx > 0 &&
+      cellPrevRow &&
+      !/^list\s*of\s*pack/i.test(cellPrevRow)
+    ) {
+      const parsed = extractCodeAndName(cellPrevRow, cellAdminRow || '');
+      itemName = parsed.name;
+      itemCode = cellAdminRow || parsed.code;
     } else if (cellAdminRow) {
       const parsed = extractCodeAndName(cellAdminRow, '');
       itemName = parsed.name;
       itemCode = parsed.code;
-    } else if (cellPrevRow && cellPrevRow !== 'List of Packeges') {
+    } else if (cellPrevRow && !/^list\s*of\s*pack/i.test(cellPrevRow)) {
       const parsed = extractCodeAndName(cellPrevRow, '');
       itemName = parsed.name;
       itemCode = parsed.code;
@@ -249,26 +676,26 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
       equipmentCols.push({
         colIdx: c,
         name: itemName || itemCode || '',
-        code: itemCode || ''
+        code: itemCode || '',
       });
     }
   }
 
-  // 4. Data Rows Starting Point
   let dataStartRowIdx = adminHeaderRowIdx + 1;
   if (dataStartRowIdx < aoa.length) {
     const checkCell = String(aoa[dataStartRowIdx]?.[facilityIdx] || '').trim();
-    if (!checkCell || /^(?:40[0-9]|item|code|description)/i.test(checkCell)) {
+    if (!checkCell || /^(?:40[0-9]|item|code|description|s\/?n)/i.test(checkCell)) {
       dataStartRowIdx++;
     }
   }
 
   const finalColumns: RegionBreakdownColumn[] = equipmentCols.map((col, idx) => ({
     id: `col-adhoc-${idx}`,
-    name: col.name, // 100% EXACT UPLOADED ITEM NAME - NEVER ALTERED
-    code: col.code
+    name: col.name,
+    code: col.code,
   }));
 
+  const hfIndex = buildHfMasterIndex(hfMasterData || []);
   const finalRows: RegionBreakdownRow[] = [];
 
   for (let r = dataStartRowIdx; r < aoa.length; r++) {
@@ -276,49 +703,56 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
     if (!Array.isArray(rowData) || rowData.length === 0) continue;
 
     const rawFacility = facilityIdx >= 0 ? String(rowData[facilityIdx] ?? '').trim() : '';
-    // Skip empty lines, repeated headers, or summary rows
-    if (!rawFacility || /^(?:total|grand\s*total|name\s*of\s*health\s*facility|facility|hf\s*name)$/i.test(rawFacility)) {
+    if (
+      !rawFacility ||
+      /^(?:total|grand\s*total|name\s*of\s*health\s*facility|facility|hf\s*name)$/i.test(
+        rawFacility
+      )
+    ) {
       continue;
     }
 
-    // CRITICAL USER REQUIREMENT: EXACT NAME WHAT USER UPLOADS ONLY!
-    const exactHFName = rawFacility;
-    const exactZone = zoneIdx >= 0 ? String(rowData[zoneIdx] ?? '').trim() : '';
-    const exactWoreda = woredaIdx >= 0 ? String(rowData[woredaIdx] ?? '').trim() : '';
-    const exactRegion = regionIdx >= 0 ? String(rowData[regionIdx] ?? '').trim() : '';
-    const exactPkg = packagesIdx >= 0 ? String(rowData[packagesIdx] ?? '').trim() : '';
-    const exactHub = hubIdx >= 0 ? String(rowData[hubIdx] ?? '').trim() : '';
+    const rawZone = zoneIdx >= 0 ? String(rowData[zoneIdx] ?? '').trim() : '';
+    const rawWoreda = woredaIdx >= 0 ? String(rowData[woredaIdx] ?? '').trim() : '';
+    const rawRegion = regionIdx >= 0 ? String(rowData[regionIdx] ?? '').trim() : '';
+    const rawPkg = packagesIdx >= 0 ? String(rowData[packagesIdx] ?? '').trim() : '';
+    const rawHub = hubIdx >= 0 ? String(rowData[hubIdx] ?? '').trim() : '';
 
-    // Map facility to Hub based on exact uploaded information
-    const mapping = mapFacilityToHub(
-      exactHFName,
-      exactRegion,
-      exactZone,
-      exactWoreda,
-      hfMasterData
+    // Maximum nearest match against HF Master Data (ignoring case & spaces)
+    const match = findNearestHfMasterMatch(
+      rawFacility,
+      rawRegion,
+      rawZone,
+      rawWoreda,
+      hfMasterData,
+      hfIndex
     );
 
-    const hubSymbol = (exactHub && exactHub.toUpperCase() !== 'HO01' && !exactHub.toUpperCase().includes('HEAD'))
-      ? exactHub.toUpperCase()
-      : ((mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD')) ? mapping.hubCode : '');
+    const explicitHub = normalizeHubCode(rawHub);
+    const resolvedHub = explicitHub || match.hubCode || '';
 
-    // Extract quantities for each column
+    // Use nearest canonical HF Master facility name if matched, otherwise trimmed uploaded name
+    const resolvedFacilityName = match.matchedRecord ? match.facilityName : rawFacility;
+
     const quantities: Record<string, number> = {};
     equipmentCols.forEach((col, cIdx) => {
       const cellVal = rowData[col.colIdx];
-      quantities[`col-adhoc-${cIdx}`] = typeof cellVal === 'number' ? cellVal : (Number(cellVal) || 0);
+      const numVal = typeof cellVal === 'number' ? cellVal : Number(String(cellVal ?? '').replace(/,/g, ''));
+      quantities[`col-adhoc-${cIdx}`] = Number.isFinite(numVal) ? numVal : 0;
     });
 
     finalRows.push({
-      id: `row-up-${r}-${Date.now()}`,
-      region: exactRegion || mapping.region || '',
-      zone: exactZone, // 100% EXACT NAME WHAT USER UPLOADS ONLY - NEVER OVERWRITTEN!
-      woreda: exactWoreda, // 100% EXACT NAME WHAT USER UPLOADS ONLY - NEVER OVERWRITTEN!
-      healthFacility: exactHFName, // 100% EXACT NAME WHAT USER UPLOADS ONLY - NEVER OVERWRITTEN!
-      customerDescription: exactHFName, // 100% EXACT NAME WHAT USER UPLOADS ONLY - NEVER OVERWRITTEN!
-      packages: exactPkg,
-      hub: hubSymbol,
-      quantities
+      id: `row-up-${r}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      region: match.region || rawRegion || '',
+      zone: match.zone || rawZone || '',
+      woreda: match.woreda || rawWoreda || '',
+      healthFacility: resolvedFacilityName,
+      // Store original uploaded name cleanly in customerDescription if it differed, or canonical name
+      customerDescription: rawFacility,
+      customerId: match.matchedRecord?.customer,
+      packages: rawPkg,
+      hub: resolvedHub,
+      quantities,
     });
   }
 
@@ -326,21 +760,19 @@ export function processAnyFileRows(rawInput: any, hfMasterData: HealthFacilityRe
     columns: finalColumns,
     rows: finalRows,
     detectedFacilityHeader: detectedFacilityHeader || 'Name of health facility',
-    detectedRegionHeader: detectedRegionHeader || 'Region'
+    detectedRegionHeader: detectedRegionHeader || 'Region',
   };
 }
 
 export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
   hfListItems,
-  onUploadHFData,
-  isAdmin = false,
   matrixData: propMatrixData,
-  onUpdateMatrixData
+  onUpdateMatrixData,
 }) => {
   const [matrixData, setMatrixData] = useState<RegionBreakdownMatrixData | undefined>(() => {
     if (propMatrixData) return propMatrixData;
     try {
-      const saved = localStorage.getItem('epss_mapping_breakdown_matrix');
+      const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.warn('Error reading saved mapping breakdown matrix:', e);
@@ -348,1279 +780,1320 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
     return undefined;
   });
 
-  React.useEffect(() => {
+  const [isHubMapped, setIsHubMapped] = useState<boolean>(() => {
+    try {
+      if (localStorage.getItem(MAPPED_FLAG_KEY) === '1') return true;
+    } catch {
+      // ignore
+    }
+    return Boolean(propMatrixData?.rows?.some((r) => Boolean(r.hub && r.hub.trim())));
+  });
+
+  useEffect(() => {
     if (propMatrixData) {
       setMatrixData(propMatrixData);
+      const hasMappedHubs = Boolean(propMatrixData.rows?.some((r) => Boolean(r.hub && r.hub.trim())));
+      if (propMatrixData.rows.length === 0) {
+        setIsHubMapped(false);
+      } else if (hasMappedHubs) {
+        setIsHubMapped(true);
+      }
     }
   }, [propMatrixData]);
 
-  const [adHocDataActive, setAdHocDataActive] = useState(false);
-  const [isHubMapped, setIsHubMapped] = useState(false);
+  const [activeTab, setActiveTab] = useState<'facility' | 'aggregation'>('facility');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedRegionFilter, setSelectedRegionFilter] = useState<string>('all');
+  const [selectedHubFilter, setSelectedHubFilter] = useState<string>('all');
+  const [pageSize, setPageSize] = useState<number>(100);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isDownloadDropdownOpen, setIsDownloadDropdownOpen] = useState(false);
-  const [isHubSubmitDropdownOpen, setIsHubSubmitDropdownOpen] = useState(false);
-  const [isHubTransmitModalOpen, setIsHubTransmitModalOpen] = useState(false);
-  const [isHubEmailModalOpen, setIsHubEmailModalOpen] = useState(false);
-  const [isHubWhatsAppModalOpen, setIsHubWhatsAppModalOpen] = useState(false);
-  const [transmittalRef, setTransmittalRef] = useState('');
-  const [signatoryName, setSignatoryName] = useState('');
-  const [signatoryRole, setSignatoryRole] = useState('');
-  const [signatoryOrg, setSignatoryOrg] = useState('');
-  const [hubRecipientEmails, setHubRecipientEmails] = useState('');
-  const [selectedHubTarget, setSelectedHubTarget] = useState<'all' | string>('all');
-  const [uploadFeedback, setUploadFeedback] = useState<{ message: string, type: 'success' | 'error' | 'info' } | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [uploadFeedback, setUploadFeedback] = useState<{
+    message: string;
+    type: 'success' | 'error' | 'info';
+  } | null>(null);
 
-  const currentRows = matrixData
-    ? matrixData.rows
-    : DEFAULT_STAGE_3_ROWS;
+  const currentRows = useMemo(() => matrixData?.rows || [], [matrixData]);
+  const currentCols = useMemo(() => matrixData?.columns || [], [matrixData]);
 
-  const currentCols = (matrixData && matrixData.columns && matrixData.columns.length > 0)
-    ? matrixData.columns
-    : DEFAULT_STAGE_3_COLUMNS;
+  // Unique Regions and Hubs in current uploaded/mapped dataset
+  const uniqueRegions = useMemo(() => {
+    const set = new Set<string>();
+    currentRows.forEach((r) => {
+      if (r.region && r.region.trim()) set.add(r.region.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [currentRows]);
 
-  // Hub distribution breakdown
-  const hubAllocations = useMemo(() => {
-    const map: Record<string, { hubCode: string; name: string; region: string; facilitiesCount: number; unitsCount: number; manager?: string }> = {};
-    
-    currentRows.forEach(row => {
-      const hubCode = (row.hub || '').trim();
-      if (!hubCode) return;
-      if (!map[hubCode]) {
-        const hubInfo = EPSS_HUBS_REGISTRY.find(h => h.code === hubCode);
-        map[hubCode] = {
-          hubCode,
-          name: hubInfo?.name || hubCode,
-          region: hubInfo?.region || row.region || '',
-          facilitiesCount: 0,
-          unitsCount: 0,
-          manager: hubInfo?.manager
-        };
+  const uniqueHubs = useMemo(() => {
+    const set = new Set<string>();
+    currentRows.forEach((r) => {
+      if (r.hub && r.hub.trim()) set.add(r.hub.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [currentRows]);
+
+  // Filtered Facility Rows
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const qCompact = toCompact(searchQuery);
+
+    return currentRows.filter((row) => {
+      if (
+        selectedRegionFilter !== 'all' &&
+        toCompact(row.region) !== toCompact(selectedRegionFilter)
+      ) {
+        return false;
       }
-      map[hubCode].facilitiesCount += 1;
-      currentCols.forEach(col => {
-        map[hubCode].unitsCount += Number(row.quantities[col.id]) || 0;
+
+      if (selectedHubFilter === '__unmapped__') {
+        if (row.hub && row.hub.trim() !== '') return false;
+      } else if (
+        selectedHubFilter !== 'all' &&
+        toCompact(row.hub) !== toCompact(selectedHubFilter)
+      ) {
+        return false;
+      }
+
+      if (!q) return true;
+
+      const haystack = [
+        row.region,
+        row.zone,
+        row.woreda,
+        row.healthFacility,
+        row.customerDescription,
+        row.packages,
+        row.hub,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
+      if (haystack.includes(q)) return true;
+      if (qCompact && toCompact(row.healthFacility).includes(qCompact)) return true;
+      return false;
+    });
+  }, [currentRows, searchQuery, selectedRegionFilter, selectedHubFilter]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedRegionFilter, selectedHubFilter, pageSize]);
+
+  const totalPages = useMemo(() => {
+    if (pageSize <= 0) return 1;
+    return Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  }, [filteredRows.length, pageSize]);
+
+  const pagedRows = useMemo(() => {
+    if (pageSize <= 0) return filteredRows;
+    const start = (currentPage - 1) * pageSize;
+    return filteredRows.slice(start, start + pageSize);
+  }, [filteredRows, currentPage, pageSize]);
+
+  // Column totals for Facility Breakdown Matrix
+  const columnTotals = useMemo(() => {
+    const totals: Record<string, number> = {};
+    currentCols.forEach((col) => {
+      totals[col.id] = 0;
+    });
+    filteredRows.forEach((row) => {
+      currentCols.forEach((col) => {
+        totals[col.id] = (totals[col.id] || 0) + (Number(row.quantities[col.id]) || 0);
+      });
+    });
+    return totals;
+  }, [filteredRows, currentCols]);
+
+  const grandTotalUnits = useMemo(
+    () => Object.values(columnTotals).reduce((s, n) => s + n, 0),
+    [columnTotals]
+  );
+
+  // Aggregation Item Breakdown (grouped by HUB, built from filteredRows)
+  const hubAggregationRows = useMemo(() => {
+    interface AggEntry {
+      hubCode: string;
+      isUnmapped: boolean;
+      regionLabel: string;
+      facilitiesCount: number;
+      quantities: Record<string, number>;
+      totalUnits: number;
+    }
+
+    const map = new Map<string, AggEntry>();
+    const regionsByHub = new Map<string, Set<string>>();
+
+    filteredRows.forEach((row) => {
+      const rawHub = (row.hub || '').trim();
+      const key = rawHub || '__UNMAPPED__';
+      const isUnmapped = !rawHub;
+
+      if (!map.has(key)) {
+        const hubInfo = rawHub ? EPSS_HUBS_REGISTRY.find((h) => h.code === rawHub) : undefined;
+        const initQty: Record<string, number> = {};
+        currentCols.forEach((col) => {
+          initQty[col.id] = 0;
+        });
+        map.set(key, {
+          hubCode: rawHub || 'Unmapped',
+          isUnmapped,
+          regionLabel: hubInfo?.address
+            ? `${hubInfo.address}${hubInfo.region ? ` (${hubInfo.region})` : ''}`
+            : hubInfo?.region || '',
+          facilitiesCount: 0,
+          quantities: initQty,
+          totalUnits: 0,
+        });
+      }
+
+      if (row.region && row.region.trim()) {
+        const set = regionsByHub.get(key) || new Set<string>();
+        set.add(row.region.trim());
+        regionsByHub.set(key, set);
+      }
+
+      const agg = map.get(key)!;
+      agg.facilitiesCount += 1;
+
+      currentCols.forEach((col) => {
+        const q = Number(row.quantities[col.id]) || 0;
+        agg.quantities[col.id] = (agg.quantities[col.id] || 0) + q;
+        agg.totalUnits += q;
       });
     });
 
-    return Object.values(map).sort((a, b) => b.unitsCount - a.unitsCount);
-  }, [currentRows, currentCols]);
+    return Array.from(map.entries())
+      .map(([key, agg]) => {
+        if (!agg.regionLabel) {
+          const regs = Array.from(regionsByHub.get(key) || []);
+          agg.regionLabel = regs.length > 0 ? regs.slice(0, 3).join(', ') : '—';
+        }
+        return agg;
+      })
+      .sort((a, b) => {
+        if (a.isUnmapped !== b.isUnmapped) return a.isUnmapped ? 1 : -1;
+        return a.hubCode.localeCompare(b.hubCode);
+      });
+  }, [filteredRows, currentCols]);
 
-  const uniqueHubsCount = hubAllocations.length;
-  const totalAllocatedUnits = currentRows.reduce((sum, r) => {
-    return sum + currentCols.reduce((cSum, c) => cSum + (Number(r.quantities[c.id]) || 0), 0);
-  }, 0);
+  const mappedFacilitiesCount = useMemo(
+    () => currentRows.filter((r) => Boolean(r.hub && r.hub.trim())).length,
+    [currentRows]
+  );
 
-  const stats = useMemo(() => {
-    const total = hfListItems.length;
-    const mapped = hfListItems.filter(hf => hf.region && hf.region.trim() !== '').length;
-    const missing = total - mapped;
-    return { total, mapped, missing };
-  }, [hfListItems]);
-
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-
-  const handleMapWithHubs = () => {
-    setIsAnalyzing(true);
-    setUploadFeedback({ message: 'Analyzing facilities and mapping to official regional EPSS hub symbols...', type: 'info' });
-    
-    setTimeout(() => {
-      const baseRows = matrixData
-        ? matrixData.rows
-        : DEFAULT_STAGE_3_ROWS;
-
-      if (baseRows.length === 0) {
-        setIsAnalyzing(false);
-        setUploadFeedback({
-          message: 'All data is cleared (0 facilities). Please upload an Excel/CSV file or add facility rows before clicking "Map HF to HUB".',
-          type: 'error'
-        });
-        return;
+  const persistMatrix = (next: RegionBreakdownMatrixData | undefined, mapped: boolean) => {
+    setMatrixData(next);
+    setIsHubMapped(mapped);
+    if (next) {
+      onUpdateMatrixData?.(next);
+    }
+    try {
+      if (next) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        localStorage.setItem(MAPPED_FLAG_KEY, mapped ? '1' : '0');
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(MAPPED_FLAG_KEY);
       }
+    } catch (e) {
+      console.warn('Storage error:', e);
+    }
+  };
 
-      const baseCols = (matrixData && matrixData.columns && matrixData.columns.length > 0)
-        ? matrixData.columns
-        : DEFAULT_STAGE_3_COLUMNS;
+  /**
+   * Map uploaded rows to nearest HF Master facilities (ignoring case & spaces)
+   * strictly reading from hfListItems without modifying HF Master Data.
+   */
+  const handleMapWithHubs = () => {
+    if (currentRows.length === 0) {
+      setUploadFeedback({
+        message: 'No breakdown data loaded. Please upload a facility breakdown file (.xlsx / .csv) first.',
+        type: 'error',
+      });
+      return;
+    }
 
-      const updatedRows = baseRows.map(row => {
-        const mapping = mapFacilityToHub(
-          row.healthFacility || row.customerDescription || '',
+    if (!hfListItems || hfListItems.length === 0) {
+      setUploadFeedback({
+        message: 'HF Master List is currently empty. Please populate HF Master List first.',
+        type: 'error',
+      });
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setUploadFeedback({
+      message: `Matching ${currentRows.length.toLocaleString()} facilities against ${hfListItems.length.toLocaleString()} HF Master records (case- & space-insensitive)...`,
+      type: 'info',
+    });
+
+    setTimeout(() => {
+      const hfIndex = buildHfMasterIndex(hfListItems);
+      let matchedCount = 0;
+
+      const updatedRows: RegionBreakdownRow[] = currentRows.map((row) => {
+        const candidateName =
+          stripIdSuffix(row.customerDescription) || stripIdSuffix(row.healthFacility) || '';
+        const fallbackName = stripIdSuffix(row.healthFacility) || candidateName;
+
+        const match = findNearestHfMasterMatch(
+          fallbackName || candidateName,
           row.region || '',
           row.zone || '',
           row.woreda || '',
-          hfListItems
+          hfListItems,
+          hfIndex
         );
-        
-        // Pure Hub symbol (e.g. AA01, AD01, DI01) - excluding HO01
-        const hubSymbol = (mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD'))
-          ? mapping.hubCode
-          : '';
 
-        const stripId = (v?: string) =>
-          (v || '').replace(/\s*\[ID:\s*[^\]]*\]/gi, '').replace(/\s*\(ID:\s*[^)]*\)/gi, '').replace(/\s+#\d+\b/g, '').trim();
-        const isIdOnly = (s: string) => !s || /^\d+$/.test(s) || /^HF-\d+$/i.test(s);
-        const rawHf = stripId(row.healthFacility);
-        const rawDesc = stripId(row.customerDescription);
-        const masterDesc = stripId(mapping.masterFacilityName);
-        const facilityNameOnly = !isIdOnly(rawHf)
-          ? rawHf
-          : !isIdOnly(rawDesc)
-          ? rawDesc
-          : !isIdOnly(masterDesc)
-          ? masterDesc
-          : rawHf || rawDesc || '';
+        if (match.matchedRecord && match.hubCode) {
+          matchedCount += 1;
+        }
+
+        const resolvedHub = match.hubCode || normalizeHubCode(row.hub) || '';
+        const resolvedName = match.matchedRecord ? match.facilityName : fallbackName;
 
         return {
           ...row,
-          healthFacility: facilityNameOnly,
-          customerDescription: facilityNameOnly,
-          zone: row.zone || '', // KEEP EXACT UPLOADED ZONE ONLY
-          woreda: row.woreda || '', // KEEP EXACT UPLOADED WOREDA ONLY
-          region: row.region || '', // KEEP EXACT UPLOADED REGION
-          hub: hubSymbol // ONLY assign / update the Hub symbol!
+          healthFacility: resolvedName,
+          customerDescription: row.customerDescription || fallbackName,
+          customerId: match.matchedRecord?.customer || row.customerId,
+          region: row.region?.trim() || match.region || '',
+          zone: row.zone?.trim() || match.zone || '',
+          woreda: row.woreda?.trim() || match.woreda || '',
+          hub: resolvedHub,
         };
       });
-      
-      setMatrixData({
+
+      const nextMatrix: RegionBreakdownMatrixData = {
         date: matrixData?.date || new Date().toISOString().split('T')[0],
-        region: matrixData?.region || '',
-        columns: baseCols, // PRESERVE 100% EXACT ITEM COLUMNS AND CODES
-        rows: updatedRows
-      });
+        region: '',
+        columns: currentCols,
+        rows: updatedRows,
+      };
 
-      setIsHubMapped(true); // AUTO INSERT HUB COLUMN UPON MAPPING
+      persistMatrix(nextMatrix, true);
 
-      if (hfListItems && hfListItems.length > 0 && onUploadHFData) {
-        const updatedMaster = hfListItems.map(hf => {
-          const mapping = mapFacilityToHub(
-            hf.customerDescription,
-            hf.region,
-            hf.zoneDescription,
-            hf.woredaDescription,
-            hfListItems
-          );
-          const hubSymbol = (mapping.hubCode && mapping.hubCode !== 'HO01' && !mapping.hubCode.includes('HEAD'))
-            ? mapping.hubCode
-            : '';
-          return {
-            ...hf,
-            zoneDescription: hf.zoneDescription || '',
-            woredaDescription: hf.woredaDescription || '',
-            hub: hubSymbol
-          };
-        });
-        onUploadHFData(updatedMaster, 'replace');
-      }
-
-      setUploadFeedback({ 
-        message: `✓ Mapping complete: ${updatedRows.length} facilities successfully mapped to EPSS Hubs. Exact uploaded HF Name, Woreda, and Zone are 100% preserved. Download Option (.xlsx / .csv) is ready in the header!`, 
-        type: 'success' 
+      const hubCount = new Set(updatedRows.map((r) => r.hub).filter(Boolean)).size;
+      const unmappedCount = updatedRows.length - matchedCount;
+      setUploadFeedback({
+        message: `Mapping complete: ${matchedCount.toLocaleString()} of ${updatedRows.length.toLocaleString()} facilities matched to ${hubCount} EPSS Hub(s) from HF Master List${
+          unmappedCount > 0 ? ` (${unmappedCount} unmapped)` : ''
+        }. Facility Breakdown & Aggregation Item Breakdown tables are locked in read-only view.`,
+        type: 'success',
       });
       setIsAnalyzing(false);
-    }, 600);
+    }, 150);
   };
 
   const handleClearAllData = () => {
-    const cleared: RegionBreakdownMatrixData = {
+    const empty: RegionBreakdownMatrixData = {
       date: new Date().toISOString().split('T')[0],
       region: '',
-      columns: DEFAULT_STAGE_3_COLUMNS,
-      rows: []
+      columns: [],
+      rows: [],
     };
-    setMatrixData(cleared);
-    onUpdateMatrixData?.(cleared);
-    try {
-      localStorage.removeItem('epss_mapping_breakdown_matrix');
-    } catch (e) {
-      console.warn(e);
-    }
-    setAdHocDataActive(false);
+    setMatrixData(empty);
+    onUpdateMatrixData?.(empty);
     setIsHubMapped(false);
+    setSearchQuery('');
+    setSelectedRegionFilter('all');
+    setSelectedHubFilter('all');
     setIsDownloadDropdownOpen(false);
-    setIsHubSubmitDropdownOpen(false);
-    setUploadFeedback({
-      message: '✓ All Clear complete: All matrix rows, uploaded records, and hub mappings have been cleared. You can now upload fresh data and map cleanly.',
-      type: 'info'
-    });
-  };
-
-  const handleResetToMaster = () => {
-    setMatrixData(undefined);
     try {
-      localStorage.removeItem('epss_mapping_breakdown_matrix');
-    } catch (e) {
-      console.warn(e);
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(MAPPED_FLAG_KEY);
+    } catch {
+      // ignore
     }
-    setAdHocDataActive(false);
-    setIsHubMapped(false);
-    setUploadFeedback({ message: 'Reset to System Master Health Facility records.', type: 'info' });
-  };
-
-  const handleDownloadMismatched = () => {
-    const mismatched = hfListItems.filter(hf => !hf.region || hf.region.trim() === '');
-    if (mismatched.length === 0) {
-      setUploadFeedback({ message: 'No mismatched mappings found. All facilities have regional assignments.', type: 'success' });
-      return;
-    }
-    
-    const exportData = mismatched.map(hf => ({
-      'Customer ID': hf.customer,
-      'Facility Name': hf.customerDescription,
-      'Current Region': hf.region || '',
-      'Status': 'Missing Mapping',
-      'Last Uploaded': hf.uploadedAt || ''
-    }));
-    
-    downloadCSV(`Mismatched_Mappings_${new Date().toISOString().split('T')[0]}.csv`, exportData);
-    setUploadFeedback({ message: `Exported ${mismatched.length} facilities with missing regional mappings.`, type: 'success' });
-  };
-
-  const handleDownloadHubAllocationList = (format: 'xlsx' | 'csv' = 'xlsx') => {
-    if (currentRows.length === 0) {
-      setUploadFeedback({ message: 'No facility data available to export. Upload or add facilities first.', type: 'error' });
-      return;
-    }
-    const currentDateStr = new Date().toISOString().split('T')[0];
-    const exportRows = currentRows.map((r, idx) => {
-      const hubCode = r.hub || '';
-      const hubInfo = hubCode ? EPSS_HUBS_REGISTRY.find(h => h.code === hubCode) : undefined;
-      const totalUnits = currentCols.reduce((sum, c) => sum + (Number(r.quantities[c.id]) || 0), 0);
-      return {
-        'S/N': idx + 1,
-        'Region': r.region || '',
-        'Zone': r.zone || '',
-        'Woreda': r.woreda || '',
-        'Health Facility Name': r.healthFacility || r.customerDescription || '',
-        'Package': r.packages || '',
-        'Delivering Hub Code': hubCode,
-        'Delivering Hub Name': hubInfo?.name || hubCode,
-        'Hub Regional Area': hubInfo?.region || r.region || '',
-        'Total Allocated Items': totalUnits
-      };
+    setUploadFeedback({
+      message: 'Cleared all breakdown rows and mappings. Ready for a fresh upload.',
+      type: 'info',
     });
-
-    if (format === 'csv') {
-      downloadCSV(`EPSS_Facility_to_Hub_Mapping_${currentDateStr}.csv`, exportRows);
-      setUploadFeedback({ message: `✓ Exported facility to Hub mapping directory CSV (${exportRows.length} facilities).`, type: 'success' });
-      return;
-    }
-
-    const ws = XLSX.utils.json_to_sheet(exportRows);
-    ws['!cols'] = [
-      { wch: 6 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 40 },
-      { wch: 12 }, { wch: 18 }, { wch: 30 }, { wch: 18 }, { wch: 18 }
-    ];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'HF to Hub Mapping');
-    XLSX.writeFile(wb, `EPSS_Facility_to_Hub_Mapping_${currentDateStr}.xlsx`);
-    setUploadFeedback({ message: `✓ Exported official Facility to Hub mapping directory Excel (.xlsx) with ${exportRows.length} facilities!`, type: 'success' });
   };
 
-  const handleDownloadMappedData = (format: 'xlsx' | 'csv' = 'xlsx') => {
-    const activeCols = (matrixData && matrixData.columns && matrixData.columns.length > 0)
-      ? matrixData.columns
-      : DEFAULT_STAGE_3_COLUMNS;
-    const activeRows = matrixData
-      ? matrixData.rows
-      : DEFAULT_STAGE_3_ROWS;
-
-    if (activeRows.length === 0) {
-      setUploadFeedback({ message: 'No facility data available to export. Upload or add facilities first.', type: 'error' });
+  const handleDownloadFacilityMatrix = (format: 'xlsx' | 'csv' = 'xlsx') => {
+    if (currentRows.length === 0) {
+      setUploadFeedback({ message: 'No facility rows available to export.', type: 'error' });
       return;
     }
 
-    const currentDateStr = new Date().toISOString().split('T')[0];
+    const dateStr = new Date().toISOString().split('T')[0];
 
     if (format === 'xlsx') {
       const aoa: any[][] = [];
-      aoa.push(['Date', currentDateStr]);
       aoa.push([
+        'S/N',
         'Region',
         'Zone',
         'Woreda',
         'Name of health facility',
-        'List of Packeges',
-        ...(isHubMapped ? ['HUB'] : []),
-        ...activeCols.map(c => c.name) // EXACT item names as uploaded - NEVER altered
+        'List of Packages',
+        'HUB',
+        ...currentCols.map((c) => c.name),
+        'Total',
       ]);
       aoa.push([
         '',
         '',
         '',
         '',
-        'List of Packeges',
-        ...(isHubMapped ? ['HUB'] : []),
-        ...activeCols.map(c => c.code)
+        '',
+        '',
+        '',
+        ...currentCols.map((c) => c.code),
+        '',
       ]);
 
-      activeRows.forEach(r => {
+      filteredRows.forEach((r, idx) => {
+        const rowTotal = currentCols.reduce((s, c) => s + (Number(r.quantities[c.id]) || 0), 0);
         aoa.push([
-          r.region,
-          r.zone,
-          r.woreda,
-          r.healthFacility || r.customerDescription,
+          idx + 1,
+          r.region || '',
+          r.zone || '',
+          r.woreda || '',
+          r.healthFacility || r.customerDescription || '',
           r.packages || '',
-          ...(isHubMapped ? [r.hub || ''] : []),
-          ...activeCols.map(c => {
-            const val = r.quantities[c.id];
-            return val === undefined || val === null ? 0 : val;
-          })
+          r.hub || '',
+          ...currentCols.map((c) => Number(r.quantities[c.id]) || 0),
+          rowTotal,
         ]);
       });
 
-      // Total summary row
       aoa.push([
         'TOTAL',
         '',
         '',
-        `${activeRows.length} Facilities`,
         '',
-        ...(isHubMapped ? [''] : []),
-        ...activeCols.map(c => activeRows.reduce((sum, r) => sum + (Number(r.quantities[c.id]) || 0), 0))
+        `${filteredRows.length} Facilities`,
+        '',
+        `${uniqueHubs.length} Hubs`,
+        ...currentCols.map((c) => columnTotals[c.id] || 0),
+        grandTotalUnits,
       ]);
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       ws['!cols'] = [
-        { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 38 }, { wch: 16 },
-        ...(isHubMapped ? [{ wch: 12 }] : []),
-        ...activeCols.map(() => ({ wch: 22 }))
+        { wch: 6 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 14 },
+        { wch: 40 },
+        { wch: 16 },
+        { wch: 10 },
+        ...currentCols.map(() => ({ wch: 22 })),
+        { wch: 12 },
       ];
-
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Mapped Breakdown Matrix');
-      XLSX.writeFile(wb, `Mapped_Breakdown_Matrix_${currentDateStr}.xlsx`);
-      setUploadFeedback({ message: `✓ Exported complete Excel file (.xlsx) with ${activeRows.length} facilities${isHubMapped ? ', auto-inserted HUBs' : ''}, and ${activeCols.length} exact equipment columns.`, type: 'success' });
+      XLSX.utils.book_append_sheet(wb, ws, 'Facility Breakdown');
+      XLSX.writeFile(wb, `EPSS_Mapping_Breakdown_Matrix_${dateStr}.xlsx`);
+      setUploadFeedback({
+        message: `Exported Facility Breakdown Matrix (${filteredRows.length} facilities) to Excel.`,
+        type: 'success',
+      });
     } else {
-      // CSV format
-      const exportData = activeRows.map(row => {
-        const entry: any = {
-          'Region': row.region,
-          'Zone': row.zone,
-          'Woreda': row.woreda,
-          'Name of health facility': row.healthFacility || row.customerDescription,
-          'List of Packages': row.packages || ''
+      const exportData = filteredRows.map((row, idx) => {
+        const rowTotal = currentCols.reduce((s, c) => s + (Number(row.quantities[c.id]) || 0), 0);
+        const entry: Record<string, any> = {
+          'S/N': idx + 1,
+          Region: row.region || '',
+          Zone: row.zone || '',
+          Woreda: row.woreda || '',
+          'Name of health facility': row.healthFacility || row.customerDescription || '',
+          'List of Packages': row.packages || '',
+          HUB: row.hub || '',
         };
-        if (isHubMapped) {
-          entry['HUB'] = row.hub || '';
-        }
-        activeCols.forEach(col => {
-          entry[col.name] = row.quantities[col.id] !== undefined ? row.quantities[col.id] : 0;
+        currentCols.forEach((col) => {
+          entry[col.name] = Number(row.quantities[col.id]) || 0;
         });
+        entry.Total = rowTotal;
         return entry;
       });
-
-      downloadCSV(`Mapped_Breakdown_Matrix_${currentDateStr}.csv`, exportData);
-      setUploadFeedback({ message: `✓ Exported complete CSV with ${activeRows.length} facilities${isHubMapped ? ', auto-inserted HUBs' : ''}, and ${activeCols.length} exact equipment columns.`, type: 'success' });
+      downloadCSV(`EPSS_Mapping_Breakdown_Matrix_${dateStr}.csv`, exportData);
+      setUploadFeedback({
+        message: `Exported Facility Breakdown Matrix (${filteredRows.length} facilities) to CSV.`,
+        type: 'success',
+      });
     }
   };
 
-  const handleDownloadItemAggregationTemplate = (format: 'xlsx' | 'csv' = 'xlsx') => {
-    const headersRow1 = ['Hub', ...currentCols.map(c => c.name)];
-    const headersRow2 = ['', ...currentCols.map(c => c.code)];
-
-    const hubRows = hubAllocations.map(h => [
-      h.hubCode,
-      ...currentCols.map(c =>
-        currentRows
-          .filter(r => r.hub === h.hubCode)
-          .reduce((s, r) => s + (Number(r.quantities[c.id]) || 0), 0)
-      )
-    ]);
-
-    if (format === 'csv') {
-      const csvData = [
-        headersRow1,
-        headersRow2,
-        ...hubRows
-      ].map(r => r.map(c => `"${c}"`).join(',')).join('\n');
-
-      const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute('download', `Item_Aggregation_By_Hub_${new Date().toISOString().split('T')[0]}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setUploadFeedback({ message: '✓ Downloaded Item Aggregation CSV template matching Hub layout!', type: 'success' });
+  const handleDownloadAggregationByHub = (format: 'xlsx' | 'csv' = 'xlsx') => {
+    if (hubAggregationRows.length === 0) {
+      setUploadFeedback({ message: 'No aggregation data available to export.', type: 'error' });
       return;
     }
 
-    const aoa = [
-      headersRow1,
-      headersRow2,
-      ...hubRows
-    ];
+    const dateStr = new Date().toISOString().split('T')[0];
 
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    if (format === 'xlsx') {
+      const aoa: any[][] = [];
+      aoa.push([
+        'S/N',
+        'HUB',
+        'Hub Region / Area',
+        'Facilities Count',
+        ...currentCols.map((c) => c.name),
+        'Total Units',
+      ]);
+      aoa.push([
+        '',
+        '',
+        '',
+        '',
+        ...currentCols.map((c) => c.code),
+        '',
+      ]);
+
+      hubAggregationRows.forEach((agg, idx) => {
+        aoa.push([
+          idx + 1,
+          agg.hubCode,
+          agg.regionLabel,
+          agg.facilitiesCount,
+          ...currentCols.map((c) => agg.quantities[c.id] || 0),
+          agg.totalUnits,
+        ]);
+      });
+
+      aoa.push([
+        'TOTAL',
+        `${hubAggregationRows.length} Hubs`,
+        '',
+        filteredRows.length,
+        ...currentCols.map((c) => columnTotals[c.id] || 0),
+        grandTotalUnits,
+      ]);
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 6 },
+        { wch: 12 },
+        { wch: 24 },
+        { wch: 16 },
+        ...currentCols.map(() => ({ wch: 22 })),
+        { wch: 14 },
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Aggregation Item Breakdown');
+      XLSX.writeFile(wb, `EPSS_Item_Aggregation_By_Hub_${dateStr}.xlsx`);
+      setUploadFeedback({
+        message: `Exported Aggregation Item Breakdown (${hubAggregationRows.length} hubs) to Excel.`,
+        type: 'success',
+      });
+    } else {
+      const exportData = hubAggregationRows.map((agg, idx) => {
+        const entry: Record<string, any> = {
+          'S/N': idx + 1,
+          HUB: agg.hubCode,
+          'Hub Region / Area': agg.regionLabel,
+          'Facilities Count': agg.facilitiesCount,
+        };
+        currentCols.forEach((col) => {
+          entry[col.name] = agg.quantities[col.id] || 0;
+        });
+        entry['Total Units'] = agg.totalUnits;
+        return entry;
+      });
+      downloadCSV(`EPSS_Item_Aggregation_By_Hub_${dateStr}.csv`, exportData);
+      setUploadFeedback({
+        message: `Exported Aggregation Item Breakdown (${hubAggregationRows.length} hubs) to CSV.`,
+        type: 'success',
+      });
+    }
+  };
+
+  const handleDownloadHubDirectory = () => {
+    if (filteredRows.length === 0) {
+      setUploadFeedback({ message: 'No facility rows available to export.', type: 'error' });
+      return;
+    }
+    const dateStr = new Date().toISOString().split('T')[0];
+    const rows = filteredRows.map((r, idx) => {
+      const hubCode = r.hub || '';
+      const hubInfo = hubCode ? EPSS_HUBS_REGISTRY.find((h) => h.code === hubCode) : undefined;
+      const totalUnits = currentCols.reduce((sum, c) => sum + (Number(r.quantities[c.id]) || 0), 0);
+      return {
+        'S/N': idx + 1,
+        Region: r.region || '',
+        Zone: r.zone || '',
+        Woreda: r.woreda || '',
+        'Health Facility Name': r.healthFacility || r.customerDescription || '',
+        Package: r.packages || '',
+        'Delivering HUB': hubCode || 'Unmapped',
+        'Hub Location': hubInfo?.address || hubInfo?.region || r.region || '',
+        'Total Units': totalUnits,
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
     ws['!cols'] = [
+      { wch: 6 },
+      { wch: 16 },
+      { wch: 16 },
       { wch: 14 },
-      ...currentCols.map(() => ({ wch: 24 }))
+      { wch: 40 },
+      { wch: 14 },
+      { wch: 14 },
+      { wch: 24 },
+      { wch: 14 },
     ];
-
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Item Aggregation');
-    XLSX.writeFile(wb, `Item_Aggregation_By_Hub_Matrix_${new Date().toISOString().split('T')[0]}.xlsx`);
-    setUploadFeedback({ message: '✓ Downloaded Item Aggregation Excel (.xlsx) template matching Hub layout!', type: 'success' });
+    XLSX.utils.book_append_sheet(wb, ws, 'HF to Hub Directory');
+    XLSX.writeFile(wb, `EPSS_HF_to_Hub_Directory_${dateStr}.xlsx`);
+    setUploadFeedback({
+      message: `Exported HF to Hub Directory (${rows.length} facilities) to Excel.`,
+      type: 'success',
+    });
   };
 
-  const handleDownloadExactTemplate = (format: 'xlsx' | 'csv' = 'xlsx') => {
-    const headersRow1 = [
-      '', '', '', '', 'List of Packeges',
-      ...currentCols.map(c => c.name)
+  const handleDownloadHfTemplate = () => {
+    const sampleHfs = (hfListItems || []).slice(0, 15);
+    const header1 = [
+      'Region',
+      'Zone',
+      'Woreda',
+      'Name of health facility',
+      'List of Packages',
+      'Anesthesia Machine',
+      'Patient Monitor',
+      'Oxygen Concentrator',
     ];
-    const headersRow2 = [
-      'Region', 'Zone', 'Woreda', 'Name of health facility', '',
-      ...currentCols.map(c => c.code)
-    ];
+    const header2 = ['', '', '', '', '', '403-XRRD-0101', '401-MON-0102', '401-OXY-0101'];
+    const dataRows =
+      sampleHfs.length > 0
+        ? sampleHfs.map((hf) => [
+            hf.region || '',
+            hf.zoneDescription || hf.zoneCode || '',
+            hf.woredaDescription || hf.woreda || '',
+            hf.customerDescription || hf.customer || '',
+            '',
+            0,
+            0,
+            0,
+          ])
+        : [['Oromia', 'East Shewa', 'Adama', 'Adama General Hospital', 'OR', 1, 2, 3]];
 
-    const facilityRows: any[][] = (hfListItems || []).map(hf => [
-      hf.region || '',
-      hf.zoneDescription || hf.zoneCode || '',
-      hf.woredaDescription || hf.woreda || '',
-      hf.customerDescription || hf.customer || '',
-      '',
-      ...currentCols.map(() => 0)
-    ]);
-
-    if (format === 'csv') {
-      const csvData = [
-        headersRow1,
-        headersRow2,
-        ...facilityRows
-      ].map(r => r.map(c => `"${c}"`).join(',')).join('\n');
-
-      const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute('download', `Health_Facility_Allocation_Matrix_Template_${new Date().toISOString().split('T')[0]}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setUploadFeedback({ message: `✓ Downloaded Health Facility Allocation Matrix CSV template with ${facilityRows.length} facilities!`, type: 'success' });
-      return;
-    }
-
-    const aoa = [
-      headersRow1,
-      headersRow2,
-      ...facilityRows
-    ];
-
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const ws = XLSX.utils.aoa_to_sheet([header1, header2, ...dataRows]);
     ws['!cols'] = [
-      { wch: 16 }, { wch: 18 }, { wch: 14 }, { wch: 42 }, { wch: 12 },
-      ...currentCols.map(() => ({ wch: 22 }))
+      { wch: 16 },
+      { wch: 16 },
+      { wch: 14 },
+      { wch: 40 },
+      { wch: 16 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
     ];
-
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'HF Allocation Matrix');
-    XLSX.writeFile(wb, `Health_Facility_Allocation_Matrix_Template_${new Date().toISOString().split('T')[0]}.xlsx`);
-    setUploadFeedback({ message: `✓ Downloaded Health Facility Allocation Matrix Excel (.xlsx) template with ${facilityRows.length} facilities!`, type: 'success' });
+    XLSX.utils.book_append_sheet(wb, ws, 'Breakdown Template');
+    XLSX.writeFile(
+      wb,
+      `EPSS_Mapping_Breakdown_Template_${new Date().toISOString().split('T')[0]}.xlsx`
+    );
   };
-
-  const [showTemplateModal, setShowTemplateModal] = useState(false);
-  const [activeTemplateTab, setActiveTemplateTab] = useState<'item-agg' | 'hf-matrix'>('item-agg');
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-cyan-900 via-indigo-900 to-slate-900 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden border border-cyan-500/30">
-        <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-          <MapIcon size={160} />
-        </div>
-        
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-cyan-500/20 backdrop-blur-md rounded-2xl border border-cyan-400/30 text-cyan-400">
-                <Layers className="w-6 h-6" />
-              </div>
-              <div>
-                <h2 className="text-2xl font-black tracking-tight uppercase flex items-center gap-2 flex-wrap">
-                  <span>Mapping Breakdown System</span>
-                  {isHubMapped && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-emerald-500/30 text-emerald-300 font-bold border border-emerald-400/50 flex items-center gap-1 animate-in fade-in">
-                      <CheckCircle2 size={12} className="text-emerald-400" />
-                      HUBs Mapped & Ready for Download
-                    </span>
-                  )}
-                </h2>
-              </div>
+    <div className="space-y-4">
+      {/* Header Bar */}
+      <div className="bg-slate-900 rounded-2xl p-5 text-white border border-slate-800 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 bg-slate-800 rounded-xl border border-slate-700 text-cyan-400 shrink-0">
+              <Layers className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+                Mapping Breakdown System
+              </h2>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Standalone breakdown upload &amp; Hub mapping using HF Master List ({hfListItems.length.toLocaleString()} facilities)
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleClearAllData}
               disabled={isAnalyzing || currentRows.length === 0}
-              className={`px-4 py-2.5 rounded-full font-black text-xs sm:text-sm shadow-lg transition-all transform active:scale-95 border tracking-wider uppercase flex items-center gap-2 ${
-                currentRows.length === 0
-                  ? 'bg-slate-800/50 border-slate-700/60 text-slate-500 cursor-not-allowed'
-                  : 'bg-rose-600/90 hover:bg-rose-500 border-rose-400/70 text-white cursor-pointer'
-              }`}
-              title="Clear all matrix data and previous uploads before mapping"
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              title="Clear all uploaded rows and mappings"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-3.5 h-3.5 text-rose-400" />
               <span>All Clear</span>
             </button>
 
             <button
               type="button"
-              onClick={handleMapWithHubs}
-              disabled={isAnalyzing}
-              className={`px-5 py-2.5 rounded-full font-black text-xs sm:text-sm shadow-xl transition-all transform active:scale-95 border cursor-pointer tracking-wider uppercase flex items-center gap-2 ${
-                isHubMapped 
-                  ? 'bg-emerald-600 hover:bg-emerald-700 border-emerald-400 text-white' 
-                  : 'bg-indigo-600 hover:bg-indigo-700 border-indigo-400 text-white'
-              }`}
-            >
-              {isAnalyzing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <MapIcon className="w-4 h-4" />}
-              <span>{isHubMapped ? 'Re-Map HF to HUB' : 'Map HF to HUB'}</span>
-            </button>
-
-            {/* Upload Option for Mapping Breakdown System */}
-            <button
-              type="button"
               onClick={() => setIsUploadModalOpen(true)}
-              className="px-4 py-2.5 rounded-full bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/80 text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer transition shadow-xl transform active:scale-95 uppercase tracking-wider"
-              title="Upload Health Facility Breakdown Matrix spreadsheet (.xlsx / .csv)"
+              className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Upload className="w-4 h-4" />
+              <Upload className="w-3.5 h-3.5" />
               <span>Upload Option</span>
             </button>
 
-            {/* Direct Download Option - prominently available and highlighted after MAP HF to Hub */}
+            <button
+              type="button"
+              onClick={handleMapWithHubs}
+              disabled={isAnalyzing || currentRows.length === 0}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+                isHubMapped
+                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+              }`}
+            >
+              {isAnalyzing ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <MapIcon className="w-3.5 h-3.5" />
+              )}
+              <span>{isHubMapped ? 'Re-Map HF to HUB' : 'Map HF to HUB'}</span>
+            </button>
+
             <div className="relative">
-              {isHubMapped ? (
+              <button
+                type="button"
+                disabled={currentRows.length === 0}
+                onClick={() => setIsDownloadDropdownOpen((prev) => !prev)}
+                className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-slate-900 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${
+                    isDownloadDropdownOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {isDownloadDropdownOpen && (
                 <>
-                  <div className="flex items-center rounded-full bg-emerald-500 hover:bg-emerald-400 shadow-xl border border-emerald-300 text-slate-950 font-black transition-all transform active:scale-95 group">
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setIsDownloadDropdownOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-50 text-slate-900">
                     <button
                       type="button"
-                      onClick={() => handleDownloadMappedData('xlsx')}
-                      className="px-4 py-2.5 text-xs sm:text-sm tracking-wider uppercase flex items-center gap-2 cursor-pointer font-black text-slate-950 hover:text-black transition rounded-l-full"
-                      title="Download complete mapped health facility to hub matrix as Microsoft Excel (.xlsx)"
+                      onClick={() => {
+                        handleDownloadFacilityMatrix('xlsx');
+                        setIsDownloadDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-100 text-left text-xs font-semibold cursor-pointer"
                     >
-                      <Download className="w-4 h-4 text-slate-950" />
-                      <span>Download Mapped Data (.xlsx)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsDownloadDropdownOpen(!isDownloadDropdownOpen)}
-                      className="px-3 py-2.5 border-l border-emerald-600/40 hover:bg-emerald-600 text-slate-950 cursor-pointer rounded-r-full transition flex items-center justify-center"
-                      title="Choose download format (.xlsx or .csv)"
-                    >
-                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isDownloadDropdownOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                  </div>
-
-                  {isDownloadDropdownOpen && (
-                    <>
-                      <div 
-                        className="fixed inset-0 z-40" 
-                        onClick={() => setIsDownloadDropdownOpen(false)} 
-                      />
-                      <div className="absolute right-0 mt-2 w-84 bg-[#0a0f1d] border-2 border-emerald-400/80 rounded-2xl shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 text-slate-100">
-                        <div className="px-3 py-2 border-b border-slate-800">
-                          <span className="text-[10px] font-black text-emerald-400 uppercase tracking-wider block">
-                            Download Mapped Hub Data Options
-                          </span>
-                          <span className="text-[11px] text-slate-400">
-                            Official EPSS matrix with auto-inserted HUB delivering plants
-                          </span>
-                        </div>
-                        <div className="p-1 space-y-1 mt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleDownloadMappedData('xlsx');
-                              setIsDownloadDropdownOpen(false);
-                            }}
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-emerald-500/20 text-left transition group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
-                                <FileSpreadsheet className="w-4 h-4" />
-                              </div>
-                              <div>
-                                <p className="text-xs font-bold text-white group-hover:text-emerald-300">1. Full Breakdown Matrix (.xlsx)</p>
-                                <p className="text-[10px] text-slate-400">Multi-tier equipment header, HUB column & totals</p>
-                              </div>
-                            </div>
-                            <Download className="w-3.5 h-3.5 text-slate-400 group-hover:text-white" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleDownloadHubAllocationList('xlsx');
-                              setIsDownloadDropdownOpen(false);
-                            }}
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-teal-500/20 text-left transition group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="p-2 rounded-lg bg-teal-500/20 text-teal-400 group-hover:bg-teal-500 group-hover:text-slate-950 transition">
-                                <Building2 className="w-4 h-4" />
-                              </div>
-                              <div>
-                                <p className="text-xs font-bold text-white group-hover:text-teal-300">2. HF to Hub Directory (.xlsx)</p>
-                                <p className="text-[10px] text-slate-400">Clean list of facilities & designated EPSS Hubs</p>
-                              </div>
-                            </div>
-                            <Download className="w-3.5 h-3.5 text-slate-400 group-hover:text-white" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleDownloadMappedData('csv');
-                              setIsDownloadDropdownOpen(false);
-                            }}
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-cyan-500/20 text-left transition group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="p-2 rounded-lg bg-cyan-500/20 text-cyan-400 group-hover:bg-cyan-500 group-hover:text-slate-950 transition">
-                                <FileText className="w-4 h-4" />
-                              </div>
-                              <div>
-                                <p className="text-xs font-bold text-white group-hover:text-cyan-300">3. Standard CSV Matrix (.csv)</p>
-                                <p className="text-[10px] text-slate-400">Comma-separated matrix with HUB column</p>
-                              </div>
-                            </div>
-                            <Download className="w-3.5 h-3.5 text-slate-400 group-hover:text-white" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleDownloadItemAggregationTemplate('xlsx');
-                              setIsDownloadDropdownOpen(false);
-                            }}
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-amber-500/20 text-left transition group cursor-pointer border-t border-slate-800"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="p-2 rounded-lg bg-amber-500/20 text-amber-400 group-hover:bg-amber-500 group-hover:text-slate-950 transition">
-                                <Building className="w-4 h-4" />
-                              </div>
-                              <div>
-                                <p className="text-xs font-bold text-white group-hover:text-amber-300">4. Hub Item Aggregation Matrix (.xlsx)</p>
-                                <p className="text-[10px] text-slate-400">Aggregated quantities per delivering Hub</p>
-                              </div>
-                            </div>
-                            <Download className="w-3.5 h-3.5 text-slate-400 group-hover:text-white" />
-                          </button>
+                      <FileSpreadsheet className="w-4 h-4 text-slate-600 shrink-0" />
+                      <div>
+                        <div>Facility Breakdown Matrix (.xlsx)</div>
+                        <div className="text-[11px] font-normal text-slate-500">
+                          All facilities, Hub column &amp; item totals
                         </div>
                       </div>
-                    </>
-                  )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleDownloadAggregationByHub('xlsx');
+                        setIsDownloadDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-100 text-left text-xs font-semibold cursor-pointer"
+                    >
+                      <Layers className="w-4 h-4 text-slate-600 shrink-0" />
+                      <div>
+                        <div>Aggregation Item Breakdown (.xlsx)</div>
+                        <div className="text-[11px] font-normal text-slate-500">
+                          Summed quantities grouped by Hub
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleDownloadHubDirectory();
+                        setIsDownloadDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-100 text-left text-xs font-semibold cursor-pointer"
+                    >
+                      <MapIcon className="w-4 h-4 text-slate-600 shrink-0" />
+                      <div>
+                        <div>HF to Hub Directory (.xlsx)</div>
+                        <div className="text-[11px] font-normal text-slate-500">
+                          Facility list with matched delivering Hub
+                        </div>
+                      </div>
+                    </button>
+                    <div className="my-1 border-t border-slate-100" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleDownloadFacilityMatrix('csv');
+                        setIsDownloadDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-100 text-left text-xs font-medium text-slate-700 cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>Facility Breakdown (.csv)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleDownloadAggregationByHub('csv');
+                        setIsDownloadDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-100 text-left text-xs font-medium text-slate-700 cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>Aggregation Item Breakdown (.csv)</span>
+                    </button>
+                  </div>
                 </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleMapWithHubs()}
-                  className="px-4 py-2.5 rounded-full bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-600/70 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition shadow-md"
-                  title="Click to Map HF to HUB first to enable Mapped Matrix download"
-                >
-                  <Download size={15} className="text-slate-400" />
-                  <span>Download Option</span>
-                </button>
               )}
             </div>
           </div>
         </div>
 
         {uploadFeedback && (
-          <div className={`mt-4 p-3 rounded-xl flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 ${
-            uploadFeedback.type === 'success' ? 'bg-emerald-500/20 border border-emerald-500/40 text-white' : 
-            uploadFeedback.type === 'info' ? 'bg-cyan-500/20 border border-cyan-500/40 text-white' : 
-            'bg-rose-500/20 border border-rose-500/40 text-white'
-          }`}>
-            <div className="flex items-center gap-2 text-xs font-bold">
-              {uploadFeedback.type === 'success' ? <ShieldCheck size={16} /> : <AlertCircle size={16} />}
+          <div
+            className={`mt-3.5 px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-xs font-medium border ${
+              uploadFeedback.type === 'success'
+                ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-100'
+                : uploadFeedback.type === 'info'
+                ? 'bg-slate-800 border-slate-700 text-slate-100'
+                : 'bg-rose-950/60 border-rose-700/70 text-rose-100'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {uploadFeedback.type === 'success' ? (
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-slate-300 shrink-0" />
+              )}
               <span>{uploadFeedback.message}</span>
             </div>
-            <button onClick={() => setUploadFeedback(null)} className="p-1 hover:bg-white/10 rounded-lg cursor-pointer">
-              <X size={14} />
+            <button
+              type="button"
+              onClick={() => setUploadFeedback(null)}
+              className="p-1 hover:bg-white/10 rounded cursor-pointer shrink-0"
+              aria-label="Dismiss notification"
+            >
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
       </div>
 
-
-
-      {/* Main Breakdown Matrix Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
-        <RegionBreakdownMatrixTable
-          data={matrixData}
-          onUpdateData={(updated) => setMatrixData(updated)}
-          isEditable={true}
-          title="EPSS Health Facility Breakdown to Hubs/Branches Matrix"
-          subtitle="Official Health Facility breakdown showing delivering plants (Hubs/Branches) and allocated medical devices"
-          hfListItems={hfListItems}
-          showHubColumn={true}
-          isHubMappedInitially={true}
-          hideEquipmentConfigurator={true}
-        />
-      </div>
-
-      {/* MODAL 1: TRANSMIT BREAKDOWN TO EPSS HUBS & BRANCHES */}
-      {isHubTransmitModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-scale-in max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <Send className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
-                    <span>Submit Breakdown to Hubs & Branches</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800 font-mono font-bold">
-                      Direct Transmittal
-                    </span>
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsHubTransmitModalOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4 overflow-y-auto flex-1 pr-1">
-              {/* Summary Stats */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Target Recipients</div>
-                  <div className="text-sm font-black text-slate-900 mt-0.5">{uniqueHubsCount} Regional Hubs</div>
-                  <div className="text-[10px] text-emerald-600 font-semibold">Delivering Plants Active</div>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Health Facilities</div>
-                  <div className="text-sm font-black text-slate-900 mt-0.5">{currentRows.length} Facilities</div>
-                  <div className="text-[10px] text-slate-500">Mapped with catchment hubs</div>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Equipment Quantity</div>
-                  <div className="text-sm font-black text-slate-900 mt-0.5">{totalAllocatedUnits.toLocaleString()} Units</div>
-                  <div className="text-[10px] text-slate-500">{currentCols.length} Device Types</div>
-                </div>
-              </div>
-
-              {/* Hub Allocations Summary List */}
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                  <span className="flex items-center gap-1.5">
-                    <Truck className="w-4 h-4 text-emerald-600" />
-                    <span>Allocations by Delivering Hub / Branch:</span>
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-500">{hubAllocations.length} Hubs assigned</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-48 overflow-y-auto pt-1">
-                  {hubAllocations.map(hub => (
-                    <div key={hub.hubCode} className="p-2 bg-white rounded-xl border border-slate-200 shadow-2xs">
-                      <div className="flex items-center justify-between">
-                        <span className="px-1.5 py-0.5 rounded font-black text-[10px] bg-yellow-300 text-slate-950 font-mono">
-                          {hub.hubCode}
-                        </span>
-                        <span className="font-black text-xs text-emerald-700">
-                          {hub.unitsCount} <span className="text-[9px] text-slate-400 font-normal">units</span>
-                        </span>
-                      </div>
-                      <div className="text-[10px] font-bold text-slate-700 truncate mt-1">{hub.name}</div>
-                      <div className="text-[9px] text-slate-400">{hub.facilitiesCount} facilities</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Transmittal Metadata */}
-              <div className="p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                  <h4 className="text-[11px] font-black text-slate-900 uppercase">Official Transmittal & Signatory Authority</h4>
-                </div>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Transmittal Ref *</label>
-                    <input 
-                      type="text"
-                      value={transmittalRef}
-                      onChange={(e) => setTransmittalRef(e.target.value)}
-                      placeholder="Enter transmittal ref"
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Authorized Dispatcher *</label>
-                    <input 
-                      type="text"
-                      value={signatoryName}
-                      onChange={(e) => setSignatoryName(e.target.value)}
-                      placeholder="Enter authorized dispatcher"
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Official Role *</label>
-                    <input 
-                      type="text"
-                      value={signatoryRole}
-                      onChange={(e) => setSignatoryRole(e.target.value)}
-                      placeholder="Enter official role"
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none transition"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsHubTransmitModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition cursor-pointer text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await pushCentralMasterData({
-                      dspReceivedMohRows: currentRows,
-                      updatedBy: `${signatoryName} (${signatoryRole})`,
-                      updateKind: `Transmitted Breakdown to ${uniqueHubsCount} EPSS Hubs & Branches (${currentRows.length} Facilities, ${totalAllocatedUnits} Units)`
-                    });
-                  } catch (e) {
-                    console.warn(e);
-                  }
-                  handleDownloadMappedData('xlsx');
-                  setIsHubTransmitModalOpen(false);
-                  setUploadFeedback({
-                    message: `✓ Breakdown successfully submitted to ${uniqueHubsCount} EPSS Hubs & Branches under Transmittal Ref #${transmittalRef}. Branch dispatch manifests generated.`,
-                    type: 'success'
-                  });
-                }}
-                className="px-6 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 text-xs"
-              >
-                <Send className="w-4 h-4" />
-                <span>Confirm &amp; Dispatch to {uniqueHubsCount} Hubs/Branches</span>
-              </button>
-            </div>
+      {/* Empty State or Smart Table Workspace */}
+      {currentRows.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-4">
+          <div className="w-12 h-12 mx-auto rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600">
+            <FileSpreadsheet className="w-6 h-6" />
+          </div>
+          <div className="max-w-md mx-auto space-y-1.5">
+            <h3 className="text-sm font-bold text-slate-900">No Breakdown Data Loaded</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Upload an Excel (.xlsx) or CSV spreadsheet with facility allocations. Facility names are matched automatically to the nearest Health Facility in your HF Master List (ignoring case sensitivity and spaces) to assign delivering Hubs and build the Item Aggregation Breakdown.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setIsUploadModalOpen(true)}
+              className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Upload Breakdown File</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadHfTemplate}
+              className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download Template (.xlsx)</span>
+            </button>
           </div>
         </div>
-      )}
-
-      {/* MODAL 2: SEND BREAKDOWN VIA EMAIL TO HUB MANAGERS */}
-      {isHubEmailModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-scale-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-cyan-50 text-cyan-700 border border-cyan-200">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-slate-900 uppercase">Send Breakdown Email to Hub Managers</h3>
-                </div>
-              </div>
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+          {/* Smart Table Controls Bar */}
+          <div className="p-3.5 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white">
+            {/* Segmented View Tabs: Facility Breakdown vs Aggregation Item Breakdown */}
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200 self-start">
               <button
                 type="button"
-                onClick={() => setIsHubEmailModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-slate-700">To (Hub Distribution Logistics Desk)</label>
-                <input
-                  type="text"
-                  value={hubRecipientEmails}
-                  onChange={(e) => setHubRecipientEmails(e.target.value)}
-                  placeholder="Enter hub recipient email addresses..."
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono text-[11px] text-slate-800 focus:border-cyan-500 outline-none"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-slate-700">Subject</label>
-                <input
-                  type="text"
-                  readOnly
-                  value={`Official EPSS Health Facility Allocation Matrix for Regional Hubs & Branches - ${new Date().toISOString().split('T')[0]}`}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-slate-700">Payload Summary Preview</label>
-                <textarea
-                  rows={4}
-                  readOnly
-                  value={`EPSS Health Facility Breakdown Matrix for Regional Hubs & Branches\nDate: ${new Date().toISOString().split('T')[0]}\nTotal Delivering Hubs: ${uniqueHubsCount} Plants\nTotal Health Facilities: ${currentRows.length}\nTotal Equipment: ${totalAllocatedUnits} Units\nStatus: Approved for Receiving & Branch Dispatch`}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-[11px] text-slate-700"
-                />
-              </div>
-
-              <div className="p-3 rounded-xl bg-cyan-50/70 border border-cyan-200 flex items-center justify-between text-cyan-950">
-                <div className="flex items-center gap-2">
-                  <FileSpreadsheet className="w-5 h-5 text-cyan-600" />
-                  <div>
-                    <div className="font-bold text-xs">EPSS_Hub_Branch_Allocation_Matrix_${new Date().toISOString().split('T')[0]}.xlsx</div>
-                    <div className="text-[10px] text-cyan-700">Official Matrix with Delivering Plant (HUB) Column</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadMappedData('xlsx')}
-                  className="px-2.5 py-1 bg-white hover:bg-cyan-100 text-cyan-800 border border-cyan-200 rounded-lg text-xs font-bold transition cursor-pointer"
-                >
-                  Download
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setIsHubEmailModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsHubEmailModalOpen(false);
-                  handleDownloadMappedData('xlsx');
-                  const subject = encodeURIComponent(`Official EPSS Health Facility Allocation Matrix for Regional Hubs & Branches`);
-                  const body = encodeURIComponent(`Dear EPSS Hub & Branch Logistics Teams,\n\nPlease find attached the official Health Facility Breakdown & Allocation Matrix for regional warehouse dispatch and facility delivery.\nTotal Facilities: ${currentRows.length}\nTotal Equipment Units: ${totalAllocatedUnits}\nDate: ${new Date().toISOString().split('T')[0]}\n\nBest regards,\nEPSS Medical Device Directorate`);
-                  window.location.href = `mailto:${encodeURIComponent(hubRecipientEmails.trim())}?subject=${subject}&body=${body}`;
-                  setUploadFeedback({
-                    message: '📧 Opened email client targeting EPSS Hub Managers & downloaded matrix Excel file.',
-                    type: 'success'
-                  });
-                }}
-                className="px-5 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-bold text-xs transition flex items-center gap-2"
-              >
-                <Mail className="w-4 h-4" />
-                <span>Open Email Client & Download Matrix</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 3: SEND BREAKDOWN VIA WHATSAPP HUB OPERATIONS DESK */}
-      {isHubWhatsAppModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-scale-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <MessageCircle className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-slate-900 uppercase">Hub Logistics WhatsApp Dispatch Desk</h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsHubWhatsAppModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-slate-700">Dispatch Broadcast Message</label>
-                <textarea
-                  rows={6}
-                  readOnly
-                  value={`*EPSS HEALTH FACILITY BREAKDOWN DISPATCH TO HUBS & BRANCHES*\nDate: ${new Date().toISOString().split('T')[0]}\nStatus: Official Allocation Matrix Ready for Branch Receiving & Dispatch\nDelivering Hubs: Regional Hub Network (${uniqueHubsCount} Hubs)\nTotal Facilities: ${currentRows.length}\nTotal Units: ${totalAllocatedUnits} Units\nDispatch Authority: EPSS Medical Device Directorate\nAttached File: EPSS_Hub_Branch_Allocation_Matrix_${new Date().toISOString().split('T')[0]}.xlsx`}
-                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-[11px] text-slate-800"
-                />
-              </div>
-
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs">
-                <div className="font-bold flex items-center gap-1.5 text-emerald-900">
-                  <Check className="w-4 h-4 text-emerald-600" />
-                  <span>Transmittal payload prepared for Regional Hub Coordinators</span>
-                </div>
-                <div className="text-[11px] text-emerald-700 mt-0.5">
-                  Clicking below will launch WhatsApp Web and automatically download the complete Excel allocation matrix.
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setIsHubWhatsAppModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsHubWhatsAppModalOpen(false);
-                  handleDownloadMappedData('xlsx');
-                  const msg = `*EPSS HEALTH FACILITY BREAKDOWN DISPATCH TO HUBS & BRANCHES*\nDate: ${new Date().toISOString().split('T')[0]}\nStatus: Official Allocation Matrix Ready for Branch Receiving & Dispatch\nDelivering Hubs: Regional Hub Network (${uniqueHubsCount} Hubs)\nTotal Facilities: ${currentRows.length}\nTotal Units: ${totalAllocatedUnits} Units\nDispatch Authority: EPSS Medical Device Directorate`;
-                  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
-                  setUploadFeedback({
-                    message: '💬 Launched Hub WhatsApp dispatch desk & downloaded breakdown matrix Excel file.',
-                    type: 'success'
-                  });
-                }}
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition flex items-center gap-2"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>Launch WhatsApp Desk & Download Matrix</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Official Matrix Template Preview & Download Modal matching {94FE6776-C928-45B7-9B5E-5EABF286140A}.png */}
-      {showTemplateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-5xl w-full p-6 space-y-6 overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-amber-100 text-amber-800 rounded-2xl border border-amber-200">
-                  <FileSpreadsheet className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
-                    <span>Equipment Breakdown Matrix Template</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-900 font-mono font-bold">
-                      Standard EPSS Format
-                    </span>
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Official 2-tier matrix structure with item codes, package designations, and highlighted Hub column
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setShowTemplateModal(false)}
-                className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition cursor-pointer"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Tab Selector in Modal */}
-            <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-              <button
-                type="button"
-                onClick={() => setActiveTemplateTab('item-agg')}
-                className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 transition cursor-pointer border ${
-                  activeTemplateTab === 'item-agg'
-                    ? 'bg-slate-900 text-white border-amber-400 ring-2 ring-amber-400/30'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border-slate-200'
+                onClick={() => setActiveTab('facility')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                  activeTab === 'facility'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)] animate-pulse" />
-                <span>Item Aggregation Template (by Hub)</span>
+                Facility Breakdown ({filteredRows.length.toLocaleString()})
               </button>
-
               <button
                 type="button"
-                onClick={() => setActiveTemplateTab('hf-matrix')}
-                className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 transition cursor-pointer border ${
-                  activeTemplateTab === 'hf-matrix'
-                    ? 'bg-slate-900 text-white border-amber-400 ring-2 ring-amber-400/30'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border-slate-200'
+                onClick={() => setActiveTab('aggregation')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                  activeTab === 'aggregation'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Health Facility Allocation Matrix Template</span>
+                Aggregation Item Breakdown ({hubAggregationRows.length.toLocaleString()} Hubs)
               </button>
             </div>
 
-            {/* Dynamic Visual Table Preview */}
-            {activeTemplateTab === 'item-agg' ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                  <span>Item Aggregation Layout (by EPSS Distribution Hub):</span>
-                  <span className="text-[11px] font-mono text-slate-500">Hub column + Equipment columns with catalog codes</span>
-                </div>
+            {/* Filters & Summary Metadata */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-56">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search facility, region, hub..."
+                  className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-500"
+                />
+              </div>
 
-                <div className="border border-slate-300 rounded-xl overflow-x-auto shadow-inner bg-slate-50 max-h-80">
-                  <table className="w-full text-left text-xs border-collapse font-sans min-w-[500px]">
-                    <thead>
-                      {/* Header Row 1 */}
-                      <tr className="border-b border-slate-300">
-                        <th className="p-2.5 bg-yellow-300 text-slate-950 font-black border-r border-slate-300 min-w-[90px]">Hub</th>
-                        {currentCols.map((col, idx) => (
-                          <th key={col.id || idx} className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300 last:border-r-0">
-                            {col.name}
+              <select
+                value={selectedRegionFilter}
+                onChange={(e) => setSelectedRegionFilter(e.target.value)}
+                className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium cursor-pointer focus:outline-none focus:border-slate-500"
+                aria-label="Filter by region"
+              >
+                <option value="all">All Regions ({uniqueRegions.length})</option>
+                {uniqueRegions.map((reg) => (
+                  <option key={reg} value={reg}>
+                    {reg}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedHubFilter}
+                onChange={(e) => setSelectedHubFilter(e.target.value)}
+                className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium cursor-pointer focus:outline-none focus:border-slate-500"
+                aria-label="Filter by Hub"
+              >
+                <option value="all">All Hubs ({uniqueHubs.length})</option>
+                <option value="__unmapped__">Unmapped Only</option>
+                {uniqueHubs.map((hub) => (
+                  <option key={hub} value={hub}>
+                    {hub}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() =>
+                  activeTab === 'aggregation'
+                    ? handleDownloadAggregationByHub('xlsx')
+                    : handleDownloadFacilityMatrix('xlsx')
+                }
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>
+                  {activeTab === 'aggregation' ? 'Export Aggregation (.xlsx)' : 'Export Excel (.xlsx)'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Unboxed Typographic Metadata Strip (Clean, Zero Pills) */}
+          <div className="px-4 py-2 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
+              <span>
+                <strong className="text-slate-900 font-sans">
+                  {filteredRows.length.toLocaleString()}
+                </strong>{' '}
+                Facilities
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong className="text-slate-900 font-sans">
+                  {mappedFacilitiesCount.toLocaleString()}/{currentRows.length.toLocaleString()}
+                </strong>{' '}
+                Hub Mapped
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong className="text-slate-900 font-sans">
+                  {currentCols.length}
+                </strong>{' '}
+                Items
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong className="text-slate-900 font-sans">
+                  {formatNumber(grandTotalUnits)}
+                </strong>{' '}
+                Total Units
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
+              {isHubMapped && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+              <span>
+                {isHubMapped
+                  ? 'Non-editable mapped view · Matched from HF Master List'
+                  : 'Non-editable preview · Click "Map HF to HUB" to finalize Hub mapping'}
+              </span>
+            </div>
+          </div>
+
+          {/* VIEW 1: Clean Non-Editable Color-Free Smart Facility Breakdown Table */}
+          {activeTab === 'facility' ? (
+            <>
+              <div className="overflow-x-auto max-h-[68vh]">
+                <table className="w-full text-left text-xs border-collapse bg-white">
+                  <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
+                    <tr className="text-slate-700 font-semibold">
+                      <th className="py-2.5 px-3 border-r border-slate-200 text-center w-12">
+                        S/N
+                      </th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 min-w-[115px]">
+                        Region
+                      </th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 min-w-[120px]">
+                        Zone
+                      </th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 min-w-[100px]">
+                        Woreda
+                      </th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 min-w-[240px]">
+                        Name of Health Facility
+                      </th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 min-w-[110px] text-center">
+                        Packages
+                      </th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 min-w-[90px] text-center">
+                        HUB
+                      </th>
+                      {currentCols.map((col) => (
+                        <th
+                          key={col.id}
+                          className="py-2 px-3 border-r border-slate-200 min-w-[155px] text-right font-semibold leading-snug align-bottom"
+                          title={col.name}
+                        >
+                          <div className="line-clamp-2">{col.name}</div>
+                        </th>
+                      ))}
+                      <th className="py-2.5 px-3 min-w-[90px] text-right font-bold text-slate-900">
+                        Total
+                      </th>
+                    </tr>
+
+                    {currentCols.some((c) => Boolean(c.code)) && (
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-mono text-slate-500">
+                        <th className="py-1 px-3 border-r border-slate-200 font-normal" />
+                        <th className="py-1 px-3 border-r border-slate-200 font-normal" />
+                        <th className="py-1 px-3 border-r border-slate-200 font-normal" />
+                        <th className="py-1 px-3 border-r border-slate-200 font-normal" />
+                        <th className="py-1 px-3 border-r border-slate-200 font-normal text-left">
+                          Matched via HF Master List
+                        </th>
+                        <th className="py-1 px-3 border-r border-slate-200 font-normal" />
+                        <th className="py-1 px-3 border-r border-slate-200 font-normal text-center">
+                          Plant
+                        </th>
+                        {currentCols.map((col) => (
+                          <th
+                            key={`code-${col.id}`}
+                            className="py-1 px-3 border-r border-slate-200 text-right font-normal text-slate-500"
+                          >
+                            {col.code || '—'}
                           </th>
                         ))}
+                        <th className="py-1 px-3 text-right font-normal text-slate-500">Units</th>
                       </tr>
+                    )}
+                  </thead>
 
-                      {/* Header Row 2 (Material Codes) */}
-                      <tr className="border-b border-slate-300 bg-white font-mono text-[11px] text-slate-700">
-                        <td className="p-2 border-r border-slate-300 bg-yellow-100 font-bold text-yellow-950">Code</td>
-                        {currentCols.map((col, idx) => (
-                          <td key={`code-${col.id || idx}`} className="p-2 border-r border-slate-300 last:border-r-0 font-bold">
-                            {col.code}
-                          </td>
-                        ))}
+                  <tbody className="divide-y divide-slate-200 bg-white text-slate-800">
+                    {pagedRows.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={currentCols.length + 8}
+                          className="py-10 text-center text-slate-500"
+                        >
+                          No facility rows match the current filter.
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 bg-white font-mono text-xs">
-                      {hubAllocations.length === 0 ? (
-                        <tr>
-                          <td colSpan={Math.max(2, currentCols.length + 1)} className="p-4 text-center text-slate-400 font-sans">
-                            No mapped Hub allocations available yet.
-                          </td>
-                        </tr>
-                      ) : (
-                        hubAllocations.map((hub) => (
-                          <tr key={hub.hubCode}>
-                            <td className="p-2 border-r border-slate-200 font-black bg-yellow-300 text-slate-950">{hub.hubCode}</td>
+                    ) : (
+                      pagedRows.map((row, idx) => {
+                        const rowNum =
+                          pageSize > 0 ? (currentPage - 1) * pageSize + idx + 1 : idx + 1;
+                        const rowTotal = currentCols.reduce(
+                          (s, c) => s + (Number(row.quantities[c.id]) || 0),
+                          0
+                        );
+                        const originalUploaded = (row.customerDescription || '').trim();
+                        const hasCanonicalRename =
+                          originalUploaded &&
+                          toCompact(originalUploaded) !== toCompact(row.healthFacility);
+
+                        return (
+                          <tr
+                            key={row.id}
+                            className="hover:bg-slate-50 transition-colors"
+                          >
+                            <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums text-slate-500">
+                              {rowNum}
+                            </td>
+                            <td className="py-2 px-3 border-r border-slate-200 text-slate-800">
+                              {row.region || '—'}
+                            </td>
+                            <td className="py-2 px-3 border-r border-slate-200 text-slate-700">
+                              {row.zone || '—'}
+                            </td>
+                            <td className="py-2 px-3 border-r border-slate-200 text-slate-700">
+                              {row.woreda || '—'}
+                            </td>
+                            <td
+                              className="py-2 px-3 border-r border-slate-200 font-medium text-slate-900"
+                              title={
+                                hasCanonicalRename
+                                  ? `Uploaded as: ${originalUploaded}`
+                                  : row.healthFacility
+                              }
+                            >
+                              {row.healthFacility || originalUploaded || '—'}
+                            </td>
+                            <td className="py-2 px-3 border-r border-slate-200 text-center font-mono text-slate-600">
+                              {row.packages || '—'}
+                            </td>
+                            <td className="py-2 px-3 border-r border-slate-200 text-center font-mono font-semibold text-slate-900">
+                              {row.hub || '—'}
+                            </td>
                             {currentCols.map((col) => {
-                              const qty = currentRows
-                                .filter(r => r.hub === hub.hubCode)
-                                .reduce((s, r) => s + (Number(r.quantities[col.id]) || 0), 0);
+                              const qty = Number(row.quantities[col.id]) || 0;
                               return (
-                                <td key={`${hub.hubCode}-${col.id}`} className="p-2 border-r border-slate-200 last:border-r-0 text-right font-bold pr-6">
-                                  {qty}
+                                <td
+                                  key={`${row.id}-${col.id}`}
+                                  className={`py-2 px-3 border-r border-slate-200 text-right font-mono tabular-nums ${
+                                    qty > 0 ? 'font-semibold text-slate-900' : 'text-slate-300'
+                                  }`}
+                                >
+                                  {qty > 0 ? formatNumber(qty) : '–'}
                                 </td>
                               );
                             })}
+                            <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-slate-900">
+                              {formatNumber(rowTotal)}
+                            </td>
                           </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                  <span>Health Facility Allocation Layout:</span>
-                  <span className="text-[11px] font-mono text-slate-500">{currentCols.length} Equipment Columns &amp; Location Attributes</span>
-                </div>
+                        );
+                      })
+                    )}
+                  </tbody>
 
-                <div className="border border-slate-300 rounded-xl overflow-x-auto shadow-inner bg-slate-50 max-h-80">
-                  <table className="w-full text-left text-xs border-collapse font-sans min-w-[700px]">
-                    <thead>
-                      {/* Header Row 1 */}
-                      <tr className="border-b border-slate-300">
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold italic border-r border-slate-300">Region</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold italic border-r border-slate-300">Zone</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold italic border-r border-slate-300">Woreda</th>
-                        <th className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold italic border-r border-slate-300">Name of health facility</th>
-                        <th className="p-2.5 bg-[#dbeafe] text-slate-900 font-semibold italic border-r border-slate-300 text-center">List of Packeges</th>
-                        <th className="p-2.5 bg-[#ffff00] text-slate-950 font-black italic border-r border-slate-300 text-center uppercase tracking-wider">Plant</th>
-                        {currentCols.map((col, idx) => (
-                          <th key={col.id || idx} className="p-2.5 bg-[#fed7aa] text-slate-900 font-semibold border-r border-slate-300 last:border-r-0">
-                            {col.name}
-                          </th>
-                        ))}
+                  <tfoot className="sticky bottom-0 z-10 bg-slate-50 border-t-2 border-slate-300 text-slate-900 font-semibold">
+                    <tr>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono">
+                        Σ
+                      </td>
+                      <td
+                        colSpan={4}
+                        className="py-2.5 px-3 border-r border-slate-200 font-bold text-slate-900"
+                      >
+                        Total ({filteredRows.length.toLocaleString()} Facilities)
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-center text-slate-400">
+                        —
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-slate-700">
+                        {uniqueHubs.length} Hubs
+                      </td>
+                      {currentCols.map((col) => (
+                        <td
+                          key={`tot-${col.id}`}
+                          className="py-2.5 px-3 border-r border-slate-200 text-right font-mono tabular-nums font-bold text-slate-900"
+                        >
+                          {formatNumber(columnTotals[col.id] || 0)}
+                        </td>
+                      ))}
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
+                        {formatNumber(grandTotalUnits)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* Clean Pagination Footer */}
+              {filteredRows.length > 0 && (
+                <div className="px-4 py-2.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                  <div className="flex items-center gap-2">
+                    <span>Rows per page:</span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) => setPageSize(Number(e.target.value))}
+                      className="border border-slate-300 rounded-md px-2 py-1 text-xs bg-white text-slate-800 cursor-pointer"
+                    >
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                      <option value={250}>250</option>
+                      <option value={0}>All</option>
+                    </select>
+                  </div>
+
+                  {pageSize > 0 && (
+                    <div className="flex items-center gap-2 font-mono tabular-nums">
+                      <span>
+                        Page {currentPage} of {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={currentPage <= 1}
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        className="p-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                        aria-label="Previous page"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={currentPage >= totalPages}
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        className="p-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                        aria-label="Next page"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            /* VIEW 2: Clean Non-Editable Color-Free Smart Aggregation Item Breakdown Table */
+            <div className="overflow-x-auto max-h-[68vh]">
+              <table className="w-full text-left text-xs border-collapse bg-white">
+                <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
+                  <tr className="text-slate-700 font-semibold">
+                    <th className="py-2.5 px-3 border-r border-slate-200 text-center w-12">S/N</th>
+                    <th className="py-2.5 px-3 border-r border-slate-200 min-w-[95px]">HUB</th>
+                    <th className="py-2.5 px-3 border-r border-slate-200 min-w-[180px]">
+                      Hub Region / Area
+                    </th>
+                    <th className="py-2.5 px-3 border-r border-slate-200 min-w-[100px] text-right">
+                      Facilities
+                    </th>
+                    {currentCols.map((col) => (
+                      <th
+                        key={`agg-h-${col.id}`}
+                        className="py-2 px-3 border-r border-slate-200 min-w-[155px] text-right font-semibold leading-snug align-bottom"
+                        title={col.name}
+                      >
+                        <div className="line-clamp-2">{col.name}</div>
+                      </th>
+                    ))}
+                    <th className="py-2.5 px-3 min-w-[105px] text-right font-bold text-slate-900">
+                      Total Units
+                    </th>
+                  </tr>
+
+                  {currentCols.some((c) => Boolean(c.code)) && (
+                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-mono text-slate-500">
+                      <th className="py-1 px-3 border-r border-slate-200 font-normal" />
+                      <th className="py-1 px-3 border-r border-slate-200 font-normal">Plant</th>
+                      <th className="py-1 px-3 border-r border-slate-200 font-normal">Location</th>
+                      <th className="py-1 px-3 border-r border-slate-200 font-normal text-right">
+                        Count
+                      </th>
+                      {currentCols.map((col) => (
+                        <th
+                          key={`agg-c-${col.id}`}
+                          className="py-1 px-3 border-r border-slate-200 text-right font-normal text-slate-500"
+                        >
+                          {col.code || '—'}
+                        </th>
+                      ))}
+                      <th className="py-1 px-3 text-right font-normal text-slate-500">Sum</th>
+                    </tr>
+                  )}
+                </thead>
+
+                <tbody className="divide-y divide-slate-200 bg-white text-slate-800">
+                  {hubAggregationRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={currentCols.length + 5}
+                        className="py-10 text-center text-slate-500"
+                      >
+                        No aggregated Hub rows match the current filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    hubAggregationRows.map((agg, idx) => (
+                      <tr key={agg.hubCode} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums text-slate-500">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2 px-3 border-r border-slate-200 font-mono font-semibold text-slate-900">
+                          {agg.hubCode}
+                        </td>
+                        <td className="py-2 px-3 border-r border-slate-200 text-slate-700">
+                          {agg.regionLabel}
+                        </td>
+                        <td className="py-2 px-3 border-r border-slate-200 text-right font-mono tabular-nums text-slate-800">
+                          {formatNumber(agg.facilitiesCount)}
+                        </td>
+                        {currentCols.map((col) => {
+                          const qty = agg.quantities[col.id] || 0;
+                          return (
+                            <td
+                              key={`${agg.hubCode}-${col.id}`}
+                              className={`py-2 px-3 border-r border-slate-200 text-right font-mono tabular-nums ${
+                                qty > 0 ? 'font-semibold text-slate-900' : 'text-slate-300'
+                              }`}
+                            >
+                              {qty > 0 ? formatNumber(qty) : '–'}
+                            </td>
+                          );
+                        })}
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
+                          {formatNumber(agg.totalUnits)}
+                        </td>
                       </tr>
+                    ))
+                  )}
+                </tbody>
 
-                      {/* Header Row 2 (Material Codes) */}
-                      <tr className="border-b border-slate-300 bg-white font-mono text-[11px] text-slate-700">
-                        <td className="p-2 border-r border-slate-300 bg-[#fed7aa] italic font-semibold text-slate-900">Region</td>
-                        <td className="p-2 border-r border-slate-300 bg-[#fed7aa] italic font-semibold text-slate-900">Zone</td>
-                        <td className="p-2 border-r border-slate-300 bg-[#fed7aa] italic font-semibold text-slate-900">Woreda</td>
-                        <td className="p-2 border-r border-slate-300 bg-[#fed7aa] italic font-semibold text-slate-900">Name of health facility</td>
-                        <td className="p-2 border-r border-slate-300 bg-[#dbeafe] italic text-slate-900 text-[10px] text-center font-semibold">List of Packeges</td>
-                        <td className="p-2 border-r border-slate-300 bg-[#ffff00] font-black text-slate-950 text-center text-xs">Plant</td>
-                        {currentCols.map((col, idx) => (
-                          <td key={`h2-${col.id || idx}`} className="p-2 border-r border-slate-300 last:border-r-0 font-bold">
-                            {col.code}
-                          </td>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 bg-white font-mono text-xs">
-                      {currentRows.length === 0 ? (
-                        <tr>
-                          <td colSpan={Math.max(6, 6 + currentCols.length)} className="p-4 text-center text-slate-400 font-sans">
-                            No facility allocation rows loaded yet.
-                          </td>
-                        </tr>
-                      ) : (
-                        currentRows.slice(0, 10).map((row) => (
-                          <tr key={row.id}>
-                            <td className="p-2 border-r border-slate-200">{row.region}</td>
-                            <td className="p-2 border-r border-slate-200">{row.zone}</td>
-                            <td className="p-2 border-r border-slate-200">{row.woreda}</td>
-                            <td className="p-2 border-r border-slate-200 font-sans font-medium">{row.healthFacility || row.customerDescription}</td>
-                            <td className="p-2 border-r border-slate-200 text-center font-sans">{row.packages}</td>
-                            <td className="p-2 border-r border-slate-200 text-center font-black bg-[#ffff00] text-slate-950">{row.hub}</td>
-                            {currentCols.map((col) => (
-                              <td key={`${row.id}-${col.id}`} className="p-2 border-r border-slate-200 last:border-r-0 text-center font-bold">
-                                {Number(row.quantities[col.id]) || 0}
-                              </td>
-                            ))}
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* Action Bar */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-100">
-              <div className="text-xs text-slate-500">
-                Select format to download active template:
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => {
-                    if (activeTemplateTab === 'item-agg') {
-                      handleDownloadItemAggregationTemplate('csv');
-                    } else {
-                      handleDownloadExactTemplate('csv');
-                    }
-                    setShowTemplateModal(false);
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition cursor-pointer flex items-center gap-2"
-                >
-                  <Download size={15} />
-                  <span>Download CSV</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    if (activeTemplateTab === 'item-agg') {
-                      handleDownloadItemAggregationTemplate('xlsx');
-                    } else {
-                      handleDownloadExactTemplate('xlsx');
-                    }
-                    setShowTemplateModal(false);
-                  }}
-                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition shadow-lg cursor-pointer flex items-center gap-2"
-                >
-                  <FileSpreadsheet size={16} />
-                  <span>Download Excel (.xlsx)</span>
-                </button>
-              </div>
+                <tfoot className="sticky bottom-0 z-10 bg-slate-50 border-t-2 border-slate-300 text-slate-900 font-semibold">
+                  <tr>
+                    <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono">
+                      Σ
+                    </td>
+                    <td
+                      colSpan={2}
+                      className="py-2.5 px-3 border-r border-slate-200 font-bold text-slate-900"
+                    >
+                      Grand Total ({hubAggregationRows.length} Hubs)
+                    </td>
+                    <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono tabular-nums font-bold text-slate-900">
+                      {formatNumber(filteredRows.length)}
+                    </td>
+                    {currentCols.map((col) => (
+                      <td
+                        key={`agg-tot-${col.id}`}
+                        className="py-2.5 px-3 border-r border-slate-200 text-right font-mono tabular-nums font-bold text-slate-900"
+                      >
+                        {formatNumber(columnTotals[col.id] || 0)}
+                      </td>
+                    ))}
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
+                      {formatNumber(grandTotalUnits)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -1635,20 +2108,18 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
             if (mode === 'append' && matrixData && matrixData.rows.length > 0) {
               finalMatrix = {
                 ...matrixData,
-                rows: [...matrixData.rows, ...uploadedMatrix.rows]
+                rows: [...matrixData.rows, ...uploadedMatrix.rows],
               };
             }
-            setMatrixData(finalMatrix);
-            onUpdateMatrixData?.(finalMatrix);
-            try {
-              localStorage.setItem('epss_mapping_breakdown_matrix', JSON.stringify(finalMatrix));
-            } catch (e) {
-              console.warn(e);
-            }
-            setIsHubMapped(false);
+            const hasAnyHub = finalMatrix.rows.some((r) => Boolean(r.hub && r.hub.trim()));
+            persistMatrix(finalMatrix, hasAnyHub);
+
+            const matchedOnUpload = finalMatrix.rows.filter((r) =>
+              Boolean(r.hub && r.hub.trim())
+            ).length;
             setUploadFeedback({
-              message: `✓ Successfully uploaded ${finalMatrix.rows.length} facilities across ${finalMatrix.columns.length} equipment columns into Mapping Breakdown System. Click "Map HF to HUB" to assign EPSS Hubs.`,
-              type: 'success'
+              message: `Uploaded ${finalMatrix.rows.length.toLocaleString()} facilities (${matchedOnUpload.toLocaleString()} auto-matched to Hubs from HF Master List) across ${finalMatrix.columns.length} item columns.`,
+              type: 'success',
             });
           }}
         />
@@ -1656,4 +2127,3 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
     </div>
   );
 };
-

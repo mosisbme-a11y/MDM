@@ -4791,8 +4791,7 @@ export function App() {
             id="tab-view-mapping-breakdown"
           >
             <MappingBreakdownView
-              hfListItems={scopedHfListItems}
-              onUploadHFData={handleUploadHfData}
+              hfListItems={hfListItems}
               isAdmin={isAdmin}
               matrixData={mappingBreakdownMatrix}
               onUpdateMatrixData={(updated) => setMappingBreakdownMatrix(updated)}

@@ -117,7 +117,7 @@ export const MappingBreakdownUploadModal: React.FC<MappingBreakdownUploadModalPr
 
     const matrixData: RegionBreakdownMatrixData = {
       date: new Date().toISOString().split('T')[0],
-      region: 'National EPSS Network',
+      region: '',
       columns: parsedResult.columns,
       rows: parsedResult.rows
     };
@@ -133,13 +133,10 @@ export const MappingBreakdownUploadModal: React.FC<MappingBreakdownUploadModalPr
       'Zone',
       'Woreda',
       'Name of health facility',
-      'Hub / Delivering Plant',
-      'Anesthesia machine - with Patient mon (403-XRRD-0101)',
-      'Bed - Patient, Fowler, Adult (403-XRRD-0101)',
+      'Anesthesia machine (403-XRRD-0101)',
+      'Patient Monitor (401-MON-0102)',
       'Oxygen Concentrator 10L (401-OXY-0101)',
-      'Patient Monitor Multi-parameter (401-MON-0102)',
-      'Ultrasound Scanner Digital Color Doppler (403-US-0104)',
-      'Infant Incubator Intensive Care (401-INC-0109)'
+      'Ultrasound Scanner (403-US-0104)'
     ];
 
     const sampleHeadersRow2 = [
@@ -148,30 +145,43 @@ export const MappingBreakdownUploadModal: React.FC<MappingBreakdownUploadModalPr
       '',
       '',
       '',
-      '',
       '403-XRRD-0101',
-      '403-XRRD-0101',
-      '401-OXY-0101',
       '401-MON-0102',
-      '403-US-0104',
-      '401-INC-0109'
+      '401-OXY-0101',
+      '403-US-0104'
     ];
 
-    const sampleRows = [
-      ['Package 01', 'Addis Ababa', 'Kirkos', 'Woreda 02', 'Tikur Anbessa Specialized Hospital', 'AA01', 4, 12, 6, 8, 2, 3],
-      ['Package 01', 'Addis Ababa', 'Yeka', 'Woreda 04', 'Yekatit 12 Hospital Medical College', 'AA01', 2, 8, 4, 5, 1, 2],
-      ['Package 01', 'Oromia', 'East Shewa', 'Adama Town', 'Adama General Hospital & Medical College', 'AD01', 3, 10, 5, 6, 2, 2],
-      ['Package 01', 'Oromia', 'Bishoftu', 'Woreda 01', 'Bishoftu General Hospital', 'AD01', 2, 6, 3, 4, 1, 1],
-      ['Package 01', 'Amhara', 'South Gondar', 'Debre Tabor', 'Debre Tabor Comprehensive Specialized Hospital', 'BH01', 2, 8, 4, 5, 2, 2],
-      ['Package 01', 'Amhara', 'West Gojjam', 'Bahir Dar', 'Felege Hiwot Comprehensive Specialized Hospital', 'BH01', 3, 10, 6, 7, 2, 3],
-      ['Package 01', 'Sidama', 'Hawassa', 'Tabor', 'Hawassa University Comprehensive Specialized Hospital', 'HW01', 4, 12, 6, 8, 2, 3],
-      ['Package 01', 'Tigray', 'Mekelle', 'Ayder', 'Ayder Comprehensive Specialized Hospital', 'MK01', 3, 10, 5, 6, 2, 2],
-      ['Package 01', 'Dire Dawa', 'Dire Dawa', 'Kebele 02', 'Dilchora Referral Hospital', 'DD01', 2, 6, 3, 4, 1, 1],
-      ['Package 01', 'Harari', 'Harar', 'Jugol', 'Hiwot Fana Specialized University Hospital', 'HR01', 2, 6, 4, 4, 1, 1]
-    ];
+    const sampleRows =
+      hfMasterData && hfMasterData.length > 0
+        ? hfMasterData.slice(0, 12).map((hf) => [
+            '',
+            hf.region || '',
+            hf.zoneDescription || hf.zoneCode || '',
+            hf.woredaDescription || hf.woreda || '',
+            hf.customerDescription || hf.customer || '',
+            0,
+            0,
+            0,
+            0
+          ])
+        : [
+            ['Package 01', 'Oromia', 'East Shewa', 'Adama', 'Adama General Hospital', 2, 4, 3, 1],
+            ['Package 01', 'Addis Ababa', 'Kirkos', 'Woreda 02', 'Tikur Anbessa Specialized Hospital', 4, 6, 5, 2]
+          ];
 
     const wsData = [sampleHeadersRow1, sampleHeadersRow2, ...sampleRows];
     const ws = XLSX.utils.aoa_to_sheet(wsData);
+    ws['!cols'] = [
+      { wch: 14 },
+      { wch: 16 },
+      { wch: 16 },
+      { wch: 14 },
+      { wch: 40 },
+      { wch: 24 },
+      { wch: 22 },
+      { wch: 24 },
+      { wch: 22 }
+    ];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Mapping Breakdown Matrix');
     XLSX.writeFile(wb, `EPSS_Mapping_Breakdown_Matrix_Template_${new Date().toISOString().split('T')[0]}.xlsx`);
@@ -198,15 +208,12 @@ export const MappingBreakdownUploadModal: React.FC<MappingBreakdownUploadModalPr
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-base sm:text-lg font-black text-slate-900 uppercase tracking-tight">
-                  Mapping Breakdown System — Data Upload
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                  Mapping Breakdown System — Upload File
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-100 text-cyan-800 border border-cyan-300 font-mono">
-                  Data Upload Center
-                </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Upload Health Facility equipment allocation breakdown spreadsheets (.xlsx, .csv) with automatic Hub mapping
+                Upload facility breakdown spreadsheets (.xlsx, .csv) — nearest HF name &amp; Hub matched from HF Master List (case- &amp; space-insensitive)
               </p>
             </div>
           </div>
@@ -279,28 +286,28 @@ export const MappingBreakdownUploadModal: React.FC<MappingBreakdownUploadModalPr
               {parsedResult && (
                 <div className="space-y-4 animate-in fade-in">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
-                      <div className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Facilities</div>
-                      <div className="text-xl font-black text-emerald-950 font-mono mt-0.5">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Facilities</div>
+                      <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                         {parsedResult.rows.length.toLocaleString()}
                       </div>
                     </div>
-                    <div className="p-3 rounded-xl bg-cyan-50 border border-cyan-200 text-center">
-                      <div className="text-[10px] font-bold text-cyan-800 uppercase tracking-wider">Equipment Items</div>
-                      <div className="text-xl font-black text-cyan-950 font-mono mt-0.5">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Equipment Items</div>
+                      <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                         {parsedResult.columns.length}
                       </div>
                     </div>
-                    <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-center">
-                      <div className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider">Total Units</div>
-                      <div className="text-xl font-black text-indigo-950 font-mono mt-0.5">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Units</div>
+                      <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                         {totalUnitsInResult.toLocaleString()}
                       </div>
                     </div>
-                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center">
-                      <div className="text-[10px] font-bold text-amber-800 uppercase tracking-wider">EPSS Hubs</div>
-                      <div className="text-xl font-black text-amber-950 font-mono mt-0.5">
-                        {uniqueHubsInResult > 0 ? `${uniqueHubsInResult} Hubs` : 'Auto-Map'}
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Matched Hubs</div>
+                      <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
+                        {uniqueHubsInResult > 0 ? `${uniqueHubsInResult} Hubs` : '0 Hubs'}
                       </div>
                     </div>
                   </div>
@@ -314,7 +321,7 @@ export const MappingBreakdownUploadModal: React.FC<MappingBreakdownUploadModalPr
                         onClick={() => setIngestMode('replace')}
                         className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
                           ingestMode === 'replace'
-                            ? 'bg-cyan-600 text-white shadow-xs'
+                            ? 'bg-slate-900 text-white shadow-xs'
                             : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
                         }`}
                       >
@@ -325,7 +332,7 @@ export const MappingBreakdownUploadModal: React.FC<MappingBreakdownUploadModalPr
                         onClick={() => setIngestMode('append')}
                         className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
                           ingestMode === 'append'
-                            ? 'bg-cyan-600 text-white shadow-xs'
+                            ? 'bg-slate-900 text-white shadow-xs'
                             : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
                         }`}
                       >
@@ -337,37 +344,39 @@ export const MappingBreakdownUploadModal: React.FC<MappingBreakdownUploadModalPr
                   {/* Preview Table */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                      <span>Preview Detected Rows (First 5 Facilities)</span>
-                      <span className="text-[10px] text-slate-500 font-normal">Exact names & quantities preserved</span>
+                      <span>Preview Matched Rows (First 5 Facilities)</span>
+                      <span className="text-[11px] text-slate-500 font-normal">
+                        Nearest facility name &amp; Hub resolved from HF Master List
+                      </span>
                     </div>
-                    <div className="border border-slate-200 rounded-xl overflow-hidden overflow-x-auto max-h-48">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead className="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase">
+                    <div className="border border-slate-200 rounded-xl overflow-hidden overflow-x-auto max-h-48 bg-white">
+                      <table className="w-full text-left text-xs border-collapse bg-white">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-700">
                           <tr>
-                            <th className="py-2 px-3">#</th>
-                            <th className="py-2 px-3">Region</th>
-                            <th className="py-2 px-3">Zone</th>
-                            <th className="py-2 px-3">Woreda</th>
-                            <th className="py-2 px-3">Health Facility</th>
-                            <th className="py-2 px-3">Hub</th>
+                            <th className="py-2 px-3 border-r border-slate-200">#</th>
+                            <th className="py-2 px-3 border-r border-slate-200">Region</th>
+                            <th className="py-2 px-3 border-r border-slate-200">Zone</th>
+                            <th className="py-2 px-3 border-r border-slate-200">Woreda</th>
+                            <th className="py-2 px-3 border-r border-slate-200">Health Facility</th>
+                            <th className="py-2 px-3 border-r border-slate-200">HUB</th>
                             {parsedResult.columns.slice(0, 3).map((col) => (
-                              <th key={col.id} className="py-2 px-3 text-right truncate max-w-[120px]" title={col.name}>
+                              <th key={col.id} className="py-2 px-3 border-r last:border-r-0 border-slate-200 text-right truncate max-w-[120px]" title={col.name}>
                                 {col.name}
                               </th>
                             ))}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 text-slate-800">
+                        <tbody className="divide-y divide-slate-200 text-slate-800 bg-white">
                           {parsedResult.rows.slice(0, 5).map((row, idx) => (
                             <tr key={row.id} className="hover:bg-slate-50">
-                              <td className="py-1.5 px-3 font-mono text-[11px] text-slate-400">{idx + 1}</td>
-                              <td className="py-1.5 px-3 font-medium">{row.region || '—'}</td>
-                              <td className="py-1.5 px-3">{row.zone || '—'}</td>
-                              <td className="py-1.5 px-3">{row.woreda || '—'}</td>
-                              <td className="py-1.5 px-3 font-bold text-slate-900">{row.healthFacility}</td>
-                              <td className="py-1.5 px-3 font-mono text-cyan-700 font-bold">{row.hub || 'Auto'}</td>
+                              <td className="py-1.5 px-3 border-r border-slate-200 font-mono text-[11px] text-slate-500">{idx + 1}</td>
+                              <td className="py-1.5 px-3 border-r border-slate-200 font-medium">{row.region || '—'}</td>
+                              <td className="py-1.5 px-3 border-r border-slate-200">{row.zone || '—'}</td>
+                              <td className="py-1.5 px-3 border-r border-slate-200">{row.woreda || '—'}</td>
+                              <td className="py-1.5 px-3 border-r border-slate-200 font-semibold text-slate-900">{row.healthFacility}</td>
+                              <td className="py-1.5 px-3 border-r border-slate-200 font-mono font-semibold text-slate-900">{row.hub || '—'}</td>
                               {parsedResult.columns.slice(0, 3).map((col) => (
-                                <td key={col.id} className="py-1.5 px-3 text-right font-mono font-bold text-slate-700">
+                                <td key={col.id} className="py-1.5 px-3 border-r last:border-r-0 border-slate-200 text-right font-mono tabular-nums font-semibold text-slate-900">
                                   {row.quantities[col.id] || 0}
                                 </td>
                               ))}
