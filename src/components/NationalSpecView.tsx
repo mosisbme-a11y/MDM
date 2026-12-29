@@ -30,6 +30,7 @@ import {
 } from '../types';
 import { downloadCSV, formatNumber } from '../utils/formatters';
 import { buildOfficialDispatchSummaryText } from './ProcurementTeamView';
+import { SpecExcelSheet } from './SpecExcelSheet';
 
 interface NationalSpecViewProps {
   records: NationalSpecRecord[];
@@ -1022,13 +1023,13 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
           onClick={() => setSelectedSpecRecord(null)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+            className="bg-white border border-slate-400 rounded-none w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
             <div className="bg-[#0b132b] px-6 py-4 text-white flex items-start justify-between gap-4 border-b border-slate-800">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="p-2.5 bg-emerald-500/20 border border-emerald-500/30 rounded-xl text-emerald-400 shrink-0 mt-0.5">
+                <div className="p-2.5 bg-emerald-500/20 border border-emerald-500/30 rounded-none text-emerald-400 shrink-0 mt-0.5">
                   <FileText className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -1229,103 +1230,28 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                   </div>
                 </form>
               ) : displaySpecSections.length > 0 ? (
-                <div className="space-y-4">
-                  {displaySpecSections.map((field, fIdx) => {
-                    const lines = (field.value || '')
-                      .split(/\r?\n/)
-                      .map((l) => l.trim())
-                      .filter(Boolean);
-
-                    return (
-                      <div
-                        key={fIdx}
-                        className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs"
-                      >
-                        {/* Section Title Header (Counted only by Section 1–12) */}
-                        <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center gap-2.5">
-                          {field.sectionNumber !== null && (
-                            <span className="w-6 h-6 rounded-md bg-emerald-600 text-white font-mono tabular-nums text-xs font-bold flex items-center justify-center shrink-0">
-                              {field.sectionNumber}
-                            </span>
-                          )}
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                            {field.title}
-                          </h4>
-                        </div>
-
-                        {/* Individual Line Rows (Clean, unnumbered text rows) */}
-                        {lines.length > 0 ? (
-                          <div className="divide-y divide-slate-100">
-                            {lines.map((rawLine, lIdx) => {
-                              const parsed = classifySpecLine(rawLine);
-
-                              if (parsed.type === 'subheading') {
-                                return (
-                                  <div
-                                    key={lIdx}
-                                    className="px-4 py-2 bg-emerald-50/55 text-[12.5px] font-bold text-emerald-950 tracking-tight"
-                                  >
-                                    {parsed.text}
-                                  </div>
-                                );
-                              }
-
-                              if (parsed.type === 'keyValue') {
-                                return (
-                                  <div
-                                    key={lIdx}
-                                    className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 odd:bg-white even:bg-slate-50/50 hover:bg-emerald-50/25 transition-colors"
-                                  >
-                                    <div className="text-[13px] font-semibold text-slate-700 sm:w-56 shrink-0">
-                                      {parsed.key}
-                                    </div>
-                                    <div className="text-[13px] font-medium text-slate-900 leading-relaxed flex-1">
-                                      {parsed.value}
-                                    </div>
-                                  </div>
-                                );
-                              }
-
-                              return (
-                                <div
-                                  key={lIdx}
-                                  className="px-4 py-2.5 odd:bg-white even:bg-slate-50/50 hover:bg-emerald-50/25 transition-colors"
-                                >
-                                  <div className="text-[13px] text-slate-800 leading-relaxed">
-                                    {parsed.text}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <div className="px-4 py-3 text-xs text-slate-400 italic">
-                            No specification details listed in this section.
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                <SpecExcelSheet
+                  itemName={formatCleanItemName(selectedSpecRecord.itemName)}
+                  sn={selectedSpecRecord.sn}
+                  category={selectedSpecRecord.category || 'Uncategorized'}
+                  sections={displaySpecSections}
+                  sourceFile={selectedSpecRecord.sourceFile}
+                  onCopy={handleCopyFullSpec}
+                  copied={copiedSpec}
+                />
               ) : (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-slate-500 space-y-2">
+                <div className="bg-white border border-slate-300 rounded-none p-6 text-center text-slate-500 space-y-2">
                   <p>No additional specification lines were found for this item in the uploaded file.</p>
                   {onUpdateRecord && (
                     <button
                       type="button"
                       onClick={() => openSpecModal(selectedSpecRecord, true)}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Add Specifications</span>
                     </button>
                   )}
-                </div>
-              )}
-
-              {selectedSpecRecord.sourceFile && (
-                <div className="text-[11px] text-slate-400 font-mono">
-                  Source file: {selectedSpecRecord.sourceFile}
                 </div>
               )}
             </div>

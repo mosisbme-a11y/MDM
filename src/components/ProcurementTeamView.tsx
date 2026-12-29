@@ -21,6 +21,7 @@ import {
   ProcurementTeamRecord
 } from '../types';
 import { downloadCSV } from '../utils/formatters';
+import { SpecExcelSheet } from './SpecExcelSheet';
 
 function formatFileSize(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 KB';
@@ -904,17 +905,17 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
         </div>
       )}
 
-      {/* Item Full Spec Preview Modal */}
+      {/* Item Full Spec Preview Modal (Smart Square Excel View) */}
       {specPreviewItem && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setSpecPreviewItem(null)}
         >
           <div
-            className="bg-white rounded-2xl w-full max-w-3xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden"
+            className="bg-white border border-slate-400 rounded-none w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#0b132b] px-5 py-4 text-white flex items-center justify-between gap-3">
+            <div className="bg-[#0b132b] px-5 py-3.5 text-white flex items-center justify-between gap-3 border-b border-slate-700">
               <div className="min-w-0">
                 <p className="text-[11px] font-mono text-emerald-300">
                   {specPreviewItem.recordRef} • S/N #{specPreviewItem.item.sn} • {specPreviewItem.item.category || 'General'}
@@ -924,32 +925,38 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSpecPreviewItem(null)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                className="p-1.5 rounded-none bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer border border-slate-700"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-5 bg-slate-50 space-y-3">
-              {specPreviewItem.item.specFields && specPreviewItem.item.specFields.length > 0 ? (
-                specPreviewItem.item.specFields.map((sf, idx) => (
-                  <div key={idx} className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
-                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-800 mb-1.5">
-                      {sf.label}
-                    </h4>
-                    <p className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">
-                      {sf.value || '—'}
-                    </p>
-                  </div>
-                ))
-              ) : specPreviewItem.item.fullSpecification ? (
-                <div className="bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-700 whitespace-pre-line leading-relaxed">
-                  {specPreviewItem.item.fullSpecification}
-                </div>
-              ) : (
-                <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
-                  No additional technical specification lines attached for this item.
-                </div>
-              )}
+            <div className="flex-1 overflow-y-auto p-4 bg-slate-100">
+              <SpecExcelSheet
+                itemName={specPreviewItem.item.itemName}
+                sn={specPreviewItem.item.sn}
+                category={specPreviewItem.item.category}
+                referenceNo={specPreviewItem.recordRef}
+                specFields={specPreviewItem.item.specFields}
+                fullSpecification={specPreviewItem.item.fullSpecification}
+                copied={copiedId === `spec-${specPreviewItem.item.id}`}
+                onCopy={() => {
+                  const text =
+                    specPreviewItem.item.specFields && specPreviewItem.item.specFields.length > 0
+                      ? [
+                          `Item: ${specPreviewItem.item.itemName}`,
+                          `Ref: ${specPreviewItem.recordRef} | S/N: ${specPreviewItem.item.sn}`,
+                          '',
+                          ...specPreviewItem.item.specFields.map((sf) => `${sf.label}:\n${sf.value || '—'}`)
+                        ].join('\n\n')
+                      : specPreviewItem.item.fullSpecification || specPreviewItem.item.itemName;
+                  try {
+                    navigator.clipboard.writeText(text);
+                    const id = `spec-${specPreviewItem.item.id}`;
+                    setCopiedId(id);
+                    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
+                  } catch {}
+                }}
+              />
             </div>
           </div>
         </div>
