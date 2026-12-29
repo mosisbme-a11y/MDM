@@ -33,6 +33,27 @@ export default defineConfig({
     ],
   },
   plugins: [
+    {
+      name: 'disable-hmr-client-ws',
+      apply: 'serve',
+      transform(code, id) {
+        if (id.includes('/vite/dist/client/client.mjs') || id.endsWith('@vite/client')) {
+          return code
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR disabled: skipped WebSocket connection */'
+            )
+            .replace(
+              'throw new Error("send was called before connect");',
+              'return;'
+            )
+            .replace(
+              'throw new Error("invoke was called before connect");',
+              'return;'
+            );
+        }
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({
