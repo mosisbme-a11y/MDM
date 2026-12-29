@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -1407,9 +1406,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
               <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
                 Mapping Breakdown System
               </h2>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Standalone breakdown upload &amp; Hub mapping using HF Master List ({hfListItems.length.toLocaleString()} facilities)
-              </p>
             </div>
           </div>
 
@@ -1725,22 +1721,6 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
                   {currentCols.length}
                 </strong>{' '}
                 Items
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                <strong className="text-slate-900 font-sans">
-                  {formatNumber(grandTotalUnits)}
-                </strong>{' '}
-                Total Units
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-              {isHubMapped && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-              <span>
-                {isHubMapped
-                  ? 'Non-editable mapped view · Matched from HF Master List'
-                  : 'Non-editable preview · Click "Map HF to HUB" to finalize Hub mapping'}
               </span>
             </div>
           </div>
