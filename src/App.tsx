@@ -340,12 +340,30 @@ export function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Ensure MD Agreement (hp) and MOH MD (moh-md) are not active in Inbound Operation (delivery) tab
+  // Ensure Inbound Operation (delivery) and Procurement Management remain cleanly split by lifecycle stage
   useEffect(() => {
-    if (activeTab === 'delivery' && (deliverySubTab === 'hp' || deliverySubTab === 'moh-md')) {
-      setDeliverySubTab('cdss');
+    if (activeTab === 'delivery') {
+      const validInboundSubTabs: DeliverySubTab[] = ['cdss', 'agreement', 'donation', 'supply'];
+      if (!validInboundSubTabs.includes(deliverySubTab)) {
+        setDeliverySubTab('cdss');
+        setEpssSubTab('cdss-delivery-status');
+        return;
+      }
+      if (deliverySubTab === 'cdss' && epssSubTab !== 'cdss-delivery-status') {
+        setEpssSubTab('cdss-delivery-status');
+      } else if (deliverySubTab === 'agreement' && epssSubTab !== 'agreement-delivery-rate') {
+        setEpssSubTab('agreement-delivery-rate');
+      } else if (deliverySubTab === 'donation' && !epssSubTab.startsWith('donation-')) {
+        setEpssSubTab('donation-receiving-status');
+      }
+    } else if (activeTab === 'procurement-management' || activeTab === 'procurement') {
+      if (deliverySubTab === 'cdss' && epssSubTab === 'cdss-delivery-status') {
+        setEpssSubTab('cdss-procurement-status');
+      } else if (deliverySubTab === 'agreement' && epssSubTab === 'agreement-delivery-rate') {
+        setEpssSubTab('agreement-list-facility');
+      }
     }
-  }, [activeTab, deliverySubTab]);
+  }, [activeTab, deliverySubTab, epssSubTab]);
 
   // Enforce Sidebar Activity & Role-Based Route Scoping whenever active route or userAccessScope changes
   useEffect(() => {
@@ -4902,15 +4920,10 @@ export function App() {
             id="tab-view-delivery"
             className="space-y-4"
           >
-            {deliverySubTab === 'cdss' && (
-              epssSubTab === 'cdss-management' ||
-              epssSubTab === 'cdss-procurement-status' ||
-              epssSubTab === 'cdss-committed-demand' ||
-              epssSubTab === 'cdss-delivery-status' ||
-              epssSubTab === 'procurement'
-            ) ? (
+            {deliverySubTab === 'cdss' ? (
               <MdCdssManagementView
-                currentSubTab={epssSubTab}
+                stageScope="inbound"
+                currentSubTab="cdss-delivery-status"
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
                 items={epssFilteredItems}
                 committedDemandRecords={committedDemandRecords}
@@ -4928,7 +4941,8 @@ export function App() {
                 items={items}
                 onNavigateTab={setActiveTab}
                 language={language}
-                currentSubTab={epssSubTab}
+                stageScope="inbound"
+                currentSubTab="agreement-delivery-rate"
                 onSelectSubTab={(tab) => setEpssSubTab(tab as EpssSubTab)}
                 isAdmin={isAdmin}
                 programMdRecords={programMdRecords}

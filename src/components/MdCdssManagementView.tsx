@@ -119,6 +119,7 @@ const resolveDerivedDemandStatus = (
 interface MdCdssManagementViewProps {
   currentSubTab?: EpssSubTab;
   onSelectSubTab?: (tab: EpssSubTab) => void;
+  stageScope?: 'procurement' | 'inbound' | 'all';
   items?: MedicalDeviceItem[];
   committedDemandRecords?: CommittedDemandRecord[];
   supplyPlanRecords?: SupplyPlanRecord[];
@@ -134,6 +135,7 @@ interface MdCdssManagementViewProps {
 export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
   currentSubTab = 'cdss-management',
   onSelectSubTab,
+  stageScope = 'all',
   items = [],
   committedDemandRecords = [],
   supplyPlanRecords = [],
@@ -217,11 +219,15 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
   }, [committedDemandRecords, supplyPlanRecords, items]);
 
   const activeMode: 'procurement' | 'demand' | 'delivery' = useMemo(() => {
+    if (stageScope === 'inbound') return 'delivery';
+    if (stageScope === 'procurement') {
+      return currentSubTab === 'cdss-committed-demand' ? 'demand' : 'procurement';
+    }
     if (currentSubTab === 'cdss-procurement-status') return 'procurement';
     if (currentSubTab === 'cdss-committed-demand') return 'demand';
     if (currentSubTab === 'cdss-delivery-status') return 'delivery';
     return 'procurement';
-  }, [currentSubTab]);
+  }, [currentSubTab, stageScope]);
 
   // Distinct Hubs / Plants present in Committed Demand records
   const availableHubs = useMemo(() => {
@@ -496,55 +502,61 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
 
   return (
     <div className="space-y-4 bg-slate-50/90 border border-slate-200 p-4 shadow-xs">
-      {/* 3 Sub-View Switcher Tabs */}
+      {/* Sub-View Switcher Tabs scoped cleanly by Stage */}
       <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-300 p-1.5 shadow-2xs">
-        <button
-          type="button"
-          onClick={() => onSelectSubTab?.('cdss-procurement-status')}
-          className={`px-3.5 py-2 text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 border ${
-            activeMode === 'procurement'
-              ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
-              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-          }`}
-        >
-          <ShoppingBag className={`w-4 h-4 ${activeMode === 'procurement' ? 'text-amber-100' : 'text-amber-600'}`} />
-          <span>CDSS Procurement Status</span>
-          <span className={`text-[11px] font-mono tabular-nums ${activeMode === 'procurement' ? 'text-amber-100' : 'text-slate-500'}`}>
-            · {procurementRecords.length} Tenders
-          </span>
-        </button>
+        {stageScope !== 'inbound' && (
+          <button
+            type="button"
+            onClick={() => onSelectSubTab?.('cdss-procurement-status')}
+            className={`px-3.5 py-2 text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 border ${
+              activeMode === 'procurement'
+                ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            <ShoppingBag className={`w-4 h-4 ${activeMode === 'procurement' ? 'text-amber-100' : 'text-amber-600'}`} />
+            <span>CDSS Procurement Status</span>
+            <span className={`text-[11px] font-mono tabular-nums ${activeMode === 'procurement' ? 'text-amber-100' : 'text-slate-500'}`}>
+              · {procurementRecords.length} Tenders
+            </span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={() => onSelectSubTab?.('cdss-committed-demand')}
-          className={`px-3.5 py-2 text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 border ${
-            activeMode === 'demand'
-              ? 'bg-[#0b6fb8] text-white border-[#095d9b] shadow-xs'
-              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-          }`}
-        >
-          <Target className={`w-4 h-4 ${activeMode === 'demand' ? 'text-cyan-100' : 'text-[#0b6fb8]'}`} />
-          <span>Committed Demand Management</span>
-          <span className={`text-[11px] font-mono tabular-nums ${activeMode === 'demand' ? 'text-cyan-100' : 'text-slate-500'}`}>
-            · {pillDemandFulfillment}% Met
-          </span>
-        </button>
+        {stageScope !== 'inbound' && (
+          <button
+            type="button"
+            onClick={() => onSelectSubTab?.('cdss-committed-demand')}
+            className={`px-3.5 py-2 text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 border ${
+              activeMode === 'demand'
+                ? 'bg-[#0b6fb8] text-white border-[#095d9b] shadow-xs'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            <Target className={`w-4 h-4 ${activeMode === 'demand' ? 'text-cyan-100' : 'text-[#0b6fb8]'}`} />
+            <span>Committed Demand Management</span>
+            <span className={`text-[11px] font-mono tabular-nums ${activeMode === 'demand' ? 'text-cyan-100' : 'text-slate-500'}`}>
+              · {pillDemandFulfillment}% Met
+            </span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={() => onSelectSubTab?.('cdss-delivery-status')}
-          className={`px-3.5 py-2 text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 border ${
-            activeMode === 'delivery'
-              ? 'bg-teal-700 text-white border-teal-800 shadow-xs'
-              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-          }`}
-        >
-          <Truck className={`w-4 h-4 ${activeMode === 'delivery' ? 'text-teal-100' : 'text-teal-600'}`} />
-          <span>CDSS Delivery Status</span>
-          <span className={`text-[11px] font-mono tabular-nums ${activeMode === 'delivery' ? 'text-teal-100' : 'text-slate-500'}`}>
-            · {totalDelivered} / {totalDispatched} Delivered
-          </span>
-        </button>
+        {stageScope !== 'procurement' && (
+          <button
+            type="button"
+            onClick={() => onSelectSubTab?.('cdss-delivery-status')}
+            className={`px-3.5 py-2 text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 border ${
+              activeMode === 'delivery'
+                ? 'bg-teal-700 text-white border-teal-800 shadow-xs'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            <Truck className={`w-4 h-4 ${activeMode === 'delivery' ? 'text-teal-100' : 'text-teal-600'}`} />
+            <span>CDSS Delivery Status</span>
+            <span className={`text-[11px] font-mono tabular-nums ${activeMode === 'delivery' ? 'text-teal-100' : 'text-slate-500'}`}>
+              · {totalDelivered} / {totalDispatched} Delivered
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Dedicated Mode-Specific KPI Strip */}

@@ -246,7 +246,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   }> = [
     {
       id: 'hp',
-      label: 'MD Agreement',
+      label: 'Framework Requisition Ledger',
       icon: Building2,
       countLabel: `${formatNumber(programMdRecords.length)}`,
       activeCardClass: 'bg-amber-50/90 border-amber-500 text-amber-950 ring-2 ring-amber-400/30 shadow-sm',
@@ -264,7 +264,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
     },
     {
       id: 'cdss',
-      label: 'CDSS',
+      label: 'CDSS Procurement',
       icon: ShoppingBag,
       countLabel: `${formatNumber(epssFilteredItems.length)}`,
       activeCardClass: 'bg-cyan-50/90 border-cyan-500 text-cyan-950 ring-2 ring-cyan-400/30 shadow-sm',
@@ -273,7 +273,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
     },
     {
       id: 'agreement',
-      label: 'Agreement',
+      label: 'Agreement Contracts',
       icon: Layers,
       countLabel: `${formatNumber(agreementProcurementRecords.length)}`,
       activeCardClass: 'bg-blue-50/90 border-blue-500 text-blue-950 ring-2 ring-blue-400/30 shadow-sm',
@@ -464,11 +464,11 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
         {activeKey === 'cdss' && (
           <div key={`view-cdss-${epssSubTab}`} className="w-full">
             <MdCdssManagementView
+              stageScope="procurement"
               currentSubTab={
                 epssSubTab === 'cdss-management' ||
                 epssSubTab === 'cdss-procurement-status' ||
-                epssSubTab === 'cdss-committed-demand' ||
-                epssSubTab === 'cdss-delivery-status'
+                epssSubTab === 'cdss-committed-demand'
                   ? epssSubTab
                   : 'cdss-procurement-status'
               }
@@ -493,8 +493,8 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
               items={items}
               onNavigateTab={onNavigateTab}
               language={language}
+              stageScope="procurement"
               currentSubTab={
-                epssSubTab === 'agreement-delivery-rate' ||
                 epssSubTab === 'agreement-procurement-status' ||
                 epssSubTab === 'agreement-official-letter' ||
                 epssSubTab === 'agreement-list-facility' ||

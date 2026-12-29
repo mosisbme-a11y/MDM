@@ -318,16 +318,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const canViewOutbound =
     canMasterDataSection || canInventoryMgmtSection || canDspSection || canDistPerfSection || canInstallSection;
 
-  const canInbCdssProc = hasSidebarActivityAccess(accessScope, 'delivery:cdss:procurement-status');
-  const canInbCdssDemand = hasSidebarActivityAccess(accessScope, 'delivery:cdss:committed-demand');
   const canInbCdssDelivery = hasSidebarActivityAccess(accessScope, 'delivery:cdss:delivery-status');
-  const canInbCdssSection = canInbCdssProc || canInbCdssDemand || canInbCdssDelivery;
+  const canInbCdssSection = canInbCdssDelivery;
 
-  const canInbAgrList = hasSidebarActivityAccess(accessScope, 'delivery:agreement:list-facility');
-  const canInbAgrLetter = hasSidebarActivityAccess(accessScope, 'delivery:agreement:official-letter');
-  const canInbAgrProc = hasSidebarActivityAccess(accessScope, 'delivery:agreement:procurement-status');
   const canInbAgrRate = hasSidebarActivityAccess(accessScope, 'delivery:agreement:delivery-rate');
-  const canInbAgrSection = canInbAgrList || canInbAgrLetter || canInbAgrProc || canInbAgrRate;
+  const canInbAgrSection = canInbAgrRate;
 
   const canInbDonRecv = hasSidebarActivityAccess(accessScope, 'delivery:donation:receiving-status');
   const canInbDonBody = hasSidebarActivityAccess(accessScope, 'delivery:donation:donor-body');
@@ -339,14 +334,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const canProcMohMd = hasSidebarActivityAccess(accessScope, 'procurement:moh-md');
   const canProcCdssProc = hasSidebarActivityAccess(accessScope, 'procurement:cdss:procurement-status');
   const canProcCdssDemand = hasSidebarActivityAccess(accessScope, 'procurement:cdss:committed-demand');
-  const canProcCdssDelivery = hasSidebarActivityAccess(accessScope, 'procurement:cdss:delivery-status');
-  const canProcCdssSection = canProcCdssProc || canProcCdssDemand || canProcCdssDelivery;
+  const canProcCdssSection = canProcCdssProc || canProcCdssDemand;
 
   const canProcAgrList = hasSidebarActivityAccess(accessScope, 'procurement:agreement:list-facility');
   const canProcAgrLetter = hasSidebarActivityAccess(accessScope, 'procurement:agreement:official-letter');
   const canProcAgrProc = hasSidebarActivityAccess(accessScope, 'procurement:agreement:procurement-status');
-  const canProcAgrRate = hasSidebarActivityAccess(accessScope, 'procurement:agreement:delivery-rate');
-  const canProcAgrSection = canProcAgrList || canProcAgrLetter || canProcAgrProc || canProcAgrRate;
+  const canProcAgrSection = canProcAgrList || canProcAgrLetter || canProcAgrProc;
 
   const canProcNatSpec = hasSidebarActivityAccess(accessScope, 'procurement:national-spec');
   const canProcDmd = hasSidebarActivityAccess(accessScope, 'procurement:received-from-dmd');
@@ -604,11 +597,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }
                     }
                     if (item.id === 'delivery') {
-                      setIsInboundOpen(prev => !prev);
+                      if (activeTab !== 'delivery') {
+                        setIsInboundOpen(true);
+                      } else {
+                        setIsInboundOpen(prev => !prev);
+                      }
                       if (!isRouteAllowedByScope(accessScope, 'delivery', epssSubTab, deliverySubTab)) {
                         const first = pickFirstAllowedSubRoute('delivery');
                         if (first?.deliverySubTab) onSelectDeliverySubTab?.(first.deliverySubTab);
                         if (first?.epssSubTab) onSelectEpssSubTab?.(first.epssSubTab as EpssSubTab);
+                      } else if (!['cdss', 'agreement', 'donation', 'supply'].includes(deliverySubTab)) {
+                        const defaultInboundTab = canInbCdssSection
+                          ? 'cdss'
+                          : canInbAgrSection
+                          ? 'agreement'
+                          : canInbDonSection
+                          ? 'donation'
+                          : 'supply';
+                        onSelectDeliverySubTab?.(defaultInboundTab);
+                        if (defaultInboundTab === 'cdss') {
+                          onSelectEpssSubTab?.('cdss-delivery-status');
+                        } else if (defaultInboundTab === 'agreement') {
+                          onSelectEpssSubTab?.('agreement-delivery-rate');
+                        } else if (defaultInboundTab === 'donation') {
+                          onSelectEpssSubTab?.(canInbDonRecv ? 'donation-receiving-status' : 'donation-donor-body');
+                        }
                       }
                     }
                     if (item.id === 'defective') {
@@ -1138,7 +1151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       <div className="flex items-center gap-2 truncate">
                         <Building2 className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                        <span className="truncate">MD Agreement</span>
+                        <span className="truncate">Framework Requisition Ledger</span>
                       </div>
                     </button>
                     )}
@@ -1172,26 +1185,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           onSelectDeliverySubTab?.('cdss');
                           if (!isCdssOpen) {
                             setIsCdssOpen(true);
-                            if (!epssSubTab.startsWith('cdss-')) {
+                            if (!epssSubTab.startsWith('cdss-') || epssSubTab === 'cdss-delivery-status') {
                               onSelectEpssSubTab?.(
-                                canProcCdssProc
-                                  ? 'cdss-procurement-status'
-                                  : canProcCdssDemand
-                                  ? 'cdss-committed-demand'
-                                  : 'cdss-delivery-status'
+                                canProcCdssProc ? 'cdss-procurement-status' : 'cdss-committed-demand'
                               );
                             }
                           } else if (activeTab === 'procurement-management' && deliverySubTab === 'cdss') {
                             setIsCdssOpen(false);
                           } else {
                             setIsCdssOpen(true);
-                            if (!epssSubTab.startsWith('cdss-')) {
+                            if (!epssSubTab.startsWith('cdss-') || epssSubTab === 'cdss-delivery-status') {
                               onSelectEpssSubTab?.(
-                                canProcCdssProc
-                                  ? 'cdss-procurement-status'
-                                  : canProcCdssDemand
-                                  ? 'cdss-committed-demand'
-                                  : 'cdss-delivery-status'
+                                canProcCdssProc ? 'cdss-procurement-status' : 'cdss-committed-demand'
                               );
                             }
                           }
@@ -1204,7 +1209,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       >
                         <div className="flex items-center gap-2 truncate">
                           <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-cyan-500" />
-                          <span className="truncate">CDSS</span>
+                          <span className="truncate">CDSS Procurement</span>
                         </div>
                         <span className="text-[10px] font-mono text-cyan-500 ml-1">
                           {isCdssOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -1247,23 +1252,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             <span className="truncate">Committed Demand Management</span>
                           </button>
                           )}
-                          {canProcCdssDelivery && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('procurement-management');
-                              onSelectDeliverySubTab?.('cdss');
-                              onSelectEpssSubTab?.('cdss-delivery-status');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              activeTab === 'procurement-management' && deliverySubTab === 'cdss' && epssSubTab === 'cdss-delivery-status'
-                                ? 'bg-teal-600/25 text-teal-600 font-bold border border-teal-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <Truck className="w-3 h-3 text-teal-500 shrink-0" />
-                            <span className="truncate">CDSS Delivery Status</span>
-                          </button>
-                          )}
                         </div>
                       )}
                     </div>
@@ -1278,30 +1266,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           onSelectDeliverySubTab?.('agreement');
                           if (!isAgreementOpen) {
                             setIsAgreementOpen(true);
-                            if (!epssSubTab.startsWith('agreement-')) {
+                            if (!epssSubTab.startsWith('agreement-') || epssSubTab === 'agreement-delivery-rate') {
                               onSelectEpssSubTab?.(
                                 canProcAgrList
                                   ? 'agreement-list-facility'
                                   : canProcAgrLetter
                                   ? 'agreement-official-letter'
-                                  : canProcAgrProc
-                                  ? 'agreement-procurement-status'
-                                  : 'agreement-delivery-rate'
+                                  : 'agreement-procurement-status'
                               );
                             }
                           } else if (activeTab === 'procurement-management' && deliverySubTab === 'agreement') {
                             setIsAgreementOpen(false);
                           } else {
                             setIsAgreementOpen(true);
-                            if (!epssSubTab.startsWith('agreement-')) {
+                            if (!epssSubTab.startsWith('agreement-') || epssSubTab === 'agreement-delivery-rate') {
                               onSelectEpssSubTab?.(
                                 canProcAgrList
                                   ? 'agreement-list-facility'
                                   : canProcAgrLetter
                                   ? 'agreement-official-letter'
-                                  : canProcAgrProc
-                                  ? 'agreement-procurement-status'
-                                  : 'agreement-delivery-rate'
+                                  : 'agreement-procurement-status'
                               );
                             }
                           }
@@ -1314,7 +1298,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       >
                         <div className="flex items-center gap-2 truncate">
                           <Layers className="w-3.5 h-3.5 shrink-0 text-blue-500" />
-                          <span className="truncate">Agreement</span>
+                          <span className="truncate">Agreement Contracts</span>
                         </div>
                         <span className="text-[10px] font-mono text-blue-500 ml-1">
                           {isAgreementOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -1374,24 +1358,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           >
                             <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                             <span className="truncate">Agreement Procurement Status</span>
-                          </button>
-                          )}
-
-                          {canProcAgrRate && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('procurement-management');
-                              onSelectDeliverySubTab?.('agreement');
-                              onSelectEpssSubTab?.('agreement-delivery-rate');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              activeTab === 'procurement-management' && deliverySubTab === 'agreement' && epssSubTab === 'agreement-delivery-rate'
-                                ? 'bg-emerald-600/20 text-emerald-700 font-bold border border-emerald-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <BarChart2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                            <span className="truncate">Delivery Rate</span>
                           </button>
                           )}
                         </div>
@@ -1588,23 +1554,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {/* Sub-Navigation strictly nested inside INBOUND OPERATION */}
                 {item.id === 'delivery' && isInboundOpen && !isCollapsed && (
                   <div className={`ml-4 pl-3 border-l-2 ${navTheme.sidebarBorder} space-y-1 py-1`}>
-                     {/* Collapsible MD CDSS Management Section */}
+                     {/* Collapsible MD CDSS Management Section (Inbound Stage Only) */}
                      {canInbCdssSection && (
                      <div className="space-y-1">
                        <button
                          onClick={() => {
                            setActiveTab('delivery');
                            onSelectDeliverySubTab?.('cdss');
+                           onSelectEpssSubTab?.('cdss-delivery-status');
                            setIsCdssMgmtOpen(prev => !prev);
-                           if (!isCdssMgmtOpen) {
-                             onSelectEpssSubTab?.(
-                               canInbCdssProc
-                                 ? 'cdss-procurement-status'
-                                 : canInbCdssDemand
-                                 ? 'cdss-committed-demand'
-                                 : 'cdss-delivery-status'
-                             );
-                           }
                          }}
                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                            isActive && deliverySubTab === 'cdss'
@@ -1614,52 +1572,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                        >
                          <div className="flex items-center gap-2 truncate">
                            <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                           <span className="truncate">MD CDSS Management</span>
+                           <span className="truncate">CDSS Delivery Tracking</span>
                          </div>
                          <span className="text-[10px] font-mono text-amber-500 ml-1">
                            {isCdssMgmtOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                          </span>
                        </button>
 
-                       {/* CDSS Nested Buttons - visible only when clicked */}
                        {isCdssMgmtOpen && (
                          <div className="ml-3 pl-2.5 border-l-2 border-amber-500/30 space-y-1 py-0.5">
-                           {canInbCdssProc && (
-                           <button
-                             onClick={() => {
-                               setActiveTab('delivery');
-                               onSelectDeliverySubTab?.('cdss');
-                               onSelectEpssSubTab?.('cdss-procurement-status');
-                             }}
-                             className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                               isActive && deliverySubTab === 'cdss' && epssSubTab === 'cdss-procurement-status'
-                                 ? 'bg-amber-600/30 text-amber-300 font-bold border border-amber-500/40 shadow-xs'
-                                 : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                             }`}
-                           >
-                             <ShoppingBag className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                             <span className="truncate">CDSS Procurement Status</span>
-                           </button>
-                           )}
-
-                           {canInbCdssDemand && (
-                           <button
-                             onClick={() => {
-                               setActiveTab('delivery');
-                               onSelectDeliverySubTab?.('cdss');
-                               onSelectEpssSubTab?.('cdss-committed-demand');
-                             }}
-                             className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                               isActive && deliverySubTab === 'cdss' && epssSubTab === 'cdss-committed-demand'
-                                 ? 'bg-indigo-600/30 text-indigo-300 font-bold border border-indigo-500/40 shadow-xs'
-                                 : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                             }`}
-                           >
-                             <Target className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                             <span className="truncate">Committed Demand Management</span>
-                           </button>
-                           )}
-
                            {canInbCdssDelivery && (
                            <button
                              onClick={() => {
@@ -1682,25 +1603,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                      </div>
                      )}
 
-                     {/* Collapsible MD Agreement Management Section */}
+                     {/* Collapsible MD Agreement Management Section (Inbound Stage Only) */}
                      {canInbAgrSection && (
                      <div className="space-y-1">
                        <button
                          onClick={() => {
                            setActiveTab('delivery');
                            onSelectDeliverySubTab?.('agreement');
+                           onSelectEpssSubTab?.('agreement-delivery-rate');
                            setIsAgreementMgmtOpen(prev => !prev);
-                           if (!isAgreementMgmtOpen && !epssSubTab.startsWith('agreement-')) {
-                             onSelectEpssSubTab?.(
-                               canInbAgrList
-                                 ? 'agreement-list-facility'
-                                 : canInbAgrLetter
-                                 ? 'agreement-official-letter'
-                                 : canInbAgrProc
-                                 ? 'agreement-procurement-status'
-                                 : 'agreement-delivery-rate'
-                             );
-                           }
                          }}
                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                            isActive && deliverySubTab === 'agreement'
@@ -1710,70 +1621,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                        >
                          <div className="flex items-center gap-2 truncate">
                            <Layers className="w-3.5 h-3.5 shrink-0 text-blue-600" />
-                           <span className="truncate">MD Agreement Management</span>
+                           <span className="truncate">Agreement Delivery Analytics</span>
                          </div>
                          <span className="text-[10px] font-mono text-blue-500 ml-1">
                            {isAgreementMgmtOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                          </span>
                        </button>
 
-                       {/* Agreement Nested Buttons - visible only when clicked */}
                        {isAgreementMgmtOpen && (
                          <div className="ml-3 pl-2.5 border-l-2 border-blue-500/30 space-y-1 py-0.5">
-                           {canInbAgrList && (
-                           <button
-                             onClick={() => {
-                               setActiveTab('delivery');
-                               onSelectDeliverySubTab?.('agreement');
-                               onSelectEpssSubTab?.('agreement-list-facility');
-                             }}
-                             className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                               isActive && deliverySubTab === 'agreement' && epssSubTab === 'agreement-list-facility'
-                                 ? 'bg-blue-600/30 text-blue-300 font-bold border border-blue-500/40 shadow-xs'
-                                 : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                             }`}
-                           >
-                             <Layers className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                             <span className="truncate">List of agreement facility</span>
-                           </button>
-                           )}
-
-                           {canInbAgrLetter && (
-                           <button
-                             onClick={() => {
-                               setActiveTab('delivery');
-                               onSelectDeliverySubTab?.('agreement');
-                               onSelectEpssSubTab?.('agreement-official-letter');
-                             }}
-                             className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                               isActive && deliverySubTab === 'agreement' && epssSubTab === 'agreement-official-letter'
-                                 ? 'bg-indigo-600/30 text-indigo-300 font-bold border border-indigo-500/40 shadow-xs'
-                                 : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                             }`}
-                           >
-                             <FileText className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                             <span className="truncate">Agreement Official letter with Agreement</span>
-                           </button>
-                           )}
-
-                           {canInbAgrProc && (
-                           <button
-                             onClick={() => {
-                               setActiveTab('delivery');
-                               onSelectDeliverySubTab?.('agreement');
-                               onSelectEpssSubTab?.('agreement-procurement-status');
-                             }}
-                             className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                               isActive && deliverySubTab === 'agreement' && epssSubTab === 'agreement-procurement-status'
-                                 ? 'bg-amber-600/30 text-amber-300 font-bold border border-amber-500/40 shadow-xs'
-                                 : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                             }`}
-                           >
-                             <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                             <span className="truncate">Agreement Procurement Status</span>
-                           </button>
-                           )}
-
                            {canInbAgrRate && (
                            <button
                              onClick={() => {

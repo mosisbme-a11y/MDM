@@ -75,6 +75,7 @@ export interface TotalDeliveryAgreementSectionProps {
   onUploadBatchesGlobal?: (batches: UploadedAgreementBatch[]) => void;
   currentSubTab?: string;
   onSelectSubTab?: (subTab: string) => void;
+  stageScope?: 'procurement' | 'inbound' | 'all';
   isAdmin?: boolean;
   onSelectItem?: (item: MedicalDeviceItem) => void;
   programMdRecords?: ProgramMdRecord[];
@@ -117,6 +118,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   language = 'en',
   currentSubTab,
   onSelectSubTab,
+  stageScope = 'all',
   isAdmin = false,
   programMdRecords = [],
   onClearProgramMdData,
@@ -155,8 +157,16 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
   const [localViewMode, setViewMode] = useState<'uploaded-10col' | 'cards' | 'table' | 'analytics' | 'letters' | 'procurement-status'>('table');
   const viewMode: 'uploaded-10col' | 'cards' | 'table' | 'analytics' | 'letters' | 'procurement-status' = (() => {
+    if (currentSubTab === 'hp' || currentSubTab === 'program-md' || currentSubTab === 'hp-procurement-request-list') {
+      return 'uploaded-10col';
+    }
+    if (stageScope === 'inbound') {
+      return 'analytics';
+    }
     if (!currentSubTab) return localViewMode;
-    if (currentSubTab === 'agreement-delivery-rate') return 'analytics';
+    if (currentSubTab === 'agreement-delivery-rate') {
+      return stageScope === 'procurement' ? 'table' : 'analytics';
+    }
     if (currentSubTab === 'agreement-cards') return 'cards';
     if (currentSubTab === 'agreement-procurement-status') return 'procurement-status';
     if (currentSubTab === 'agreement-official-letter') return 'letters';
@@ -167,9 +177,6 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
       currentSubTab === 'agreement'
     ) {
       return 'table';
-    }
-    if (currentSubTab === 'hp' || currentSubTab === 'program-md' || currentSubTab === 'hp-procurement-request-list') {
-      return 'uploaded-10col';
     }
     return 'table';
   })();
@@ -1193,55 +1200,63 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => selectAgreementView('table', 'agreement-list-facility')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-blue-600 text-white font-bold shadow-xs'
-                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>List of agreement facility</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => selectAgreementView('letters', 'agreement-official-letter')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'letters'
-                  ? 'bg-indigo-600 text-white font-bold shadow-xs'
-                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Agreement Official letter with Agreement</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => selectAgreementView('procurement-status', 'agreement-procurement-status')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'procurement-status'
-                  ? 'bg-amber-600 text-white font-bold shadow-xs'
-                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>Agreement Procurement Status</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => selectAgreementView('analytics', 'agreement-delivery-rate')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'analytics'
-                  ? 'bg-emerald-600 text-white font-bold shadow-xs'
-                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span>Delivery Rate</span>
-            </button>
-            {liveAgreements.length > 0 && (
+            {stageScope !== 'inbound' && (
+              <button
+                type="button"
+                onClick={() => selectAgreementView('table', 'agreement-list-facility')}
+                className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-blue-600 text-white font-bold shadow-xs'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+                }`}
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                <span>List of agreement facility</span>
+              </button>
+            )}
+            {stageScope !== 'inbound' && (
+              <button
+                type="button"
+                onClick={() => selectAgreementView('letters', 'agreement-official-letter')}
+                className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                  viewMode === 'letters'
+                    ? 'bg-indigo-600 text-white font-bold shadow-xs'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Agreement Official letter with Agreement</span>
+              </button>
+            )}
+            {stageScope !== 'inbound' && (
+              <button
+                type="button"
+                onClick={() => selectAgreementView('procurement-status', 'agreement-procurement-status')}
+                className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                  viewMode === 'procurement-status'
+                    ? 'bg-amber-600 text-white font-bold shadow-xs'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Agreement Procurement Status</span>
+              </button>
+            )}
+            {stageScope !== 'procurement' && (
+              <button
+                type="button"
+                onClick={() => selectAgreementView('analytics', 'agreement-delivery-rate')}
+                className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                  viewMode === 'analytics'
+                    ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Delivery Rate</span>
+              </button>
+            )}
+            {stageScope !== 'inbound' && liveAgreements.length > 0 && (
               <button
                 type="button"
                 onClick={() => selectAgreementView('cards', 'agreement-cards')}

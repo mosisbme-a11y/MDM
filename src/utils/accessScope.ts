@@ -238,34 +238,12 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     recommendedRoles: ['moh', 'national']
   },
 
-  // 3. INBOUND OPERATION (Delivery Status)
-  {
-    id: 'delivery:cdss:procurement-status',
-    label: 'CDSS Procurement Status',
-    group: 'Inbound Operation',
-    section: 'MD CDSS Management',
-    viewDescription: 'Inbound CDSS procurement pipeline and tender tracking',
-    activeTab: 'delivery',
-    deliverySubTab: 'cdss',
-    epssSubTab: 'cdss-procurement-status',
-    recommendedRoles: ['moh', 'national']
-  },
-  {
-    id: 'delivery:cdss:committed-demand',
-    label: 'Committed Demand Management (Inbound)',
-    group: 'Inbound Operation',
-    section: 'MD CDSS Management',
-    viewDescription: 'Inbound CDSS committed regional/program demand figures',
-    activeTab: 'delivery',
-    deliverySubTab: 'cdss',
-    epssSubTab: 'cdss-committed-demand',
-    recommendedRoles: ['moh', 'national']
-  },
+  // 3. INBOUND OPERATION (Delivery Status — Inbound & Delivery Stage Only)
   {
     id: 'delivery:cdss:delivery-status',
-    label: 'CDSS Delivery Status (Inbound)',
+    label: 'CDSS Delivery Status',
     group: 'Inbound Operation',
-    section: 'MD CDSS Management',
+    section: 'CDSS Delivery Tracking',
     viewDescription: 'Inbound CDSS shipment and port/warehouse arrival tracking',
     activeTab: 'delivery',
     deliverySubTab: 'cdss',
@@ -273,44 +251,11 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     recommendedRoles: ['moh', 'national']
   },
   {
-    id: 'delivery:agreement:list-facility',
-    label: 'List of Agreement Facility (Inbound)',
-    group: 'Inbound Operation',
-    section: 'MD Agreement Management',
-    viewDescription: 'Inbound health facility lists tied to framework/supply agreements',
-    activeTab: 'delivery',
-    deliverySubTab: 'agreement',
-    epssSubTab: 'agreement-list-facility',
-    recommendedRoles: ['moh', 'national']
-  },
-  {
-    id: 'delivery:agreement:official-letter',
-    label: 'Agreement Official Letter (Inbound)',
-    group: 'Inbound Operation',
-    section: 'MD Agreement Management',
-    viewDescription: 'Official transmittal and endorsement letters for agreement procurements',
-    activeTab: 'delivery',
-    deliverySubTab: 'agreement',
-    epssSubTab: 'agreement-official-letter',
-    recommendedRoles: ['moh', 'national']
-  },
-  {
-    id: 'delivery:agreement:procurement-status',
-    label: 'Agreement Procurement Status (Inbound)',
-    group: 'Inbound Operation',
-    section: 'MD Agreement Management',
-    viewDescription: 'Supplier contract milestones and shipment status for agreements',
-    activeTab: 'delivery',
-    deliverySubTab: 'agreement',
-    epssSubTab: 'agreement-procurement-status',
-    recommendedRoles: ['moh', 'national']
-  },
-  {
     id: 'delivery:agreement:delivery-rate',
-    label: 'Agreement Delivery Rate (Inbound)',
+    label: 'Agreement Delivery Rate',
     group: 'Inbound Operation',
-    section: 'MD Agreement Management',
-    viewDescription: 'Agreement delivery performance and fulfillment ratios',
+    section: 'Agreement Delivery Analytics',
+    viewDescription: 'Inbound agreement delivery performance and fulfillment ratios',
     activeTab: 'delivery',
     deliverySubTab: 'agreement',
     epssSubTab: 'agreement-delivery-rate',
@@ -352,10 +297,10 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
   // 4. PROCUREMENT MANAGEMENT
   {
     id: 'procurement:md-agreement',
-    label: 'MD Agreement',
+    label: 'Framework Requisition Ledger',
     group: 'Procurement Management',
     section: 'Procurement Modules',
-    viewDescription: 'Medical Device framework agreements and program procurement items',
+    viewDescription: '10-column medical device framework requisition ledger (SAP PO, item, qty, ETB, supplier, owner)',
     activeTab: 'procurement-management',
     deliverySubTab: 'hp',
     epssSubTab: 'hp-procurement-request-list',
@@ -375,7 +320,7 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     id: 'procurement:cdss:procurement-status',
     label: 'CDSS Procurement Status',
     group: 'Procurement Management',
-    section: 'CDSS',
+    section: 'CDSS Procurement',
     viewDescription: 'Procurement CDSS tender and contract progression view',
     activeTab: 'procurement-management',
     deliverySubTab: 'cdss',
@@ -386,7 +331,7 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     id: 'procurement:cdss:committed-demand',
     label: 'CDSS Committed Demand',
     group: 'Procurement Management',
-    section: 'CDSS',
+    section: 'CDSS Procurement',
     viewDescription: 'Procurement CDSS committed demand quantities and breakdowns',
     activeTab: 'procurement-management',
     deliverySubTab: 'cdss',
@@ -394,21 +339,10 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     recommendedRoles: ['moh', 'national']
   },
   {
-    id: 'procurement:cdss:delivery-status',
-    label: 'CDSS Delivery Status',
-    group: 'Procurement Management',
-    section: 'CDSS',
-    viewDescription: 'Procurement CDSS delivery tracking across suppliers',
-    activeTab: 'procurement-management',
-    deliverySubTab: 'cdss',
-    epssSubTab: 'cdss-delivery-status',
-    recommendedRoles: ['moh', 'national']
-  },
-  {
     id: 'procurement:agreement:list-facility',
     label: 'Agreement Facility List',
     group: 'Procurement Management',
-    section: 'Agreement',
+    section: 'Agreement Contracts',
     viewDescription: 'Facility-level allocations under procurement agreements',
     activeTab: 'procurement-management',
     deliverySubTab: 'agreement',
@@ -419,7 +353,7 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     id: 'procurement:agreement:official-letter',
     label: 'Agreement Official Letter',
     group: 'Procurement Management',
-    section: 'Agreement',
+    section: 'Agreement Contracts',
     viewDescription: 'Official agreement authorization letters and documentation',
     activeTab: 'procurement-management',
     deliverySubTab: 'agreement',
@@ -430,22 +364,11 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     id: 'procurement:agreement:procurement-status',
     label: 'Agreement Procurement Status',
     group: 'Procurement Management',
-    section: 'Agreement',
+    section: 'Agreement Contracts',
     viewDescription: 'Procurement status for agreement-backed medical device orders',
     activeTab: 'procurement-management',
     deliverySubTab: 'agreement',
     epssSubTab: 'agreement-procurement-status',
-    recommendedRoles: ['moh', 'national']
-  },
-  {
-    id: 'procurement:agreement:delivery-rate',
-    label: 'Agreement Delivery Rate',
-    group: 'Procurement Management',
-    section: 'Agreement',
-    viewDescription: 'Fulfillment and delivery performance rates per agreement',
-    activeTab: 'procurement-management',
-    deliverySubTab: 'agreement',
-    epssSubTab: 'agreement-delivery-rate',
     recommendedRoles: ['moh', 'national']
   },
   {
@@ -691,6 +614,16 @@ export const LEGACY_DEFAULT_SETTINGS_ACTIVITY_IDS: string[] = [
   'settings:diagnostics'
 ];
 
+const LEGACY_STAGE_ACTIVITY_ALIASES: Record<string, string> = {
+  'delivery:cdss:procurement-status': 'procurement:cdss:procurement-status',
+  'delivery:cdss:committed-demand': 'procurement:cdss:committed-demand',
+  'delivery:agreement:list-facility': 'procurement:agreement:list-facility',
+  'delivery:agreement:official-letter': 'procurement:agreement:official-letter',
+  'delivery:agreement:procurement-status': 'procurement:agreement:procurement-status',
+  'procurement:cdss:delivery-status': 'delivery:cdss:delivery-status',
+  'procurement:agreement:delivery-rate': 'delivery:agreement:delivery-rate'
+};
+
 export function normalizeAllowedActivitiesList(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const cleaned = raw.filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
@@ -703,8 +636,9 @@ export function normalizeAllowedActivitiesList(raw: unknown): string[] | undefin
       }
       continue;
     }
-    if (ALL_SIDEBAR_ACTIVITY_IDS.includes(id)) {
-      expanded.add(id);
+    const resolvedId = LEGACY_STAGE_ACTIVITY_ALIASES[id] || id;
+    if (ALL_SIDEBAR_ACTIVITY_IDS.includes(resolvedId)) {
+      expanded.add(resolvedId);
     }
   }
   return Array.from(expanded);
@@ -808,17 +742,8 @@ export function getActivityIdForRoute(
     const dSub = String(deliverySubTab || 'cdss');
     const sub = String(epssSubTab || '');
     if (dSub === 'supply') return 'delivery:supply';
-    if (dSub === 'cdss') {
-      if (sub === 'cdss-committed-demand') return 'delivery:cdss:committed-demand';
-      if (sub === 'cdss-delivery-status') return 'delivery:cdss:delivery-status';
-      return 'delivery:cdss:procurement-status';
-    }
-    if (dSub === 'agreement') {
-      if (sub === 'agreement-official-letter') return 'delivery:agreement:official-letter';
-      if (sub === 'agreement-procurement-status') return 'delivery:agreement:procurement-status';
-      if (sub === 'agreement-delivery-rate') return 'delivery:agreement:delivery-rate';
-      return 'delivery:agreement:list-facility';
-    }
+    if (dSub === 'cdss') return 'delivery:cdss:delivery-status';
+    if (dSub === 'agreement') return 'delivery:agreement:delivery-rate';
     if (dSub === 'donation') {
       if (sub === 'donation-donor-body') return 'delivery:donation:donor-body';
       return 'delivery:donation:receiving-status';
@@ -841,13 +766,11 @@ export function getActivityIdForRoute(
     if (dSub === 'facility-proc-request-epss') return 'procurement:facility-proc-request-epss';
     if (dSub === 'cdss') {
       if (sub === 'cdss-committed-demand') return 'procurement:cdss:committed-demand';
-      if (sub === 'cdss-delivery-status') return 'procurement:cdss:delivery-status';
       return 'procurement:cdss:procurement-status';
     }
     if (dSub === 'agreement') {
       if (sub === 'agreement-official-letter') return 'procurement:agreement:official-letter';
       if (sub === 'agreement-procurement-status') return 'procurement:agreement:procurement-status';
-      if (sub === 'agreement-delivery-rate') return 'procurement:agreement:delivery-rate';
       return 'procurement:agreement:list-facility';
     }
     return null;
