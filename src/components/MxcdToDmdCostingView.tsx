@@ -887,7 +887,7 @@ export const MxcdToDmdCostingView: React.FC<MxcdToDmdCostingViewProps> = ({
             type="button"
             onClick={() => setIsSendDossierOpen(true)}
             className="px-3 py-2 rounded-none text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
-            title="Send selected (or all filtered) costing rows as a named dossier"
+            title="Send selected (or all filtered) costing rows as a named archive"
           >
             <Send className="w-3.5 h-3.5" />
             <span>
@@ -1029,8 +1029,8 @@ export const MxcdToDmdCostingView: React.FC<MxcdToDmdCostingViewProps> = ({
                   recordKind: 'item' as const,
                   dossierMeta: undefined
                 }));
-                onUploadData(workflowKey, cloned, 'append', `Dossier: ${dossierName}`);
-                setUploadSuccess(`Loaded ${formatNumber(cloned.length)} row(s) from dossier "${dossierName}".`);
+                onUploadData(workflowKey, cloned, 'append', `Archive: ${dossierName}`);
+                setUploadSuccess(`Loaded ${formatNumber(cloned.length)} row(s) from archive "${dossierName}".`);
               }
             : undefined
         }

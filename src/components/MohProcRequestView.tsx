@@ -93,7 +93,7 @@ export const PROCUREMENT_WORKFLOW_META: Record<ProcurementWorkflowKey, Procureme
     key: 'dmd-to-pmd',
     title: 'DMD TO PMD',
     shortLabel: 'DMD TO PMD',
-    description: 'Procurement requisitions and technical dossiers transferred from DMD to PMD',
+    description: 'Procurement requisitions and technical archives transferred from DMD to PMD',
     filePrefix: 'DMD_TO_PMD',
     accentBg: 'bg-amber-500',
     accentText: 'text-amber-700',
@@ -1057,7 +1057,7 @@ const MohProcRequestStandardView: React.FC<MohProcRequestViewProps> = ({
             type="button"
             onClick={() => setIsSendDossierOpen(true)}
             className="px-3 py-2 rounded-none text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
-            title={`Send selected (or all filtered) rows as a named dossier`}
+            title={`Send selected (or all filtered) rows as a named archive`}
           >
             <Send className="w-3.5 h-3.5" />
             <span>
@@ -1199,8 +1199,8 @@ const MohProcRequestStandardView: React.FC<MohProcRequestViewProps> = ({
                   recordKind: 'item' as const,
                   dossierMeta: undefined
                 }));
-                onUploadData(workflowKey, cloned, 'append', `Dossier: ${dossierName}`);
-                setUploadSuccess(`Loaded ${formatNumber(cloned.length)} row(s) from dossier "${dossierName}".`);
+                onUploadData(workflowKey, cloned, 'append', `Archive: ${dossierName}`);
+                setUploadSuccess(`Loaded ${formatNumber(cloned.length)} row(s) from archive "${dossierName}".`);
               }
             : undefined
         }

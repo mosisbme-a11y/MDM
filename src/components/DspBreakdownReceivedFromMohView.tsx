@@ -444,10 +444,10 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
       });
       pushCentralMasterData({
         dspWorkflowRecords: cleaned,
-        updateKind: `Remove Proceeded Submit Breakdown to MOH Dossier (${dossierRec.dspRefNumber})`,
+        updateKind: `Remove Proceeded Submit Breakdown to MOH Archive (${dossierRec.dspRefNumber})`,
       });
     } catch {}
-    showToast(`✓ Removed proceeded dossier ${dossierRec.dspName || dossierRec.dspRefNumber}`);
+    showToast(`✓ Removed proceeded archive ${dossierRec.dspName || dossierRec.dspRefNumber}`);
   };
 
   const handleExportProceededExcel = (dossierRec: DspWorkflowRecord) => {
@@ -480,8 +480,8 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
       const d = (dossierRec.itemsIncluded || []).map((it, idx) => [idx + 1, it.material || '', it.description || '', Number(it.quantity) || 0]);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([h, ...d]), 'Selected_Items');
     }
-    XLSX.writeFile(wb, `Proceeded_Facility_Dossier_${(dossierRec.dspRefNumber || 'DSP').replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
-    showToast(`✓ Downloaded Excel for proceeded dossier ${dossierRec.dspRefNumber}`);
+    XLSX.writeFile(wb, `Proceeded_Facility_Archive_${(dossierRec.dspRefNumber || 'DSP').replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
+    showToast(`✓ Downloaded Excel for proceeded archive ${dossierRec.dspRefNumber}`);
   };
 
   // Primary Action: Break Item for Facility (Stage 3.2) strictly scoped to selected dossier & selected region(s)
@@ -657,7 +657,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     }
 
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`✓ Successfully Sent MOH Dossier ${dossier.dspRefNumber} (${regionLabel || 'All Sent Regions'}) to Submit Breakdown to MOH!`, {
+      onTriggerCloudSync(`✓ Successfully Sent MOH Archive ${dossier.dspRefNumber} (${regionLabel || 'All Sent Regions'}) to Submit Breakdown to MOH!`, {
         type: 'UPDATE',
         title: `Breakdown for Facilities (${dossier.dspRefNumber})`,
         payload: updatedRecord
@@ -676,7 +676,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
 
     const summaryData = [
       ['MINISTRY OF HEALTH (MOH) — PMD DIRECTORATE'],
-      ['OFFICIAL MEDICAL EQUIPMENT REGIONAL BREAKDOWN DOSSIER (MOH TO RHB)'],
+      ['OFFICIAL MEDICAL EQUIPMENT REGIONAL BREAKDOWN ARCHIVE (MOH TO RHB)'],
       [''],
       ['DSP Reference Number:', dossier.dspRefNumber],
       ['DSP Name:', dossier.dspName || dossier.subject],
@@ -734,21 +734,21 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     ]);
     XLSX.utils.book_append_sheet(wb, wsMatrix, 'MOH Regional Quota Matrix');
 
-    XLSX.writeFile(wb, `MOH_to_RHB_Dossier_${dossier.dspRefNumber.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
-    showToast(`✓ Downloaded MOH-to-RHB Breakdown Dossier (${dossier.dspRefNumber})!`);
+    XLSX.writeFile(wb, `MOH_to_RHB_Archive_${dossier.dspRefNumber.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
+    showToast(`✓ Downloaded MOH-to-RHB Breakdown Archive (${dossier.dspRefNumber})!`);
   };
 
   const handleResendDossierEmail = (dossier: DspWorkflowRecord) => {
     handleExportDossierExcel(dossier);
     const dspTitle = dossier.dspName || dossier.subject;
     const targetScope = dossier.targetedRegions?.join(', ') || '';
-    const subject = encodeURIComponent(`[RESEND DOSSIER] MOH to RHB Regional Breakdown: ${dspTitle} [Ref: ${dossier.dspRefNumber}]`);
+    const subject = encodeURIComponent(`[RESEND ARCHIVE] MOH to RHB Regional Breakdown: ${dspTitle} [Ref: ${dossier.dspRefNumber}]`);
     const body = encodeURIComponent(
       `Dear Regional Health Bureau Logistics Leadership,\n\n` +
-      `OFFICIAL MEDICAL EQUIPMENT REGIONAL BREAKDOWN DOSSIER RESEND\n` +
+      `OFFICIAL MEDICAL EQUIPMENT REGIONAL BREAKDOWN ARCHIVE RESEND\n` +
       `============================================================\n` +
       `Stage: RHB Breakdown Management • Breakdown Received from MOH\n` +
-      `Dossier: ${dspTitle}\n` +
+      `Archive: ${dspTitle}\n` +
       `Reference: ${dossier.dspRefNumber}\n` +
       `Official Letter: ${dossier.officialLetterRef || ''}\n` +
       `Dispatch Date: ${dossier.dateSubmitted}\n` +
@@ -762,7 +762,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     const link = document.createElement('a');
     link.href = `mailto:?subject=${subject}&body=${body}`;
     link.click();
-    showToast(`✓ Opened Email Composer to Resend Dossier [${dossier.dspRefNumber}]`);
+    showToast(`✓ Opened Email Composer to Resend Archive [${dossier.dspRefNumber}]`);
   };
 
   const handleResendDossierWhatsApp = (dossier: DspWorkflowRecord) => {
@@ -772,8 +772,8 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     const text = encodeURIComponent(
       `*FEDERAL DEMOCRATIC REPUBLIC OF ETHIOPIA*\n` +
       `*MINISTRY OF HEALTH (MOH) — PMD DIRECTORATE*\n` +
-      `*OFFICIAL DOSSIER RESEND: MOH TO RHB BREAKDOWN*\n\n` +
-      `• *Dossier:* ${dspTitle}\n` +
+      `*OFFICIAL ARCHIVE RESEND: MOH TO RHB BREAKDOWN*\n\n` +
+      `• *Archive:* ${dspTitle}\n` +
       `• *Reference:* ${dossier.dspRefNumber}\n` +
       `• *Official Letter:* ${dossier.officialLetterRef || ''}\n` +
       `• *Date:* ${dossier.dateSubmitted}\n` +
@@ -788,7 +788,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.click();
-    showToast(`✓ Opened WhatsApp to Resend Dossier [${dossier.dspRefNumber}]`);
+    showToast(`✓ Opened WhatsApp to Resend Archive [${dossier.dspRefNumber}]`);
   };
 
   const handleDownloadDossierLetter = (dossier: DspWorkflowRecord) => {
@@ -808,7 +808,7 @@ export const DspBreakdownReceivedFromMohView: React.FC<Props> = ({
 
     const content = `FEDERAL DEMOCRATIC REPUBLIC OF ETHIOPIA
 MINISTRY OF HEALTH (MOH) — PMD DIRECTORATE
-OFFICIAL MEDICAL EQUIPMENT REGIONAL BREAKDOWN DOSSIER
+OFFICIAL MEDICAL EQUIPMENT REGIONAL BREAKDOWN ARCHIVE
 ========================================================================
 
 DSP Name / Subject: ${dspTitle}
@@ -841,7 +841,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = dossier.pdfFile?.name || `MOH_to_RHB_Dossier_Letter_${(dossier.dspRefNumber || 'Summary').replace(/[\/\s]/g, '_')}.txt`;
+    a.download = dossier.pdfFile?.name || `MOH_to_RHB_Archive_Letter_${(dossier.dspRefNumber || 'Summary').replace(/[\/\s]/g, '_')}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -867,17 +867,17 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
       });
       pushCentralMasterData({
         dspWorkflowRecords: cleaned,
-        updateKind: `Remove Breakdown Received from MOH Dossier (${dossier.dspRefNumber})`
+        updateKind: `Remove Breakdown Received from MOH Archive (${dossier.dspRefNumber})`
       });
     } catch {}
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`✓ Removed dossier ${dossier.dspName || dossier.dspRefNumber}`, {
+      onTriggerCloudSync(`✓ Removed archive ${dossier.dspName || dossier.dspRefNumber}`, {
         type: 'DELETE',
         title: `Removed ${dossier.dspRefNumber}`,
         payload: dossier
       });
     } else {
-      showToast(`✓ Removed dossier ${dossier.dspName || dossier.dspRefNumber}`);
+      showToast(`✓ Removed archive ${dossier.dspName || dossier.dspRefNumber}`);
     }
   };
 
@@ -891,14 +891,14 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
         <div className="flex items-center gap-2 flex-wrap">
           <FolderArchive className="w-4 h-4 text-cyan-600 shrink-0" />
           <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-            Received Dossiers from MOH
+            Received Archives from MOH
           </span>
           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-cyan-100 text-cyan-900 border border-cyan-200">
-            {receivedMohDossiers.length} {receivedMohDossiers.length === 1 ? 'Dossier' : 'Dossiers'}
+            {receivedMohDossiers.length} {receivedMohDossiers.length === 1 ? 'Archive' : 'Archives'}
           </span>
         </div>
         <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
-          <span>{showDossiersList ? 'Hide Dossiers' : 'Show Dossiers'}</span>
+          <span>{showDossiersList ? 'Hide Archives' : 'Show Archives'}</span>
           <ChevronDown className={`w-4 h-4 transition-transform ${showDossiersList ? 'rotate-180' : ''}`} />
         </div>
       </button>
@@ -910,8 +910,8 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
               <FileText className="w-6 h-6 text-slate-300 mx-auto" />
               <p className="text-xs font-bold text-slate-700">
                 {isRhbScopedUser
-                  ? `No MOH breakdown dossiers sent to ${lockedRegion} RHB yet.`
-                  : 'No breakdown dossiers received from MOH yet.'}
+                  ? `No MOH breakdown archives sent to ${lockedRegion} RHB yet.`
+                  : 'No breakdown archives received from MOH yet.'}
               </p>
             </div>
           ) : (
@@ -992,7 +992,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                               type="button"
                               onClick={() => handleExportDossierExcel(dossier)}
                               className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
-                              title="Download Dossier Excel (.xlsx)"
+                              title="Download Archive Excel (.xlsx)"
                             >
                               <FileSpreadsheet className="w-3.5 h-3.5" />
                             </button>
@@ -1000,7 +1000,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                               type="button"
                               onClick={() => handleDownloadDossierLetter(dossier)}
                               className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
-                              title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Dossier Summary'}
+                              title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Archive Summary'}
                             >
                               <Download className="w-3.5 h-3.5" />
                             </button>
@@ -1028,7 +1028,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                                 type="button"
                                 onClick={() => setConfirmDeleteDossierId(dossier.id)}
                                 className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
-                                title="Remove Dossier"
+                                title="Remove Archive"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1073,11 +1073,11 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                   RHB Isolated (EPSS &amp; MOH Excluded)
                 </span>
                 <span className="text-xs text-slate-400 font-mono">
-                  • MOH ➔ RHB Regional Quota Dossiers
+                  • MOH ➔ RHB Regional Quota Archives
                 </span>
               </div>
               <h1 className="text-lg font-black text-white mt-1 tracking-tight">
-                Breakdown Received from MOH (RHB Incoming Dossiers)
+                Breakdown Received from MOH (RHB Incoming Archives)
               </h1>
             </div>
           </div>
@@ -1106,7 +1106,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
               className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-50 text-white text-xs font-bold border border-white/10 flex items-center gap-1.5 transition cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-amber-400" />
-              <span>Export Dossier (.xlsx)</span>
+              <span>Export Archive (.xlsx)</span>
             </button>
           </div>
         </div>
@@ -1152,7 +1152,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-white/10 text-xs">
           <div className="p-3 bg-white/5 rounded-xl border border-white/5">
             <span className="text-[10px] text-slate-400 block font-bold uppercase tracking-wider">
-              Received MOH Dossiers
+              Received MOH Archives
             </span>
             <span className="text-lg font-black text-white">
               {receivedMohDossiers.length} Official File{receivedMohDossiers.length === 1 ? '' : 's'}
@@ -1160,7 +1160,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
           </div>
           <div className="p-3 bg-white/5 rounded-xl border border-white/5">
             <span className="text-[10px] text-slate-400 block font-bold uppercase tracking-wider">
-              Selected Dossier Items
+              Selected Archive Items
             </span>
             <span className="text-lg font-black text-amber-300">
               {matrixColumns.length} Material Code{matrixColumns.length === 1 ? '' : 's'}
@@ -1195,12 +1195,12 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
           </div>
           <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
             {isRhbScopedUser
-              ? `No MOH Breakdown Dossiers Sent to ${lockedRegion} RHB Yet`
-              : 'No Breakdown Dossiers Received from MOH Yet'}
+              ? `No MOH Breakdown Archives Sent to ${lockedRegion} RHB Yet`
+              : 'No Breakdown Archives Received from MOH Yet'}
           </h3>
           {isRhbScopedUser ? (
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Only breakdown dossiers officially dispatched by MOH to <strong className="text-slate-800">{lockedRegion}</strong> appear here for your action.
+              Only breakdown archives officially dispatched by MOH to <strong className="text-slate-800">{lockedRegion}</strong> appear here for your action.
             </p>
           ) : onSelectSubTab && (
             <button
@@ -1225,7 +1225,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
-                          MOH ➔ RHB Exact Sent Dossier
+                          MOH ➔ RHB Exact Sent Archive
                         </span>
                         <span className="text-xs font-mono font-bold text-slate-600">
                           Ref: {selectedDossier.dspRefNumber}
@@ -1244,7 +1244,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                         type="button"
                         onClick={() => handleResendDossierEmail(selectedDossier)}
                         className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer"
-                        title="Resend this dossier via Email"
+                        title="Resend this archive via Email"
                       >
                         <Mail className="w-3.5 h-3.5" />
                         <span>Resend via Email</span>
@@ -1253,7 +1253,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                         type="button"
                         onClick={() => handleResendDossierWhatsApp(selectedDossier)}
                         className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer"
-                        title="Resend this dossier via WhatsApp"
+                        title="Resend this archive via WhatsApp"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>Resend via WhatsApp</span>
@@ -1452,7 +1452,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                           {filteredMatrixRows.length === 0 ? (
                             <tr>
                               <td colSpan={matrixColumns.length + 5} className="p-8 text-center text-slate-400 font-semibold">
-                                No rows match the selected region filter in this dossier.
+                                No rows match the selected region filter in this archive.
                               </td>
                             </tr>
                           ) : (
@@ -1563,10 +1563,10 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                       >
                         <FolderArchive className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                          Proceeded to Facility Dossiers (Submit Breakdown to MOH)
+                          Proceeded to Facility Archives (Submit Breakdown to MOH)
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-emerald-100 text-emerald-900 border border-emerald-200">
-                          {proceededForActiveDossier.length} {proceededForActiveDossier.length === 1 ? 'Dossier' : 'Dossiers'}
+                          {proceededForActiveDossier.length} {proceededForActiveDossier.length === 1 ? 'Archive' : 'Archives'}
                         </span>
                         {activeSelectionRegions.length > 0 && scopeProceededToSelection && (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
@@ -1583,7 +1583,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                             className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-bold cursor-pointer transition"
                           >
                             {scopeProceededToSelection
-                              ? `Show All in Dossier (${allProceededForActiveDossier.length})`
+                              ? `Show All in Archive (${allProceededForActiveDossier.length})`
                               : 'Filter to Selection'}
                           </button>
                         )}
@@ -1605,11 +1605,11 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                             <FileText className="w-5 h-5 text-slate-300 mx-auto" />
                             <p className="text-xs font-bold text-slate-700">
                               {activeSelectionRegions.length > 0 && scopeProceededToSelection
-                                ? `No facility breakdowns proceeded yet for ${activeSelectionRegions.join(', ')} inside this dossier.`
-                                : 'No facility breakdowns proceeded yet inside this active dossier.'}
+                                ? `No facility breakdowns proceeded yet for ${activeSelectionRegions.join(', ')} inside this archive.`
+                                : 'No facility breakdowns proceeded yet inside this active archive.'}
                             </p>
                             <p className="text-[11px] text-slate-500">
-                              Select a region (or check region rows above) and click <strong className="text-emerald-700">Proceed to Facility</strong> to create and track its Submit Breakdown to MOH dossier here.
+                              Select a region (or check region rows above) and click <strong className="text-emerald-700">Proceed to Facility</strong> to create and track its Submit Breakdown to MOH archive here.
                             </p>
                           </div>
                         ) : (
@@ -1738,7 +1738,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                                                 type="button"
                                                 onClick={() => setConfirmDeleteProceededId(procRec.id)}
                                                 className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
-                                                title="Remove Proceeded Dossier"
+                                                title="Remove Proceeded Archive"
                                               >
                                                 <Trash2 className="w-3.5 h-3.5" />
                                               </button>
@@ -1757,7 +1757,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                                 <div className="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                                   <div className="text-xs font-bold flex items-center gap-2 flex-wrap">
                                     <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-mono text-[10px] uppercase">
-                                      Active Proceeded Dossier
+                                      Active Proceeded Archive
                                     </span>
                                     <span>{activeProceededDossier.dspName || activeProceededDossier.dspRefNumber}</span>
                                     <span className="text-slate-400 font-mono text-[11px]">
@@ -1788,7 +1788,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                                       type="button"
                                       onClick={() => window.print()}
                                       className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
-                                      title="Print Proceeded Dossier"
+                                      title="Print Proceeded Archive"
                                     >
                                       <Printer className="w-4 h-4" />
                                     </button>
@@ -1853,7 +1853,7 @@ Generated by EPSS & MOH National Medical Equipment Distribution System
                                         {filteredProceededMatrixRows.length === 0 ? (
                                           <tr>
                                             <td colSpan={activeProceededMatrix.columns.length + 8} className="py-6 text-center text-slate-500 font-bold">
-                                              No matching health facilities found in this proceeded dossier.
+                                              No matching health facilities found in this proceeded archive.
                                             </td>
                                           </tr>
                                         ) : (

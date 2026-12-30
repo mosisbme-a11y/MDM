@@ -584,15 +584,15 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
         { wch: 12 },
       ];
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'MOH_to_RHB_Sent_Dossier');
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'MOH_to_RHB_Sent_Archive');
       XLSX.writeFile(workbook, `DSP_Sent_RHB_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.xlsx`);
-      showToast(`✓ Downloaded Excel for sent dossier ${dossier.dspRefNumber}`);
+      showToast(`✓ Downloaded Excel for sent archive ${dossier.dspRefNumber}`);
       return;
     }
 
     const items = dossier.itemsIncluded || [];
     if (items.length === 0) {
-      showToast('No regional matrix or line items found in this sent dossier.');
+      showToast('No regional matrix or line items found in this sent archive.');
       return;
     }
     const header = ['S/N', 'Material', 'Description', 'Qty', 'Budget Source', 'Total Amount (ETB)'];
@@ -608,7 +608,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Sent_Items');
     XLSX.writeFile(workbook, `DSP_Sent_RHB_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.xlsx`);
-    showToast(`✓ Downloaded Excel for sent dossier ${dossier.dspRefNumber}`);
+    showToast(`✓ Downloaded Excel for sent archive ${dossier.dspRefNumber}`);
   };
 
   const handleDownloadSentDossierCSV = (dossier: DspWorkflowRecord) => {
@@ -686,7 +686,7 @@ export const DspBreakdownMohToRhbView: React.FC<Props> = ({
       .join('\n');
 
     const content = `MINISTRY OF HEALTH (MOH) — PMD DIRECTORATE
-OFFICIAL SENT DSP BREAKDOWN DOSSIER TO RHBs (DSP Request to RHB)
+OFFICIAL SENT DSP BREAKDOWN ARCHIVE TO RHBs (DSP Request to RHB)
 ================================================================================
 DSP Reference Number: ${dossier.dspRefNumber}
 DSP Name: ${dossier.dspName || dossier.subject}
@@ -722,7 +722,7 @@ Notes: ${dossier.notes || ''}`;
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`✓ Downloaded Sent Dossier Summary (${dossier.dspRefNumber})`);
+    showToast(`✓ Downloaded Sent Archive Summary (${dossier.dspRefNumber})`);
   };
 
   const handleDeleteSentDossier = (dossier: DspWorkflowRecord) => {
@@ -742,10 +742,10 @@ Notes: ${dossier.notes || ''}`;
       });
       pushCentralMasterData({
         dspWorkflowRecords: cleaned,
-        updateKind: `Remove Sent 2.2 DSP Dossier (${dossier.dspRefNumber})`,
+        updateKind: `Remove Sent 2.2 DSP Archive (${dossier.dspRefNumber})`,
       });
     } catch {}
-    showToast(`✓ Removed sent dossier ${dossier.dspRefNumber}`);
+    showToast(`✓ Removed sent archive ${dossier.dspRefNumber}`);
   };
 
   // Always auto-display the canonical DSP Name created by the EPSS team during 1.1 DSP Request to MOH
@@ -1317,7 +1317,7 @@ SUMMARY:
 • Issuance Date: ${TODAY_ISO_DATE}
 • Protocol: Official MOH Regional Breakdown Quota Matrix (DSP Request to RHB)
 
-${uploadedLetter ? `Attached Official Covering Letter: ${uploadedLetter.name}\n` : ''}Attached: Official Regional Quota Breakdown Excel Dossier.
+${uploadedLetter ? `Attached Official Covering Letter: ${uploadedLetter.name}\n` : ''}Attached: Official Regional Quota Breakdown Excel Archive.
 
 Issued by:
 Ministry of Health (PMD Directorate)
@@ -1554,7 +1554,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
 
     setSelectedSentDossierId(newRecord.id);
     setIsTransmitModalOpen(false);
-    showToast(`✓ Successfully Sent Breakdown Request ${refNum} for ${targetedActiveRegions.length} approved region(s)! Saved in Sent Dossiers & stored in Breakdown Received from MOH.`);
+    showToast(`✓ Successfully Sent Breakdown Request ${refNum} for ${targetedActiveRegions.length} approved region(s)! Saved in Sent Archives & stored in Breakdown Received from MOH.`);
   };
 
   return (
@@ -1694,10 +1694,10 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
               type="button"
               onClick={() => setIsEpssDossierModalOpen(true)}
               className="hidden"
-              title="View the original 10-column allocation dossier received from EPSS HO"
+              title="View the original 10-column allocation archive received from EPSS HO"
             >
               <Eye className="w-3.5 h-3.5" />
-              <span>Show EPSS Dossier</span>
+              <span>Show EPSS Archive</span>
             </button>
 
             {/* View Full Columns Confirmation Preview */}
@@ -1768,14 +1768,14 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
           <div className="flex items-center gap-2.5 flex-wrap">
             <FolderArchive className="w-4 h-4 text-cyan-600 shrink-0" />
             <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-              Sent Dossiers to RHB
+              Sent Archives to RHB
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-cyan-100 text-cyan-900 border border-cyan-200">
-              {sentRhbDossiers.length} {sentRhbDossiers.length === 1 ? 'Dossier' : 'Dossiers'}
+              {sentRhbDossiers.length} {sentRhbDossiers.length === 1 ? 'Archive' : 'Archives'}
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
-            <span>{showSentDossiersSection ? 'Hide Sent Dossiers' : 'Show Sent Dossiers'}</span>
+            <span>{showSentDossiersSection ? 'Hide Sent Archives' : 'Show Sent Archives'}</span>
             <ChevronDown className={`w-4 h-4 transition-transform ${showSentDossiersSection ? 'rotate-180' : ''}`} />
           </div>
         </button>
@@ -1785,7 +1785,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
             {sentRhbDossiers.length === 0 ? (
               <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-1.5">
                 <FileText className="w-6 h-6 text-slate-300 mx-auto" />
-                <p className="text-xs font-bold text-slate-700">No breakdown dossiers sent to RHBs yet.</p>
+                <p className="text-xs font-bold text-slate-700">No breakdown archives sent to RHBs yet.</p>
                 <p className="text-[11px] text-slate-500">
                   Prepare your regional breakdown matrix below and click <strong className="text-slate-700">Submit to RHBs</strong> to archive what you send here.
                 </p>
@@ -1866,7 +1866,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                                   type="button"
                                   onClick={() => handleDownloadSentDossierExcel(dossier)}
                                   className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
-                                  title="Download Dossier Excel (.xlsx)"
+                                  title="Download Archive Excel (.xlsx)"
                                 >
                                   <FileSpreadsheet className="w-3.5 h-3.5" />
                                 </button>
@@ -1874,7 +1874,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                                   type="button"
                                   onClick={() => handleDownloadSentDossierSummaryOrLetter(dossier)}
                                   className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
-                                  title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Dossier Summary'}
+                                  title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Archive Summary'}
                                 >
                                   <Download className="w-3.5 h-3.5" />
                                 </button>
@@ -1902,7 +1902,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                                     type="button"
                                     onClick={() => setConfirmDeleteSentId(dossier.id)}
                                     className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
-                                    title="Remove Sent Dossier"
+                                    title="Remove Sent Archive"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1957,7 +1957,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                           type="button"
                           onClick={() => window.print()}
                           className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
-                          title="Print Sent Dossier"
+                          title="Print Sent Archive"
                         >
                           <Printer className="w-4 h-4" />
                         </button>
@@ -2035,7 +2035,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                             {filteredActiveSentMatrixRows.length === 0 ? (
                               <tr>
                                 <td colSpan={activeSentMatrix.columns.length + 5} className="py-8 text-center text-slate-500 font-bold">
-                                  No matching regions found inside this sent dossier.
+                                  No matching regions found inside this sent archive.
                                 </td>
                               </tr>
                             ) : (
@@ -2113,7 +2113,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                             {(activeSentDossier.itemsIncluded || []).length === 0 ? (
                               <tr>
                                 <td colSpan={6} className="py-8 text-center text-slate-500 font-bold">
-                                  No regional matrix rows or line items recorded inside this dossier.
+                                  No regional matrix rows or line items recorded inside this archive.
                                 </td>
                               </tr>
                             ) : (
@@ -3086,7 +3086,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                   <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
                   <div>
                     <div className="font-bold text-xs">Excel Matrix Auto-Download</div>
-                    <div className="text-[10px] text-emerald-700">Excel dossier will download automatically upon opening WhatsApp Web</div>
+                    <div className="text-[10px] text-emerald-700">Excel archive will download automatically upon opening WhatsApp Web</div>
                   </div>
                 </div>
               </div>
@@ -3598,7 +3598,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                   value={manualDspName}
                   disabled
                   readOnly
-                  placeholder="Auto-filled from selected EPSS source dossier"
+                  placeholder="Auto-filled from selected EPSS source archive"
                   className="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 cursor-not-allowed shadow-2xs"
                 />
               </div>
@@ -3928,7 +3928,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                 className="px-8 py-2.5 bg-[#0B1527] hover:bg-black text-white rounded-xl font-bold transition cursor-pointer shadow-md flex items-center gap-2"
               >
                 <CheckSquare className="w-4 h-4 text-amber-400" />
-                <span>Close Dossier View</span>
+                <span>Close Archive View</span>
               </button>
             </div>
           </div>
@@ -4016,7 +4016,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                   {mohBreakdownToRhbDossiers.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-12 text-center border border-slate-900 text-slate-400 font-medium italic">
-                        No DSP Request to RHB dossiers available yet.
+                        No DSP Request to RHB archives available yet.
                       </td>
                     </tr>
                   ) : (
@@ -4055,7 +4055,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer transition ${
                                 isSelected ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 hover:bg-black text-white'
                               }`}
-                              title="View this DSP Received from EPSS dossier"
+                              title="View this DSP Received from EPSS archive"
                             >
                               <Eye className="w-3 h-3" />
                               <span>{isSelected ? 'Viewing' : 'View'}</span>
@@ -4083,7 +4083,7 @@ ${uploadedLetter ? `• Attached Covering Letter: *${uploadedLetter.name}*\n` : 
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 shrink-0">
               <span className="text-xs text-slate-500">
-                Breakdown Request to RHB Dossiers Available: <strong className="text-slate-800">{mohBreakdownToRhbDossiers.length}</strong>
+                Breakdown Request to RHB Archives Available: <strong className="text-slate-800">{mohBreakdownToRhbDossiers.length}</strong>
               </span>
               <div className="flex items-center gap-2">
                 <button

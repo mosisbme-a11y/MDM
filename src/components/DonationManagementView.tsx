@@ -1099,7 +1099,7 @@ export const DonationManagementView: React.FC<DonationManagementViewProps> = ({
           <div className="bg-white border border-slate-300 max-w-xl w-full p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-sm font-extrabold text-slate-900">
-                Donation Receiving Dossier (S/N: {inspectRecord.sn})
+                Donation Receiving Archive (S/N: {inspectRecord.sn})
               </h3>
               <button
                 type="button"

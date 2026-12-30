@@ -1036,7 +1036,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
                         <div className="inline-flex items-center gap-1">
                           <button
                             onClick={() => setInspectRecord(row)}
-                            title="View Full Dossier"
+                            title="View Full Archive"
                             className="p-1 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 transition cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -1387,7 +1387,7 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
             <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">
-                  Supply Plan Item Dossier — {inspectRecord.materialCode || inspectRecord.sn}
+                  Supply Plan Item Archive — {inspectRecord.materialCode || inspectRecord.sn}
                 </h3>
                 <p className="text-[11px] text-slate-500">{inspectRecord.materialDescription}</p>
               </div>

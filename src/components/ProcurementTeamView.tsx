@@ -32,8 +32,8 @@ function formatFileSize(bytes: number): string {
 
 export function buildOfficialDispatchSummaryText(rec: ProcurementTeamRecord): string {
   const headerLines = [
-    'OFFICIAL PROCUREMENT DOSSIER — RECEIVED FROM DMD',
-    `Dossier Ref No: ${rec.referenceNo}`,
+    'OFFICIAL PROCUREMENT ARCHIVE — RECEIVED FROM DMD',
+    `Archive Ref No: ${rec.referenceNo}`,
     `Date Received: ${rec.dispatchDate}`,
     `Originating Entity: ${rec.sentBy || 'Directorate of Medical Devices (DMD)'}`,
     rec.authorizedPersonName ? `Authorized Person: ${rec.authorizedPersonName}${rec.authorizedPersonRole ? ` (${rec.authorizedPersonRole})` : ''}` : '',
@@ -182,7 +182,7 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
       'Date': rec.dispatchDate,
       'Authorized person': rec.authorizedPersonName || rec.sentBy || 'Directorate of Medical Devices (DMD)',
       'Role': rec.authorizedPersonRole || 'DMD Specialist',
-      'Dossier Ref No': rec.referenceNo,
+      'Archive Ref No': rec.referenceNo,
       'Subject': rec.subject,
       'Item S/N': item.sn || idx + 1,
       'Equipment Item Name': item.itemName,
@@ -192,7 +192,7 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
       'Remarks': item.remarks || '',
       'Specification': (item.fullSpecification || (item.specFields || []).map((f) => `${f.label}: ${f.value}`).join(' | ')).replace(/\r?\n/g, ' ')
     }));
-    downloadCSV(`EPSS_Dossier_${rec.referenceNo}_${rec.dispatchDate}.csv`, rows);
+    downloadCSV(`EPSS_Archive_${rec.referenceNo}_${rec.dispatchDate}.csv`, rows);
   };
 
   const handleDownloadAttachedLetter = (letter: ProcurementTeamAttachedLetter) => {
@@ -413,7 +413,7 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
                                   type="button"
                                   onClick={() => setConfirmDeleteId(rec.id)}
                                   className="p-1.5 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 cursor-pointer transition"
-                                  title="Delete dossier"
+                                  title="Delete archive"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -431,7 +431,7 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
                               <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200">
                                 <div>
                                   <span className="text-xs font-bold text-slate-900">
-                                    Dossier Specifications: {rec.referenceNo}
+                                    Archive Specifications: {rec.referenceNo}
                                   </span>
                                   <span className="text-xs text-slate-500 ml-2">
                                     ({rec.items?.length || 0} items • Authorized by {rec.authorizedPersonName || rec.sentBy || 'DMD Specialist'})
@@ -533,7 +533,7 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-base font-bold truncate">
-                    Take Dossier Data — {takeDataRecord.referenceNo}
+                    Take Archive Data — {takeDataRecord.referenceNo}
                   </h3>
                   <p className="text-xs text-slate-300 mt-0.5 truncate">
                     Authorized person: <span className="font-bold text-white">{takeDataRecord.authorizedPersonName || takeDataRecord.sentBy || 'Directorate of Medical Devices (DMD)'}</span>
@@ -566,7 +566,7 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
                   type="button"
                   onClick={() => handleDownloadDossierCSV(takeDataRecord)}
                   className="px-3.5 py-1.5 rounded-xl bg-[#0b6fb8] hover:bg-[#095d9b] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition"
-                  title="Download CSV file for this dossier"
+                  title="Download CSV file for this archive"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download CSV</span>
@@ -779,7 +779,7 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
               <div className="flex items-center gap-2.5">
                 <FileText className="w-4 h-4 text-amber-400" />
                 <span className="text-sm font-bold">
-                  Procurement Received From DMD Dossier Transmittal — {officialTransmittalRecord.referenceNo}
+                  Procurement Received From DMD Archive Transmittal — {officialTransmittalRecord.referenceNo}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -808,12 +808,12 @@ export const ProcurementTeamView: React.FC<ProcurementTeamViewProps> = ({
                     Ethiopian Pharmaceuticals Supply Service (EPSS)
                   </p>
                   <h2 className="text-xl font-black text-slate-900 mt-1">
-                    OFFICIAL MEDICAL EQUIPMENT PROCUREMENT DOSSIER — RECEIVED FROM DMD
+                    OFFICIAL MEDICAL EQUIPMENT PROCUREMENT ARCHIVE — RECEIVED FROM DMD
                   </h2>
                 </div>
                 <div className="text-right text-xs font-mono space-y-1">
                   <div>
-                    <span className="font-bold">Dossier Ref:</span> {officialTransmittalRecord.referenceNo}
+                    <span className="font-bold">Archive Ref:</span> {officialTransmittalRecord.referenceNo}
                   </div>
                   <div>
                     <span className="font-bold">Date Received:</span> {officialTransmittalRecord.dispatchDate}

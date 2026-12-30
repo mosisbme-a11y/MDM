@@ -452,7 +452,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
   const handleRemoveDossier = (id: string) => {
     setRecords((prev) => prev.filter((r) => r.id !== id));
     setSelectedIds((prev) => prev.filter((sid) => sid !== id));
-    showToast('Removed RHB dossier from aggregation.');
+    showToast('Removed RHB archive from aggregation.');
   };
 
   return (
@@ -582,7 +582,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
               No RHB Submissions Selected Yet
             </h3>
             <p className="text-xs text-slate-500">
-              Check one or more RHB dossiers above (or in Breakdown Received from RHB) to aggregate only what you select.
+              Check one or more RHB archives above (or in Breakdown Received from RHB) to aggregate only what you select.
             </p>
           </div>
           <div>
@@ -673,7 +673,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                         <span>{rs.region}</span>
                       </div>
                       <div className="text-[10px] font-mono font-semibold text-slate-400 mt-0.5">
-                        {rs.dossierCount} dossier{rs.dossierCount !== 1 ? 's' : ''}
+                        {rs.dossierCount} archive{rs.dossierCount !== 1 ? 's' : ''}
                       </div>
                     </td>
                     <td className="p-2.5 border-r border-slate-200 font-mono text-[11px] text-slate-700 whitespace-nowrap">
@@ -1008,7 +1008,7 @@ export const RhbBreakdownAggregationView: React.FC<RhbBreakdownAggregationViewPr
                       type="button"
                       onClick={() => handleRemoveDossier(rec.id)}
                       className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer transition"
-                      title="Remove dossier"
+                      title="Remove archive"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

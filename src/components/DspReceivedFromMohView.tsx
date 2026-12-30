@@ -333,10 +333,10 @@ export const DspReceivedFromMohView: React.FC<DspReceivedFromMohViewProps> = ({
 
     const content = `FEDERAL DEMOCRATIC REPUBLIC OF ETHIOPIA
 ${isMohToEpss ? 'MINISTRY OF HEALTH (MOH) — PMD DIRECTORATE' : 'ETHIOPIAN PHARMACEUTICALS SUPPLY SERVICE (EPSS) — HEAD OFFICE'}
-OFFICIAL DOSSIER RECORD
+OFFICIAL ARCHIVE RECORD
 ================================================================================
 DSP Reference Number: ${dossier.dspRefNumber}
-DSP Dossier Name: ${dossier.dspName || dossier.subject}
+DSP Archive Name: ${dossier.dspName || dossier.subject}
 Official Letter Ref: ${dossier.officialLetterRef || ''}
 Submission Date: ${dossier.dateSubmitted || TODAY_ISO_DATE}
 Sender Organization: ${dossier.senderOrg}
@@ -359,12 +359,12 @@ Note: ${dossier.notes || ''}`;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `DSP_Official_Dossier_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.txt`;
+    a.download = `DSP_Official_Archive_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`✓ Downloaded Official Dossier Summary (${dossier.dspRefNumber})`);
+    showToast(`✓ Downloaded Official Archive Summary (${dossier.dspRefNumber})`);
   };
 
   const handleUploadDirectLetterToFolder = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -396,7 +396,7 @@ Note: ${dossier.notes || ''}`;
   };
 
   const handleDownloadFolderLetter = (folder: any) => {
-    const content = `OFFICIAL TRANSMITTED COVERING LETTER DOSSIER
+    const content = `OFFICIAL TRANSMITTED COVERING LETTER ARCHIVE
 Reference: ${folder.officialLetterRef}
 DSP Reference: ${folder.dspRefNumber}
 Date: ${folder.dateTransmitted}
@@ -426,7 +426,7 @@ Attachment: ${folder.letterFileName}`;
       )
     );
     setSelectedDossierId('');
-    showToast(`✓ Cleared ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'} dossiers`);
+    showToast(`✓ Cleared ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'} archives`);
   };
 
   const handleDeleteDossier = (dossier: DspWorkflowRecord) => {
@@ -447,17 +447,17 @@ Attachment: ${folder.letterFileName}`;
       });
       pushCentralMasterData({
         dspWorkflowRecords: cleaned,
-        updateKind: `Remove ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'} Dossier (${dossier.dspRefNumber})`
+        updateKind: `Remove ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'} Archive (${dossier.dspRefNumber})`
       });
     } catch {}
     if (onTriggerCloudSync) {
-      onTriggerCloudSync(`✓ Removed dossier ${dossier.dspName || dossier.dspRefNumber}`, {
+      onTriggerCloudSync(`✓ Removed archive ${dossier.dspName || dossier.dspRefNumber}`, {
         type: 'DELETE',
         title: `Removed ${dossier.dspRefNumber}`,
         payload: dossier
       });
     } else {
-      showToast(`✓ Removed dossier ${dossier.dspName || dossier.dspRefNumber}`);
+      showToast(`✓ Removed archive ${dossier.dspName || dossier.dspRefNumber}`);
     }
   };
 
@@ -556,14 +556,14 @@ Attachment: ${folder.letterFileName}`;
         <div className="flex items-center gap-2 flex-wrap">
           <FolderArchive className="w-4 h-4 text-cyan-600 shrink-0" />
           <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-            {is21 ? 'Received Dossiers from EPSS' : 'Received Dossiers from MOH'}
+            {is21 ? 'Received Archives from EPSS' : 'Received Archives from MOH'}
           </span>
           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-cyan-100 text-cyan-900 border border-cyan-200">
-            {receivedRecords.length} {receivedRecords.length === 1 ? 'Dossier' : 'Dossiers'}
+            {receivedRecords.length} {receivedRecords.length === 1 ? 'Archive' : 'Archives'}
           </span>
         </div>
         <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
-          <span>{showDossiersList ? 'Hide Dossiers' : 'Show Dossiers'}</span>
+          <span>{showDossiersList ? 'Hide Archives' : 'Show Archives'}</span>
           <ChevronDown className={`w-4 h-4 transition-transform ${showDossiersList ? 'rotate-180' : ''}`} />
         </div>
       </button>
@@ -575,8 +575,8 @@ Attachment: ${folder.letterFileName}`;
               <FileText className="w-6 h-6 text-slate-300 mx-auto" />
               <p className="text-xs font-bold text-slate-700">
                 {is21
-                  ? 'No dossiers received from EPSS yet.'
-                  : 'No dossiers received from MOH yet.'}
+                  ? 'No archives received from EPSS yet.'
+                  : 'No archives received from MOH yet.'}
               </p>
             </div>
           ) : (
@@ -657,7 +657,7 @@ Attachment: ${folder.letterFileName}`;
                               type="button"
                               onClick={() => handleDownloadDossierExcel(dossier)}
                               className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
-                              title="Download Dossier Excel (.xlsx)"
+                              title="Download Archive Excel (.xlsx)"
                             >
                               <FileSpreadsheet className="w-3.5 h-3.5" />
                             </button>
@@ -665,7 +665,7 @@ Attachment: ${folder.letterFileName}`;
                               type="button"
                               onClick={() => handleDownloadDossierLetter(dossier)}
                               className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
-                              title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Dossier Summary'}
+                              title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Archive Summary'}
                             >
                               <Download className="w-3.5 h-3.5" />
                             </button>
@@ -693,7 +693,7 @@ Attachment: ${folder.letterFileName}`;
                                 type="button"
                                 onClick={() => setConfirmDeleteDossierId(dossier.id)}
                                 className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
-                                title="Remove Dossier"
+                                title="Remove Archive"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -941,7 +941,7 @@ Attachment: ${folder.letterFileName}`;
                   {is21 ? 'MOH DSP Management • DSP Received from EPSS' : 'Head Office DSP Management • DSP Received from MOH'}
                 </span>
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                  {is21 ? 'EPSS → MOH Official Request Dossiers' : 'MOH → EPSS Health Facility Breakdown Dossiers'}
+                  {is21 ? 'EPSS → MOH Official Request Archives' : 'MOH → EPSS Health Facility Breakdown Archives'}
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <ShieldCheck className="w-3 h-3 text-emerald-600" />
@@ -950,7 +950,7 @@ Attachment: ${folder.letterFileName}`;
               </div>
               <div className="hidden">
                 {activeRecord
-                  ? `Active Dossier: ${activeRecord.dspName || activeRecord.dspRefNumber}`
+                  ? `Active Archive: ${activeRecord.dspName || activeRecord.dspRefNumber}`
                   : is21
                   ? 'Awaiting DSP Request from EPSS HO (DSP Request to MOH)'
                   : 'Awaiting Aggregated Breakdown Matrix from MOH (DSP Aggr. Submitted to EPSS)'}
@@ -1019,7 +1019,7 @@ Attachment: ${folder.letterFileName}`;
                   <div>
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                        EXACT EPSS ➔ MOH REQUEST DOSSIER ({customColumns21 ? customColumns21.length : 10}-COLUMN FORMAT)
+                        EXACT EPSS ➔ MOH REQUEST ARCHIVE ({customColumns21 ? customColumns21.length : 10}-COLUMN FORMAT)
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black uppercase">
                         {getDspStatusDefinition(activeRecord.status, activeRecord.subStage, activeRecord.stage).label}
@@ -1068,7 +1068,7 @@ Attachment: ${folder.letterFileName}`;
                     type="button"
                     onClick={handlePrintDossier}
                     className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
-                    title="Print Dossier"
+                    title="Print Archive"
                   >
                     <Printer className="w-4 h-4" />
                   </button>
@@ -1168,7 +1168,7 @@ Attachment: ${folder.letterFileName}`;
                       {filteredRows21.length === 0 ? (
                         <tr>
                           <td colSpan={customColumns21.length} className="py-8 text-center text-slate-500 font-bold border-b border-slate-200">
-                            No materials found in this transmitted EPSS dossier.
+                            No materials found in this transmitted EPSS archive.
                           </td>
                         </tr>
                       ) : (
@@ -1204,7 +1204,7 @@ Attachment: ${folder.letterFileName}`;
                     {filteredRows21.length === 0 ? (
                       <tr>
                         <td colSpan={10} className="py-8 text-center text-slate-500 font-bold border-b border-slate-200">
-                          No materials found in this transmitted EPSS dossier.
+                          No materials found in this transmitted EPSS archive.
                         </td>
                       </tr>
                     ) : (
@@ -1248,7 +1248,7 @@ Attachment: ${folder.letterFileName}`;
               <p className="text-sm font-black text-slate-700">No DSP Requests Received from EPSS Yet</p>
               {isMohScoped ? (
                 <p className="text-xs text-slate-500">
-                  Dossiers transmitted by EPSS Head Office will appear here automatically for MOH action.
+                  Archives transmitted by EPSS Head Office will appear here automatically for MOH action.
                 </p>
               ) : (
                 <button
@@ -1271,7 +1271,7 @@ Attachment: ${folder.letterFileName}`;
           {receivedRecords.length === 0 ? (
             <div className="bg-white p-10 text-center border-2 border-dashed border-slate-200 rounded-2xl space-y-3">
               <FileSpreadsheet className="w-10 h-10 text-slate-300 mx-auto" />
-              <p className="text-sm font-black text-slate-700">No MOH Breakdown Dossiers Received Yet (DSP Received from MOH)</p>
+              <p className="text-sm font-black text-slate-700">No MOH Breakdown Archives Received Yet (DSP Received from MOH)</p>
               <button
                 type="button"
                 onClick={() => onSelectSubTab?.('dsp-moh-2-5')}

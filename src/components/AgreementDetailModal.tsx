@@ -122,7 +122,7 @@ export const AgreementDetailModal: React.FC<AgreementDetailModalProps> = ({
         'Status': agreement.status,
         'SLA Score': `${agreement.slaComplianceScore}%`
       }];
-      downloadCSV(`Agreement_${agreement.agreementNumber}_Dossier.csv`, singleData);
+      downloadCSV(`Agreement_${agreement.agreementNumber}_Archive.csv`, singleData);
     }
   };
 

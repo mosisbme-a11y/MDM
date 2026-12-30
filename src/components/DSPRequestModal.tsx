@@ -690,7 +690,7 @@ _Protocol: Immutable Binary Stream Transmission (Zero Text Transcoding)_`;
 
       if (optionType === 'excel' && excelPayload.file) {
         filesToShare = [excelPayload.file];
-        shareTitle = `Excel Inventory Dossier - ${excelPayload.fileName}`;
+        shareTitle = `Excel Inventory Archive - ${excelPayload.fileName}`;
       } else if (optionType === 'pdf' && letterPayload?.file) {
         filesToShare = [letterPayload.file];
         shareTitle = `Official Covering Letter - ${letterPayload.fileName}`;
@@ -1605,7 +1605,7 @@ TRANSMISSION METRICS:
               <div className="bg-indigo-50/50 border border-indigo-100 rounded-2xl p-5 space-y-4 mb-6">
                 <div className="flex items-center gap-2 mb-1">
                   <ShieldCheck className="w-5 h-5 text-indigo-600" />
-                  <h4 className="text-sm font-black text-slate-900 uppercase">DSP Dossier &amp; Authorized Signatory</h4>
+                  <h4 className="text-sm font-black text-slate-900 uppercase">DSP Archive &amp; Authorized Signatory</h4>
                 </div>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1816,7 +1816,7 @@ TRANSMISSION METRICS:
                     <td className="py-3 px-3 border-r border-slate-200 text-right font-black text-cyan-700">{formatNumber(selectedItems.reduce((acc, i) => acc + i.unrestrictedStock, 0))} Units</td>
                     <td className="py-3 px-3 border-r border-slate-200 text-right font-black text-emerald-700">{formatCurrency(selectedItems.reduce((acc, i) => acc + i.currentValueOfUnrestrictedStock, 0))}</td>
                     <td className="py-3 px-3" colSpan={5}>
-                       <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Cumulative Valuation of Transmitted Dossier</span>
+                       <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Cumulative Valuation of Transmitted Archive</span>
                     </td>
                   </tr>
                 </tfoot>

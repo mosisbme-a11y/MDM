@@ -387,7 +387,7 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     label: 'Received from DMD',
     group: 'Procurement Management',
     section: 'Procurement Modules',
-    viewDescription: 'Procurement dossiers received from DMD / EPSS for tendering & contracting',
+    viewDescription: 'Procurement archives received from DMD / EPSS for tendering & contracting',
     activeTab: 'procurement-management',
     deliverySubTab: 'procurement-team',
     epssSubTab: 'procurement-team',

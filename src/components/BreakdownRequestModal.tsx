@@ -773,7 +773,7 @@ export const BreakdownRequestModal: React.FC<BreakdownRequestModalProps> = ({
     return `*MINISTRY OF HEALTH (MOH) — ETHIOPIA*
 *OFFICIAL REGIONAL MEDICAL EQUIPMENT BREAKDOWN REQUEST*
 
-*Source EPSS Dossier Ref:* ${activeSourceDossier?.dspRefNumber || ''}
+*Source EPSS Archive Ref:* ${activeSourceDossier?.dspRefNumber || ''}
 *Date:* ${currentDate}
 *Target Regions (${matrixSummary.regionsCount}):* ${regionNames}
 *Recipient Desk:* ${officialPhone}
@@ -944,8 +944,8 @@ TRANSMISSION METRICS:
           plant: d.plant || ''
         })),
         notes: activeSourceDossier?.dspRefNumber
-          ? `Stage 2 Breakdown allocation dossier directly transmitted based on Medical Device Request ${activeSourceDossier.dspRefNumber}.`
-          : 'Stage 2 Breakdown allocation dossier directly transmitted.',
+          ? `Stage 2 Breakdown allocation archive directly transmitted based on Medical Device Request ${activeSourceDossier.dspRefNumber}.`
+          : 'Stage 2 Breakdown allocation archive directly transmitted.',
         excelFile: { name: finalExcelFile.name, blob: finalExcelBlob },
         pdfFile: finalLetterFile && finalLetterBlob ? { name: finalLetterFile.name, blob: finalLetterBlob } : undefined,
         zipFile: zipData ? { name: zipData.fileName, blob: zipData.blob } : undefined
@@ -1026,7 +1026,7 @@ TRANSMISSION METRICS:
         window.open(gmailUrl, '_blank');
       }
 
-      setNotification("Opened Gmail composer with exact breakdown dossier details!");
+      setNotification("Opened Gmail composer with exact breakdown archive details!");
       
       const targetRegs = [...new Set(filteredRegionRows.map(r => r.region))].filter(Boolean);
       const submissionRecord = {
@@ -1046,8 +1046,8 @@ TRANSMISSION METRICS:
           plant: d.plant || ''
         })),
         notes: activeSourceDossier?.dspRefNumber
-          ? `Stage 2 Breakdown allocation dossier transmitted via Email based on Medical Device Request ${activeSourceDossier.dspRefNumber}.`
-          : 'Stage 2 Breakdown allocation dossier transmitted via Email.',
+          ? `Stage 2 Breakdown allocation archive transmitted via Email based on Medical Device Request ${activeSourceDossier.dspRefNumber}.`
+          : 'Stage 2 Breakdown allocation archive transmitted via Email.',
         excelFile: { name: finalExcelFile.name, blob: finalExcelBlob },
         pdfFile: finalLetterFile && finalLetterBlob ? { name: finalLetterFile.name, blob: finalLetterBlob } : undefined,
         zipFile: zipData ? { name: zipData.fileName, blob: zipData.blob } : undefined
@@ -1101,7 +1101,7 @@ TRANSMISSION METRICS:
           quantity: filteredRegionRows.reduce((sum, r) => sum + (r.quantities[d.id] || 0), 0),
           plant: d.plant || ''
         })),
-        notes: `Stage 2 Breakdown allocation dossier transmitted via WhatsApp to ${officialPhone}${activeSourceDossier?.dspRefNumber ? ` based on Medical Device Request ${activeSourceDossier.dspRefNumber}` : ''}.`,
+        notes: `Stage 2 Breakdown allocation archive transmitted via WhatsApp to ${officialPhone}${activeSourceDossier?.dspRefNumber ? ` based on Medical Device Request ${activeSourceDossier.dspRefNumber}` : ''}.`,
         excelFile: { name: finalExcelFile.name, blob: finalExcelBlob },
         pdfFile: finalLetterFile && finalLetterBlob ? { name: finalLetterFile.name, blob: finalLetterBlob } : undefined,
         zipFile: zipData ? { name: zipData.fileName, blob: zipData.blob } : undefined
@@ -1295,7 +1295,7 @@ TRANSMISSION METRICS:
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
                   <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm">
-                    <span className="text-slate-500 block text-[9px] font-sans font-bold uppercase tracking-tight">SOURCE DOSSIER REF</span>
+                    <span className="text-slate-500 block text-[9px] font-sans font-bold uppercase tracking-tight">SOURCE ARCHIVE REF</span>
                     <span className="font-bold text-amber-600">{activeSourceDossier?.dspRefNumber || ''}</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm">
@@ -1552,7 +1552,7 @@ TRANSMISSION METRICS:
                     </div>
                     <div>
                       <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                        Source Data: Transmitted EPSS-to-MOH Dossiers
+                        Source Data: Transmitted EPSS-to-MOH Archives
                         <span className="text-[10px] font-bold text-amber-600 font-mono tracking-widest uppercase">
                           • Email / WhatsApp Sent Data
                         </span>
@@ -1563,7 +1563,7 @@ TRANSMISSION METRICS:
                   <div className="flex flex-col gap-2 w-full sm:w-auto">
                     <input
                       type="text"
-                      placeholder="Filter dossiers..."
+                      placeholder="Filter archives..."
                       value={dossierSearchQuery}
                       onChange={(e) => setDossierSearchQuery(e.target.value)}
                       className="w-full sm:w-[450px] bg-slate-50 border border-slate-200 text-slate-900 text-sm rounded-xl px-4 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none"
@@ -1791,7 +1791,7 @@ TRANSMISSION METRICS:
                               a.click();
                               URL.revokeObjectURL(url);
                             } else {
-                              setNotification("No Excel file available for this dossier.");
+                              setNotification("No Excel file available for this archive.");
                               setTimeout(() => setNotification(null), 3000);
                             }
                           }}
@@ -2386,7 +2386,7 @@ TRANSMISSION METRICS:
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
               <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
                 <FileText className="w-3 h-3" />
-                Dossier Justification & Remarks
+                Archive Justification & Remarks
               </label>
               <textarea 
                 value={customBody}

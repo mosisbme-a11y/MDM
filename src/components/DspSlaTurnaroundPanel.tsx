@@ -307,14 +307,14 @@ export const DspSlaTurnaroundPanel: React.FC<DspSlaTurnaroundPanelProps> = ({
     if (tier) {
       setSourceModalTarget({
         stageKey: tier.tierId,
-        stageTitle: `${tier.shortName} · ${tier.label} (${tier.totalCount} Dossier${tier.totalCount === 1 ? '' : 's'})`,
+        stageTitle: `${tier.shortName} · ${tier.label} (${tier.totalCount} Archive${tier.totalCount === 1 ? '' : 's'})`,
         records
       });
       return;
     }
     setSourceModalTarget({
       stageKey: 'all',
-      stageTitle: `All DSP SLA Dossiers (${records.length})`,
+      stageTitle: `All DSP SLA Archives (${records.length})`,
       records
     });
   };
@@ -468,7 +468,7 @@ export const DspSlaTurnaroundPanel: React.FC<DspSlaTurnaroundPanelProps> = ({
                             </span>
                           </div>
                           <div className="text-[10px] text-amber-300 font-semibold pt-0.5">
-                            Double-click bar to show dossiers
+                            Double-click bar to show archives
                           </div>
                         </div>
                       );
@@ -592,7 +592,7 @@ export const DspSlaTurnaroundPanel: React.FC<DspSlaTurnaroundPanelProps> = ({
                             <span className="font-bold">{d.avgDays}d</span>
                           </div>
                           <div className="text-[10px] text-amber-300 font-semibold pt-0.5">
-                            Double-click bar to show dossiers
+                            Double-click bar to show archives
                           </div>
                         </div>
                       );
@@ -694,7 +694,7 @@ export const DspSlaTurnaroundPanel: React.FC<DspSlaTurnaroundPanelProps> = ({
               <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
                 {analytics.bottleneckItems.length === 0 ? (
                   <div className="p-4 text-center text-xs text-slate-500">
-                    All DSP dossiers across EPSS, MOH, RHB, and Branch stages are resolved within SLA.
+                    All DSP archives across EPSS, MOH, RHB, and Branch stages are resolved within SLA.
                   </div>
                 ) : (
                   analytics.bottleneckItems.slice(0, 12).map(({ record, tierShort, slaDays, elapsedDays, overSlaDays, isOverSla, isDraft, subStage }) => (

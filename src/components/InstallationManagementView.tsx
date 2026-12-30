@@ -942,7 +942,7 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
                           type="button"
                           onClick={() => setSelectedRecord(rec)}
                           className="p-1.5 rounded-lg bg-slate-100 hover:bg-purple-100 text-slate-700 hover:text-purple-800 transition cursor-pointer"
-                          title="Inspect Full Dossier"
+                          title="Inspect Full Archive"
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
@@ -1119,7 +1119,7 @@ export const InstallationManagementView: React.FC<InstallationManagementViewProp
                 onClick={() => setSelectedRecord(null)}
                 className="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
               >
-                Close Dossier
+                Close Archive
               </button>
             </div>
           </div>

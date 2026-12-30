@@ -57,7 +57,7 @@ export const EpssMohWorkflowSection: React.FC<EpssMohWorkflowSectionProps> = ({ 
       receiver: 'Ministry of Health (MOH)',
       status: activeStep > 1 ? 'completed' : activeStep === 1 ? 'active' : 'pending',
       description: 'EPSS triggers official DSP Request summarizing current stockpile and priority program equipment for MOH authorization.',
-      details: `Official DSP Dossier for ${formatNumber(totalUnits)} units valued at ${formatCurrency(totalValuation)}.`,
+      details: `Official DSP Archive for ${formatNumber(totalUnits)} units valued at ${formatCurrency(totalValuation)}.`,
       badge: 'Step 1: DSP Request',
       icon: Database
     },

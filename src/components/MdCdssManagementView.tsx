@@ -911,7 +911,7 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
                           onClick={() => setSelectedRecord(r)}
                           className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[10px] font-bold transition cursor-pointer border border-slate-300"
                         >
-                          Dossier
+                          Archive
                         </button>
                       </td>
                     </tr>
@@ -1209,7 +1209,7 @@ export const MdCdssManagementView: React.FC<MdCdssManagementViewProps> = ({
           <div className="bg-white border border-slate-300 max-w-xl w-full p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-sm font-bold text-slate-900">
-                CDSS Record Dossier: {selectedRecord.tenderRef || selectedRecord.materialCode || selectedRecord.deliveryRef}
+                CDSS Record Archive: {selectedRecord.tenderRef || selectedRecord.materialCode || selectedRecord.deliveryRef}
               </h3>
               <button
                 type="button"

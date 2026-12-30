@@ -1294,7 +1294,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="text-base font-black text-slate-900">
-                            Goods Receipt Inbound Dossier
+                            Goods Receipt Inbound Archive
                           </h3>
                           {isOverdue && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white uppercase font-mono">
@@ -1447,7 +1447,7 @@ export const ReceivingDataView: React.FC<ReceivingDataViewProps> = ({
                       onClick={() => setInspectingRecord(null)}
                       className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition cursor-pointer"
                     >
-                      Close Dossier
+                      Close Archive
                     </button>
                   </div>
                 </>

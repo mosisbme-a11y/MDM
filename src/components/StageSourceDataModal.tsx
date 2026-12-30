@@ -329,7 +329,7 @@ export const StageSourceDataModal: React.FC<StageSourceDataModalProps> = ({
                           'Description': item.description,
                           'Quantity': item.quantity
                         }));
-                        downloadCSV(`dossier-items-${selectedRecordDetail.dspRefNumber}.csv`, csv);
+                        downloadCSV(`archive-items-${selectedRecordDetail.dspRefNumber}.csv`, csv);
                       }}
                       className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer shadow-2xs"
                     >

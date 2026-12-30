@@ -109,14 +109,14 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
 
   const handleResendEmail = () => {
     if (!selectedDossier) return;
-    const subject = encodeURIComponent(`[RESEND] Official RHB Breakdown Dossier #${selectedDossier.dspRefNumber} - MOH Logistics Desk`);
-    const body = encodeURIComponent(`Dear MOH Logistics Desk,\n\nResending official Regional Health Bureau Health Facility Breakdown Dossier:\n- Ref No: ${selectedDossier.dspRefNumber}\n- Subject: ${selectedDossier.dspName || selectedDossier.subject}\n- Sender: ${selectedDossier.senderOrg}\n- Signatory: ${selectedDossier.signatory} (${selectedDossier.signatoryRole})\n- Total Facilities: ${filteredSelectedRows.length}\n- Total Units: ${selectedGrandTotal}\n- Date Submitted: ${selectedDossier.dateSubmitted}\n\nBest regards,\n${selectedDossier.senderOrg}`);
+    const subject = encodeURIComponent(`[RESEND] Official RHB Breakdown Archive #${selectedDossier.dspRefNumber} - MOH Logistics Desk`);
+    const body = encodeURIComponent(`Dear MOH Logistics Desk,\n\nResending official Regional Health Bureau Health Facility Breakdown Archive:\n- Ref No: ${selectedDossier.dspRefNumber}\n- Subject: ${selectedDossier.dspName || selectedDossier.subject}\n- Sender: ${selectedDossier.senderOrg}\n- Signatory: ${selectedDossier.signatory} (${selectedDossier.signatoryRole})\n- Total Facilities: ${filteredSelectedRows.length}\n- Total Units: ${selectedGrandTotal}\n- Date Submitted: ${selectedDossier.dateSubmitted}\n\nBest regards,\n${selectedDossier.senderOrg}`);
     window.location.href = `mailto:?subject=${subject}&body=${body}`;
   };
 
   const handleResendWhatsApp = () => {
     if (!selectedDossier) return;
-    const text = encodeURIComponent(`*🏥 MINISTRY OF HEALTH - LOGISTICS DESK*\n*RESEND OFFICIAL RHB BREAKDOWN DOSSIER*\n*Ref No:* ${selectedDossier.dspRefNumber}\n*Region / Sender:* ${selectedDossier.senderOrg}\n*Facilities:* ${filteredSelectedRows.length} | *Units:* ${selectedGrandTotal}\n*Status:* Verified & Resent`);
+    const text = encodeURIComponent(`*🏥 MINISTRY OF HEALTH - LOGISTICS DESK*\n*RESEND OFFICIAL RHB BREAKDOWN ARCHIVE*\n*Ref No:* ${selectedDossier.dspRefNumber}\n*Region / Sender:* ${selectedDossier.senderOrg}\n*Facilities:* ${filteredSelectedRows.length} | *Units:* ${selectedGrandTotal}\n*Status:* Verified & Resent`);
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
   };
 
@@ -299,8 +299,8 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
     const ws = XLSX.utils.aoa_to_sheet([header1, header2, ...dataRows, footerRow]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'RHB_Submitted_Matrix');
-    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Dossier').replace(/[^a-zA-Z0-9_-]/g, '_');
-    XLSX.writeFile(wb, `RHB_to_MOH_Dossier_${safeRef}.xlsx`);
+    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Archive').replace(/[^a-zA-Z0-9_-]/g, '_');
+    XLSX.writeFile(wb, `RHB_to_MOH_Archive_${safeRef}.xlsx`);
     showToast(`✓ Downloaded Excel for ${dossier.dspName || dossier.dspRefNumber}`);
   };
 
@@ -309,7 +309,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
       const url = URL.createObjectURL((dossier.pdfFile as any).blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = dossier.pdfFile.name || 'RHB_Submitted_Dossier.pdf';
+      link.download = dossier.pdfFile.name || 'RHB_Submitted_Archive.pdf';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -328,7 +328,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
     const statusDef = getDspStatusDefinition(dossier.status, dossier.subStage || '2.3', dossier.stage || 'rhb-to-moh');
 
     const content = [
-      'DSP RECEIVED DOSSIER SUMMARY (RHB -> MOH)',
+      'DSP RECEIVED ARCHIVE SUMMARY (RHB -> MOH)',
       '=======================================',
       `DSP Name: ${dossier.dspName || dspInfo.dspName || '-'}`,
       `Reference Number: ${dossier.dspRefNumber || '-'}`,
@@ -347,7 +347,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
       dossier.notes || '-'
     ].join('\n');
 
-    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Dossier').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Archive').replace(/[^a-zA-Z0-9_-]/g, '_');
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -383,14 +383,14 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
           <div className="flex items-center gap-2.5 flex-wrap">
             <FolderArchive className="w-4 h-4 text-cyan-600 shrink-0" />
             <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-              Received Dossiers from RHB
+              Received Archives from RHB
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-cyan-100 text-cyan-900 border border-cyan-200">
-              {regionalRecords.length} {regionalRecords.length === 1 ? 'Dossier' : 'Dossiers'}
+              {regionalRecords.length} {regionalRecords.length === 1 ? 'Archive' : 'Archives'}
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
-            <span>{showDossiersList ? 'Hide Dossiers' : 'Show Dossiers'}</span>
+            <span>{showDossiersList ? 'Hide Archives' : 'Show Archives'}</span>
             <ChevronDown className={`w-4 h-4 transition-transform ${showDossiersList ? 'rotate-180' : ''}`} />
           </div>
         </button>
@@ -400,9 +400,9 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
             {regionalRecords.length === 0 ? (
               <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-1.5">
                 <FileText className="w-6 h-6 text-slate-300 mx-auto" />
-                <p className="text-xs font-bold text-slate-700">No RHB breakdown dossiers received yet.</p>
+                <p className="text-xs font-bold text-slate-700">No RHB breakdown archives received yet.</p>
                 <p className="text-[11px] text-slate-500">
-                  Dossiers submitted by Regional Health Bureaus from <strong className="text-slate-700">Submit Breakdown to MOH</strong> will appear here.
+                  Archives submitted by Regional Health Bureaus from <strong className="text-slate-700">Submit Breakdown to MOH</strong> will appear here.
                 </p>
               </div>
             ) : (
@@ -496,7 +496,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                                 type="button"
                                 onClick={() => exportDossierExcel(dossier)}
                                 className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
-                                title="Download Dossier Excel (.xlsx)"
+                                title="Download Archive Excel (.xlsx)"
                               >
                                 <FileSpreadsheet className="w-3.5 h-3.5" />
                               </button>
@@ -504,7 +504,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                                 type="button"
                                 onClick={() => handleDownloadDossierSummary(dossier)}
                                 className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
-                                title={dossier.pdfFile?.name ? `Download Attachment / Summary (${dossier.pdfFile.name})` : 'Download Dossier Summary'}
+                                title={dossier.pdfFile?.name ? `Download Attachment / Summary (${dossier.pdfFile.name})` : 'Download Archive Summary'}
                               >
                                 <Download className="w-3.5 h-3.5" />
                               </button>
@@ -517,7 +517,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                                         onDeleteDossier(dossier.id);
                                         if (selectedDossierId === dossier.id) setSelectedDossierId('');
                                         setConfirmDeleteId(null);
-                                        showToast(`✓ Removed dossier ${dossier.dspName || dossier.dspRefNumber}`);
+                                        showToast(`✓ Removed archive ${dossier.dspName || dossier.dspRefNumber}`);
                                       }}
                                       className="p-1 rounded bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
                                       title="Confirm Delete"
@@ -538,7 +538,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                                     type="button"
                                     onClick={() => setConfirmDeleteId(dossier.id)}
                                     className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
-                                    title="Remove Dossier"
+                                    title="Remove Archive"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -688,7 +688,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                 type="button"
                 onClick={handleResendEmail}
                 className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
-                title="Resend official dossier via Email"
+                title="Resend official archive via Email"
               >
                 <Mail className="w-3.5 h-3.5" />
                 <span>Email</span>
@@ -698,7 +698,7 @@ export const RegionalSubmittedDataView: React.FC<Props> = ({
                 type="button"
                 onClick={handleResendWhatsApp}
                 className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
-                title="Resend official dossier via WhatsApp"
+                title="Resend official archive via WhatsApp"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span>WhatsApp</span>

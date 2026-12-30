@@ -687,15 +687,15 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
         { wch: 12 },
       ];
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'RHB_to_MOH_Sent_Dossier');
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'RHB_to_MOH_Sent_Archive');
       XLSX.writeFile(workbook, `DSP_Sent_MOH_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.xlsx`);
-      showToast(`✓ Downloaded Excel for sent dossier ${dossier.dspRefNumber}`);
+      showToast(`✓ Downloaded Excel for sent archive ${dossier.dspRefNumber}`);
       return;
     }
 
     const items = dossier.itemsIncluded || [];
     if (items.length === 0) {
-      showToast('No facility matrix or line items found in this sent dossier.');
+      showToast('No facility matrix or line items found in this sent archive.');
       return;
     }
     const header = ['S/N', 'Material', 'Description', 'Qty', 'Plant'];
@@ -710,7 +710,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Sent_Items');
     XLSX.writeFile(workbook, `DSP_Sent_MOH_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.xlsx`);
-    showToast(`✓ Downloaded Excel for sent dossier ${dossier.dspRefNumber}`);
+    showToast(`✓ Downloaded Excel for sent archive ${dossier.dspRefNumber}`);
   };
 
   const handleDownloadSentDossierCSV = (dossier: DspWorkflowRecord) => {
@@ -798,7 +798,7 @@ export const RegionBreakdownMatrixTable: React.FC<RegionBreakdownMatrixTableProp
       .join('\n');
 
     const content = `REGIONAL HEALTH BUREAU (RHB)
-OFFICIAL SENT FACILITY BREAKDOWN DOSSIER TO MOH (Submit Breakdown to MOH)
+OFFICIAL SENT FACILITY BREAKDOWN ARCHIVE TO MOH (Submit Breakdown to MOH)
 ================================================================================
 DSP Reference Number: ${dossier.dspRefNumber}
 DSP Name: ${dossier.dspName || dossier.subject}
@@ -833,7 +833,7 @@ Notes: ${dossier.notes || ''}`;
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`✓ Downloaded Sent Dossier Summary (${dossier.dspRefNumber})`);
+    showToast(`✓ Downloaded Sent Archive Summary (${dossier.dspRefNumber})`);
   };
 
   // EPSS Base Benchmark & Alarm State (populated dynamically from DSP quantities, never constant)
@@ -2663,23 +2663,23 @@ Notes: ${dossier.notes || ''}`;
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-2 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">Dossier:</span>
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">Archive:</span>
               <button
                 type="button"
                 onClick={() => setIsRequestModalOpen(true)}
                 className="bg-white hover:bg-amber-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-slate-900 font-bold cursor-pointer transition flex items-center gap-1.5 max-w-xs truncate"
-                title="Select DSP Received from MOH / Map HF to Hub Dossier"
+                title="Select DSP Received from MOH / Map HF to Hub Archive"
               >
                 <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <span className="truncate">
                   {selectedRequestId
                     ? (() => {
                         const sel = scopedBreakdownRequests.find(r => r.id === selectedRequestId);
-                        if (!sel) return '-- Select 1.2 / 1.3.1 Dossier --';
+                        if (!sel) return '-- Select 1.2 / 1.3.1 Archive --';
                         const info = getDossierDisplayInfo(sel);
                         return `[${info.subStep}] ${info.dspName || sel.dspName || sel.dspRefNumber}`;
                       })()
-                    : '-- Select 1.2 / 1.3.1 Dossier --'}
+                    : '-- Select 1.2 / 1.3.1 Archive --'}
                 </span>
                 <ChevronDown className="w-3 h-3 text-slate-500 shrink-0" />
               </button>
@@ -2977,7 +2977,7 @@ Notes: ${dossier.notes || ''}`;
               type="button"
               onClick={() => window.print()}
               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer transition shadow-2xs"
-              title="Print dossier matrix"
+              title="Print archive matrix"
             >
               <Printer size={15} />
             </button>
@@ -3005,14 +3005,14 @@ Notes: ${dossier.notes || ''}`;
             <div className="flex items-center gap-2.5 flex-wrap">
               <FolderArchive className="w-4 h-4 text-cyan-600 shrink-0" />
               <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                Sent Dossiers to MOH
+                Sent Archives to MOH
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-cyan-100 text-cyan-900 border border-cyan-200">
-                {sentMohDossiers.length} {sentMohDossiers.length === 1 ? 'Dossier' : 'Dossiers'}
+                {sentMohDossiers.length} {sentMohDossiers.length === 1 ? 'Archive' : 'Archives'}
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
-              <span>{showSentDossiersSection ? 'Hide Sent Dossiers' : 'Show Sent Dossiers'}</span>
+              <span>{showSentDossiersSection ? 'Hide Sent Archives' : 'Show Sent Archives'}</span>
               <ChevronDown className={`w-4 h-4 transition-transform ${showSentDossiersSection ? 'rotate-180' : ''}`} />
             </div>
           </button>
@@ -3022,7 +3022,7 @@ Notes: ${dossier.notes || ''}`;
               {sentMohDossiers.length === 0 ? (
                 <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-1.5">
                   <FileText className="w-6 h-6 text-slate-300 mx-auto" />
-                  <p className="text-xs font-bold text-slate-700">No facility breakdown dossiers sent to MOH yet.</p>
+                  <p className="text-xs font-bold text-slate-700">No facility breakdown archives sent to MOH yet.</p>
                   <p className="text-[11px] text-slate-500">
                     Prepare your facility breakdown matrix below and click <strong className="text-slate-700">SUBMIT BREAKDOWN TO MOH</strong> to archive what you send here.
                   </p>
@@ -3108,7 +3108,7 @@ Notes: ${dossier.notes || ''}`;
                                     type="button"
                                     onClick={() => handleDownloadSentDossierExcel(dossier)}
                                     className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
-                                    title="Download Dossier Excel (.xlsx)"
+                                    title="Download Archive Excel (.xlsx)"
                                   >
                                     <FileSpreadsheet className="w-3.5 h-3.5" />
                                   </button>
@@ -3116,7 +3116,7 @@ Notes: ${dossier.notes || ''}`;
                                     type="button"
                                     onClick={() => handleDownloadSentDossierSummary(dossier)}
                                     className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
-                                    title="Download Dossier Summary"
+                                    title="Download Archive Summary"
                                   >
                                     <Download className="w-3.5 h-3.5" />
                                   </button>
@@ -3129,7 +3129,7 @@ Notes: ${dossier.notes || ''}`;
                                             onDeleteRecord(dossier.id);
                                             if (selectedSentDossierId === dossier.id) setSelectedSentDossierId('');
                                             setConfirmDeleteSentId(null);
-                                            showToast(`✓ Removed sent dossier ${dossier.dspRefNumber}`);
+                                            showToast(`✓ Removed sent archive ${dossier.dspRefNumber}`);
                                           }}
                                           className="p-1 rounded bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
                                           title="Confirm Delete"
@@ -3150,7 +3150,7 @@ Notes: ${dossier.notes || ''}`;
                                         type="button"
                                         onClick={() => setConfirmDeleteSentId(dossier.id)}
                                         className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
-                                        title="Remove Sent Dossier"
+                                        title="Remove Sent Archive"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
@@ -3197,7 +3197,7 @@ Notes: ${dossier.notes || ''}`;
                           type="button"
                           onClick={() => window.print()}
                           className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
-                          title="Print Sent Dossier"
+                          title="Print Sent Archive"
                         >
                           <Printer className="w-4 h-4" />
                         </button>
@@ -3263,7 +3263,7 @@ Notes: ${dossier.notes || ''}`;
                               {filteredActiveSentMatrixRows.length === 0 ? (
                                 <tr>
                                   <td colSpan={activeSentMatrix.columns.length + 8} className="py-8 text-center text-slate-500 font-bold">
-                                    No matching health facilities found inside this sent dossier.
+                                    No matching health facilities found inside this sent archive.
                                   </td>
                                 </tr>
                               ) : (
@@ -3348,7 +3348,7 @@ Notes: ${dossier.notes || ''}`;
                               {(activeSentDossier.itemsIncluded || []).length === 0 ? (
                                 <tr>
                                   <td colSpan={4} className="py-8 text-center text-slate-500 font-bold">
-                                    No facility matrix rows or line items recorded inside this dossier.
+                                    No facility matrix rows or line items recorded inside this archive.
                                   </td>
                                 </tr>
                               ) : (
@@ -5312,7 +5312,7 @@ Notes: ${dossier.notes || ''}`;
                     console.warn(e);
                   }
                   setIsTransmitModalOpen(false);
-                  showToast(`✓ Successfully Sent Regional Breakdown Matrix (${filteredRows.length} Facilities) to Ministry of Health! Archived in Sent Dossiers & stored in Breakdown Received from RHB / Breakdown Aggregation by RHB.`);
+                  showToast(`✓ Successfully Sent Regional Breakdown Matrix (${filteredRows.length} Facilities) to Ministry of Health! Archived in Sent Archives & stored in Breakdown Received from RHB / Breakdown Aggregation by RHB.`);
                 }}
                 className="px-5 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-1.5 shadow-md active:scale-95 text-xs bg-slate-900 hover:bg-black text-amber-400"
               >
@@ -5551,7 +5551,7 @@ Notes: ${dossier.notes || ''}`;
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-black text-slate-900">
-                      {isHeadOfficeHubMapMode ? 'Select EPSS DSP Dossier (DSP Received from MOH / Map HF to Hub)' : 'Select Breakdown Request Source Data'}
+                      {isHeadOfficeHubMapMode ? 'Select EPSS DSP Archive (DSP Received from MOH / Map HF to Hub)' : 'Select Breakdown Request Source Data'}
                     </h3>
                     {hierarchyScopeTitle && (
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-orange-50 text-orange-800 border border-orange-200">
@@ -5610,7 +5610,7 @@ Notes: ${dossier.notes || ''}`;
                     <tr>
                       <td colSpan={7} className="py-12 text-center border border-slate-900 text-slate-400 font-medium italic">
                         {hierarchyScopeTitle
-                          ? `No dossiers available in ${hierarchyScopeTitle}.`
+                          ? `No archives available in ${hierarchyScopeTitle}.`
                           : 'No breakdown requests available.'}
                       </td>
                     </tr>
@@ -5678,7 +5678,7 @@ Notes: ${dossier.notes || ''}`;
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 shrink-0">
               <span className="text-xs text-slate-500">
-                Isolated Dossiers Available: <strong className="text-slate-800">{scopedBreakdownRequests.length}</strong>
+                Isolated Archives Available: <strong className="text-slate-800">{scopedBreakdownRequests.length}</strong>
               </span>
               <div className="flex items-center gap-2">
                 <button

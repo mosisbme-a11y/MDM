@@ -119,7 +119,8 @@ const GENERIC_PLACEHOLDER_DSP_NAMES = new Set([
   'moh to epss health facility matrix',
   'aggregated rhb breakdown',
   'regional health facility breakdown matrix',
-  'medical equipment allocation dossier'
+  'medical equipment allocation dossier',
+  'medical equipment allocation archive'
 ]);
 
 const isRealDspName = (name?: string | null): boolean => {

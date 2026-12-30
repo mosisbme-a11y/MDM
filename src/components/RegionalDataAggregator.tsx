@@ -407,7 +407,7 @@ export const RegionalDataAggregator: React.FC<Props> = ({
                       </div>
                       <div className="flex items-center gap-1">
                          <div className="w-2 h-2 rounded-full bg-amber-500" />
-                         <span className="text-[10px] font-bold text-slate-500">Dossiers</span>
+                         <span className="text-[10px] font-bold text-slate-500">Archives</span>
                       </div>
                    </div>
                    
@@ -433,7 +433,7 @@ export const RegionalDataAggregator: React.FC<Props> = ({
                                         <div className="bg-slate-900 text-white p-3 rounded-xl shadow-xl border border-slate-800 text-[10px]">
                                            <div className="font-black mb-1 uppercase tracking-wider border-b border-white/10 pb-1">{data.region}</div>
                                            <div className="flex justify-between gap-4 mt-1">
-                                              <span className="text-slate-400">Total Dossiers:</span>
+                                              <span className="text-slate-400">Total Archives:</span>
                                               <span className="font-mono font-bold text-amber-400">{data.dossiers}</span>
                                            </div>
                                         </div>
@@ -459,7 +459,7 @@ export const RegionalDataAggregator: React.FC<Props> = ({
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 border-b border-slate-100 bg-slate-50/50">
              <div className="p-4 border-r border-slate-100">
-                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Active Dossiers</div>
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Active Archives</div>
                 <div className="text-lg font-black text-slate-900 font-mono">
                     {dspRecords.filter(r => r.stage === 'moh-to-rhb' || r.stage === 'rhb-to-moh').length}
                 </div>

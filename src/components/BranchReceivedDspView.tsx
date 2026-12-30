@@ -1139,10 +1139,10 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
         <Warehouse className="w-10 h-10 text-slate-300 mx-auto" />
         <h3 className="text-sm font-black text-slate-800 uppercase">
           {mode === '4.1'
-            ? 'Received DSP — No Dispatched Dossiers Yet'
+            ? 'Received DSP — No Dispatched Archives Yet'
             : mode === '4.2'
-              ? 'Analysis & Compare with DSP — No Dispatched Dossiers Yet'
-              : 'DSP Distribution Status — No Dispatched Dossiers Yet'}
+              ? 'Analysis & Compare with DSP — No Dispatched Archives Yet'
+              : 'DSP Distribution Status — No Dispatched Archives Yet'}
         </h3>
         <button
           type="button"
@@ -1610,7 +1610,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                     <tr>
                       <td colSpan={9} className="py-10 text-center border border-slate-900 text-slate-400">
                         <Building2 className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                        No DSP material data matches the selected dossier or filters.
+                        No DSP material data matches the selected archive or filters.
                       </td>
                     </tr>
                   )}

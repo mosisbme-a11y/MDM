@@ -1033,7 +1033,7 @@ export function exportExecutiveBriefingPDF(snapshot: ExecutiveBriefingSnapshot):
   yPos = drawSectionHeader(
     doc,
     '5. Pending DSP Workflows, MOH Approvals & Procurement Bottlenecks',
-    `Pending DSP Dossiers: ${snapshot.kpis.pendingDspCount} | Pending MOH No-BKD: ${snapshot.kpis.pendingNoBkdCount} | Delayed Agreements: ${snapshot.kpis.delayedAgreementsCount}`,
+    `Pending DSP Archives: ${snapshot.kpis.pendingDspCount} | Pending MOH No-BKD: ${snapshot.kpis.pendingNoBkdCount} | Delayed Agreements: ${snapshot.kpis.delayedAgreementsCount}`,
     18
   );
 

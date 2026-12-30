@@ -553,7 +553,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
 
   const handleDownloadSentDossierExcel = (dossier: DspWorkflowRecord) => {
     const matrix = extractSentBranchMatrix(dossier);
-    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Sent_Branch_Dossier').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Sent_Branch_Archive').replace(/[^a-zA-Z0-9_-]/g, '_');
 
     let aoa: any[][] = [];
     if (matrix.rows.length > 0 && matrix.columns.length > 0) {
@@ -601,7 +601,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
 
   const handleDownloadSentDossierCSV = (dossier: DspWorkflowRecord) => {
     const matrix = extractSentBranchMatrix(dossier);
-    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Sent_Branch_Dossier').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Sent_Branch_Archive').replace(/[^a-zA-Z0-9_-]/g, '_');
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
     let lines: string[] = [];
@@ -653,7 +653,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
       const url = URL.createObjectURL((dossier.pdfFile as any).blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = dossier.pdfFile.name || 'Sent_Branch_Dossier_Letter.pdf';
+      link.download = dossier.pdfFile.name || 'Sent_Branch_Archive_Letter.pdf';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -669,7 +669,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
       : (dossier.totalQuantity || 0);
     const targetHubs = Array.from(new Set(matrix.rows.map((r: any) => r.hub).filter(Boolean))).join(', ') || dossier.recipientOrg || '-';
     const summaryText = [
-      'DSP SENT DOSSIER SUMMARY (SEND DSP TO HUB -> BRANCH RECEIVED DSP)',
+      'DSP SENT ARCHIVE SUMMARY (SEND DSP TO HUB -> BRANCH RECEIVED DSP)',
       '================================================================',
       `DSP Name: ${dossier.dspName || dspInfo.dspName || '-'}`,
       `Reference Number: ${dossier.dspRefNumber || '-'}`,
@@ -694,7 +694,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
       dossier.notes || '-'
     ].join('\n');
 
-    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Sent_Branch_Dossier').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeRef = String(dossier.dspRefNumber || dossier.dspName || 'Sent_Branch_Archive').replace(/[^a-zA-Z0-9_-]/g, '_');
     const blob = new Blob([summaryText], { type: 'text/plain;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -717,7 +717,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
       setSelectedSentDossierId('');
     }
     setConfirmDeleteSentId(null);
-    showToast(`✓ Removed sent dossier ${dossier.dspName || dossier.dspRefNumber}`);
+    showToast(`✓ Removed sent archive ${dossier.dspName || dossier.dspRefNumber}`);
   };
 
   return (
@@ -797,14 +797,14 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
           <div className="flex items-center gap-2.5 flex-wrap">
             <FolderArchive className="w-4 h-4 text-cyan-600 shrink-0" />
             <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-              Sent Dossiers to Branch
+              Sent Archives to Branch
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-cyan-100 text-cyan-900 border border-cyan-200">
-              {sentBranchDossiers.length} {sentBranchDossiers.length === 1 ? 'Dossier' : 'Dossiers'}
+              {sentBranchDossiers.length} {sentBranchDossiers.length === 1 ? 'Archive' : 'Archives'}
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
-            <span>{showSentDossiersSection ? 'Hide Sent Dossiers' : 'Show Sent Dossiers'}</span>
+            <span>{showSentDossiersSection ? 'Hide Sent Archives' : 'Show Sent Archives'}</span>
             <ChevronDown className={`w-4 h-4 transition-transform ${showSentDossiersSection ? 'rotate-180' : ''}`} />
           </div>
         </button>
@@ -814,7 +814,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
             {sentBranchDossiers.length === 0 ? (
               <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-1.5">
                 <FileText className="w-6 h-6 text-slate-300 mx-auto" />
-                <p className="text-xs font-bold text-slate-700">No dossiers sent to branch yet.</p>
+                <p className="text-xs font-bold text-slate-700">No archives sent to branch yet.</p>
                 <p className="text-[11px] text-slate-500">
                   Review your hub-mapped matrix below and click <strong className="text-slate-700">Send to Branch</strong> to archive what you send here.
                 </p>
@@ -903,7 +903,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                                   type="button"
                                   onClick={() => handleDownloadSentDossierExcel(dossier)}
                                   className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
-                                  title="Download Dossier Excel (.xlsx)"
+                                  title="Download Archive Excel (.xlsx)"
                                 >
                                   <FileSpreadsheet className="w-3.5 h-3.5" />
                                 </button>
@@ -911,7 +911,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                                   type="button"
                                   onClick={() => handleDownloadSentDossierSummary(dossier)}
                                   className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
-                                  title="Download Dossier Summary"
+                                  title="Download Archive Summary"
                                 >
                                   <Download className="w-3.5 h-3.5" />
                                 </button>
@@ -939,7 +939,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                                     type="button"
                                     onClick={() => setConfirmDeleteSentId(dossier.id)}
                                     className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
-                                    title="Remove Sent Dossier"
+                                    title="Remove Sent Archive"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -994,7 +994,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                           type="button"
                           onClick={() => window.print()}
                           className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
-                          title="Print Sent Dossier"
+                          title="Print Sent Archive"
                         >
                           <Printer className="w-4 h-4" />
                         </button>
@@ -1065,7 +1065,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                             {filteredActiveSentRows.length === 0 ? (
                               <tr>
                                 <td colSpan={activeSentMatrix.columns.length + 9} className="py-8 text-center text-slate-500 font-bold">
-                                  No matching health facilities found inside this sent dossier.
+                                  No matching health facilities found inside this sent archive.
                                 </td>
                               </tr>
                             ) : (
@@ -1154,7 +1154,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                             {(activeSentDossier.itemsIncluded || []).length === 0 ? (
                               <tr>
                                 <td colSpan={5} className="py-8 text-center text-slate-500 font-bold">
-                                  No facility matrix rows or line items recorded inside this dossier.
+                                  No facility matrix rows or line items recorded inside this archive.
                                 </td>
                               </tr>
                             ) : (
@@ -1315,7 +1315,7 @@ export const Stage6EpssBranchDispatchView: React.FC<Stage6EpssBranchDispatchView
                     <Table className="w-8 h-8 mx-auto mb-2 opacity-40 text-rose-500" />
                     <p className="font-semibold text-slate-600 text-sm">
                       {stage5Records.length === 0
-                        ? 'No Hub-Mapped DSP Dossiers Found. Complete Map HF to Hub first.'
+                        ? 'No Hub-Mapped DSP Archives Found. Complete Map HF to Hub first.'
                         : 'No health facilities found matching filters.'}
                     </p>
                   </td>

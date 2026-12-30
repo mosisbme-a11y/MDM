@@ -262,7 +262,7 @@ export const SUBMITTING_CRITERIA_MAP: Record<string, { title: string; sender: st
     criteria: [
       'Official Request Covering Letter (Signed & Sealed)',
       'Stock Verification List & Equipment Catalog Matching',
-      'Prioritized Health Facility Request Dossier (Excel + PDF)',
+      'Prioritized Health Facility Request Archive (Excel + PDF)',
       'Executive Quota Summary & Budgetary Valuation'
     ]
   },
@@ -539,7 +539,7 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
       ? rec.targetedRegions.join(', ') 
       : (rec.recipientOrg || '');
 
-    const subject = `[OFFICIAL DOSSIER RESEND] ${stageHeader} - ${dspTitle} [Ref: ${rec.dspRefNumber}]`;
+    const subject = `[OFFICIAL ARCHIVE RESEND] ${stageHeader} - ${dspTitle} [Ref: ${rec.dspRefNumber}]`;
 
     // Extract line items
     let itemsText = '';
@@ -560,11 +560,11 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
     const valuationLine = rec.totalValuationETB > 0 ? `\n- Valuation: ${formatCurrency(rec.totalValuationETB)}` : '';
 
     const body = `Dear Stakeholder / Health Directorate Leadership,\n\n` +
-      `OFFICIAL MEDICAL EQUIPMENT DOSSIER TRANSMITTAL RESEND\n` +
+      `OFFICIAL MEDICAL EQUIPMENT ARCHIVE TRANSMITTAL RESEND\n` +
       `===================================================\n` +
       `Workflow Stage: ${stageHeader}\n` +
-      `Dossier Project: ${dspTitle}\n\n` +
-      `Dossier Summary:\n` +
+      `Archive Project: ${dspTitle}\n\n` +
+      `Archive Summary:\n` +
       `- Reference Number: ${rec.dspRefNumber}\n` +
       `- Official Letter: ${rec.officialLetterRef || ''}\n` +
       `- Transmission Date: ${rec.dateSubmitted}\n` +
@@ -577,11 +577,11 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
       `${itemsText}\n\n` +
       (rec.notes ? `Official Notes & Remarks:\n${rec.notes}\n\n` : '') +
       `Authorized Signatory: ${rec.signatory || ''} (${rec.signatoryRole || ''})\n\n` +
-      `Notice: This transmission serves as an official resend of the verified medical equipment distribution dossier record.`;
+      `Notice: This transmission serves as an official resend of the verified medical equipment distribution archive record.`;
 
     const mailto = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     window.open(mailto, '_blank');
-    setActionFeedbackToast(`✓ Opened Gmail Composer to Resend Dossier ${rec.dspRefNumber}!`);
+    setActionFeedbackToast(`✓ Opened Gmail Composer to Resend Archive ${rec.dspRefNumber}!`);
     setTimeout(() => setActionFeedbackToast(null), 3500);
   };
 
@@ -611,10 +611,10 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
     const valuationLine = rec.totalValuationETB > 0 ? `\n*Valuation:* ${formatCurrency(rec.totalValuationETB)}` : '';
 
     const message = `*FEDERAL DEMOCRATIC REPUBLIC OF ETHIOPIA*
-*OFFICIAL MEDICAL EQUIPMENT DOSSIER RESEND*
+*OFFICIAL MEDICAL EQUIPMENT ARCHIVE RESEND*
 *Workflow Stage:* ${stageHeader}
 
-*Dossier:* ${dspTitle}
+*Archive:* ${dspTitle}
 *Reference:* ${rec.dspRefNumber}
 *Official Letter:* ${rec.officialLetterRef || ''}
 *Transmission Date:* ${rec.dateSubmitted}
@@ -628,7 +628,7 @@ export const DspWorkflowView: React.FC<DspWorkflowViewProps> = ({
 ${itemsText}
 
 *Authorized Signatory:* ${rec.signatory || ''} (${rec.signatoryRole || ''})
-_Official Dossier Resend Protocol_`;
+_Official Archive Resend Protocol_`;
 
     setQuickWhatsAppModal({
       record: rec,
@@ -1031,12 +1031,12 @@ _Official Dossier Resend Protocol_`;
       `✓ Successfully Sent MOH Health Facility Breakdown (${cleanMatrixData.rows.length} facilities, ${cleanMatrixData.columns.length} columns, ${totalUnits} units) to DSP Received from MOH!`,
       {
         type: 'CREATE',
-        title: `MOH to EPSS Dossier: ${refNum}`,
+        title: `MOH to EPSS Archive: ${refNum}`,
         payload: received12Record
       }
     );
     setActionFeedbackToast(
-      `✓ Successfully Sent exact ${cleanMatrixData.rows.length}-facility × ${cleanMatrixData.columns.length}-column Matrix to EPSS & archived under Sent Dossiers to EPSS (stored in DSP Received from MOH)!`
+      `✓ Successfully Sent exact ${cleanMatrixData.rows.length}-facility × ${cleanMatrixData.columns.length}-column Matrix to EPSS & archived under Sent Archives to EPSS (stored in DSP Received from MOH)!`
     );
     setTimeout(() => setActionFeedbackToast(null), 5000);
     onSelectSubTab?.(isMohScopedUser ? 'dsp-moh-2-5' : 'dsp-ho-1-2');
@@ -1098,7 +1098,7 @@ _Official Dossier Resend Protocol_`;
       });
       pushCentralMasterData({
         dspWorkflowRecords: cleaned,
-        updateKind: `Remove Sent EPSS Dossier (${dossierId})`
+        updateKind: `Remove Sent EPSS Archive (${dossierId})`
       });
     } catch {}
   };
@@ -1698,7 +1698,7 @@ _Official Dossier Resend Protocol_`;
               referenceNumber: refNum,
               title: metadata.subject,
               deviceModel: removedItems.length > 1 ? `${removedItems[0].materialDescription} (+${removedItems.length - 1} items)` : removedItems[0]?.materialDescription || '',
-              type: 'Official EPSS-MOH Dossier (Transmitted)',
+              type: 'Official EPSS-MOH Archive (Transmitted)',
               category: 'Official MoH Letters',
               manufacturer: 'EPSS HEAD OFFICE',
               senderFacility: 'EPSS Medical Equipment Directorate',
@@ -1850,7 +1850,7 @@ _Official Dossier Resend Protocol_`;
                 quantity: i.unrestrictedStock,
                 plant: i.plant
               })),
-              notes: `Stage 2 Breakdown dossier transmitted via ${metadata.recipient?.includes('@') ? 'Gmail' : 'WhatsApp'} background dispatch. Files: ${metadata.excelName}, ${metadata.letterName}${metadata.zipName ? `, ${metadata.zipName}` : ''}`,
+              notes: `Stage 2 Breakdown archive transmitted via ${metadata.recipient?.includes('@') ? 'Gmail' : 'WhatsApp'} background dispatch. Files: ${metadata.excelName}, ${metadata.letterName}${metadata.zipName ? `, ${metadata.zipName}` : ''}`,
               excelFile: metadata.excelBlob ? { name: metadata.excelName, blob: metadata.excelBlob } : undefined,
               pdfFile: metadata.letterBlob && metadata.letterName ? { name: metadata.letterName, blob: metadata.letterBlob } : undefined,
               zipFile: metadata.zipName && metadata.zipBlob ? { name: metadata.zipName, blob: metadata.zipBlob } : undefined
@@ -2044,7 +2044,7 @@ _Official Dossier Resend Protocol_`;
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
-                <span>Dossiers Ledger</span>
+                <span>Archives Ledger</span>
               </button>
             </div>
           </div>
@@ -2081,7 +2081,7 @@ _Official Dossier Resend Protocol_`;
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
-                <span>Dossiers Ledger</span>
+                <span>Archives Ledger</span>
               </button>
             </div>
           </div>
@@ -2515,7 +2515,7 @@ _Official Dossier Resend Protocol_`;
               });
               pushCentralMasterData({
                 dspWorkflowRecords: cleaned,
-                updateKind: `Remove Sent 3.2 RHB Dossier (${recordId})`
+                updateKind: `Remove Sent 3.2 RHB Archive (${recordId})`
               });
             } catch {}
           }}
@@ -2545,7 +2545,7 @@ _Official Dossier Resend Protocol_`;
               });
               pushCentralMasterData({
                 dspWorkflowRecords: cleaned,
-                updateKind: `Remove RHB Submitted Dossier (${dossierId})`
+                updateKind: `Remove RHB Submitted Archive (${dossierId})`
               });
             } catch {}
           }}
@@ -2772,7 +2772,7 @@ _Official Dossier Resend Protocol_`;
               });
               pushCentralMasterData({
                 dspWorkflowRecords: cleaned,
-                updateKind: `Remove Sent Branch Dossier (${dossierId})`
+                updateKind: `Remove Sent Branch Archive (${dossierId})`
               });
             } catch {}
           }}
@@ -2943,7 +2943,7 @@ _Official Dossier Resend Protocol_`;
               });
               pushCentralMasterData({
                 dspWorkflowRecords: cleaned,
-                updateKind: `Remove Received RHB Dossier (${dossierId})`
+                updateKind: `Remove Received RHB Archive (${dossierId})`
               });
             } catch {}
           }}
@@ -3181,7 +3181,7 @@ _Official Dossier Resend Protocol_`;
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="bg-white border border-slate-200 text-xs text-slate-700 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-500 cursor-pointer shadow-sm hover:border-slate-300 transition-colors"
               >
-                <option value="all">All Dossier Statuses</option>
+                <option value="all">All Archive Statuses</option>
                 {DSP_STATUS_ORDER.map(st => (
                   <option key={st} value={st} title={DSP_STATUS_DEFINITIONS[st].description}>
                     {st}
@@ -3247,7 +3247,7 @@ _Official Dossier Resend Protocol_`;
                             'Reference': r.dspRefNumber
                           };
                         });
-                        downloadCSV(`dossier-summary-${Date.now()}.csv`, csv);
+                        downloadCSV(`archive-summary-${Date.now()}.csv`, csv);
                       }}
                       className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
                     >
@@ -3350,7 +3350,7 @@ _Official Dossier Resend Protocol_`;
                 >
                   <FileSpreadsheet className="w-4 h-4 text-amber-600" />
                   <span className="text-xs font-black text-slate-900 uppercase tracking-wider whitespace-nowrap">
-                    Summary: {currentStage === 'all' ? 'All Workflow Dossiers' : stagesList.find(s => s.stageKey === currentStage)?.label} ({filteredRecords.length} Documents)
+                    Summary: {currentStage === 'all' ? 'All Workflow Archives' : stagesList.find(s => s.stageKey === currentStage)?.label} ({filteredRecords.length} Documents)
                   </span>
                 </button>
 
@@ -3371,7 +3371,7 @@ _Official Dossier Resend Protocol_`;
                             'Reference': r.dspRefNumber
                           };
                         });
-                        downloadCSV(`dossier-summary-${Date.now()}.csv`, csv);
+                        downloadCSV(`archive-summary-${Date.now()}.csv`, csv);
                       }}
                       className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
                     >
@@ -3487,7 +3487,7 @@ _Official Dossier Resend Protocol_`;
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-bold text-slate-900">Dossier Details</span>
+                  <span className="text-xs font-bold text-slate-900">Archive Details</span>
                   {(() => {
                     const hInfo = getDspHierarchyInfo(selectedRecord);
                     return (
@@ -3506,7 +3506,7 @@ _Official Dossier Resend Protocol_`;
                   type="button"
                   onClick={() => setIsDossierDetailModalOpen(false)}
                   className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg cursor-pointer transition-colors hover:bg-slate-100"
-                  title="Close dossier"
+                  title="Close archive"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3603,7 +3603,7 @@ _Official Dossier Resend Protocol_`;
                     <div className="text-xs font-bold text-slate-700 flex items-center justify-between px-1">
                       <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px] font-black">
                         <FileText className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Exact EPSS ➔ MOH Request Dossier ({exactColsToShow.length}-Column Format)</span>
+                        <span>Exact EPSS ➔ MOH Request Archive ({exactColsToShow.length}-Column Format)</span>
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-mono bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md font-bold">
@@ -3630,7 +3630,7 @@ _Official Dossier Resend Protocol_`;
                                   'Request Date': item.requestDate || selectedRecord.dateSubmitted || '',
                                   'DSP request to': item.dspRequestTo ?? ''
                                 }));
-                            downloadCSV(`dossier-${selectedRecord.dspRefNumber}-exact.csv`, csv);
+                            downloadCSV(`archive-${selectedRecord.dspRefNumber}-exact.csv`, csv);
                           }}
                           className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 transition cursor-pointer shadow-2xs"
                         >
@@ -3666,7 +3666,7 @@ _Official Dossier Resend Protocol_`;
                                     type="button"
                                     onClick={() => handleRemoveItemFromRecord(selectedRecord.id, idx)}
                                     className="p-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer"
-                                    title="Remove item from this dossier"
+                                    title="Remove item from this archive"
                                   >
                                     <Trash2 size={13} />
                                   </button>
@@ -3715,7 +3715,7 @@ _Official Dossier Resend Protocol_`;
                                       type="button"
                                       onClick={() => handleRemoveItemFromRecord(selectedRecord.id, idx)}
                                       className="p-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer"
-                                      title="Remove item from this dossier"
+                                      title="Remove item from this archive"
                                     >
                                       <Trash2 size={13} />
                                     </button>
@@ -3794,7 +3794,7 @@ _Official Dossier Resend Protocol_`;
                       data={facilityMatrixPayload}
                       record={selectedRecord}
                       title="Exact Sent Health Facility Breakdown Matrix"
-                      subtitle="Official two-tier equipment allocation matrix as transmitted (Full Columns Dossier)"
+                      subtitle="Official two-tier equipment allocation matrix as transmitted (Full Columns Archive)"
                       onResendEmail={handleResendDossierEmail}
                       onResendWhatsApp={handleResendDossierWhatsApp}
                     />
@@ -4044,7 +4044,7 @@ _Official Dossier Resend Protocol_`;
                 type="button"
                 onClick={() => handleResendDossierEmail(selectedRecord)}
                 className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95"
-                title="Resend this dossier via Email"
+                title="Resend this archive via Email"
               >
                 <Mail className="w-3.5 h-3.5" />
                 <span>Resend via Email</span>
@@ -4053,7 +4053,7 @@ _Official Dossier Resend Protocol_`;
                 type="button"
                 onClick={() => handleResendDossierWhatsApp(selectedRecord)}
                 className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95"
-                title="Resend this dossier via WhatsApp"
+                title="Resend this archive via WhatsApp"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span>Resend via WhatsApp</span>
@@ -4063,7 +4063,7 @@ _Official Dossier Resend Protocol_`;
                 onClick={() => setIsDossierDetailModalOpen(false)}
                 className="px-4 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold transition cursor-pointer border border-slate-200 shadow-sm"
               >
-                Close Dossier
+                Close Archive
               </button>
             </div>
           </div>
@@ -4386,7 +4386,7 @@ _Official Dossier Resend Protocol_`;
                   <MessageCircle className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">WhatsApp Dossier Dispatch Resend</h3>
+                  <h3 className="text-sm font-bold text-slate-900">WhatsApp Archive Dispatch Resend</h3>
                   <p className="text-[11px] text-slate-500 font-medium">
                     {quickWhatsAppModal.record.dspName || quickWhatsAppModal.record.dspRefNumber}
                     {quickWhatsAppModal.record.targetedRegions?.length > 0 ? ` • ${quickWhatsAppModal.record.targetedRegions.join(', ')}` : ''}
@@ -4455,7 +4455,7 @@ _Official Dossier Resend Protocol_`;
                 onClick={() => {
                   const waUrl = `https://wa.me/${quickWhatsAppModal.phone.replace(/\D/g, '')}?text=${encodeURIComponent(quickWhatsAppModal.messageText)}`;
                   window.open(waUrl, '_blank');
-                  setActionFeedbackToast(`✓ Dispatched Dossier ${quickWhatsAppModal.record.dspRefNumber} to WhatsApp!`);
+                  setActionFeedbackToast(`✓ Dispatched Archive ${quickWhatsAppModal.record.dspRefNumber} to WhatsApp!`);
                   setTimeout(() => setActionFeedbackToast(null), 3500);
                   setQuickWhatsAppModal(null);
                 }}

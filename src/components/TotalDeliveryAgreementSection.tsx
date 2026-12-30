@@ -2405,7 +2405,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                     onClick={() => setSelectedAgreementForModal(agr)}
                     className="font-bold text-cyan-700 hover:text-cyan-800 flex items-center gap-1 cursor-pointer group-hover:translate-x-0.5 transition"
                   >
-                    <span>View Dossier</span>
+                    <span>View Archive</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>

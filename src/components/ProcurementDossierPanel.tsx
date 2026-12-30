@@ -52,7 +52,7 @@ export const PROCUREMENT_WORKFLOW_ROUTING: Record<ProcurementWorkflowKey, Workfl
     senderLabel: 'EPSS',
     defaultReceiverKey: 'dmd-to-pmd',
     defaultReceiverLabel: 'PMD (DMD TO PMD)',
-    buttonLabel: 'Forward Dossier',
+    buttonLabel: 'Forward Archive',
     receivers: [
       { workflowKey: 'dmd-to-pmd', label: 'PMD — DMD TO PMD', unitName: 'PMD', alsoDeliverToPmdInbox: true },
       { workflowKey: 'dmd-to-mxcd', label: 'MXCD — DMD TO MXCD', unitName: 'MXCD' },
@@ -111,7 +111,7 @@ export function isDossierRecord(rec: ProcurementRequestRecord): boolean {
 
 function buildDossierSummaryText(meta: ProcurementWorkflowDossierMeta): string {
   return [
-    `PROCUREMENT DOSSIER: ${meta.dossierName}`,
+    `PROCUREMENT ARCHIVE: ${meta.dossierName}`,
     `Date: ${meta.dateSent}`,
     `From: ${meta.senderLabel} -> To: ${meta.receiverLabel}`,
     `Authorized Person: ${meta.authorizedPerson} (${meta.role})`,
@@ -166,8 +166,8 @@ function exportDossierItemsToExcel(meta: ProcurementWorkflowDossierMeta) {
 
   const ws = XLSX.utils.json_to_sheet(data.length > 0 ? data : [{ Info: 'No items attached' }]);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Dossier Items');
-  const safeName = (meta.dossierName || 'Dossier')
+  XLSX.utils.book_append_sheet(wb, ws, 'Archive Items');
+  const safeName = (meta.dossierName || 'Archive')
     .replace(/[^a-zA-Z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 42);
@@ -195,7 +195,7 @@ export function buildDossierPairRecords(params: {
   const routing = PROCUREMENT_WORKFLOW_ROUTING[params.senderWorkflowKey];
   const senderLabel = routing.senderLabel;
   const receiverLabel = params.receiverUnitName;
-  const dossierId = `pw-dossier-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const dossierId = `pw-archive-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
   const totalValue = params.items.reduce((sum, r) => {
     if (params.schemaType === 'costing-15col') {
@@ -387,7 +387,7 @@ export const ProcurementDossierPanel: React.FC<ProcurementDossierPanelProps> = (
           className="flex items-center gap-2 text-xs font-extrabold text-slate-900 uppercase tracking-wider cursor-pointer"
         >
           <FileText className="w-3.5 h-3.5 text-slate-700" />
-          <span>Sent &amp; Received Dossiers</span>
+          <span>Sent &amp; Received Archives</span>
           <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 bg-slate-200 text-slate-800 border border-slate-300 rounded-none tabular-nums">
             {dossiers.length}
           </span>
@@ -442,7 +442,7 @@ export const ProcurementDossierPanel: React.FC<ProcurementDossierPanelProps> = (
         <div className="p-3 bg-white">
           {visibleDossiers.length === 0 ? (
             <div className="py-5 px-4 text-center border border-dashed border-slate-300 bg-slate-50/50 text-xs text-slate-500">
-              No dossiers recorded yet. Click <strong className="text-slate-800">{sendButtonLabel || routing.buttonLabel}</strong> to create and transmit a named dossier.
+              No archives recorded yet. Click <strong className="text-slate-800">{sendButtonLabel || routing.buttonLabel}</strong> to create and transmit a named archive.
             </div>
           ) : (
             <div className="overflow-x-auto bg-white">
@@ -451,7 +451,7 @@ export const ProcurementDossierPanel: React.FC<ProcurementDossierPanelProps> = (
                   <tr className="bg-slate-100 text-slate-950 font-bold italic text-xs select-none">
                     <th className="py-2 px-3 w-12 border border-slate-900 text-center">S/N</th>
                     <th className="py-2 px-3 border border-slate-900 whitespace-nowrap">Date</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[200px]">Dossier Name</th>
+                    <th className="py-2 px-3 border border-slate-900 min-w-[200px]">Archive Name</th>
                     <th className="py-2 px-3 border border-slate-900">Authorized Person</th>
                     <th className="py-2 px-3 border border-slate-900">Role</th>
                     <th className="py-2 px-3 border border-slate-900 text-center whitespace-nowrap">Status</th>
@@ -511,7 +511,7 @@ export const ProcurementDossierPanel: React.FC<ProcurementDossierPanelProps> = (
                               type="button"
                               onClick={() => setPreviewDossier(dossier)}
                               className="px-2 py-1 bg-slate-900 hover:bg-slate-700 text-white text-[10px] font-bold rounded-none inline-flex items-center gap-1 cursor-pointer"
-                              title="View dossier items"
+                              title="View archive items"
                             >
                               <Eye className="w-3 h-3" />
                               <span>View</span>
@@ -520,7 +520,7 @@ export const ProcurementDossierPanel: React.FC<ProcurementDossierPanelProps> = (
                               type="button"
                               onClick={() => exportDossierItemsToExcel(meta)}
                               className="px-2 py-1 bg-[#1d6f42] hover:bg-[#165934] text-white text-[10px] font-bold rounded-none inline-flex items-center gap-1 cursor-pointer"
-                              title="Download dossier Excel"
+                              title="Download archive Excel"
                             >
                               <Download className="w-3 h-3" />
                               <span>Excel</span>
@@ -530,7 +530,7 @@ export const ProcurementDossierPanel: React.FC<ProcurementDossierPanelProps> = (
                                 type="button"
                                 onClick={() => onLoadDossierItems(meta.items, meta.dossierName)}
                                 className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-400 text-[10px] font-bold rounded-none inline-flex items-center gap-1 cursor-pointer"
-                                title="Load these dossier rows into the table below"
+                                title="Load these archive rows into the table below"
                               >
                                 <ArrowDownToLine className="w-3 h-3" />
                                 <span>Load</span>
@@ -553,7 +553,7 @@ export const ProcurementDossierPanel: React.FC<ProcurementDossierPanelProps> = (
                                 type="button"
                                 onClick={() => onDeleteDossier(dossier.id)}
                                 className="p-1 bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-700 border border-slate-300 hover:border-rose-300 rounded-none cursor-pointer"
-                                title="Delete dossier"
+                                title="Delete archive"
                               >
                                 <Trash2 className="w-3 h-3" />
                               </button>
@@ -800,7 +800,7 @@ export const SendProcurementDossierModal: React.FC<SendProcurementDossierModalPr
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!dossierName.trim()) {
-      setErrorMsg('Dossier Name is required.');
+      setErrorMsg('Archive Name is required.');
       return;
     }
     if (!authorizedPerson.trim()) {
@@ -812,7 +812,7 @@ export const SendProcurementDossierModal: React.FC<SendProcurementDossierModalPr
       return;
     }
     if (itemsToSend.length === 0) {
-      setErrorMsg('Add or select at least one row before sending a dossier.');
+      setErrorMsg('Add or select at least one row before sending a archive.');
       return;
     }
 
@@ -835,7 +835,7 @@ export const SendProcurementDossierModal: React.FC<SendProcurementDossierModalPr
       senderRecord,
       receiverRecord,
       pmdInboxRecord,
-      summaryMessage: `Sent dossier "${dossierName.trim()}" (${itemsToSend.length} item${itemsToSend.length === 1 ? '' : 's'}) from ${routing.senderLabel} to ${selectedReceiver.unitName}.`
+      summaryMessage: `Sent archive "${dossierName.trim()}" (${itemsToSend.length} item${itemsToSend.length === 1 ? '' : 's'}) from ${routing.senderLabel} to ${selectedReceiver.unitName}.`
     });
 
     setDossierName('');
@@ -859,7 +859,7 @@ export const SendProcurementDossierModal: React.FC<SendProcurementDossierModalPr
             <Send className="w-4 h-4 text-emerald-400 shrink-0" />
             <div className="min-w-0">
               <h3 className="text-sm font-bold truncate">
-                Send Dossier &mdash; {routing.senderLabel} &rarr; {selectedReceiver.unitName}
+                Send Archive &mdash; {routing.senderLabel} &rarr; {selectedReceiver.unitName}
               </h3>
               <p className="text-[11px] text-slate-300 font-mono">
                 {selectedCount > 0
@@ -886,7 +886,7 @@ export const SendProcurementDossierModal: React.FC<SendProcurementDossierModalPr
 
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-700 mb-1">
-              Dossier Name *
+              Archive Name *
             </label>
             <input
               type="text"
@@ -1008,7 +1008,7 @@ export const SendProcurementDossierModal: React.FC<SendProcurementDossierModalPr
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Optional official remarks included with the dossier..."
+              placeholder="Optional official remarks included with the archive..."
               className="w-full px-3 py-2 border border-slate-400 rounded-none text-xs text-slate-900 focus:outline-none focus:border-emerald-700"
             />
           </div>
@@ -1026,7 +1026,7 @@ export const SendProcurementDossierModal: React.FC<SendProcurementDossierModalPr
               className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-none font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Send Dossier</span>
+              <span>Send Archive</span>
             </button>
           </div>
         </form>

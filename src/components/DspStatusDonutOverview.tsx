@@ -296,10 +296,10 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-              DSP Dossier Status Overview
+              DSP Archive Status Overview
             </h3>
             <span className="text-[11px] font-mono font-bold text-slate-500">
-              ({totalCount} {totalCount === 1 ? 'Dossier' : 'Dossiers'} • {formatNumber(totalLineItems)} {totalLineItems === 1 ? 'Unique Line Item' : 'Unique Line Items'})
+              ({totalCount} {totalCount === 1 ? 'Archive' : 'Archives'} • {formatNumber(totalLineItems)} {totalLineItems === 1 ? 'Unique Line Item' : 'Unique Line Items'})
             </span>
           </div>
         </div>
@@ -316,7 +316,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                All DSP Dossiers
+                All DSP Archives
               </button>
               <button
                 type="button"
@@ -350,7 +350,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
             <div
               key={b.key}
               onDoubleClick={() => openCategorySource(b.key, b.label)}
-              title="Double-click to view source dossiers"
+              title="Double-click to view source archives"
               className="flex items-center gap-1.5 cursor-pointer hover:bg-slate-50 px-1.5 py-0.5 rounded-md transition"
             >
               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: b.color }} />
@@ -452,7 +452,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
                         </div>
                         <div className="flex items-center justify-between gap-4 text-[11px] font-mono text-slate-200 border-b border-slate-700/80 pb-1">
                           <span>
-                            {item.value} {item.value === 1 ? 'dossier' : 'dossiers'}
+                            {item.value} {item.value === 1 ? 'archive' : 'archives'}
                           </span>
                           <span className="font-black text-white">{item.pct}%</span>
                         </div>
@@ -478,7 +478,7 @@ export const DspStatusDonutOverview: React.FC<DspStatusDonutOverviewProps> = ({
                 {totalCount}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-1">
-                {totalCount === 1 ? 'Dossier' : 'Dossiers'}
+                {totalCount === 1 ? 'Archive' : 'Archives'}
               </span>
             </div>
           </div>

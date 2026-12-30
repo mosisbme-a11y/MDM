@@ -1319,7 +1319,7 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                       type="button"
                       onClick={() => openProcurementTeamDispatchModal([selectedSpecRecord])}
                       className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
-                      title="Prepare official dossier for PMD"
+                      title="Prepare official archive for PMD"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>SEND TO PMD</span>
@@ -1392,10 +1392,10 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
                         </div>
                         <div>
                           <p className="text-sm font-bold text-emerald-950">
-                            Recorded in "Procurement Received From DMD" Dossiers!
+                            Recorded in "Procurement Received From DMD" Archives!
                           </p>
                           <p className="text-xs text-emerald-700">
-                            {dispatchSentRecord.items.length} item(s) saved under Dossier {dispatchSentRecord.referenceNo}
+                            {dispatchSentRecord.items.length} item(s) saved under Archive {dispatchSentRecord.referenceNo}
                             {dispatchSentRecord.authorizedPersonName
                               ? ` • Authorized by ${dispatchSentRecord.authorizedPersonName}${dispatchSentRecord.authorizedPersonRole ? ` (${dispatchSentRecord.authorizedPersonRole})` : ''}`
                               : ''}

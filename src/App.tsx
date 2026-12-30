@@ -1420,7 +1420,7 @@ export function App() {
     });
     triggerCloudSyncToast(summaryMessage, {
       type: 'CREATE',
-      title: 'Send Procurement Dossier'
+      title: 'Send Procurement Archive'
     });
   };
 
@@ -1513,7 +1513,7 @@ export function App() {
     });
     recordMasterDataLog({
       type: 'Agreement',
-      fileName: `Procurement Received From DMD Dossier: ${record.referenceNo}`,
+      fileName: `Procurement Received From DMD Archive: ${record.referenceNo}`,
       rowCount: record.items.length,
       uploadedAt: new Date().toISOString(),
       status: 'Success'
@@ -1534,11 +1534,11 @@ export function App() {
     pushCentralMasterData({
       procurementTeamRecords: updated,
       updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: `Update Procurement Received From DMD Dossier: ${record.referenceNo}`
+      updateKind: `Update Procurement Received From DMD Archive: ${record.referenceNo}`
     });
-    triggerCloudSyncToast(`Updated Procurement Received From DMD dossier ${record.referenceNo}.`, {
+    triggerCloudSyncToast(`Updated Procurement Received From DMD archive ${record.referenceNo}.`, {
       type: 'UPDATE',
-      title: `Update DMD Dossier: ${record.referenceNo}`,
+      title: `Update DMD Archive: ${record.referenceNo}`,
       payload: record
     });
   };
@@ -1549,11 +1549,11 @@ export function App() {
     pushCentralMasterData({
       procurementTeamRecords: updated,
       updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: `Delete Procurement Received From DMD Dossier: ${id}`
+      updateKind: `Delete Procurement Received From DMD Archive: ${id}`
     });
-    triggerCloudSyncToast('Removed Procurement Received From DMD dossier record.', {
+    triggerCloudSyncToast('Removed Procurement Received From DMD archive record.', {
       type: 'DELETE',
-      title: 'Delete DMD Dossier'
+      title: 'Delete DMD Archive'
     });
   };
 
@@ -1562,11 +1562,11 @@ export function App() {
     pushCentralMasterData({
       procurementTeamRecords: [],
       updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Procurement Received From DMD Dossiers'
+      updateKind: 'Clear Procurement Received From DMD Archives'
     });
-    triggerCloudSyncToast('All Procurement Received From DMD dossiers have been cleared.', {
+    triggerCloudSyncToast('All Procurement Received From DMD archives have been cleared.', {
       type: 'DELETE',
-      title: 'Clear DMD Dossiers'
+      title: 'Clear DMD Archives'
     });
   };
 

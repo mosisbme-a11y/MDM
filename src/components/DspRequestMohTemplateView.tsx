@@ -307,7 +307,7 @@ export const DspRequestMohTemplateView: React.FC<DspRequestMohTemplateViewProps>
       .join('\n');
 
     const content = `ETHIOPIAN PHARMACEUTICALS SUPPLY SERVICE (EPSS) — HEAD OFFICE
-OFFICIAL SENT DSP REQUEST DOSSIER (DSP Request to MOH)
+OFFICIAL SENT DSP REQUEST ARCHIVE (DSP Request to MOH)
 ================================================================================
 DSP Reference Number: ${dossier.dspRefNumber}
 DSP Name: ${dossier.dspName || dossier.subject}
@@ -334,16 +334,16 @@ Notes: ${dossier.notes || ''}`;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `DSP_Sent_Dossier_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.txt`;
+    a.download = `DSP_Sent_Archive_${dossier.dspRefNumber.replace(/[\/\s]/g, '_')}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`✓ Downloaded Sent Dossier Summary (${dossier.dspRefNumber})`);
+    showToast(`✓ Downloaded Sent Archive Summary (${dossier.dspRefNumber})`);
   };
 
   const handleDeleteSentDossier = (dossier: DspWorkflowRecord) => {
-    if (!window.confirm(`Remove sent dossier "${dossier.dspName || dossier.dspRefNumber}" from Sent Dossiers?`)) {
+    if (!window.confirm(`Remove sent archive "${dossier.dspName || dossier.dspRefNumber}" from Sent Archives?`)) {
       return;
     }
     const nextRecords = (records || []).filter((r) => r.id !== dossier.id);
@@ -361,10 +361,10 @@ Notes: ${dossier.notes || ''}`;
       });
       pushCentralMasterData({
         dspWorkflowRecords: cleaned,
-        updateKind: `Remove Sent 1.1 DSP Dossier (${dossier.dspRefNumber})`,
+        updateKind: `Remove Sent 1.1 DSP Archive (${dossier.dspRefNumber})`,
       });
     } catch {}
-    showToast(`✓ Removed sent dossier ${dossier.dspRefNumber}`);
+    showToast(`✓ Removed sent archive ${dossier.dspRefNumber}`);
   };
 
   const handleToggleRowSelection = (id: string) => {
@@ -454,7 +454,7 @@ Notes: ${dossier.notes || ''}`;
     },
     {
       id: 'dossier10Col',
-      title: '10-Column Request Dossier Schema',
+      title: '10-Column Request Archive Schema',
       desc: 'Standardized 10-column layout validated for direct storage in DSP Received from EPSS',
       isVerified: criteriaAcknowledge.dossier10Col ?? true,
       details: 'S/N, Material, Description, Qty, Valuation, ValType, WBS, Budget, Date, Target',
@@ -799,7 +799,7 @@ SUMMARY:
 • Request Date: ${TODAY_ISO_DATE}
 • Transmittal Channel: Official EPSS to MOH DSP Request Protocol
 
-Attached: Official 10-Column DSP Allocation Excel Dossier (${DSP_REQUEST_TEMPLATE_COLUMNS.join(', ')}).
+Attached: Official 10-Column DSP Allocation Excel Archive (${DSP_REQUEST_TEMPLATE_COLUMNS.join(', ')}).
 
 Issued by:
 EPSS Head Office (Medical Equipment Directorate)
@@ -1046,7 +1046,7 @@ Authorized Directorate Desk`;
       exactColumns,
       exactRows,
       itemsIncluded: exactItemsIncluded,
-      notes: `DSP Name: ${dspName}. Official DSP Dossier received by MOH from EPSS HO (Ref: ${refNum}) with exact ${exactColumns.length} columns. Stored inside DSP Received from EPSS.${uploadedLetterFile ? ` Includes Official Letter: ${uploadedLetterFile.name}` : ''}`
+      notes: `DSP Name: ${dspName}. Official DSP Archive received by MOH from EPSS HO (Ref: ${refNum}) with exact ${exactColumns.length} columns. Stored inside DSP Received from EPSS.${uploadedLetterFile ? ` Includes Official Letter: ${uploadedLetterFile.name}` : ''}`
     };
 
     // 3. Store exact transmitted dossier records strictly in 1.1 (EPSS outgoing) and 2.1 (MOH incoming from EPSS)
@@ -1108,7 +1108,7 @@ Authorized Directorate Desk`;
 
     setSelectedSentDossierId(newRecord11.id);
     setIsTransmitModalOpen(false);
-    showToast(`✓ Successfully Sent ${itemsToSend.length} items to MOH! Saved in Sent Dossiers and DSP Received from EPSS.`);
+    showToast(`✓ Successfully Sent ${itemsToSend.length} items to MOH! Saved in Sent Archives and DSP Received from EPSS.`);
   };
 
   return (
@@ -1332,14 +1332,14 @@ Authorized Directorate Desk`;
           <div className="flex items-center gap-2.5 flex-wrap">
             <FolderArchive className="w-4 h-4 text-amber-600 shrink-0" />
             <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-              Sent Dossiers to MOH
+              Sent Archives to MOH
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-100 text-amber-900 border border-amber-200">
-              {sentDossiers.length} {sentDossiers.length === 1 ? 'Dossier' : 'Dossiers'}
+              {sentDossiers.length} {sentDossiers.length === 1 ? 'Archive' : 'Archives'}
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-slate-500 shrink-0 font-bold ml-2">
-            <span>{showSentDossiersSection ? 'Hide Sent Dossiers' : 'Show Sent Dossiers'}</span>
+            <span>{showSentDossiersSection ? 'Hide Sent Archives' : 'Show Sent Archives'}</span>
             <ChevronDown className={`w-4 h-4 transition-transform ${showSentDossiersSection ? 'rotate-180' : ''}`} />
           </div>
         </button>
@@ -1349,9 +1349,9 @@ Authorized Directorate Desk`;
             {sentDossiers.length === 0 ? (
               <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-1.5">
                 <FileText className="w-6 h-6 text-slate-300 mx-auto" />
-                <p className="text-xs font-bold text-slate-700">No DSP dossiers sent to MOH yet.</p>
+                <p className="text-xs font-bold text-slate-700">No DSP archives sent to MOH yet.</p>
                 <p className="text-[11px] text-slate-500">
-                  Select items in the request table below and click <strong className="text-slate-700">Send to MOH</strong> to archive your transmitted dossier here.
+                  Select items in the request table below and click <strong className="text-slate-700">Send to MOH</strong> to archive your transmitted archive here.
                 </p>
               </div>
             ) : (
@@ -1430,14 +1430,14 @@ Authorized Directorate Desk`;
                                   onClick={() => {
                                     const rowsToExport = buildSentDossierRows(dossier);
                                     if (rowsToExport.length === 0) {
-                                      showToast('No line items inside this dossier to export');
+                                      showToast('No line items inside this archive to export');
                                       return;
                                     }
                                     downloadDspRequestTemplateExcel(rowsToExport);
                                     showToast(`✓ Downloaded Excel for ${dossier.dspRefNumber}`);
                                   }}
                                   className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
-                                  title="Download Dossier Excel (.xlsx)"
+                                  title="Download Archive Excel (.xlsx)"
                                 >
                                   <FileSpreadsheet className="w-3.5 h-3.5" />
                                 </button>
@@ -1445,7 +1445,7 @@ Authorized Directorate Desk`;
                                   type="button"
                                   onClick={() => handleDownloadSentDossierSummaryOrLetter(dossier)}
                                   className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
-                                  title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Dossier Summary'}
+                                  title={dossier.pdfFile?.name ? `Download Letter / Summary (${dossier.pdfFile.name})` : 'Download Archive Summary'}
                                 >
                                   <Download className="w-3.5 h-3.5" />
                                 </button>
@@ -1453,7 +1453,7 @@ Authorized Directorate Desk`;
                                   type="button"
                                   onClick={() => handleDeleteSentDossier(dossier)}
                                   className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
-                                  title="Remove Sent Dossier"
+                                  title="Remove Sent Archive"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1510,7 +1510,7 @@ Authorized Directorate Desk`;
                           type="button"
                           onClick={() => window.print()}
                           className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer border border-slate-700"
-                          title="Print Sent Dossier"
+                          title="Print Sent Archive"
                         >
                           <Printer className="w-4 h-4" />
                         </button>
@@ -1526,7 +1526,7 @@ Authorized Directorate Desk`;
                             type="text"
                             value={sentDossierSearchQuery}
                             onChange={(e) => setSentDossierSearchQuery(e.target.value)}
-                            placeholder="Search items inside this dossier..."
+                            placeholder="Search items inside this archive..."
                             className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                           />
                         </div>
@@ -1550,7 +1550,7 @@ Authorized Directorate Desk`;
                             {filteredActiveSentRows.length === 0 ? (
                               <tr>
                                 <td colSpan={activeSentColumns.length} className="py-8 text-center text-slate-500 font-bold">
-                                  No matching items found inside this sent dossier.
+                                  No matching items found inside this sent archive.
                                 </td>
                               </tr>
                             ) : (
@@ -1586,7 +1586,7 @@ Authorized Directorate Desk`;
                             {filteredActiveSentRows.length === 0 ? (
                               <tr>
                                 <td colSpan={10} className="py-8 text-center text-slate-500 font-bold">
-                                  No line items found inside this sent dossier.
+                                  No line items found inside this sent archive.
                                 </td>
                               </tr>
                             ) : (
@@ -2111,7 +2111,7 @@ Authorized Directorate Desk`;
             className="px-2.5 py-1 bg-slate-900 hover:bg-black text-amber-300 rounded-lg font-bold flex items-center gap-1 transition cursor-pointer shadow-xs"
           >
             <Send className="w-3 h-3 text-amber-400" />
-            <span>Submit Dossier</span>
+            <span>Submit Archive</span>
           </button>
         </div>
       </div>

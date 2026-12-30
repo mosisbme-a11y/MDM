@@ -1658,7 +1658,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
                             }`}
                           >
-                            <div className="flex items-center gap-2 truncate" title="Procurement Received From DMD Dossiers">
+                            <div className="flex items-center gap-2 truncate" title="Procurement Received From DMD Archives">
                               <Send className="w-3.5 h-3.5 shrink-0 text-rose-500" />
                               <span className="truncate">Received from DMD</span>
                             </div>
