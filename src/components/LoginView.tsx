@@ -70,10 +70,18 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, currentTheme, onT
         <div className="bg-white/85 backdrop-blur-xl border border-white/60 rounded-3xl shadow-2xl p-6 sm:p-8 space-y-5 text-center">
           
           {/* Logo & System Header */}
-          <div className="flex flex-col items-center justify-center space-y-2">
+          <div className="flex flex-col items-center justify-center space-y-1.5">
             <EPSSLogo size="lg" variant="full" showBadge={false} className="mb-1" />
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Medical Device Management System
+            <p className="text-[11px] font-black uppercase tracking-[0.28em] text-teal-700">
+              Welcome to
+            </p>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight leading-tight uppercase">
+              <span className="bg-gradient-to-r from-[#0b4f8c] via-cyan-700 to-teal-600 bg-clip-text text-transparent">
+                Medical Device
+              </span>
+              <span className="block bg-gradient-to-r from-emerald-700 via-teal-600 to-sky-700 bg-clip-text text-transparent">
+                Management System
+              </span>
             </h1>
           </div>
 

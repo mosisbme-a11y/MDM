@@ -89,6 +89,7 @@ import {
   applyFontScaleToDOM,
 } from './utils/systemSettings';
 import { LoginView } from './components/LoginView';
+import { LoginWelcomeSplash } from './components/LoginWelcomeSplash';
 import { SupabaseSyncBadge } from './components/SupabaseSyncBadge';
 import { PWAInstallNotificationBanner, OfflineIndicator } from './components/PWAInstallPrompt';
 import { restoreSession, signOut as supabaseSignOut, onSignedOut } from './utils/authService';
@@ -2929,10 +2930,13 @@ export function App() {
     };
   }, []);
 
+  const [showWelcomeSplash, setShowWelcomeSplash] = useState(false);
+
   // Auth Handlers
   const handleLogin = (user: AuthUser, _remember: boolean) => {
     // Session persistence is handled by Supabase Auth (see utils/authService.ts)
     setCurrentUser(user);
+    setShowWelcomeSplash(true);
 
     // Check latest central sync status
     checkCentralSyncStatus().then((status) => {
@@ -2946,6 +2950,7 @@ export function App() {
   const handleLogout = async () => {
     await supabaseSignOut();
     void clearCentralSyncCache();
+    setShowWelcomeSplash(false);
     setCurrentUser(null);
   };
 
@@ -4006,6 +4011,14 @@ export function App() {
     <div className={`min-h-screen flex font-sans transition-colors duration-500 relative ${isMediaTheme ? 'bg-[#f4f7fb]' : activeTheme.bgClass} text-slate-900 ${
       fontScale === 'maximize' ? 'text-xl' : fontScale === 'large' ? 'text-lg' : fontScale === 'compact' ? 'text-xs' : 'text-base'
     }`}>
+      <LoginWelcomeSplash
+        visible={showWelcomeSplash}
+        userName={currentUser.name || currentUser.email}
+        roleLabel={userAccessScope?.roleLabel}
+        isLoadingData={isSyncing}
+        durationMs={5000}
+        onDismiss={() => setShowWelcomeSplash(false)}
+      />
 
       {/* Vertical System Sidebar Navigation (when in vertical layout mode) */}
       {systemLayout === 'vertical' && (
