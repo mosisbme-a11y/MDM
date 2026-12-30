@@ -288,11 +288,6 @@ export const Header: React.FC<HeaderProps> = ({
       badge: latestConfirmed && latestConfirmed.distribution.epssCount > 0 ? `+${latestConfirmed.distribution.epssCount}` : undefined
     },
     {
-      id: 'procurement-management',
-      label: language === 'am' ? 'የግዥ አስተዳደር' : 'PROCUREMENT MANAGEMENT',
-      icon: ShoppingBag,
-    },
-    {
       id: 'delivery',
       label: t.deliveryStatus,
       icon: HeartPulse,
@@ -375,7 +370,13 @@ export const Header: React.FC<HeaderProps> = ({
             <nav className="flex space-x-1 shrink-0">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
+                const isActive =
+                  tab.id === 'delivery'
+                    ? activeTab === 'delivery' ||
+                      activeTab === 'procurement-management' ||
+                      activeTab === 'procurement' ||
+                      activeTab === 'contract-management'
+                    : activeTab === tab.id;
 
                 return (
                   <button
@@ -518,12 +519,69 @@ export const Header: React.FC<HeaderProps> = ({
                     <span>{sub.label}</span>
                   </button>
                 ))}
+
+                <button
+                  onClick={() => setActiveTab('procurement-management')}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 border text-cyan-300 hover:text-white hover:bg-slate-800 border-cyan-500/30"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>Procurement Management</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('contract-management')}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 border text-sky-300 hover:text-white hover:bg-slate-800 border-sky-500/30"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Contract Management</span>
+                </button>
+              </div>
+            )}
+
+            {/* In-Navbar Contract Management Sub-Navigation back into Inbound Operation siblings */}
+            {activeTab === 'contract-management' && (
+              <div className="flex items-center gap-1.5 pl-3 border-l border-slate-700 shrink-0 flex-wrap">
+                <button
+                  onClick={() => setActiveTab('delivery')}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-600/60"
+                >
+                  <HeartPulse className="w-3.5 h-3.5" />
+                  <span>Inbound Operation</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('procurement-management')}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 text-cyan-300 hover:text-white hover:bg-slate-800 border border-cyan-500/30"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>Procurement Management</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('contract-management')}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 bg-sky-600/30 text-sky-200 border border-sky-400/60 font-bold shadow-xs"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Contract Management</span>
+                </button>
               </div>
             )}
 
             {/* In-Navbar Procurement Management Sub-Navigation Switcher */}
             {(activeTab === 'procurement-management' || activeTab === 'procurement') && onSelectDeliverySubTab && (
               <div className="flex items-center gap-1.5 pl-3 border-l border-slate-700 shrink-0 flex-wrap">
+                <button
+                  onClick={() => setActiveTab('delivery')}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-600/60"
+                >
+                  <HeartPulse className="w-3.5 h-3.5" />
+                  <span>Inbound Operation</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('contract-management')}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 text-sky-300 hover:text-white hover:bg-slate-800 border border-sky-500/30"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Contract Management</span>
+                </button>
                 {[
                   { id: 'hp', label: 'Framework Requisition Ledger', icon: Building2, activeClass: 'bg-amber-600/30 text-amber-300 border-amber-500/50' },
                   { id: 'moh-md', label: 'MOH MD', icon: Landmark, activeClass: 'bg-indigo-600/30 text-indigo-300 border-indigo-500/50' },

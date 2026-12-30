@@ -261,6 +261,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ) {
       setIsDonationMgmtOpen(true);
     }
+    if (
+      activeTab === 'delivery' ||
+      activeTab === 'procurement-management' ||
+      activeTab === 'contract-management'
+    ) {
+      setIsInboundOpen(true);
+    }
+    if (activeTab === 'procurement-management') {
+      setIsProcurementMgmtOpen(true);
+    }
     const matchedDspStage = getDspStageFromSubTab(epssSubTab);
     if (matchedDspStage && activeTab === 'inventory') {
       setIsDspMgmtOpen(true);
@@ -328,7 +338,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const canInbDonBody = hasSidebarActivityAccess(accessScope, 'delivery:donation:donor-body');
   const canInbDonSection = canInbDonRecv || canInbDonBody;
   const canInbSupply = hasSidebarActivityAccess(accessScope, 'delivery:supply');
-  const canViewInbound = canInbCdssSection || canInbAgrSection || canInbDonSection || canInbSupply;
+  const canViewContractMgmt = hasSidebarActivityAccess(accessScope, 'contract-management');
 
   const canProcMdAgr = hasSidebarActivityAccess(accessScope, 'procurement:md-agreement');
   const canProcMohMd = hasSidebarActivityAccess(accessScope, 'procurement:moh-md');
@@ -352,6 +362,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const canViewProcurement =
     canProcMdAgr || canProcMohMd || canProcCdssSection || canProcAgrSection || canProcNatSpec || canProcDmd ||
     canProcFromMoh || canProcMohToEpss || canProcDmdToPmd || canProcDmdToMxcd || canProcMxcdToDmd || canProcFacilityToEpss;
+
+  const canViewInbound =
+    canInbCdssSection || canInbAgrSection || canInbDonSection || canInbSupply || canViewProcurement || canViewContractMgmt;
 
   const navItems = [
     ...(canViewDashboard
@@ -384,30 +397,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }
         ]
       : []),
-    ...(canViewProcurement
-      ? [
-          {
-            id: 'procurement-management',
-            label: 'PROCUREMENT MANAGEMENT',
-            icon: ShoppingBag
-          }
-        ]
-      : []),
     ...(hasSidebarActivityAccess(accessScope, 'installation-warranty')
       ? [
           {
             id: 'installation-warranty',
             label: 'INSTALLATION AND WARRANTY MANAGEMENT',
             icon: Wrench
-          }
-        ]
-      : []),
-    ...(hasSidebarActivityAccess(accessScope, 'contract-management')
-      ? [
-          {
-            id: 'contract-management',
-            label: 'CONTRACT MANAGEMENT',
-            icon: FileText
           }
         ]
       : []),
@@ -536,7 +531,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <nav className="space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id;
+            const isActive =
+              item.id === 'delivery'
+                ? activeTab === 'delivery' ||
+                  activeTab === 'procurement-management' ||
+                  activeTab === 'contract-management'
+                : activeTab === item.id;
             const isEpss = item.id === 'inventory';
 
             return (
@@ -597,30 +597,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }
                     }
                     if (item.id === 'delivery') {
-                      if (activeTab !== 'delivery') {
+                      if (
+                        activeTab !== 'delivery' &&
+                        activeTab !== 'procurement-management' &&
+                        activeTab !== 'contract-management'
+                      ) {
                         setIsInboundOpen(true);
                       } else {
                         setIsInboundOpen(prev => !prev);
                       }
-                      if (!isRouteAllowedByScope(accessScope, 'delivery', epssSubTab, deliverySubTab)) {
-                        const first = pickFirstAllowedSubRoute('delivery');
-                        if (first?.deliverySubTab) onSelectDeliverySubTab?.(first.deliverySubTab);
-                        if (first?.epssSubTab) onSelectEpssSubTab?.(first.epssSubTab as EpssSubTab);
-                      } else if (!['cdss', 'agreement', 'donation', 'supply'].includes(deliverySubTab)) {
-                        const defaultInboundTab = canInbCdssSection
-                          ? 'cdss'
-                          : canInbAgrSection
-                          ? 'agreement'
-                          : canInbDonSection
-                          ? 'donation'
-                          : 'supply';
-                        onSelectDeliverySubTab?.(defaultInboundTab);
-                        if (defaultInboundTab === 'cdss') {
-                          onSelectEpssSubTab?.('cdss-delivery-status');
-                        } else if (defaultInboundTab === 'agreement') {
-                          onSelectEpssSubTab?.('agreement-delivery-rate');
-                        } else if (defaultInboundTab === 'donation') {
-                          onSelectEpssSubTab?.(canInbDonRecv ? 'donation-receiving-status' : 'donation-donor-body');
+                      if (activeTab !== 'procurement-management' && activeTab !== 'contract-management') {
+                        if (!isRouteAllowedByScope(accessScope, 'delivery', epssSubTab, deliverySubTab)) {
+                          const first = pickFirstAllowedSubRoute('delivery');
+                          if (first?.deliverySubTab) onSelectDeliverySubTab?.(first.deliverySubTab);
+                          if (first?.epssSubTab) onSelectEpssSubTab?.(first.epssSubTab as EpssSubTab);
+                        } else if (!['cdss', 'agreement', 'donation', 'supply'].includes(deliverySubTab)) {
+                          const defaultInboundTab = canInbCdssSection
+                            ? 'cdss'
+                            : canInbAgrSection
+                            ? 'agreement'
+                            : canInbDonSection
+                            ? 'donation'
+                            : 'supply';
+                          onSelectDeliverySubTab?.(defaultInboundTab);
+                          if (defaultInboundTab === 'cdss') {
+                            onSelectEpssSubTab?.('cdss-delivery-status');
+                          } else if (defaultInboundTab === 'agreement') {
+                            onSelectEpssSubTab?.('agreement-delivery-rate');
+                          } else if (defaultInboundTab === 'donation') {
+                            onSelectEpssSubTab?.(canInbDonRecv ? 'donation-receiving-status' : 'donation-donor-body');
+                          }
                         }
                       }
                     }
@@ -1133,423 +1139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                 )}
 
-                {/* Sub-Navigation strictly nested inside PROCUREMENT MANAGEMENT */}
-                {item.id === 'procurement-management' && isProcurementMgmtOpen && !isCollapsed && (
-                  <div className={`ml-4 pl-3 border-l-2 ${navTheme.sidebarBorder} space-y-1 py-1`}>
-                    {/* 1. MD Agreement */}
-                    {canProcMdAgr && (
-                    <button
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('hp');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'hp'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <Building2 className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                        <span className="truncate">Framework Requisition Ledger</span>
-                      </div>
-                    </button>
-                    )}
 
-                    {/* 1b. MOH MD */}
-                    {canProcMohMd && (
-                    <button
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('moh-md');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'moh-md'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <Landmark className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
-                        <span className="truncate">MOH MD</span>
-                      </div>
-                    </button>
-                    )}
-
-                    {/* 2. CDSS (Expandable with individual sub-bars) */}
-                    {canProcCdssSection && (
-                    <div className="space-y-1">
-                      <button
-                        onClick={() => {
-                          setActiveTab('procurement-management');
-                          onSelectDeliverySubTab?.('cdss');
-                          if (!isCdssOpen) {
-                            setIsCdssOpen(true);
-                            if (!epssSubTab.startsWith('cdss-') || epssSubTab === 'cdss-delivery-status') {
-                              onSelectEpssSubTab?.(
-                                canProcCdssProc ? 'cdss-procurement-status' : 'cdss-committed-demand'
-                              );
-                            }
-                          } else if (activeTab === 'procurement-management' && deliverySubTab === 'cdss') {
-                            setIsCdssOpen(false);
-                          } else {
-                            setIsCdssOpen(true);
-                            if (!epssSubTab.startsWith('cdss-') || epssSubTab === 'cdss-delivery-status') {
-                              onSelectEpssSubTab?.(
-                                canProcCdssProc ? 'cdss-procurement-status' : 'cdss-committed-demand'
-                              );
-                            }
-                          }
-                        }}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                          activeTab === 'procurement-management' && deliverySubTab === 'cdss'
-                            ? 'bg-slate-900 text-white font-bold shadow-xs'
-                            : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 truncate">
-                          <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-cyan-500" />
-                          <span className="truncate">CDSS Procurement</span>
-                        </div>
-                        <span className="text-[10px] font-mono text-cyan-500 ml-1">
-                          {isCdssOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                        </span>
-                      </button>
-
-                      {isCdssOpen && (
-                        <div className="ml-3 pl-2.5 border-l-2 border-cyan-500/30 space-y-1 py-0.5">
-                          {canProcCdssProc && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('procurement-management');
-                              onSelectDeliverySubTab?.('cdss');
-                              onSelectEpssSubTab?.('cdss-procurement-status');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              activeTab === 'procurement-management' && deliverySubTab === 'cdss' && (epssSubTab === 'cdss-procurement-status' || epssSubTab === 'cdss-management')
-                                ? 'bg-amber-600/25 text-amber-600 font-bold border border-amber-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <ShoppingBag className="w-3 h-3 text-amber-500 shrink-0" />
-                            <span className="truncate">CDSS Procurement Status</span>
-                          </button>
-                          )}
-                          {canProcCdssDemand && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('procurement-management');
-                              onSelectDeliverySubTab?.('cdss');
-                              onSelectEpssSubTab?.('cdss-committed-demand');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              activeTab === 'procurement-management' && deliverySubTab === 'cdss' && epssSubTab === 'cdss-committed-demand'
-                                ? 'bg-indigo-600/25 text-indigo-600 font-bold border border-indigo-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <Target className="w-3 h-3 text-indigo-500 shrink-0" />
-                            <span className="truncate">Committed Demand Management</span>
-                          </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    )}
-
-                    {/* 3. Agreement (Expandable with its 4 sub-bars shown individually) */}
-                    {canProcAgrSection && (
-                    <div className="space-y-1">
-                      <button
-                        onClick={() => {
-                          setActiveTab('procurement-management');
-                          onSelectDeliverySubTab?.('agreement');
-                          if (!isAgreementOpen) {
-                            setIsAgreementOpen(true);
-                            if (!epssSubTab.startsWith('agreement-') || epssSubTab === 'agreement-delivery-rate') {
-                              onSelectEpssSubTab?.(
-                                canProcAgrList
-                                  ? 'agreement-list-facility'
-                                  : canProcAgrLetter
-                                  ? 'agreement-official-letter'
-                                  : 'agreement-procurement-status'
-                              );
-                            }
-                          } else if (activeTab === 'procurement-management' && deliverySubTab === 'agreement') {
-                            setIsAgreementOpen(false);
-                          } else {
-                            setIsAgreementOpen(true);
-                            if (!epssSubTab.startsWith('agreement-') || epssSubTab === 'agreement-delivery-rate') {
-                              onSelectEpssSubTab?.(
-                                canProcAgrList
-                                  ? 'agreement-list-facility'
-                                  : canProcAgrLetter
-                                  ? 'agreement-official-letter'
-                                  : 'agreement-procurement-status'
-                              );
-                            }
-                          }
-                        }}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                          activeTab === 'procurement-management' && deliverySubTab === 'agreement'
-                            ? 'bg-slate-900 text-white font-bold shadow-xs'
-                            : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 truncate">
-                          <Layers className="w-3.5 h-3.5 shrink-0 text-blue-500" />
-                          <span className="truncate">Agreement Contracts</span>
-                        </div>
-                        <span className="text-[10px] font-mono text-blue-500 ml-1">
-                          {isAgreementOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                        </span>
-                      </button>
-
-                      {isAgreementOpen && (
-                        <div className="ml-3 pl-2.5 border-l-2 border-blue-500/30 space-y-1 py-0.5">
-                          {canProcAgrList && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('procurement-management');
-                              onSelectDeliverySubTab?.('agreement');
-                              onSelectEpssSubTab?.('agreement-list-facility');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              activeTab === 'procurement-management' && deliverySubTab === 'agreement' && (epssSubTab === 'agreement-list-facility' || epssSubTab === 'agreement-columns')
-                                ? 'bg-blue-600/20 text-blue-700 font-bold border border-blue-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <Layers className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                            <span className="truncate">List of agreement facility</span>
-                          </button>
-                          )}
-
-                          {canProcAgrLetter && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('procurement-management');
-                              onSelectDeliverySubTab?.('agreement');
-                              onSelectEpssSubTab?.('agreement-official-letter');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              activeTab === 'procurement-management' && deliverySubTab === 'agreement' && epssSubTab === 'agreement-official-letter'
-                                ? 'bg-indigo-600/20 text-indigo-700 font-bold border border-indigo-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                            <span className="truncate">Agreement Official letter with Agreement</span>
-                          </button>
-                          )}
-
-                          {canProcAgrProc && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('procurement-management');
-                              onSelectDeliverySubTab?.('agreement');
-                              onSelectEpssSubTab?.('agreement-procurement-status');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              activeTab === 'procurement-management' && deliverySubTab === 'agreement' && epssSubTab === 'agreement-procurement-status'
-                                ? 'bg-amber-600/20 text-amber-700 font-bold border border-amber-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                            <span className="truncate">Agreement Procurement Status</span>
-                          </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    )}
-                    
-                    {/* 4. National Spec */}
-                    {canProcNatSpec && (
-                    <button
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('national-spec');
-                        onSelectEpssSubTab?.('national-spec');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'national-spec'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-                        <span className="truncate">National Spec</span>
-                      </div>
-                    </button>
-                    )}
-
-                    {/* 5. Procurement Team — Received from DMD (unique key: 'procurement-team') */}
-                    {canProcDmd && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('procurement-team');
-                        onSelectEpssSubTab?.('procurement-team');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'procurement-team'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate" title="Procurement Received From DMD Dossiers">
-                        <Send className="w-3.5 h-3.5 shrink-0 text-rose-500" />
-                        <span className="truncate">Received from DMD</span>
-                      </div>
-                      {procurementTeamCount > 0 && (
-                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
-                          activeTab === 'procurement-management' && deliverySubTab === 'procurement-team'
-                            ? 'bg-rose-500/30 text-rose-200'
-                            : 'bg-rose-500/20 text-rose-500'
-                        }`}>
-                          {procurementTeamCount}
-                        </span>
-                      )}
-                    </button>
-                    )}
-
-                    {/* 6. Proc Received From MOH (unique key: 'proc-received-from-moh') */}
-                    {canProcFromMoh && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('proc-received-from-moh');
-                        onSelectEpssSubTab?.('proc-received-from-moh');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'proc-received-from-moh'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate" title="Proc Received From MOH">
-                        <Landmark className="w-3.5 h-3.5 shrink-0 text-teal-400" />
-                        <span className="truncate">Proc Received From MOH</span>
-                      </div>
-                    </button>
-                    )}
-
-                    {/* 7. MOH Proc Request TO EPSS (unique key: 'moh-proc-request-epss') */}
-                    {canProcMohToEpss && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('moh-proc-request-epss');
-                        onSelectEpssSubTab?.('moh-proc-request-epss');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'moh-proc-request-epss'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate" title="MOH Proc Request TO EPSS">
-                        <Send className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
-                        <span className="truncate">MOH Proc Request TO EPSS</span>
-                      </div>
-                    </button>
-                    )}
-
-                    {/* 8. DMD TO PMD (unique key: 'dmd-to-pmd') */}
-                    {canProcDmdToPmd && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('dmd-to-pmd');
-                        onSelectEpssSubTab?.('dmd-to-pmd');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'dmd-to-pmd'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate" title="DMD TO PMD">
-                        <Layers className="w-3.5 h-3.5 shrink-0 text-amber-400" />
-                        <span className="truncate">DMD TO PMD</span>
-                      </div>
-                    </button>
-                    )}
-
-                    {/* 9. DMD TO MXCD (unique key: 'dmd-to-mxcd') */}
-                    {canProcDmdToMxcd && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('dmd-to-mxcd');
-                        onSelectEpssSubTab?.('dmd-to-mxcd');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'dmd-to-mxcd'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate" title="DMD TO MXCD">
-                        <Building2 className="w-3.5 h-3.5 shrink-0 text-indigo-400" />
-                        <span className="truncate">DMD TO MXCD</span>
-                      </div>
-                    </button>
-                    )}
-
-                    {/* 10. MXCD TO DMD (unique key: 'mxcd-to-dmd') */}
-                    {canProcMxcdToDmd && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('mxcd-to-dmd');
-                        onSelectEpssSubTab?.('mxcd-to-dmd');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'mxcd-to-dmd'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate" title="MXCD TO DMD">
-                        <Warehouse className="w-3.5 h-3.5 shrink-0 text-purple-400" />
-                        <span className="truncate">MXCD TO DMD</span>
-                      </div>
-                    </button>
-                    )}
-
-                    {/* 11. Facility Proc request to EPSS (unique key: 'facility-proc-request-epss') */}
-                    {canProcFacilityToEpss && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('procurement-management');
-                        onSelectDeliverySubTab?.('facility-proc-request-epss');
-                        onSelectEpssSubTab?.('facility-proc-request-epss');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        activeTab === 'procurement-management' && deliverySubTab === 'facility-proc-request-epss'
-                          ? 'bg-slate-900 text-white font-bold shadow-xs'
-                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate" title="Facility Proc request to EPSS">
-                        <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-                        <span className="truncate">Facility Proc request to EPSS</span>
-                      </div>
-                    </button>
-                    )}
-                  </div>
-                )}
 
                 {/* Sub-Navigation strictly nested inside INBOUND OPERATION */}
                 {item.id === 'delivery' && isInboundOpen && !isCollapsed && (
@@ -1565,7 +1155,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                            setIsCdssMgmtOpen(prev => !prev);
                          }}
                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                           isActive && deliverySubTab === 'cdss'
+                           activeTab === 'delivery' && deliverySubTab === 'cdss'
                              ? 'bg-slate-900 text-white font-bold shadow-xs'
                              : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                          }`}
@@ -1589,7 +1179,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                onSelectEpssSubTab?.('cdss-delivery-status');
                              }}
                              className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                               isActive && deliverySubTab === 'cdss' && epssSubTab === 'cdss-delivery-status'
+                               activeTab === 'delivery' && deliverySubTab === 'cdss' && epssSubTab === 'cdss-delivery-status'
                                  ? 'bg-teal-600/30 text-teal-300 font-bold border border-teal-500/40 shadow-xs'
                                  : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
                              }`}
@@ -1614,7 +1204,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                            setIsAgreementMgmtOpen(prev => !prev);
                          }}
                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                           isActive && deliverySubTab === 'agreement'
+                           activeTab === 'delivery' && deliverySubTab === 'agreement'
                              ? 'bg-slate-900 text-white font-bold shadow-xs'
                              : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                          }`}
@@ -1638,7 +1228,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                onSelectEpssSubTab?.('agreement-delivery-rate');
                              }}
                              className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                               isActive && deliverySubTab === 'agreement' && epssSubTab === 'agreement-delivery-rate'
+                               activeTab === 'delivery' && deliverySubTab === 'agreement' && epssSubTab === 'agreement-delivery-rate'
                                  ? 'bg-emerald-600/30 text-emerald-300 font-bold border border-emerald-500/40 shadow-xs'
                                  : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
                              }`}
@@ -1668,7 +1258,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           }
                         }}
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                          isActive && deliverySubTab === 'donation'
+                          activeTab === 'delivery' && deliverySubTab === 'donation'
                             ? 'bg-slate-900 text-white font-bold shadow-xs'
                             : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                         }`}
@@ -1693,7 +1283,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               onSelectEpssSubTab?.('donation-receiving-status');
                             }}
                             className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              isActive && deliverySubTab === 'donation' && epssSubTab === 'donation-receiving-status'
+                              activeTab === 'delivery' && deliverySubTab === 'donation' && epssSubTab === 'donation-receiving-status'
                                 ? 'bg-emerald-600/30 text-emerald-300 font-bold border border-emerald-500/40 shadow-xs'
                                 : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
                             }`}
@@ -1711,7 +1301,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               onSelectEpssSubTab?.('donation-donor-body');
                             }}
                             className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              isActive && deliverySubTab === 'donation' && epssSubTab === 'donation-donor-body'
+                              activeTab === 'delivery' && deliverySubTab === 'donation' && epssSubTab === 'donation-donor-body'
                                 ? 'bg-blue-600/30 text-blue-300 font-bold border border-blue-500/40 shadow-xs'
                                 : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
                             }`}
@@ -1728,7 +1318,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               onSelectEpssSubTab?.('donation-analysis');
                             }}
                             className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              isActive && deliverySubTab === 'donation' && epssSubTab === 'donation-analysis'
+                              activeTab === 'delivery' && deliverySubTab === 'donation' && epssSubTab === 'donation-analysis'
                                 ? 'bg-purple-600/30 text-purple-300 font-bold border border-purple-500/40 shadow-xs'
                                 : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
                             }`}
@@ -1748,13 +1338,484 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onSelectDeliverySubTab?.('supply');
                       }}
                       className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        isActive && deliverySubTab === 'supply'
+                        activeTab === 'delivery' && deliverySubTab === 'supply'
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
                       }`}
                     >
                       <BarChart2 className="w-3.5 h-3.5 shrink-0 text-purple-600" />
                       <span className="truncate">Supply Plan Management</span>
+                    </button>
+                    )}
+
+                    {/* Collapsible Procurement Management Section moved inside INBOUND OPERATION */}
+                    {canViewProcurement && (
+                    <div className="space-y-1 pt-1 mt-1 border-t border-slate-500/20">
+                      <button
+                        onClick={() => {
+                          if (activeTab !== 'procurement-management') {
+                            setActiveTab('procurement-management');
+                            setIsProcurementMgmtOpen(true);
+                            if (
+                              !deliverySubTab ||
+                              ![
+                                'hp',
+                                'moh-md',
+                                'cdss',
+                                'agreement',
+                                'national-spec',
+                                'procurement-team',
+                                'proc-received-from-moh',
+                                'moh-proc-request-epss',
+                                'dmd-to-pmd',
+                                'dmd-to-mxcd',
+                                'mxcd-to-dmd',
+                                'facility-proc-request-epss'
+                              ].includes(deliverySubTab)
+                            ) {
+                              onSelectDeliverySubTab?.(
+                                canProcMdAgr ? 'hp' : canProcMohMd ? 'moh-md' : canProcCdssSection ? 'cdss' : canProcAgrSection ? 'agreement' : canProcNatSpec ? 'national-spec' : 'procurement-team'
+                              );
+                              if (canProcMdAgr) onSelectEpssSubTab?.('hp-procurement-request-list');
+                            }
+                          } else {
+                            setIsProcurementMgmtOpen(prev => !prev);
+                          }
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                          activeTab === 'procurement-management'
+                            ? 'bg-slate-900 text-white font-bold shadow-xs'
+                            : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-cyan-500" />
+                          <span className="truncate">Procurement Management</span>
+                        </div>
+                        <span className="text-[10px] font-mono text-cyan-500 ml-1">
+                          {isProcurementMgmtOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                        </span>
+                      </button>
+
+                      {isProcurementMgmtOpen && (
+                        <div className="ml-3 pl-2.5 border-l-2 border-cyan-500/30 space-y-1 py-0.5">
+                          {canProcMdAgr && (
+                          <button
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('hp');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'hp'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate">
+                              <Building2 className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                              <span className="truncate">Framework Requisition Ledger</span>
+                            </div>
+                          </button>
+                          )}
+
+                          {canProcMohMd && (
+                          <button
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('moh-md');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'moh-md'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate">
+                              <Landmark className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
+                              <span className="truncate">MOH MD</span>
+                            </div>
+                          </button>
+                          )}
+
+                          {canProcCdssSection && (
+                          <div className="space-y-1">
+                            <button
+                              onClick={() => {
+                                setActiveTab('procurement-management');
+                                onSelectDeliverySubTab?.('cdss');
+                                if (!isCdssOpen) {
+                                  setIsCdssOpen(true);
+                                  if (!epssSubTab.startsWith('cdss-') || epssSubTab === 'cdss-delivery-status') {
+                                    onSelectEpssSubTab?.(
+                                      canProcCdssProc ? 'cdss-procurement-status' : 'cdss-committed-demand'
+                                    );
+                                  }
+                                } else if (activeTab === 'procurement-management' && deliverySubTab === 'cdss') {
+                                  setIsCdssOpen(false);
+                                } else {
+                                  setIsCdssOpen(true);
+                                  if (!epssSubTab.startsWith('cdss-') || epssSubTab === 'cdss-delivery-status') {
+                                    onSelectEpssSubTab?.(
+                                      canProcCdssProc ? 'cdss-procurement-status' : 'cdss-committed-demand'
+                                    );
+                                  }
+                                }
+                              }}
+                              className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                                activeTab === 'procurement-management' && deliverySubTab === 'cdss'
+                                  ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                  : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 truncate">
+                                <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-cyan-500" />
+                                <span className="truncate">CDSS Procurement</span>
+                              </div>
+                              <span className="text-[10px] font-mono text-cyan-500 ml-1">
+                                {isCdssOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                              </span>
+                            </button>
+
+                            {isCdssOpen && (
+                              <div className="ml-3 pl-2 border-l-2 border-cyan-500/30 space-y-1 py-0.5">
+                                {canProcCdssProc && (
+                                <button
+                                  onClick={() => {
+                                    setActiveTab('procurement-management');
+                                    onSelectDeliverySubTab?.('cdss');
+                                    onSelectEpssSubTab?.('cdss-procurement-status');
+                                  }}
+                                  className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                                    activeTab === 'procurement-management' && deliverySubTab === 'cdss' && (epssSubTab === 'cdss-procurement-status' || epssSubTab === 'cdss-management')
+                                      ? 'bg-amber-600/25 text-amber-600 font-bold border border-amber-500/40 shadow-xs'
+                                      : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                                  }`}
+                                >
+                                  <ShoppingBag className="w-3 h-3 text-amber-500 shrink-0" />
+                                  <span className="truncate">CDSS Procurement Status</span>
+                                </button>
+                                )}
+                                {canProcCdssDemand && (
+                                <button
+                                  onClick={() => {
+                                    setActiveTab('procurement-management');
+                                    onSelectDeliverySubTab?.('cdss');
+                                    onSelectEpssSubTab?.('cdss-committed-demand');
+                                  }}
+                                  className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                                    activeTab === 'procurement-management' && deliverySubTab === 'cdss' && epssSubTab === 'cdss-committed-demand'
+                                      ? 'bg-indigo-600/25 text-indigo-600 font-bold border border-indigo-500/40 shadow-xs'
+                                      : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                                  }`}
+                                >
+                                  <Target className="w-3 h-3 text-indigo-500 shrink-0" />
+                                  <span className="truncate">Committed Demand Management</span>
+                                </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          )}
+
+                          {canProcAgrSection && (
+                          <div className="space-y-1">
+                            <button
+                              onClick={() => {
+                                setActiveTab('procurement-management');
+                                onSelectDeliverySubTab?.('agreement');
+                                if (!isAgreementOpen) {
+                                  setIsAgreementOpen(true);
+                                  if (!epssSubTab.startsWith('agreement-') || epssSubTab === 'agreement-delivery-rate') {
+                                    onSelectEpssSubTab?.(
+                                      canProcAgrList
+                                        ? 'agreement-list-facility'
+                                        : canProcAgrLetter
+                                        ? 'agreement-official-letter'
+                                        : 'agreement-procurement-status'
+                                    );
+                                  }
+                                } else if (activeTab === 'procurement-management' && deliverySubTab === 'agreement') {
+                                  setIsAgreementOpen(false);
+                                } else {
+                                  setIsAgreementOpen(true);
+                                  if (!epssSubTab.startsWith('agreement-') || epssSubTab === 'agreement-delivery-rate') {
+                                    onSelectEpssSubTab?.(
+                                      canProcAgrList
+                                        ? 'agreement-list-facility'
+                                        : canProcAgrLetter
+                                        ? 'agreement-official-letter'
+                                        : 'agreement-procurement-status'
+                                    );
+                                  }
+                                }
+                              }}
+                              className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                                activeTab === 'procurement-management' && deliverySubTab === 'agreement'
+                                  ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                  : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 truncate">
+                                <Layers className="w-3.5 h-3.5 shrink-0 text-blue-500" />
+                                <span className="truncate">Agreement Contracts</span>
+                              </div>
+                              <span className="text-[10px] font-mono text-blue-500 ml-1">
+                                {isAgreementOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                              </span>
+                            </button>
+
+                            {isAgreementOpen && (
+                              <div className="ml-3 pl-2 border-l-2 border-blue-500/30 space-y-1 py-0.5">
+                                {canProcAgrList && (
+                                <button
+                                  onClick={() => {
+                                    setActiveTab('procurement-management');
+                                    onSelectDeliverySubTab?.('agreement');
+                                    onSelectEpssSubTab?.('agreement-list-facility');
+                                  }}
+                                  className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                                    activeTab === 'procurement-management' && deliverySubTab === 'agreement' && (epssSubTab === 'agreement-list-facility' || epssSubTab === 'agreement-columns')
+                                      ? 'bg-blue-600/20 text-blue-700 font-bold border border-blue-500/40 shadow-xs'
+                                      : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                                  }`}
+                                >
+                                  <Layers className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                  <span className="truncate">List of agreement facility</span>
+                                </button>
+                                )}
+
+                                {canProcAgrLetter && (
+                                <button
+                                  onClick={() => {
+                                    setActiveTab('procurement-management');
+                                    onSelectDeliverySubTab?.('agreement');
+                                    onSelectEpssSubTab?.('agreement-official-letter');
+                                  }}
+                                  className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                                    activeTab === 'procurement-management' && deliverySubTab === 'agreement' && epssSubTab === 'agreement-official-letter'
+                                      ? 'bg-indigo-600/20 text-indigo-700 font-bold border border-indigo-500/40 shadow-xs'
+                                      : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                                  }`}
+                                >
+                                  <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                  <span className="truncate">Agreement Official letter with Agreement</span>
+                                </button>
+                                )}
+
+                                {canProcAgrProc && (
+                                <button
+                                  onClick={() => {
+                                    setActiveTab('procurement-management');
+                                    onSelectDeliverySubTab?.('agreement');
+                                    onSelectEpssSubTab?.('agreement-procurement-status');
+                                  }}
+                                  className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                                    activeTab === 'procurement-management' && deliverySubTab === 'agreement' && epssSubTab === 'agreement-procurement-status'
+                                      ? 'bg-amber-600/20 text-amber-700 font-bold border border-amber-500/40 shadow-xs'
+                                      : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                                  }`}
+                                >
+                                  <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                  <span className="truncate">Agreement Procurement Status</span>
+                                </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          )}
+
+                          {canProcNatSpec && (
+                          <button
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('national-spec');
+                              onSelectEpssSubTab?.('national-spec');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'national-spec'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate">
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                              <span className="truncate">National Spec</span>
+                            </div>
+                          </button>
+                          )}
+
+                          {canProcDmd && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('procurement-team');
+                              onSelectEpssSubTab?.('procurement-team');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'procurement-team'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate" title="Procurement Received From DMD Dossiers">
+                              <Send className="w-3.5 h-3.5 shrink-0 text-rose-500" />
+                              <span className="truncate">Received from DMD</span>
+                            </div>
+                            {procurementTeamCount > 0 && (
+                              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
+                                activeTab === 'procurement-management' && deliverySubTab === 'procurement-team'
+                                  ? 'bg-rose-500/30 text-rose-200'
+                                  : 'bg-rose-500/20 text-rose-500'
+                              }`}>
+                                {procurementTeamCount}
+                              </span>
+                            )}
+                          </button>
+                          )}
+
+                          {canProcFromMoh && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('proc-received-from-moh');
+                              onSelectEpssSubTab?.('proc-received-from-moh');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'proc-received-from-moh'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate" title="Proc Received From MOH">
+                              <Landmark className="w-3.5 h-3.5 shrink-0 text-teal-400" />
+                              <span className="truncate">Proc Received From MOH</span>
+                            </div>
+                          </button>
+                          )}
+
+                          {canProcMohToEpss && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('moh-proc-request-epss');
+                              onSelectEpssSubTab?.('moh-proc-request-epss');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'moh-proc-request-epss'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate" title="MOH Proc Request TO EPSS">
+                              <Send className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+                              <span className="truncate">MOH Proc Request TO EPSS</span>
+                            </div>
+                          </button>
+                          )}
+
+                          {canProcDmdToPmd && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('dmd-to-pmd');
+                              onSelectEpssSubTab?.('dmd-to-pmd');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'dmd-to-pmd'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate" title="DMD TO PMD">
+                              <Layers className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                              <span className="truncate">DMD TO PMD</span>
+                            </div>
+                          </button>
+                          )}
+
+                          {canProcDmdToMxcd && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('dmd-to-mxcd');
+                              onSelectEpssSubTab?.('dmd-to-mxcd');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'dmd-to-mxcd'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate" title="DMD TO MXCD">
+                              <Building2 className="w-3.5 h-3.5 shrink-0 text-indigo-400" />
+                              <span className="truncate">DMD TO MXCD</span>
+                            </div>
+                          </button>
+                          )}
+
+                          {canProcMxcdToDmd && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('mxcd-to-dmd');
+                              onSelectEpssSubTab?.('mxcd-to-dmd');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'mxcd-to-dmd'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate" title="MXCD TO DMD">
+                              <Warehouse className="w-3.5 h-3.5 shrink-0 text-purple-400" />
+                              <span className="truncate">MXCD TO DMD</span>
+                            </div>
+                          </button>
+                          )}
+
+                          {canProcFacilityToEpss && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('procurement-management');
+                              onSelectDeliverySubTab?.('facility-proc-request-epss');
+                              onSelectEpssSubTab?.('facility-proc-request-epss');
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              activeTab === 'procurement-management' && deliverySubTab === 'facility-proc-request-epss'
+                                ? 'bg-slate-900 text-white font-bold shadow-xs'
+                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate" title="Facility Proc request to EPSS">
+                              <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                              <span className="truncate">Facility Proc request to EPSS</span>
+                            </div>
+                          </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    )}
+
+                    {/* Contract Management moved inside INBOUND OPERATION */}
+                    {canViewContractMgmt && (
+                    <button
+                      onClick={() => setActiveTab('contract-management')}
+                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        activeTab === 'contract-management'
+                          ? 'bg-slate-900 text-white font-bold shadow-xs'
+                          : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0 text-sky-500" />
+                      <span className="truncate">Contract Management</span>
                     </button>
                     )}
 
