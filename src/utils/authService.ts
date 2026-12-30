@@ -166,3 +166,95 @@ export function onSignedOut(callback: () => void): () => void {
   });
   return () => data.subscription.unsubscribe();
 }
+
+export interface ChangePasswordResult {
+  success: boolean;
+  error?: string;
+}
+
+export async function changePasswordWithCurrent(
+  email: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<ChangePasswordResult> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { success: false, error: 'Authentication service is not configured.' };
+  }
+
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail || !trimmedEmail.includes('@')) {
+    return { success: false, error: 'Please enter a valid email address.' };
+  }
+  if (!currentPassword) {
+    return { success: false, error: 'Please enter your current password.' };
+  }
+  if (typeof newPassword !== 'string' || newPassword.length < 8) {
+    return { success: false, error: 'New password must be at least 8 characters.' };
+  }
+  if (newPassword === currentPassword) {
+    return { success: false, error: 'New password must be different from your current password.' };
+  }
+
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: trimmedEmail,
+      password: currentPassword
+    });
+    if (error || !data.user) {
+      if (
+        isSupabasePausedError(error) ||
+        error?.message?.toLowerCase().includes('fetch') ||
+        error?.message?.toLowerCase().includes('network')
+      ) {
+        return { success: false, error: 'Network error. Try again.' };
+      }
+      return { success: false, error: 'Invalid email or current password.' };
+    }
+
+    const profile = await loadProfile(
+      data.user.id,
+      data.user.email || trimmedEmail,
+      data.user.user_metadata
+    );
+    if (!profile) {
+      await supabase.auth.signOut();
+      return {
+        success: false,
+        error: 'This account has no active profile. Contact the System Admin.'
+      };
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: newPassword
+    });
+    await supabase.auth.signOut();
+
+    if (updateError) {
+      if (
+        isSupabasePausedError(updateError) ||
+        updateError.message?.toLowerCase().includes('fetch') ||
+        updateError.message?.toLowerCase().includes('network')
+      ) {
+        return { success: false, error: 'Network error. Try again.' };
+      }
+      return { success: false, error: updateError.message || 'Could not update password.' };
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // ignore cleanup error
+    }
+    if (
+      isSupabasePausedError(err) ||
+      err?.message?.toLowerCase().includes('fetch') ||
+      err?.message?.toLowerCase().includes('network')
+    ) {
+      return { success: false, error: 'Network error. Try again.' };
+    }
+    return { success: false, error: err?.message || 'Unexpected error. Try again.' };
+  }
+}
+
