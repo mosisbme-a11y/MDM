@@ -89,7 +89,7 @@ import {
   applyFontScaleToDOM,
 } from './utils/systemSettings';
 import { LoginView } from './components/LoginView';
-import { LoginWelcomeSplash } from './components/LoginWelcomeSplash';
+import { LoginWelcomeSplash, SplashMode } from './components/LoginWelcomeSplash';
 import { SupabaseSyncBadge } from './components/SupabaseSyncBadge';
 import { PWAInstallNotificationBanner, OfflineIndicator } from './components/PWAInstallPrompt';
 import { restoreSession, signOut as supabaseSignOut, onSignedOut } from './utils/authService';
@@ -524,6 +524,10 @@ export function App() {
     });
   };
 
+  const [showWelcomeSplash, setShowWelcomeSplash] = useState(true);
+  const [splashMode, setSplashMode] = useState<SplashMode>('refresh');
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
   // Cross-Browser Real-Time Master Data Hydration & Automatic Polling
   useEffect(() => {
     let isMounted = true;
@@ -536,6 +540,8 @@ export function App() {
 
     // Never talk to the API before the user is signed in: the requests would carry no token and fail with 401.
     if (!authReady || !currentUser) {
+      setIsSyncing(false);
+      if (authReady && !currentUser) setShowWelcomeSplash(false);
       return () => { isMounted = false; };
     }
 
@@ -583,6 +589,8 @@ export function App() {
     // 1. Initial hydration: show the last known data from this device immediately (no network),
     //    then ask the server for what changed. Only changed chunks are downloaded.
     const hydrateFromCentralServer = async () => {
+      setIsSyncing(true);
+      setShowWelcomeSplash(true);
       try {
         const cached = await loadCachedCentralMasterData();
         if (isMounted && cached) applyFullData(cached);
@@ -593,6 +601,8 @@ export function App() {
         dspSyncReadyRef.current = true;
       } catch (err) {
         console.warn('Initial central hydration notice:', err);
+      } finally {
+        if (isMounted) setIsSyncing(false);
       }
     };
 
@@ -848,7 +858,7 @@ export function App() {
       unsubscribePolling();
       cleanupBroadcast();
     };
-  }, [currentUser?.id, authReady]);
+  }, [currentUser?.id, authReady, refreshTrigger]);
   const [selectedDevice, setSelectedDevice] = useState<MedicalDeviceItem | null>(null);
   const [isAddDeviceModalOpen, setIsAddDeviceModalOpen] = useState(false);
   const [isPrintConfirmModalOpen, setIsPrintConfirmModalOpen] = useState(false);
@@ -2930,13 +2940,20 @@ export function App() {
     };
   }, []);
 
-  const [showWelcomeSplash, setShowWelcomeSplash] = useState(false);
+  const handleRefreshCentralData = () => {
+    setSplashMode('refresh');
+    setIsSyncing(true);
+    setShowWelcomeSplash(true);
+    setRefreshTrigger((prev) => prev + 1);
+  };
 
   // Auth Handlers
   const handleLogin = (user: AuthUser, _remember: boolean) => {
     // Session persistence is handled by Supabase Auth (see utils/authService.ts)
-    setCurrentUser(user);
+    setSplashMode('login');
+    setIsSyncing(true);
     setShowWelcomeSplash(true);
+    setCurrentUser(user);
 
     // Check latest central sync status
     checkCentralSyncStatus().then((status) => {
@@ -2951,6 +2968,8 @@ export function App() {
     await supabaseSignOut();
     void clearCentralSyncCache();
     setShowWelcomeSplash(false);
+    setIsSyncing(false);
+    setSplashMode('refresh');
     setCurrentUser(null);
   };
 
@@ -3977,9 +3996,12 @@ export function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
-        Checking your session...
-      </div>
+      <LoginWelcomeSplash
+        visible
+        mode="refresh"
+        isLoadingData
+        onDismiss={() => {}}
+      />
     );
   }
 
@@ -4013,10 +4035,10 @@ export function App() {
     }`}>
       <LoginWelcomeSplash
         visible={showWelcomeSplash}
+        mode={splashMode}
         userName={currentUser.name || currentUser.email}
         roleLabel={userAccessScope?.roleLabel}
         isLoadingData={isSyncing}
-        durationMs={5000}
         onDismiss={() => setShowWelcomeSplash(false)}
       />
 
@@ -4046,8 +4068,8 @@ export function App() {
           onToggleCollapse={() => setIsSidebarCollapsed(prev => !prev)}
           systemLayout={systemLayout}
           onToggleSystemLayout={() => setSystemLayout(prev => prev === 'vertical' ? 'horizontal' : 'vertical')}
-          onRefreshData={() => handleDetectAutoAndPullAll(true)}
-          isRefreshing={isDetectingPulling}
+          onRefreshData={handleRefreshCentralData}
+          isRefreshing={isSyncing || isDetectingPulling}
           searchQuery={globalSearchQuery}
           onSearchChange={setGlobalSearchQuery}
           matchedCount={filteredItems.length}
