@@ -305,6 +305,17 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     recommendedRoles: ['moh', 'national']
   },
   {
+    id: 'delivery:donation:analysis',
+    label: 'Donation Analysis',
+    group: 'Inbound Operation',
+    section: 'Donation MD Management',
+    viewDescription: 'Summary analytics and visual breakdowns of donated medical devices',
+    activeTab: 'delivery',
+    deliverySubTab: 'donation',
+    epssSubTab: 'donation-analysis',
+    recommendedRoles: ['moh', 'national']
+  },
+  {
     id: 'delivery:supply',
     label: 'Supply Plan Management',
     group: 'Inbound Operation',
@@ -1030,6 +1041,7 @@ export function getActivityIdForRoute(
     if (dSub === 'agreement') return 'delivery:agreement:delivery-rate';
     if (dSub === 'donation') {
       if (sub === 'donation-donor-body') return 'delivery:donation:donor-body';
+      if (sub === 'donation-analysis') return 'delivery:donation:analysis';
       return 'delivery:donation:receiving-status';
     }
     return null;

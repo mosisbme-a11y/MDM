@@ -384,34 +384,15 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
 
   return (
     <div className="space-y-4">
-      {/* Dedicated Procurement Management Executive Sub-Bar */}
-      <div className="bg-white bg-[linear-gradient(to_right,rgba(15,23,42,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.03)_1px,transparent_1px)] [background-size:20px_20px] border border-slate-300 rounded-none p-3 shadow-xs space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2 border-b border-slate-200">
-          <h2 className="text-sm font-bold text-slate-900 tracking-tight">
+      <div className="bg-white border border-slate-200 px-4 py-2.5 shadow-2xs flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 shrink-0">
             Procurement Management
+          </span>
+          <span className="text-slate-300">/</span>
+          <h2 className="text-sm font-bold text-slate-900 tracking-tight truncate">
+            {activeTitle}
           </h2>
-        </div>
-
-        {/* Clean 12-Module Sub-Bar Buttons Grid (Zero Overlap, Full Wrapping, Crisp Square) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
-          {subTabsConfig.map((tab) => {
-            const Icon = tab.icon;
-            const isCurrent = activeKey === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleSubTabClick(tab.id)}
-                title={tab.label}
-                className={`px-2.5 py-2 rounded-none border text-left transition-colors duration-150 cursor-pointer flex items-center gap-1.5 min-w-0 ${
-                  isCurrent ? tab.activeCardClass : tab.inactiveCardClass
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 shrink-0 ${tab.iconClass}`} />
-                <span className="text-[11px] font-bold truncate block">{tab.label}</span>
-              </button>
-            );
-          })}
         </div>
       </div>
 

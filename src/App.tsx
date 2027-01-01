@@ -39,7 +39,6 @@ import { InventoryView } from './components/InventoryView';
 import { InventoryViewHeader } from './components/InventoryViewHeader';
 import { DefectiveAndSpareView } from './components/DefectiveAndSpareView';
 import { NoBkdView } from './components/NoBkdView';
-import { DeliveryStatusView } from './components/DeliveryStatusView';
 import { HubsView } from './components/HubsView';
 import { DeviceDetailModal } from './components/DeviceDetailModal';
 import { AddStockDeviceModal } from './components/AddStockDeviceModal';
@@ -250,6 +249,7 @@ export function App() {
     [currentUser, hfListItems]
   );
   const isAdmin = userAccessScope.isAdmin;
+  const canEditData = userAccessScope.canEdit;
 
 
 
@@ -4548,11 +4548,11 @@ export function App() {
               onSelectItem={(item) => setSelectedDevice(item)}
               records={contractManagementRecords}
               onUploadRecords={handleUploadContractManagementData}
-              onClearRecords={handleClearContractManagementData}
+              onClearRecords={isAdmin ? handleClearContractManagementData : undefined}
               onAddRecord={handleAddContractManagementRecord}
               onUpdateRecord={handleUpdateContractManagementRecord}
               onDeleteRecord={handleDeleteContractManagementRecord}
-              isAdmin={isAdmin}
+              isAdmin={canEditData}
             />
           </motion.div>
         )}
@@ -4591,46 +4591,46 @@ export function App() {
               epssFilteredItems={epssFilteredItems}
               programMdRecords={programMdRecords}
               onUploadProgramMdData={handleUploadProgramMdData}
-              onClearProgramMdData={handleClearProgramMdData}
+              onClearProgramMdData={isAdmin ? handleClearProgramMdData : undefined}
               onAddProgramMdRecord={handleAddProgramMdRecord}
               onUpdateProgramMdRecord={handleUpdateProgramMdRecord}
               onDeleteProgramMdRecord={handleDeleteProgramMdRecord}
               mohMdRecords={mohMdRecords}
               onUploadMohMdData={handleUploadMohMdData}
-              onClearMohMdData={handleClearMohMdData}
+              onClearMohMdData={isAdmin ? handleClearMohMdData : undefined}
               onAddMohMdRecord={handleAddMohMdRecord}
               onUpdateMohMdRecord={handleUpdateMohMdRecord}
               onDeleteMohMdRecord={handleDeleteMohMdRecord}
               agreementProcurementRecords={agreementProcurementRecords}
               onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
-              onClearAgreementProcurementData={handleClearAgreementProcurementData}
+              onClearAgreementProcurementData={isAdmin ? handleClearAgreementProcurementData : undefined}
               onAddAgreementProcurementRecord={handleAddAgreementProcurementRecord}
               onUpdateAgreementProcurementRecord={handleUpdateAgreementProcurementRecord}
               onDeleteAgreementProcurementRecord={handleDeleteAgreementProcurementRecord}
               nationalSpecRecords={nationalSpecRecords}
               onUpdateNationalSpecRecord={handleUpdateNationalSpecRecord}
-              onClearNationalSpecData={handleClearNationalSpecData}
+              onClearNationalSpecData={isAdmin ? handleClearNationalSpecData : undefined}
               procurementTeamRecords={procurementTeamRecords}
               onAddProcurementTeamRecord={handleAddProcurementTeamRecord}
               onUpdateProcurementTeamRecord={handleUpdateProcurementTeamRecord}
               onDeleteProcurementTeamRecord={handleDeleteProcurementTeamRecord}
-              onClearProcurementTeamData={handleClearProcurementTeamData}
+              onClearProcurementTeamData={isAdmin ? handleClearProcurementTeamData : undefined}
               procurementWorkflowRecords={procurementWorkflowRecords}
               onUploadProcurementWorkflowData={handleUploadProcurementWorkflowData}
               onAddProcurementWorkflowRecord={handleAddProcurementWorkflowRecord}
               onAddProcurementWorkflowRecordsBatch={handleAddProcurementWorkflowRecordsBatch}
               onUpdateProcurementWorkflowRecord={handleUpdateProcurementWorkflowRecord}
               onDeleteProcurementWorkflowRecord={handleDeleteProcurementWorkflowRecord}
-              onClearProcurementWorkflowData={handleClearProcurementWorkflowData}
+              onClearProcurementWorkflowData={isAdmin ? handleClearProcurementWorkflowData : undefined}
               committedDemandRecords={committedDemandRecords}
               supplyPlanRecords={supplyPlanRecords}
               onUploadCommittedDemandData={handleUploadCommittedDemandData}
-              onClearCommittedDemandData={handleClearCommittedDemandData}
+              onClearCommittedDemandData={isAdmin ? handleClearCommittedDemandData : undefined}
               onAddCommittedDemandRecord={handleAddCommittedDemandRecord}
               onUpdateCommittedDemandRecord={handleUpdateCommittedDemandRecord}
               onDeleteCommittedDemandRecord={handleDeleteCommittedDemandRecord}
               currentUserName={currentUser?.name || currentUser?.email || 'EPSS Equipment Planning Team'}
-              isAdmin={isAdmin}
+              isAdmin={canEditData}
               language={language}
               onSelectItem={(item) => setSelectedDevice(item)}
               onNavigateTab={setActiveTab}
@@ -4801,20 +4801,6 @@ export function App() {
                 onDeleteRecord={handleDeleteInstallationWarrantyRecord}
                 isAdmin={isAdmin}
               />
-            ) : epssSubTab === 'outbound-contract' ? (
-              <ContractManagementView
-                currentSubTab={epssSubTab}
-                onSelectSubTab={(tab) => setEpssSubTab(tab)}
-                items={epssFilteredItems}
-                onSelectItem={(item) => setSelectedDevice(item)}
-                records={contractManagementRecords}
-                onUploadRecords={handleUploadContractManagementData}
-                onClearRecords={handleClearContractManagementData}
-                onAddRecord={handleAddContractManagementRecord}
-                onUpdateRecord={handleUpdateContractManagementRecord}
-                onDeleteRecord={handleDeleteContractManagementRecord}
-                isAdmin={isAdmin}
-              />
             ) : epssSubTab === 'outbound-analysis' ? (
               <InventoryAnalysisView
                 items={epssFilteredItems}
@@ -4832,25 +4818,6 @@ export function App() {
                 onSelectItem={(item) => setSelectedDevice(item)}
                 onNavigateTab={(tab) => setActiveTab(tab as any)}
                 onSelectSubTab={(tab) => setEpssSubTab(tab)}
-              />
-            ) : epssSubTab === 'cdss-management' ||
-               epssSubTab === 'cdss-procurement-status' ||
-               epssSubTab === 'cdss-committed-demand' ||
-               epssSubTab === 'cdss-delivery-status' ||
-               epssSubTab === 'procurement' ? (
-              <MdCdssManagementView
-                currentSubTab={epssSubTab}
-                onSelectSubTab={(tab) => setEpssSubTab(tab)}
-                items={epssFilteredItems}
-                committedDemandRecords={committedDemandRecords}
-                supplyPlanRecords={supplyPlanRecords}
-                onUploadCommittedDemandData={handleUploadCommittedDemandData}
-                onClearCommittedDemandData={handleClearCommittedDemandData}
-                onAddCommittedDemandRecord={handleAddCommittedDemandRecord}
-                onUpdateCommittedDemandRecord={handleUpdateCommittedDemandRecord}
-                onDeleteCommittedDemandRecord={handleDeleteCommittedDemandRecord}
-                isAdmin={isAdmin}
-                onSelectItem={(item) => setSelectedDevice(item)}
               />
             ) : epssSubTab === 'distribution-data' ? (
               <DistributionDataView
@@ -5000,23 +4967,7 @@ export function App() {
             id="tab-view-delivery"
             className="space-y-4"
           >
-            {deliverySubTab === 'cdss' ? (
-              <MdCdssManagementView
-                stageScope="inbound"
-                currentSubTab="cdss-delivery-status"
-                onSelectSubTab={(tab) => setEpssSubTab(tab)}
-                items={epssFilteredItems}
-                committedDemandRecords={committedDemandRecords}
-                supplyPlanRecords={supplyPlanRecords}
-                onUploadCommittedDemandData={handleUploadCommittedDemandData}
-                onClearCommittedDemandData={handleClearCommittedDemandData}
-                onAddCommittedDemandRecord={handleAddCommittedDemandRecord}
-                onUpdateCommittedDemandRecord={handleUpdateCommittedDemandRecord}
-                onDeleteCommittedDemandRecord={handleDeleteCommittedDemandRecord}
-                isAdmin={isAdmin}
-                onSelectItem={(item) => setSelectedDevice(item)}
-              />
-            ) : deliverySubTab === 'agreement' ? (
+            {deliverySubTab === 'agreement' ? (
               <TotalDeliveryAgreementSection
                 items={items}
                 onNavigateTab={setActiveTab}
@@ -5024,16 +4975,16 @@ export function App() {
                 stageScope="inbound"
                 currentSubTab="agreement-delivery-rate"
                 onSelectSubTab={(tab) => setEpssSubTab(tab as EpssSubTab)}
-                isAdmin={isAdmin}
+                isAdmin={canEditData}
                 programMdRecords={programMdRecords}
                 onUploadProgramMdData={handleUploadProgramMdData}
-                onClearProgramMdData={handleClearProgramMdData}
+                onClearProgramMdData={isAdmin ? handleClearProgramMdData : undefined}
                 onAddProgramMdRecord={handleAddProgramMdRecord}
                 onUpdateProgramMdRecord={handleUpdateProgramMdRecord}
                 onDeleteProgramMdRecord={handleDeleteProgramMdRecord}
                 agreementProcurementRecords={agreementProcurementRecords}
                 onUploadAgreementProcurementData={handleUploadAgreementProcurementData}
-                onClearAgreementProcurementData={handleClearAgreementProcurementData}
+                onClearAgreementProcurementData={isAdmin ? handleClearAgreementProcurementData : undefined}
                 onAddAgreementProcurementRecord={handleAddAgreementProcurementRecord}
                 onUpdateAgreementProcurementRecord={handleUpdateAgreementProcurementRecord}
                 onDeleteAgreementProcurementRecord={handleDeleteAgreementProcurementRecord}
@@ -5046,32 +4997,37 @@ export function App() {
                 onSelectItem={(item) => setSelectedDevice(item)}
                 records={donationReceivingRecords}
                 onUploadRecords={handleUploadDonationReceivingData}
-                onClearRecords={handleClearDonationReceivingData}
+                onClearRecords={isAdmin ? handleClearDonationReceivingData : undefined}
                 onAddRecord={handleAddDonationReceivingRecord}
                 onUpdateRecord={handleUpdateDonationReceivingRecord}
                 onDeleteRecord={handleDeleteDonationReceivingRecord}
-                isAdmin={isAdmin}
+                isAdmin={canEditData}
               />
             ) : deliverySubTab === 'supply' ? (
               <SupplyPlanManagementView
                 records={supplyPlanRecords}
                 onUploadRecords={handleUploadSupplyPlanData}
-                onClearRecords={handleClearSupplyPlanData}
+                onClearRecords={isAdmin ? handleClearSupplyPlanData : undefined}
                 onAddRecord={handleAddSupplyPlanRecord}
                 onUpdateRecord={handleUpdateSupplyPlanRecord}
                 onDeleteRecord={handleDeleteSupplyPlanRecord}
-                isAdmin={isAdmin}
+                isAdmin={canEditData}
               />
             ) : (
-              <DeliveryStatusView
-                items={mohFilteredItems}
+              <MdCdssManagementView
+                stageScope="inbound"
+                currentSubTab="cdss-delivery-status"
+                onSelectSubTab={(tab) => setEpssSubTab(tab)}
+                items={epssFilteredItems}
+                committedDemandRecords={committedDemandRecords}
+                supplyPlanRecords={supplyPlanRecords}
+                onUploadCommittedDemandData={handleUploadCommittedDemandData}
+                onClearCommittedDemandData={isAdmin ? handleClearCommittedDemandData : undefined}
+                onAddCommittedDemandRecord={handleAddCommittedDemandRecord}
+                onUpdateCommittedDemandRecord={handleUpdateCommittedDemandRecord}
+                onDeleteCommittedDemandRecord={handleDeleteCommittedDemandRecord}
+                isAdmin={canEditData}
                 onSelectItem={(item) => setSelectedDevice(item)}
-                onUpdateDeliveryStatus={handleUpdateDeliveryStatus}
-                availableSheetTitles={availableSheetTitles}
-                spreadsheetTitle={spreadsheetTitle}
-                isAdmin={isAdmin}
-                deliverySubTab={deliverySubTab}
-                onSelectDeliverySubTab={setDeliverySubTab}
               />
             )}
           </motion.div>

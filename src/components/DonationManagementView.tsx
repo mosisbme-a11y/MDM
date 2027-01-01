@@ -99,7 +99,16 @@ export const DonationManagementView: React.FC<DonationManagementViewProps> = ({
   const [inspectRecord, setInspectRecord] = useState<DonationReceivingRecord | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
 
-  const activeTab = currentSubTab || 'donation-receiving-status';
+  const activeTab =
+    currentSubTab === 'donation-donor-body' || currentSubTab === 'donation-analysis'
+      ? currentSubTab
+      : 'donation-receiving-status';
+  const activeTabLabel =
+    activeTab === 'donation-donor-body'
+      ? 'Donor & Received Body'
+      : activeTab === 'donation-analysis'
+      ? 'Donation Analysis'
+      : 'Receiving Status';
 
   const uniqueDonors = useMemo(() => {
     const s = new Set<string>();
@@ -376,7 +385,7 @@ export const DonationManagementView: React.FC<DonationManagementViewProps> = ({
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-xl font-black tracking-tight text-slate-900">
-                  Donation MD Management
+                  Donation MD Management · {activeTabLabel}
                 </h2>
                 <span className="text-xs font-bold text-slate-500 font-mono tabular-nums">
                   · {formatNumber(records.length)} {records.length === 1 ? 'Record' : 'Records'}
@@ -405,48 +414,6 @@ export const DonationManagementView: React.FC<DonationManagementViewProps> = ({
               </span>
             </div>
           </div>
-        </div>
-
-        {/* Sub-Tabs Switcher Bar */}
-        <div className="flex flex-wrap items-center gap-2 mt-4 pt-3.5 border-t border-slate-200">
-          <button
-            type="button"
-            onClick={() => onSelectSubTab?.('donation-receiving-status')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-              activeTab === 'donation-receiving-status'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:text-slate-900 hover:bg-slate-200/80'
-            }`}
-          >
-            <PackageCheck className={`w-4 h-4 ${activeTab === 'donation-receiving-status' ? 'text-white' : 'text-emerald-600'}`} />
-            <span>Receiving Status</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectSubTab?.('donation-donor-body')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-              activeTab === 'donation-donor-body'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:text-slate-900 hover:bg-slate-200/80'
-            }`}
-          >
-            <Users className={`w-4 h-4 ${activeTab === 'donation-donor-body' ? 'text-white' : 'text-blue-600'}`} />
-            <span>Donor and received body</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectSubTab?.('donation-analysis')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-              activeTab === 'donation-analysis'
-                ? 'bg-purple-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:text-slate-900 hover:bg-slate-200/80'
-            }`}
-          >
-            <BarChart2 className={`w-4 h-4 ${activeTab === 'donation-analysis' ? 'text-white' : 'text-purple-600'}`} />
-            <span>Donation Analysis</span>
-          </button>
         </div>
       </div>
 
