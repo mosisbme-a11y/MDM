@@ -25,7 +25,6 @@ import {
   Wrench,
   BarChart2,
   FileSpreadsheet,
-  MapPin,
   ShieldCheck
 } from 'lucide-react';
 import { QuickScanInput } from './components/QuickScanInput';
@@ -101,7 +100,6 @@ import {
   scopeDspRecords,
   scopeNoBkdItems,
   scopeInstallationRecords,
-  getScopePendingTaskSummary,
   getFirstAllowedRoute,
   isRouteAllowedByScope,
   hasSidebarActivityAccess,
@@ -3054,10 +3052,6 @@ export function App() {
     () => scopeInstallationRecords(installationWarrantyRecords, userAccessScope, hfListItems),
     [installationWarrantyRecords, userAccessScope, hfListItems]
   );
-  const scopedPendingTasks = useMemo(
-    () => getScopePendingTaskSummary(scopedDspRecords, scopedNoBkdItems, scopedInstallationRecords),
-    [scopedDspRecords, scopedNoBkdItems, scopedInstallationRecords]
-  );
 
   // Filtered medical device inventory based on the global search query
   const filteredItems = useMemo<MedicalDeviceItem[]>(() => {
@@ -4279,126 +4273,6 @@ export function App() {
           ? 'bg-[#f4f7fb] bg-[linear-gradient(to_right,rgba(15,23,42,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.05)_1px,transparent_1px),linear-gradient(180deg,rgba(248,250,252,0.96)_0%,rgba(241,245,249,0.92)_52%,rgba(230,237,246,0.9)_100%)] [background-size:24px_24px,24px_24px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
           : 'bg-white/55 bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)] [background-size:24px_24px] border-t border-slate-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
       }`}>
-        {/* Role-Based MOH, Hub, Regional & Viewer Access Scope Banner */}
-        {(!userAccessScope.isNational || userAccessScope.scopeType === 'moh' || userAccessScope.isReadOnly) && (
-          <div className={`mb-4 rounded-2xl bg-white/95 border shadow-xs px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 ${
-            userAccessScope.isReadOnly ? 'border-amber-200/90' : 'border-indigo-200/90'
-          }`}>
-            <div className="flex items-center gap-3 min-w-0">
-              <div className={`p-2 rounded-xl border shrink-0 ${
-                userAccessScope.isReadOnly
-                  ? 'bg-amber-50 border-amber-200 text-amber-700'
-                  : userAccessScope.scopeType === 'moh'
-                  ? 'bg-cyan-50 border-cyan-200 text-cyan-700'
-                  : 'bg-indigo-50 border-indigo-200 text-indigo-700'
-              }`}>
-                <MapPin className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-extrabold text-slate-900 uppercase tracking-tight">
-                    {userAccessScope.isReadOnly
-                      ? 'Read-Only Viewer Access'
-                      : userAccessScope.scopeType === 'moh'
-                      ? 'Ministry of Health (MOH) Scoped View'
-                      : userAccessScope.scopeType === 'region'
-                      ? 'Regional Level Scoped View'
-                      : 'Branch Level Scoped View'}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded-md text-white text-[10px] font-bold ${
-                    userAccessScope.isReadOnly
-                      ? 'bg-amber-600'
-                      : userAccessScope.scopeType === 'moh'
-                      ? 'bg-cyan-700'
-                      : 'bg-indigo-600'
-                  }`}>
-                    {userAccessScope.assignedLabel}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold">
-                    Role: {userAccessScope.roleLabel}
-                  </span>
-                  {userAccessScope.isReadOnly && (
-                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
-                      View Only — Editing &amp; Uploading Disabled
-                    </span>
-                  )}
-                  {userAccessScope.scopeType !== 'moh' && !userAccessScope.isNational && userAccessScope.servingPlants.length > 0 && (
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        Serving Plants:
-                      </span>
-                      {userAccessScope.servingPlants.map(plant => (
-                        <span
-                          key={plant.code}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 text-cyan-800 border border-cyan-200 text-[10px] font-mono font-bold"
-                          title={`${plant.name} • Serves: ${plant.servedRegions.join(', ') || 'Assigned'}`}
-                        >
-                          <span>{plant.code}</span>
-                          <span className="font-sans font-medium text-cyan-700">({plant.name})</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  {userAccessScope.isReadOnly ? (
-                    <>
-                      You have view-only access across your assigned scope ({userAccessScope.assignedLabel}). Editing, uploading, deleting, and user management are disabled for Viewer accounts.
-                    </>
-                  ) : userAccessScope.scopeType === 'moh' ? (
-                    <>
-                      National visibility across {userAccessScope.canonicalPlantCodes.length} EPSS serving plants &amp; {userAccessScope.regions.length} regions · DSP workspace scoped to <strong className="text-slate-700">2. MOH DSP Management (Stages 2.1–2.5)</strong>.
-                    </>
-                  ) : (
-                    <>
-                      Showing {scopedItems.length.toLocaleString()} master items, {scopedMultipleStockItems.length.toLocaleString()} stock lines, {scopedHfListItems.length.toLocaleString()} facilities, and {scopedDistributionRecords.length.toLocaleString()} distributions across {userAccessScope.canonicalPlantCodes.length} serving plant(s)
-                      {userAccessScope.hasMasterHfPlantData ? ' (synced with HF Master List).' : ' (EPSS Serving Plant Registry).'}
-                    </>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold">
-                <span>Pending Tasks: {scopedPendingTasks.totalPendingTasks}</span>
-                <span className="text-amber-700 font-medium">
-                  ({scopedPendingTasks.pendingDspCount} DSP · {scopedPendingTasks.pendingNoBkdCount} No-BKD · {scopedPendingTasks.pendingInstallationCount} Install)
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('inventory');
-                  handleSelectSubTab(
-                    userAccessScope.scopeType === 'moh'
-                      ? 'dsp-moh-2-1'
-                      : userAccessScope.scopeType === 'region'
-                      ? 'dsp-rhb-3-1'
-                      : 'dsp-submitted-epss-branch'
-                  );
-                }}
-                className={`px-3 py-1.5 rounded-xl text-white text-[11px] font-bold transition cursor-pointer shadow-xs ${
-                  userAccessScope.scopeType === 'moh'
-                    ? 'bg-cyan-700 hover:bg-cyan-800'
-                    : 'bg-indigo-600 hover:bg-indigo-700'
-                }`}
-              >
-                {userAccessScope.scopeType === 'moh' ? 'Open MOH DSP Tasks' : 'Open My Tasks'}
-              </button>
-              {userAccessScope.scopeType !== 'moh' && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('hubs')}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold transition cursor-pointer"
-                >
-                  My Hub View
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
         {/* Confirmed Multi-Dataset Ingestion Status Banner for current Navigation Bar */}
         {confirmedBatches.length > 0 && (
           <ConfirmedDataNavBanner

@@ -294,7 +294,7 @@ const USER_DOWNLOAD_CATALOG: DownloadCatalogRow[] = [
     matchesActivity: ids =>
       !ids ||
       ids.has('dashboard') ||
-      Array.from(ids).some(id => id.startsWith('inventory:'))
+      Array.from(ids).some(id => id.startsWith('dashboard:') || id.startsWith('inventory:'))
   },
   {
     module: 'Specifications',

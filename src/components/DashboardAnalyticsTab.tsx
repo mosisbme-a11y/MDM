@@ -77,6 +77,10 @@ interface DashboardAnalyticsTabProps {
   setStartDate: (val: string) => void;
   endDate: string;
   setEndDate: (val: string) => void;
+  showDataQuality?: boolean;
+  showInstallationOverview?: boolean;
+  showReceivingAnalytics?: boolean;
+  showDistributionAnalytics?: boolean;
 }
 
 interface GraphicDataItem {
@@ -191,7 +195,11 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
   startDate,
   setStartDate,
   endDate,
-  setEndDate
+  setEndDate,
+  showDataQuality = true,
+  showInstallationOverview = true,
+  showReceivingAnalytics = true,
+  showDistributionAnalytics = true
 }) => {
   const [showDefinitionDetails, setShowDefinitionDetails] = useState(false);
 
@@ -518,12 +526,15 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 w-full pb-4">
-      <DataQualityWidget materialMasterItems={materialMasterItems} multipleStockItems={multipleStockItems} />
+      {showDataQuality && (
+        <DataQualityWidget materialMasterItems={materialMasterItems} multipleStockItems={multipleStockItems} />
+      )}
       <div id="dashboard-analytics-charts-grid" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
 
 
         {/* 2. Installation & Warranty Overview (Neon Brushed Navy UI matching reference) */}
+        {showInstallationOverview && (
         <div
           className="lg:col-span-2 rounded-2xl p-[2px] shadow-[0_0_28px_rgba(34,211,238,0.22),0_0_32px_rgba(236,72,153,0.16)]"
           style={{
@@ -776,8 +787,10 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* 5. Receiving Data Analytics: Time Period, Program Type (RDF vs HP) & Plant with Bar Graph & Pie Chart */}
+        {showReceivingAnalytics && (
         <div className="lg:col-span-2">
           <ReceivingDataAnalyticsSection
             receivingRecords={receivingRecords}
@@ -787,8 +800,10 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
             isDashboardEmbedded={true}
           />
         </div>
+        )}
 
         {/* 6. Distribution Status Analytics: By Region, For Hub, By Year, RDF/HP Valuation & Unique Line of Items */}
+        {showDistributionAnalytics && (
         <div className="lg:col-span-2">
           <DistributionStatusAnalyticsSection
             distributionRecords={distributionRecords || []}
@@ -797,6 +812,7 @@ export const DashboardAnalyticsTab: React.FC<DashboardAnalyticsTabProps> = ({
             onNavigateToDistribution={() => onNavigateTab('distribution-data')}
           />
         </div>
+        )}
       </div>
 
       {/* Source Data Inspection Modal */}

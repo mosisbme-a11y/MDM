@@ -81,7 +81,7 @@ import { SyncHealthIndicator } from './SyncHealthIndicator';
 import { DashboardViewMultipleStockAnalytics, getRdfHpCategory } from './DashboardViewMultipleStockAnalytics';
 import { ExportChartsModal } from './ExportChartsModal';
 import { exportElementAsPNG } from '../utils/chartExport';
-import { UserAccessScope } from '../utils/accessScope';
+import { UserAccessScope, hasSidebarActivityAccess } from '../utils/accessScope';
 import {
   buildExecutiveBriefingSnapshot,
   exportExecutiveBriefingPDF,
@@ -199,8 +199,68 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setInternalStreamFilter(val);
     setDashboardStreamFilter?.(val);
   };
+  const canViewDashboardItem = (activityId: string) =>
+    hasSidebarActivityAccess(accessScope, activityId);
+
+  const canViewMultipleStockSection = canViewDashboardItem('dashboard:multiple-stock');
+  const canViewDataQuality = canViewDashboardItem('dashboard:data-quality');
+  const canViewInstallationOverview = canViewDashboardItem('dashboard:installation-overview');
+  const canViewReceivingAnalytics = canViewDashboardItem('dashboard:receiving-analytics');
+  const canViewDistributionAnalytics = canViewDashboardItem('dashboard:distribution-analytics');
+  const canViewAnyMasterAnalytics =
+    canViewDataQuality ||
+    canViewInstallationOverview ||
+    canViewReceivingAnalytics ||
+    canViewDistributionAnalytics;
+
+  const canViewAgreementsSection = canViewDashboardItem('dashboard:agreements');
+  const canViewCoreAnalyticsTab =
+    canViewDashboardItem('dashboard:analytics') ||
+    canViewMultipleStockSection ||
+    canViewAnyMasterAnalytics;
+  const canViewAgreementsTab = canViewAgreementsSection;
+  const canViewAlertsTab = canViewDashboardItem('dashboard:alerts');
+  const canViewAuditTab = canViewDashboardItem('dashboard:audit');
+  const canExportBriefingPack = canViewDashboardItem('dashboard:briefing-pack');
+  const canExportCharts = canViewDashboardItem('dashboard:export-charts');
+
+  const allowedLayoutTabs = useMemo(() => {
+    const tabs: Array<'analytics' | 'agreements' | 'alerts' | 'audit'> = [];
+    if (canViewCoreAnalyticsTab) tabs.push('analytics');
+    if (canViewAgreementsTab) tabs.push('agreements');
+    if (canViewAlertsTab) tabs.push('alerts');
+    if (canViewAuditTab) tabs.push('audit');
+    return tabs;
+  }, [canViewCoreAnalyticsTab, canViewAgreementsTab, canViewAlertsTab, canViewAuditTab]);
+
+  const allowedAnalyticsModes = useMemo(() => {
+    const modes: Array<'all' | 'multiple-stock' | 'master'> = [];
+    if (canViewMultipleStockSection && canViewAnyMasterAnalytics) {
+      modes.push('all');
+    }
+    if (canViewMultipleStockSection) {
+      modes.push('multiple-stock');
+    }
+    if (canViewAnyMasterAnalytics) {
+      modes.push('master');
+    }
+    return modes;
+  }, [canViewMultipleStockSection, canViewAnyMasterAnalytics]);
+
   const [activeLayoutTab, setActiveLayoutTab] = useState<'analytics' | 'alerts' | 'audit' | 'agreements'>('analytics');
   const [dashboardAnalyticsMode, setDashboardAnalyticsMode] = useState<'all' | 'multiple-stock' | 'master'>('all');
+
+  useEffect(() => {
+    if (allowedLayoutTabs.length > 0 && !allowedLayoutTabs.includes(activeLayoutTab)) {
+      setActiveLayoutTab(allowedLayoutTabs[0]);
+    }
+  }, [allowedLayoutTabs, activeLayoutTab]);
+
+  useEffect(() => {
+    if (allowedAnalyticsModes.length > 0 && !allowedAnalyticsModes.includes(dashboardAnalyticsMode)) {
+      setDashboardAnalyticsMode(allowedAnalyticsModes[0]);
+    }
+  }, [allowedAnalyticsModes, dashboardAnalyticsMode]);
 
   const handleSelectDashboardMode = (mode: 'all' | 'multiple-stock' | 'master') => {
     setDashboardAnalyticsMode(mode);
@@ -1829,8 +1889,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {/* View Mode Tabs + Executive Briefing Pack + Export Actions */}
+          {(allowedAnalyticsModes.length > 1 || canExportBriefingPack || canExportCharts) && (
           <div className="flex flex-wrap items-center gap-2">
+            {allowedAnalyticsModes.length > 1 && (
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+              {allowedAnalyticsModes.includes('all') && (
               <button
                 type="button"
                 onClick={() => handleSelectDashboardMode('all')}
@@ -1842,6 +1905,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               >
                 Combined View
               </button>
+              )}
+              {allowedAnalyticsModes.includes('multiple-stock') && (
               <button
                 type="button"
                 onClick={() => handleSelectDashboardMode('multiple-stock')}
@@ -1858,6 +1923,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {filteredMultipleStockItems.length}
                 </span>
               </button>
+              )}
+              {allowedAnalyticsModes.includes('master') && (
               <button
                 type="button"
                 onClick={() => handleSelectDashboardMode('master')}
@@ -1869,9 +1936,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               >
                 Master Inventory
               </button>
+              )}
             </div>
+            )}
 
             {/* Executive Monthly Briefing Pack (1-Click PDF & Excel) */}
+            {canExportBriefingPack && (
             <div className="flex items-center gap-1 bg-slate-900 text-white p-1 rounded-xl border border-slate-800 shadow-xs">
               <div className="hidden xl:flex items-center gap-1.5 pl-2 pr-1 text-[11px] font-bold text-slate-200">
                 <FileText className="w-3.5 h-3.5 text-teal-400" />
@@ -1906,7 +1976,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span>Excel</span>
               </button>
             </div>
+            )}
 
+            {canExportCharts && (
+            <>
             <button
               type="button"
               onClick={() => setIsExportChartsModalOpen(true)}
@@ -1926,7 +1999,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               {isQuickExportingCharts ? <Loader2 className="w-4 h-4 animate-spin text-teal-600" /> : <Camera className="w-4 h-4 text-teal-600" />}
             </button>
+            </>
+            )}
           </div>
+          )}
         </div>
 
         {/* Row 2: Brushed Stainless Steel Filter Command Bar matching exact target design */}
@@ -2302,7 +2378,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
         {/* Dashboard Perspective Tabs - High discoverability for specific modules */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-inner w-full sm:w-max">
+        {allowedLayoutTabs.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-inner w-full sm:w-max">
+          {canViewCoreAnalyticsTab && (
           <button
             onClick={() => setActiveLayoutTab('analytics')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
@@ -2312,6 +2390,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <BarChart3 className="w-4 h-4" />
             <span>Core Analytics</span>
           </button>
+          )}
+          {canViewAgreementsTab && (
           <button
             onClick={() => setActiveLayoutTab('agreements')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
@@ -2321,7 +2401,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <ShieldCheck className="w-4 h-4" />
             <span>MD Agreements</span>
           </button>
-
+          )}
+          {canViewAlertsTab && (
           <button
             onClick={() => setActiveLayoutTab('alerts')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
@@ -2331,6 +2412,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <AlertTriangle className="w-4 h-4" />
             <span>Risk Alerts</span>
           </button>
+          )}
+          {canViewAuditTab && (
           <button
             onClick={() => setActiveLayoutTab('audit')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
@@ -2340,11 +2423,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <RefreshCw className="w-4 h-4" />
             <span>Audit Ledger</span>
           </button>
+          )}
         </div>
+        )}
       </div>
  
       {/* 1. Agreement Procurement Performance Dark HUD & MD Agreement Summary */}
-      {(activeLayoutTab === 'analytics' || activeLayoutTab === 'agreements') && (
+      {((activeLayoutTab === 'analytics' && canViewAgreementsSection) || (activeLayoutTab === 'agreements' && canViewAgreementsTab)) && (
         <div className="space-y-4 mb-2 animate-in fade-in slide-in-from-top-4 duration-500">
           <AgreementProcurementHudPanel
             records={agreementProcurementRecords}
@@ -2791,7 +2876,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
 
       {/* 3. Dashboard Risk Alerts & Expiry Monitoring */}
-      {activeLayoutTab === 'alerts' && (
+      {activeLayoutTab === 'alerts' && canViewAlertsTab && (
         <div className="animate-in fade-in slide-in-from-top-4 duration-500">
            <DashboardAlertsTab 
              items={filteredItems}
@@ -2816,7 +2901,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* 4. Dashboard System Audit Ledger */}
-      {activeLayoutTab === 'audit' && (
+      {activeLayoutTab === 'audit' && canViewAuditTab && (
         <div className="animate-in fade-in slide-in-from-top-4 duration-500">
            <DashboardAuditTab 
              auditLogs={auditLogs}
@@ -2825,7 +2910,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
        {/* Mode 1: Multiple Stock Analytics Only */}
-      {activeLayoutTab === 'analytics' && dashboardAnalyticsMode === 'multiple-stock' && (
+      {activeLayoutTab === 'analytics' && canViewCoreAnalyticsTab && canViewMultipleStockSection && dashboardAnalyticsMode === 'multiple-stock' && (
         <DashboardViewMultipleStockAnalytics
           multipleStockItems={filteredMultipleStockItems}
           onUploadMultipleStockData={onUploadMultipleStockData}
@@ -2844,7 +2929,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* Mode 2: Combined View - Multiple Stock Analytics Dashboard prominently rendered at the TOP of Dashboard View! */}
-      {activeLayoutTab === 'analytics' && dashboardAnalyticsMode === 'all' && (
+      {activeLayoutTab === 'analytics' && canViewCoreAnalyticsTab && canViewMultipleStockSection && dashboardAnalyticsMode === 'all' && (
         <DashboardViewMultipleStockAnalytics
           multipleStockItems={filteredMultipleStockItems}
           onUploadMultipleStockData={onUploadMultipleStockData}
@@ -2863,7 +2948,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* Combined View & Master Inventory: Master Inventory Analytics */}
-      {activeLayoutTab === 'analytics' && (dashboardAnalyticsMode === 'all' || dashboardAnalyticsMode === 'master') && (
+      {activeLayoutTab === 'analytics' && canViewCoreAnalyticsTab && canViewAnyMasterAnalytics && (dashboardAnalyticsMode === 'all' || dashboardAnalyticsMode === 'master') && (
         <DashboardAnalyticsTab
           summary={summary}
           items={filteredItems}
@@ -2892,6 +2977,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           setStartDate={setDashboardStartDate}
           endDate={dashboardEndDate}
           setEndDate={setDashboardEndDate}
+          showDataQuality={canViewDataQuality}
+          showInstallationOverview={canViewInstallationOverview}
+          showReceivingAnalytics={canViewReceivingAnalytics}
+          showDistributionAnalytics={canViewDistributionAnalytics}
         />
       )}
 

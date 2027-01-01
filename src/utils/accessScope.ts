@@ -98,13 +98,103 @@ export const SIDEBAR_ACTIVITY_GROUPS: SidebarActivityGroup[] = [
 ];
 
 export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
-  // 1. Overview
+  // 1. Overview — Dashboard Tabs, Core Analytics Views & Dashboard Exports
   {
-    id: 'dashboard',
-    label: 'Dashboard Overview',
+    id: 'dashboard:analytics',
+    label: 'Core Analytics Tab',
     group: 'Overview',
-    section: 'Overview',
-    viewDescription: 'Executive KPI cards, regional distribution analytics, and high-level device summary',
+    section: 'Dashboard Tabs',
+    viewDescription: 'Main Dashboard Core Analytics workspace containing executive stock and operational analytics',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:agreements',
+    label: 'MD Agreements (HUD & Summary)',
+    group: 'Overview',
+    section: 'Dashboard Tabs',
+    viewDescription: 'Agreement Procurement Performance HUD and annual MD Agreement Management KPIs & delivery chart',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:alerts',
+    label: 'Risk Alerts (Low Stock & Expiry)',
+    group: 'Overview',
+    section: 'Dashboard Tabs',
+    viewDescription: 'Low Stock Alert & Procurement requests paired with Expiry Monitoring & QA action alerts',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:audit',
+    label: 'Audit Ledger',
+    group: 'Overview',
+    section: 'Dashboard Tabs',
+    viewDescription: 'Local Inventory Audit Log tracking additions, updates, bulk actions, and reverts',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:multiple-stock',
+    label: 'Multiple Stock Analytics',
+    group: 'Overview',
+    section: 'Core Analytics Views',
+    viewDescription: 'Multiple Stock KPIs (HP/RDF Valuation, Active SKUs, QA/Blocked lines), Circle Graph, Material Group & Serving Plant charts',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:data-quality',
+    label: 'Data Quality Insights',
+    group: 'Overview',
+    section: 'Core Analytics Views',
+    viewDescription: 'Automated anomaly detection for missing or duplicate Material Codes across Material Master & Multiple Stock',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:installation-overview',
+    label: 'Installation & Warranty Overview',
+    group: 'Overview',
+    section: 'Core Analytics Views',
+    viewDescription: 'Neon KPI Overview (Total PO Price, Installed Qty, LC Remaining, Payables) & Regional Performance / Installation Status charts',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:receiving-analytics',
+    label: 'Receiving Data Analytics',
+    group: 'Overview',
+    section: 'Core Analytics Views',
+    viewDescription: 'Goods receipt valuation, RDF vs HP split, serving plant receiving comparison & timeline trends',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:distribution-analytics',
+    label: 'Distribution Status Analytics',
+    group: 'Overview',
+    section: 'Core Analytics Views',
+    viewDescription: 'Outbound distribution status analytics broken down by Region, Hub, Year, Fund Stream & Unique Line Items',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:briefing-pack',
+    label: 'Executive Briefing Pack (PDF / Excel)',
+    group: 'Overview',
+    section: 'Dashboard Exports & Tools',
+    viewDescription: 'Download monthly Executive Briefing Pack in PDF or multi-sheet Excel format from the Dashboard header',
+    activeTab: 'dashboard',
+    recommendedRoles: ['moh', 'region', 'hub', 'national']
+  },
+  {
+    id: 'dashboard:export-charts',
+    label: 'Export Charts (PNG)',
+    group: 'Overview',
+    section: 'Dashboard Exports & Tools',
+    viewDescription: 'Export Dashboard chart visualizations as PNG images via modal or 1-click capture',
     activeTab: 'dashboard',
     recommendedRoles: ['moh', 'region', 'hub', 'national']
   },
@@ -856,6 +946,10 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
 
 export const ALL_SIDEBAR_ACTIVITY_IDS: string[] = SIDEBAR_ACTIVITY_CATALOG.map(a => a.id);
 
+export const DASHBOARD_ACTIVITY_IDS: string[] = SIDEBAR_ACTIVITY_CATALOG
+  .filter(a => a.activeTab === 'dashboard')
+  .map(a => a.id);
+
 export const SETTINGS_ACTIVITY_IDS: string[] = SIDEBAR_ACTIVITY_CATALOG
   .filter(a => a.activeTab === 'defective')
   .map(a => a.id);
@@ -884,8 +978,15 @@ export function normalizeAllowedActivitiesList(raw: unknown): string[] | undefin
   if (!Array.isArray(raw)) return undefined;
   const cleaned = raw.filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
   const hasExplicitSettings = cleaned.some(id => id.startsWith('settings:'));
+  const hasExplicitDashboard = cleaned.some(id => id.startsWith('dashboard:'));
   const expanded = new Set<string>();
   for (const id of cleaned) {
+    if (id === 'dashboard') {
+      if (!hasExplicitDashboard) {
+        DASHBOARD_ACTIVITY_IDS.forEach(did => expanded.add(did));
+      }
+      continue;
+    }
     if (id === 'defective') {
       if (!hasExplicitSettings) {
         LEGACY_DEFAULT_SETTINGS_ACTIVITY_IDS.forEach(sid => expanded.add(sid));
@@ -922,6 +1023,17 @@ export function hasSidebarActivityAccess(
     return false;
   }
   if (scope.allowedActivities === null) return true;
+  if (activityId === 'dashboard') {
+    return (
+      scope.allowedActivities.includes('dashboard') ||
+      scope.allowedActivities.some(id => id.startsWith('dashboard:'))
+    );
+  }
+  if (activityId.startsWith('dashboard:')) {
+    if (scope.allowedActivities.includes(activityId)) return true;
+    const hasExplicitDashboard = scope.allowedActivities.some(id => id.startsWith('dashboard:'));
+    return !hasExplicitDashboard && scope.allowedActivities.includes('dashboard');
+  }
   if (activityId === 'defective') {
     return (
       scope.allowedActivities.includes('defective') ||
@@ -1083,6 +1195,9 @@ export function isRouteAllowedByScope(
 ): boolean {
   if (!scope || scope.isAdmin || scope.allowedActivities === null) return true;
   if (scope.allowedActivities.length === 0) return false;
+  if (activeTab === 'dashboard') {
+    return hasSidebarActivityAccess(scope, 'dashboard');
+  }
   if (activeTab === 'defective') {
     return hasSidebarActivityAccess(scope, 'defective');
   }
