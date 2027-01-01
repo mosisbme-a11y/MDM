@@ -25,6 +25,7 @@ import {
   Info,
   BarChart3
 } from 'lucide-react';
+import { requestPasswordProtectedClear } from '../utils/clearDataGuard';
 import {
   ResponsiveContainer,
   PieChart,
@@ -871,8 +872,15 @@ export const TotalDeliveryPerformanceSection: React.FC<TotalDeliveryPerformanceS
             <div className="flex items-center gap-2">
               <button
                 onClick={() => {
-                  setUploadedBatches([]);
-                  setSelectedBatchFilter('all');
+                  requestPasswordProtectedClear({
+                    title: 'Clear Uploaded Performance Batches',
+                    description: 'All uploaded multi-source datasets in this performance view will be cleared.',
+                    recordCount: uploadedBatches.length,
+                    onConfirm: () => {
+                      setUploadedBatches([]);
+                      setSelectedBatchFilter('all');
+                    }
+                  });
                 }}
                 className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1 transition cursor-pointer hover:underline"
               >

@@ -198,6 +198,8 @@ interface SettingsViewProps {
   onUploadStage4MatrixData?: (matrixData: Stage4MatrixData) => void;
   onUploadMappingBreakdownData?: (matrixData: RegionBreakdownMatrixData, mode?: 'replace' | 'append') => void;
   onNavigateTab?: (tab: string) => void;
+  onClearAllSystemData?: () => void;
+  totalSystemRecordsCount?: number;
 }
 
 type SettingsSection = 'general' | 'appearance' | 'theme-creator' | 'thresholds' | 'notifications' | 'backup' | 'logs' | 'moh-history' | 'diagnostics' | 'users' | 'upload-center' | 'user-guide';
@@ -256,7 +258,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUploadRhbDspRecord,
   onUploadStage4MatrixData,
   onUploadMappingBreakdownData,
-  onNavigateTab
+  onNavigateTab,
+  onClearAllSystemData,
+  totalSystemRecordsCount = 0
 }) => {
   const [activeSection, setActiveSection] = useState<SettingsSection>('general');
   const [settings, setSettings] = useState<SystemSettingsConfig>(() => ({
@@ -2133,7 +2137,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <span className="text-xs font-bold text-slate-900 block">
                   {language === 'am' ? 'ጊዜያዊ መሸጎጫ አጽዳ' : 'Purge Temporary Local Cache'}
@@ -2157,6 +2161,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {language === 'am' ? 'ወደ ነባሪ መልስ' : 'Reset to Defaults'}
                 </button>
               </div>
+
+              {isAdmin && onClearAllSystemData && (
+                <div className="p-4 rounded-xl bg-rose-50/90 border border-rose-300 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-rose-950 block">
+                      {language === 'am' ? 'ሁሉንም የስርዓት መረጃዎች አጽዳ' : 'Clear All System Data'}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-rose-700 bg-white border border-rose-200 px-2 py-0.5 rounded-md">
+                      {totalSystemRecordsCount.toLocaleString()} rows
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-rose-800/80 leading-snug">
+                    {language === 'am'
+                      ? 'ሁሉንም የተጫኑ የስርዓት መረጃዎች በተጠቃሚ የይለፍ ቃል ማረጋገጫ አንድ ጊዜ ያጸዳል።'
+                      : 'Clears all uploaded operational datasets in one action. Requires user password verification.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onClearAllSystemData()}
+                    className="px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold transition cursor-pointer shadow-sm flex items-center gap-1.5 mt-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{language === 'am' ? 'ሁሉንም መረጃ አጽዳ' : 'Clear All System Data'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -394,7 +394,6 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
   const [selectedSpecRecord, setSelectedSpecRecord] = useState<NationalSpecRecord | null>(null);
-  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [copiedSpec, setCopiedSpec] = useState(false);
 
   // Official Dispatch to Procurement Team (PMD) Modal State
@@ -795,38 +794,17 @@ export const NationalSpecView: React.FC<NationalSpecViewProps> = ({
           )}
 
           {isAdmin && records.length > 0 && onClearRecords && (
-            confirmClearAll ? (
-              <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-300 rounded-none px-2.5 py-1">
-                <span className="text-xs font-bold text-rose-800">Clear all?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClearRecords();
-                    setConfirmClearAll(false);
-                    setSelectedSpecRecord(null);
-                  }}
-                  className="px-2 py-1 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
-                >
-                  Confirm
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearAll(false)}
-                  className="px-2 py-1 rounded-none bg-white border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmClearAll(true)}
-                className="p-2 rounded-none bg-slate-50 hover:bg-rose-50 border border-slate-200 text-slate-500 hover:text-rose-600 transition cursor-pointer"
-                title="Clear National Spec records"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSpecRecord(null);
+                onClearRecords();
+              }}
+              className="p-2 rounded-none bg-slate-50 hover:bg-rose-50 border border-slate-200 text-slate-500 hover:text-rose-600 transition cursor-pointer"
+              title="Clear National Spec records"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
           )}
         </div>
       </div>

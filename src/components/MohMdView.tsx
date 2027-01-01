@@ -333,11 +333,7 @@ export const MohMdView: React.FC<MohMdViewProps> = ({
           {isAdmin && records.length > 0 && onClearData && (
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm('Are you sure you want to clear all MOH MD records?')) {
-                  onClearData();
-                }
-              }}
+              onClick={() => onClearData()}
               className="px-2.5 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition flex items-center gap-1 cursor-pointer"
               title="Clear dataset"
             >

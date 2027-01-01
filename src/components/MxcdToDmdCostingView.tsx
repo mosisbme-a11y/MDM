@@ -278,7 +278,6 @@ export const MxcdToDmdCostingView: React.FC<MxcdToDmdCostingViewProps> = ({
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<ProcurementRequestRecord | null>(null);
-  const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [uploadMode, setUploadMode] = useState<'append' | 'replace'>('append');
@@ -966,7 +965,7 @@ export const MxcdToDmdCostingView: React.FC<MxcdToDmdCostingViewProps> = ({
           {isAdmin && scopedRecords.length > 0 && onClearData && (
             <button
               type="button"
-              onClick={() => setIsClearConfirmOpen(true)}
+              onClick={() => onClearData(workflowKey)}
               className="px-3 py-2 rounded-none text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -1925,43 +1924,6 @@ export const MxcdToDmdCostingView: React.FC<MxcdToDmdCostingViewProps> = ({
       )}
 
       {/* Clear Confirmation Modal */}
-      {isClearConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-none border border-slate-400 shadow-2xl w-full max-w-sm p-5 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-none bg-rose-50 text-rose-600 border border-rose-300">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">Clear MXCD TO DMD?</h4>
-                <p className="text-xs text-slate-600 mt-1">
-                  This removes only the {formatNumber(scopedRecords.length)} rows in <strong>MXCD TO DMD</strong>. Other procurement menus are untouched.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsClearConfirmOpen(false)}
-                className="px-3.5 py-2 rounded-none text-xs font-bold bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onClearData?.(workflowKey);
-                  setIsClearConfirmOpen(false);
-                }}
-                className="px-3.5 py-2 rounded-none text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
-              >
-                Clear All Rows
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <SendProcurementDossierModal
         isOpen={isSendDossierOpen}
         onClose={() => setIsSendDossierOpen(false)}

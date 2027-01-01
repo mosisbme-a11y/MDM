@@ -43,6 +43,7 @@ import {
 import { MultipleStockRecord, DspWorkflowRecord, HealthFacilityRecord } from '../types';
 import { getDspStatusDefinition, DSP_STATUS_DEFINITIONS, DSP_STATUS_ORDER, normalizeDspStatus } from '../utils/dspStatusDefinitions';
 import { pushCentralMasterData } from '../utils/centralSyncService';
+import { requestPasswordProtectedClear } from '../utils/clearDataGuard';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import { 
   DspRequestTemplateRow, 
@@ -708,10 +709,15 @@ Notes: ${dossier.notes || ''}`;
 
   // Clear all items
   const handleClearTable = () => {
-    if (window.confirm('Clear all items from this DSP Request table?')) {
-      setTemplateRows([]);
-      showToast('✓ Cleared table');
-    }
+    requestPasswordProtectedClear({
+      title: 'Clear DSP Request Table',
+      description: 'All items currently listed in this DSP Request table will be removed.',
+      recordCount: templateRows.length,
+      onConfirm: () => {
+        setTemplateRows([]);
+        showToast('✓ Cleared table');
+      }
+    });
   };
 
   // Stock Import filtering - strictly Program (HP) items
@@ -1251,12 +1257,18 @@ Authorized Directorate Desk`;
               <button
                 type="button"
                 onClick={() => {
-                  if (confirm(`Are you sure you want to remove ${selectedRowIds.length} selected items from this request?`)) {
-                    const updated = templateRows.filter(r => !selectedRowIds.includes(r.id));
-                    setTemplateRows(updated);
-                    setSelectedRowIds([]);
-                    showToast(`✓ Removed ${selectedRowIds.length} items from the request table.`);
-                  }
+                  requestPasswordProtectedClear({
+                    title: 'Remove Selected DSP Request Items',
+                    description: 'The selected material items will be removed from this DSP Request table.',
+                    recordCount: selectedRowIds.length,
+                    confirmLabel: 'Verify & Remove Selected',
+                    onConfirm: () => {
+                      const updated = templateRows.filter(r => !selectedRowIds.includes(r.id));
+                      setTemplateRows(updated);
+                      setSelectedRowIds([]);
+                      showToast(`✓ Removed ${selectedRowIds.length} items from the request table.`);
+                    }
+                  });
                 }}
                 className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1 transition cursor-pointer animate-in fade-in zoom-in-95"
                 title="Remove selected items from this request table"

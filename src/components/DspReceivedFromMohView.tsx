@@ -32,6 +32,7 @@ import {
   TODAY_ISO_DATE
 } from '../data/defaultDspRequestTemplateData';
 import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
+import { requestPasswordProtectedClear } from '../utils/clearDataGuard';
 import {
   getDspStatusDefinition,
   DSP_STATUS_DEFINITIONS,
@@ -420,13 +421,20 @@ Attachment: ${folder.letterFileName}`;
 
   // Clear current subStage records strictly within target tier
   const handleClearReceivedData = () => {
-    setRecords(prev =>
-      prev.filter(
-        r => !(isDossierInTier(r, targetTier) && canonicalizeSubStage(r.subStage, r.stage) === targetSubStage)
-      )
-    );
-    setSelectedDossierId('');
-    showToast(`✓ Cleared ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'} archives`);
+    requestPasswordProtectedClear({
+      title: `Clear ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'}`,
+      description: `All ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'} archived dossiers will be permanently removed.`,
+      recordCount: receivedRecords.length,
+      onConfirm: () => {
+        setRecords(prev =>
+          prev.filter(
+            r => !(isDossierInTier(r, targetTier) && canonicalizeSubStage(r.subStage, r.stage) === targetSubStage)
+          )
+        );
+        setSelectedDossierId('');
+        showToast(`✓ Cleared ${is21 ? 'DSP Received from EPSS' : 'DSP Received from MOH'} archives`);
+      }
+    });
   };
 
   const handleDeleteDossier = (dossier: DspWorkflowRecord) => {

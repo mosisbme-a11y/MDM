@@ -27,6 +27,7 @@ import { HealthFacilityRecord } from '../types';
 import { downloadCSV, formatNumber } from '../utils/formatters';
 import { EPSS_HUBS_REGISTRY, getHubByCode } from '../data/epssHubs';
 import { MappingBreakdownUploadModal } from './MappingBreakdownUploadModal';
+import { requestPasswordProtectedClear } from '../utils/clearDataGuard';
 
 interface MappingBreakdownViewProps {
   hfListItems: HealthFacilityRecord[];
@@ -1089,28 +1090,35 @@ export const MappingBreakdownView: React.FC<MappingBreakdownViewProps> = ({
   };
 
   const handleClearAllData = () => {
-    const empty: RegionBreakdownMatrixData = {
-      date: new Date().toISOString().split('T')[0],
-      region: '',
-      columns: [],
-      rows: [],
-    };
-    setMatrixData(empty);
-    onUpdateMatrixData?.(empty);
-    setIsHubMapped(false);
-    setSearchQuery('');
-    setSelectedRegionFilter('all');
-    setSelectedHubFilter('all');
-    setIsDownloadDropdownOpen(false);
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(MAPPED_FLAG_KEY);
-    } catch {
-      // ignore
-    }
-    setUploadFeedback({
-      message: 'Cleared all breakdown rows and mappings. Ready for a fresh upload.',
-      type: 'info',
+    requestPasswordProtectedClear({
+      title: 'Clear Mapping Breakdown Matrix',
+      description: 'All uploaded Mapping Breakdown rows and regional hub mappings will be permanently removed.',
+      recordCount: currentRows.length,
+      onConfirm: () => {
+        const empty: RegionBreakdownMatrixData = {
+          date: new Date().toISOString().split('T')[0],
+          region: '',
+          columns: [],
+          rows: [],
+        };
+        setMatrixData(empty);
+        onUpdateMatrixData?.(empty);
+        setIsHubMapped(false);
+        setSearchQuery('');
+        setSelectedRegionFilter('all');
+        setSelectedHubFilter('all');
+        setIsDownloadDropdownOpen(false);
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(MAPPED_FLAG_KEY);
+        } catch {
+          // ignore
+        }
+        setUploadFeedback({
+          message: 'Cleared all breakdown rows and mappings. Ready for a fresh upload.',
+          type: 'info',
+        });
+      }
     });
   };
 

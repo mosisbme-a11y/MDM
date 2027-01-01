@@ -83,7 +83,6 @@ export const HFListView: React.FC<HFListViewProps> = ({
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
   const [selectedPlant, setSelectedPlant] = useState<string>('all');
   const [selectedOwnership, setSelectedOwnership] = useState<string>('all');
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [activeFacilityModal, setActiveFacilityModal] = useState<HealthFacilityRecord | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
@@ -363,38 +362,15 @@ export const HFListView: React.FC<HFListViewProps> = ({
           </button>
 
           {onClearAllHFData && (
-            <div className="relative">
-              {showClearConfirm ? (
-                <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-300 p-1 rounded-xl shadow-xs">
-                  <span className="text-[11px] font-bold text-rose-800 px-1.5">Remove all records?</span>
-                  <button
-                    onClick={() => {
-                      onClearAllHFData();
-                      setShowClearConfirm(false);
-                    }}
-                    className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold transition cursor-pointer"
-                  >
-                    Confirm Clear
-                  </button>
-                  <button
-                    onClick={() => setShowClearConfirm(false)}
-                    className="px-2 py-0.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-bold transition cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowClearConfirm(true)}
-                  className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-rose-200 shadow-2xs"
-                  title="Remove all data under listed HF List"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Clear All HF Data</span>
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => onClearAllHFData()}
+              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-rose-200 shadow-2xs"
+              title="Remove all data under listed HF List"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+              <span>Clear All HF Data</span>
+            </button>
           )}
 
           <button

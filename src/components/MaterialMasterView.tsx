@@ -39,7 +39,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(50);
 
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [selectedItemDetail, setSelectedItemDetail] = useState<MaterialMasterRecord | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [activeChartDim, setActiveChartDim] = useState<'productGroup' | 'plant' | 'product'>('productGroup');
@@ -158,7 +157,7 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
               <PlusCircle className="w-3.5 h-3.5" /> + Add
             </button>
             {items.length > 0 && (
-                <button onClick={() => setShowClearConfirm(true)} className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl">
+                <button onClick={() => onClearAllMaterialMasterData()} className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl cursor-pointer">
                     <Trash2 className="w-3.5 h-3.5" /> Clear
                 </button>
             )}
@@ -372,23 +371,6 @@ export const MaterialMasterView: React.FC<MaterialMasterViewProps> = ({
       )}
 
 
-
-      {/* Clear Confirmation Modal */}
-      {showClearConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4 text-center">
-            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-lg text-slate-900">Clear All Material Master?</h3>
-            <p className="text-xs text-slate-500">This action will remove all uploaded material records. This cannot be undone.</p>
-            <div className="flex justify-center gap-2 pt-2">
-              <button onClick={() => setShowClearConfirm(false)} className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-xl text-xs">Cancel</button>
-              <button onClick={() => { onClearAllMaterialMasterData(); setShowClearConfirm(false); }} className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-xl text-xs">Clear All</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Detail View Modal */}
       {selectedItemDetail && (

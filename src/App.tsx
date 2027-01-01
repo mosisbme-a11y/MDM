@@ -88,8 +88,13 @@ import {
 } from './utils/systemSettings';
 import { LoginView } from './components/LoginView';
 import { LoginWelcomeSplash, SplashMode } from './components/LoginWelcomeSplash';
+import { PasswordClearConfirmModal } from './components/PasswordClearConfirmModal';
 import { PWAInstallNotificationBanner, OfflineIndicator } from './components/PWAInstallPrompt';
 import { restoreSession, signOut as supabaseSignOut, onSignedOut } from './utils/authService';
+import {
+  ClearDataConfirmRequest,
+  registerPasswordClearHandler
+} from './utils/clearDataGuard';
 import {
   resolveUserAccessScope,
   scopeItems,
@@ -928,6 +933,18 @@ export function App() {
     message: string;
   } | null>(null);
 
+  const [pendingClearRequest, setPendingClearRequest] = useState<ClearDataConfirmRequest | null>(null);
+
+  useEffect(() => {
+    return registerPasswordClearHandler((req) => {
+      setPendingClearRequest(req);
+    });
+  }, []);
+
+  const confirmClearWithPassword = (req: ClearDataConfirmRequest) => {
+    setPendingClearRequest(req);
+  };
+
   useEffect(() => {
     if (toastMessage && !toastMessage.includes('Refreshing')) {
       const duration = undoAction ? 6000 : 2500;
@@ -1154,17 +1171,22 @@ export function App() {
   };
 
   const handleClearProgramMdData = () => {
-    setProgramMdRecords([]);
-    try {
-    } catch {}
-    pushCentralMasterData({
-      programMdRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Program MD Records'
-    });
-    triggerCloudSyncToast('All previous Program MD records have been removed.', {
-      type: 'DELETE',
-      title: 'Clear Program MD Records'
+    confirmClearWithPassword({
+      title: 'Clear Program MD Records',
+      description: 'All uploaded and recorded Program MD entries will be permanently removed from this workspace and cloud sync.',
+      recordCount: programMdRecords.length,
+      onConfirm: () => {
+        setProgramMdRecords([]);
+        pushCentralMasterData({
+          programMdRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Program MD Records'
+        });
+        triggerCloudSyncToast('All previous Program MD records have been removed.', {
+          type: 'DELETE',
+          title: 'Clear Program MD Records'
+        });
+      }
     });
   };
 
@@ -1276,15 +1298,22 @@ export function App() {
   };
 
   const handleClearMohMdData = () => {
-    setMohMdRecords([]);
-    pushCentralMasterData({
-      mohMdRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear MOH MD Records'
-    });
-    triggerCloudSyncToast('All MOH MD records have been removed.', {
-      type: 'DELETE',
-      title: 'Clear MOH MD Records'
+    confirmClearWithPassword({
+      title: 'Clear MOH MD Records',
+      description: 'All MOH MD requisition records will be permanently cleared from this workspace and cloud sync.',
+      recordCount: mohMdRecords.length,
+      onConfirm: () => {
+        setMohMdRecords([]);
+        pushCentralMasterData({
+          mohMdRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear MOH MD Records'
+        });
+        triggerCloudSyncToast('All MOH MD records have been removed.', {
+          type: 'DELETE',
+          title: 'Clear MOH MD Records'
+        });
+      }
     });
   };
 
@@ -1426,18 +1455,28 @@ export function App() {
   };
 
   const handleClearProcurementWorkflowData = (workflowKey: ProcurementWorkflowKey) => {
-    const updated = procurementWorkflowRecords.filter(
-      (r) => r.workflowKey !== workflowKey || r.recordKind === 'dossier'
-    );
-    setProcurementWorkflowRecords(updated);
-    pushCentralMasterData({
-      procurementWorkflowRecords: updated,
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: `Clear ${workflowKey}`
-    });
-    triggerCloudSyncToast(`Cleared all rows in ${workflowKey}.`, {
-      type: 'DELETE',
-      title: `Clear ${workflowKey}`
+    const countForKey = procurementWorkflowRecords.filter(
+      (r) => r.workflowKey === workflowKey && r.recordKind !== 'dossier'
+    ).length;
+    confirmClearWithPassword({
+      title: `Clear ${workflowKey} Data`,
+      description: `All table rows in ${workflowKey} will be removed. Sent archive dossiers and other procurement sections remain untouched.`,
+      recordCount: countForKey,
+      onConfirm: () => {
+        const updated = procurementWorkflowRecords.filter(
+          (r) => r.workflowKey !== workflowKey || r.recordKind === 'dossier'
+        );
+        setProcurementWorkflowRecords(updated);
+        pushCentralMasterData({
+          procurementWorkflowRecords: updated,
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: `Clear ${workflowKey}`
+        });
+        triggerCloudSyncToast(`Cleared all rows in ${workflowKey}.`, {
+          type: 'DELETE',
+          title: `Clear ${workflowKey}`
+        });
+      }
     });
   };
 
@@ -1489,15 +1528,22 @@ export function App() {
   };
 
   const handleClearNationalSpecData = () => {
-    setNationalSpecRecords([]);
-    pushCentralMasterData({
-      nationalSpecRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear National Spec Records'
-    });
-    triggerCloudSyncToast('All National Spec items have been removed.', {
-      type: 'DELETE',
-      title: 'Clear National Spec Records'
+    confirmClearWithPassword({
+      title: 'Clear National Specification Data',
+      description: 'All uploaded National Technical Specification items will be permanently removed from this workspace and cloud sync.',
+      recordCount: nationalSpecRecords.length,
+      onConfirm: () => {
+        setNationalSpecRecords([]);
+        pushCentralMasterData({
+          nationalSpecRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear National Spec Records'
+        });
+        triggerCloudSyncToast('All National Spec items have been removed.', {
+          type: 'DELETE',
+          title: 'Clear National Spec Records'
+        });
+      }
     });
   };
 
@@ -1559,15 +1605,22 @@ export function App() {
   };
 
   const handleClearProcurementTeamData = () => {
-    setProcurementTeamRecords([]);
-    pushCentralMasterData({
-      procurementTeamRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Procurement Received From DMD Archives'
-    });
-    triggerCloudSyncToast('All Procurement Received From DMD archives have been cleared.', {
-      type: 'DELETE',
-      title: 'Clear DMD Archives'
+    confirmClearWithPassword({
+      title: 'Clear Procurement Received From DMD',
+      description: 'All Procurement Received From DMD archive records will be permanently cleared.',
+      recordCount: procurementTeamRecords.length,
+      onConfirm: () => {
+        setProcurementTeamRecords([]);
+        pushCentralMasterData({
+          procurementTeamRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Procurement Received From DMD Archives'
+        });
+        triggerCloudSyncToast('All Procurement Received From DMD archives have been cleared.', {
+          type: 'DELETE',
+          title: 'Clear DMD Archives'
+        });
+      }
     });
   };
 
@@ -1590,15 +1643,22 @@ export function App() {
   };
 
   const handleClearAgreementProcurementData = () => {
-    setAgreementProcurementRecords([]);
-    pushCentralMasterData({
-      agreementProcurementRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Agreement Procurement Records'
-    });
-    triggerCloudSyncToast('Cleared Agreement Procurement records.', {
-      type: 'DELETE',
-      title: 'Clear Procurement Records'
+    confirmClearWithPassword({
+      title: 'Clear Agreement Procurement Status',
+      description: 'All Agreement Procurement Status records will be permanently removed from this workspace and cloud sync.',
+      recordCount: agreementProcurementRecords.length,
+      onConfirm: () => {
+        setAgreementProcurementRecords([]);
+        pushCentralMasterData({
+          agreementProcurementRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Agreement Procurement Records'
+        });
+        triggerCloudSyncToast('Cleared Agreement Procurement records.', {
+          type: 'DELETE',
+          title: 'Clear Procurement Records'
+        });
+      }
     });
   };
 
@@ -1675,15 +1735,22 @@ export function App() {
   };
 
   const handleClearSupplyPlanData = () => {
-    setSupplyPlanRecords([]);
-    pushCentralMasterData({
-      supplyPlanRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Supply Plan Records'
-    });
-    triggerCloudSyncToast('Cleared all Supply Plan records.', {
-      type: 'DELETE',
-      title: 'Clear Supply Plan Records'
+    confirmClearWithPassword({
+      title: 'Clear Supply Plan Data',
+      description: 'All MD CDSS Supply Plan records will be permanently removed from this workspace and cloud sync.',
+      recordCount: supplyPlanRecords.length,
+      onConfirm: () => {
+        setSupplyPlanRecords([]);
+        pushCentralMasterData({
+          supplyPlanRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Supply Plan Records'
+        });
+        triggerCloudSyncToast('Cleared all Supply Plan records.', {
+          type: 'DELETE',
+          title: 'Clear Supply Plan Records'
+        });
+      }
     });
   };
 
@@ -1764,15 +1831,22 @@ export function App() {
   };
 
   const handleClearCommittedDemandData = () => {
-    setCommittedDemandRecords([]);
-    pushCentralMasterData({
-      committedDemandRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Committed Demand Records'
-    });
-    triggerCloudSyncToast('Cleared all Committed Demand records.', {
-      type: 'DELETE',
-      title: 'Clear Committed Demand Records'
+    confirmClearWithPassword({
+      title: 'Clear Committed Demand Data',
+      description: 'All Committed Demand records will be permanently removed from this workspace and cloud sync.',
+      recordCount: committedDemandRecords.length,
+      onConfirm: () => {
+        setCommittedDemandRecords([]);
+        pushCentralMasterData({
+          committedDemandRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Committed Demand Records'
+        });
+        triggerCloudSyncToast('Cleared all Committed Demand records.', {
+          type: 'DELETE',
+          title: 'Clear Committed Demand Records'
+        });
+      }
     });
   };
 
@@ -1853,15 +1927,22 @@ export function App() {
   };
 
   const handleClearDonationReceivingData = () => {
-    setDonationReceivingRecords([]);
-    pushCentralMasterData({
-      donationReceivingRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Donation Receiving Records'
-    });
-    triggerCloudSyncToast('Cleared all Donation Receiving records.', {
-      type: 'DELETE',
-      title: 'Clear Donation Receiving Records'
+    confirmClearWithPassword({
+      title: 'Clear Donation Receiving Data',
+      description: 'All Donation Receiving Status records will be permanently removed from this workspace and cloud sync.',
+      recordCount: donationReceivingRecords.length,
+      onConfirm: () => {
+        setDonationReceivingRecords([]);
+        pushCentralMasterData({
+          donationReceivingRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Donation Receiving Records'
+        });
+        triggerCloudSyncToast('Cleared all Donation Receiving records.', {
+          type: 'DELETE',
+          title: 'Clear Donation Receiving Records'
+        });
+      }
     });
   };
 
@@ -1938,15 +2019,22 @@ export function App() {
   };
 
   const handleClearContractManagementData = () => {
-    setContractManagementRecords([]);
-    pushCentralMasterData({
-      contractManagementRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Contract Management Records'
-    });
-    triggerCloudSyncToast('Cleared all Contract Management records.', {
-      type: 'DELETE',
-      title: 'Clear Contract Management Records'
+    confirmClearWithPassword({
+      title: 'Clear Contract Management Data',
+      description: 'All Contract Management records will be permanently removed from this workspace and cloud sync.',
+      recordCount: contractManagementRecords.length,
+      onConfirm: () => {
+        setContractManagementRecords([]);
+        pushCentralMasterData({
+          contractManagementRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Contract Management Records'
+        });
+        triggerCloudSyncToast('Cleared all Contract Management records.', {
+          type: 'DELETE',
+          title: 'Clear Contract Management Records'
+        });
+      }
     });
   };
 
@@ -2023,15 +2111,22 @@ export function App() {
   };
 
   const handleClearInstallationWarrantyData = () => {
-    setInstallationWarrantyRecords([]);
-    pushCentralMasterData({
-      installationWarrantyRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Installation & Warranty Records'
-    });
-    triggerCloudSyncToast('Cleared all Installation & Warranty records.', {
-      type: 'DELETE',
-      title: 'Clear Installation & Warranty Records'
+    confirmClearWithPassword({
+      title: 'Clear Installation & Warranty Data',
+      description: 'All Installation & Warranty tracking records will be permanently removed from this workspace and cloud sync.',
+      recordCount: installationWarrantyRecords.length,
+      onConfirm: () => {
+        setInstallationWarrantyRecords([]);
+        pushCentralMasterData({
+          installationWarrantyRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Installation & Warranty Records'
+        });
+        triggerCloudSyncToast('Cleared all Installation & Warranty records.', {
+          type: 'DELETE',
+          title: 'Clear Installation & Warranty Records'
+        });
+      }
     });
   };
 
@@ -2182,39 +2277,48 @@ export function App() {
 
 
   const handleClearHfData = () => {
-    setHfListItems([]);
-    try {
-    } catch {
-      // ignore
-    }
-    pushCentralMasterData({
-      hfListItems: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear HF Master List'
-    });
-    triggerCloudSyncToast('All previous HF List records have been removed.', {
-      type: 'DELETE',
-      title: 'Clear HF Master List'
+    confirmClearWithPassword({
+      title: 'Clear Health Facility Master List',
+      description: 'All uploaded Health Facility (HF) directory records will be permanently removed from this workspace and cloud sync.',
+      recordCount: hfListItems.length,
+      onConfirm: () => {
+        setHfListItems([]);
+        pushCentralMasterData({
+          hfListItems: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear HF Master List'
+        });
+        triggerCloudSyncToast('All previous HF List records have been removed.', {
+          type: 'DELETE',
+          title: 'Clear HF Master List'
+        });
+      }
     });
   };
 
-  const handleClearInventoryData = async () => {
-    setItems([]);
-    clearStoredImportedColumns();
-    setImportedColumns([]);
-    try {
-    } catch (e) {
-    }
-    pushCentralMasterData({
-      items: [],
-      noBkdItems: [],
-      confirmedBatches: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Master Inventory'
-    });
-    triggerCloudSyncToast('✓ EPSS Master Medical Device Inventory data cleared from system.', {
-      type: 'DELETE',
-      title: 'Clear Master Inventory'
+  const handleClearInventoryData = () => {
+    confirmClearWithPassword({
+      title: 'Clear Master Medical Device Inventory',
+      description: 'All EPSS Master Medical Device Inventory, No-BKD breakdowns, and confirmed upload batches will be permanently cleared from the system.',
+      recordCount: items.length + noBkdItems.length,
+      onConfirm: async () => {
+        setItems([]);
+        setNoBkdItems([]);
+        setConfirmedBatches([]);
+        clearStoredImportedColumns();
+        setImportedColumns([]);
+        pushCentralMasterData({
+          items: [],
+          noBkdItems: [],
+          confirmedBatches: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Master Inventory'
+        });
+        triggerCloudSyncToast('✓ EPSS Master Medical Device Inventory data cleared from system.', {
+          type: 'DELETE',
+          title: 'Clear Master Inventory'
+        });
+      }
     });
   };
 
@@ -2432,19 +2536,22 @@ export function App() {
   };
 
   const handleClearMaterialMasterData = () => {
-    setMaterialMasterItems([]);
-    try {
-    } catch {
-      // ignore
-    }
-    pushCentralMasterData({
-      materialMasterItems: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Material Master'
-    });
-    triggerCloudSyncToast('All Material Master data has been cleared.', {
-      type: 'DELETE',
-      title: 'Clear Material Master'
+    confirmClearWithPassword({
+      title: 'Clear Material Master Data',
+      description: 'All uploaded Material Master catalog records will be permanently removed from this workspace and cloud sync.',
+      recordCount: materialMasterItems.length,
+      onConfirm: () => {
+        setMaterialMasterItems([]);
+        pushCentralMasterData({
+          materialMasterItems: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Material Master'
+        });
+        triggerCloudSyncToast('All Material Master data has been cleared.', {
+          type: 'DELETE',
+          title: 'Clear Material Master'
+        });
+      }
     });
   };
 
@@ -2583,20 +2690,23 @@ export function App() {
   };
 
   const handleClearMultipleStockData = () => {
-    setMultipleStockItems([]);
-    broadcastAdminUpdate('Multiple Stock Cleared', 0, currentUser?.name || currentUser?.email || 'System Admin');
-    try {
-    } catch {
-      // ignore
-    }
-    pushCentralMasterData({
-      multipleStockItems: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Multiple Stock'
-    });
-    triggerCloudSyncToast('All Multiple Stock data has been cleared from storage upon confirmation.', {
-      type: 'DELETE',
-      title: 'Clear Multiple Stock'
+    confirmClearWithPassword({
+      title: 'Clear Multiple Stock Ledger',
+      description: 'All Multiple Stock ledger records across plants and storage locations will be permanently removed.',
+      recordCount: multipleStockItems.length,
+      onConfirm: () => {
+        setMultipleStockItems([]);
+        broadcastAdminUpdate('Multiple Stock Cleared', 0, currentUser?.name || currentUser?.email || 'System Admin');
+        pushCentralMasterData({
+          multipleStockItems: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Multiple Stock'
+        });
+        triggerCloudSyncToast('All Multiple Stock data has been cleared from storage upon confirmation.', {
+          type: 'DELETE',
+          title: 'Clear Multiple Stock'
+        });
+      }
     });
   };
 
@@ -2735,20 +2845,23 @@ export function App() {
   };
 
   const handleClearReceivingData = () => {
-    setReceivingDataRecords([]);
-    broadcastAdminUpdate('Goods Receipt Cleared', 0, currentUser?.name || currentUser?.email || 'System Admin');
-    try {
-    } catch {
-      // ignore
-    }
-    pushCentralMasterData({
-      receivingDataRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Receiving Data'
-    });
-    triggerCloudSyncToast('Receiving records cleared.', {
-      type: 'DELETE',
-      title: 'Clear Receiving Data'
+    confirmClearWithPassword({
+      title: 'Clear Receiving Data (101 / 641)',
+      description: 'All Goods Receipt and 641 Transfer records will be permanently removed from this workspace and cloud sync.',
+      recordCount: receivingDataRecords.length,
+      onConfirm: () => {
+        setReceivingDataRecords([]);
+        broadcastAdminUpdate('Goods Receipt Cleared', 0, currentUser?.name || currentUser?.email || 'System Admin');
+        pushCentralMasterData({
+          receivingDataRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Receiving Data'
+        });
+        triggerCloudSyncToast('Receiving records cleared.', {
+          type: 'DELETE',
+          title: 'Clear Receiving Data'
+        });
+      }
     });
   };
 
@@ -2819,19 +2932,122 @@ export function App() {
   };
 
   const handleClearDistributionData = () => {
-    setDistributionDataRecords([]);
-    try {
-    } catch {
-      // ignore
-    }
-    pushCentralMasterData({
-      distributionDataRecords: [],
-      updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
-      updateKind: 'Clear Distribution Data'
+    confirmClearWithPassword({
+      title: 'Clear Distribution Data',
+      description: 'All Distribution Delivery records will be permanently removed from this workspace and cloud sync.',
+      recordCount: distributionDataRecords.length,
+      onConfirm: () => {
+        setDistributionDataRecords([]);
+        pushCentralMasterData({
+          distributionDataRecords: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear Distribution Data'
+        });
+        triggerCloudSyncToast('Distribution records cleared.', {
+          type: 'DELETE',
+          title: 'Clear Distribution Data'
+        });
+      }
     });
-    triggerCloudSyncToast('Distribution records cleared.', {
-      type: 'DELETE',
-      title: 'Clear Distribution Data'
+  };
+
+  const totalSystemRecordsCount =
+    items.length +
+    hfListItems.length +
+    materialMasterItems.length +
+    multipleStockItems.length +
+    receivingDataRecords.length +
+    distributionDataRecords.length +
+    programMdRecords.length +
+    mohMdRecords.length +
+    procurementWorkflowRecords.length +
+    nationalSpecRecords.length +
+    procurementTeamRecords.length +
+    agreementProcurementRecords.length +
+    supplyPlanRecords.length +
+    committedDemandRecords.length +
+    donationReceivingRecords.length +
+    contractManagementRecords.length +
+    installationWarrantyRecords.length +
+    dspRecords.length +
+    noBkdItems.length +
+    confirmedBatches.length +
+    (mappingBreakdownMatrix?.rows?.length || 0);
+
+  const handleClearAllSystemData = () => {
+    confirmClearWithPassword({
+      title: 'Clear All System Data',
+      description:
+        'This will permanently clear ALL uploaded operational datasets across every module (Master Inventory, Multiple Stock, Receiving, Distribution, Health Facilities, Material Master, Procurement, Agreements, DSP Workflows, Installation & Warranty, and Mapping Breakdown) from this workspace and cloud sync. User accounts and system settings stay intact.',
+      recordCount: totalSystemRecordsCount,
+      confirmLabel: 'Verify & Clear All System Data',
+      onConfirm: async () => {
+        setItems([]);
+        setNoBkdItems([]);
+        setConfirmedBatches([]);
+        clearStoredImportedColumns();
+        setImportedColumns([]);
+        setHfListItems([]);
+        setMaterialMasterItems([]);
+        setMultipleStockItems([]);
+        setReceivingDataRecords([]);
+        setDistributionDataRecords([]);
+        setProgramMdRecords([]);
+        setMohMdRecords([]);
+        setProcurementWorkflowRecords([]);
+        setNationalSpecRecords([]);
+        setProcurementTeamRecords([]);
+        setAgreementProcurementRecords([]);
+        setSupplyPlanRecords([]);
+        setCommittedDemandRecords([]);
+        setDonationReceivingRecords([]);
+        setContractManagementRecords([]);
+        setInstallationWarrantyRecords([]);
+        setDspRecords([]);
+        lastSyncedDspSigRef.current = '';
+        dspHasUnsavedEditsRef.current = false;
+        setDsp22Columns([]);
+        setDsp22Rows([]);
+        setMappingBreakdownMatrix(undefined);
+        try {
+          localStorage.removeItem('epss_mapping_breakdown_matrix');
+          localStorage.removeItem('epss_confirmed_batches');
+        } catch {
+          // ignore storage cleanup errors
+        }
+
+        await pushCentralMasterData({
+          items: [],
+          multipleStockItems: [],
+          receivingDataRecords: [],
+          distributionDataRecords: [],
+          materialMasterItems: [],
+          hfListItems: [],
+          programMdRecords: [],
+          mohMdRecords: [],
+          procurementWorkflowRecords: [],
+          nationalSpecRecords: [],
+          procurementTeamRecords: [],
+          agreementProcurementRecords: [],
+          supplyPlanRecords: [],
+          committedDemandRecords: [],
+          donationReceivingRecords: [],
+          contractManagementRecords: [],
+          installationWarrantyRecords: [],
+          dspWorkflowRecords: [],
+          noBkdItems: [],
+          confirmedBatches: [],
+          dsp22Columns: [],
+          dsp22Rows: [],
+          updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
+          updateKind: 'Clear All System Data'
+        });
+
+        triggerCloudSyncToast('All uploaded operational datasets across the system have been cleared.', {
+          type: 'DELETE',
+          title: 'Clear All System Data'
+        });
+      }
     });
   };
 
@@ -4814,6 +5030,8 @@ export function App() {
                 });
               }}
               onNavigateTab={(tab) => setActiveTab(tab)}
+              onClearAllSystemData={isAdmin ? handleClearAllSystemData : undefined}
+              totalSystemRecordsCount={totalSystemRecordsCount}
             />
           </motion.div>
         )}
@@ -5043,6 +5261,14 @@ export function App() {
         onClose={() => setIsRestoreModalOpen(false)}
         language={language}
         onTriggerSuccess={(msg) => setToastMessage(msg)}
+      />
+
+      {/* Unified User-Password Confirmation Modal for All Clear-Data Actions */}
+      <PasswordClearConfirmModal
+        isOpen={Boolean(pendingClearRequest)}
+        request={pendingClearRequest}
+        currentUser={currentUser}
+        onClose={() => setPendingClearRequest(null)}
       />
 
     </div>

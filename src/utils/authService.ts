@@ -1,4 +1,11 @@
-import { supabase, isSupabaseConfigured, isSupabasePausedError } from '../lib/supabase';
+import { createClient } from '@supabase/supabase-js';
+import {
+  supabase,
+  supabaseUrl,
+  supabaseAnonKey,
+  isSupabaseConfigured,
+  isSupabasePausedError
+} from '../lib/supabase';
 import { AuthUser } from '../types';
 
 const REMEMBER_KEY = 'epss_remember_login';
@@ -257,4 +264,71 @@ export async function changePasswordWithCurrent(
     return { success: false, error: err?.message || 'Unexpected error. Try again.' };
   }
 }
+
+export interface VerifyPasswordResult {
+  success: boolean;
+  error?: string;
+}
+
+/**
+ * Verifies the currently signed-in user's password against Supabase Auth
+ * using an isolated ephemeral client so the active browser session is never mutated.
+ */
+export async function verifyCurrentUserPassword(
+  email: string,
+  password: string
+): Promise<VerifyPasswordResult> {
+  if (!isSupabaseConfigured || !supabaseUrl || !supabaseAnonKey) {
+    return { success: false, error: 'Authentication service is not configured.' };
+  }
+
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail || !trimmedEmail.includes('@')) {
+    return { success: false, error: 'Signed-in user email is invalid. Please sign in again.' };
+  }
+  if (!password) {
+    return { success: false, error: 'Please enter your user password.' };
+  }
+
+  const verifierClient = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false
+    }
+  });
+
+  try {
+    const { data, error } = await verifierClient.auth.signInWithPassword({
+      email: trimmedEmail,
+      password
+    });
+
+    await verifierClient.auth.signOut().catch(() => {});
+
+    if (error || !data.user) {
+      if (
+        isSupabasePausedError(error) ||
+        error?.message?.toLowerCase().includes('fetch') ||
+        error?.message?.toLowerCase().includes('network')
+      ) {
+        return { success: false, error: 'Network error while verifying password. Try again.' };
+      }
+      return { success: false, error: 'Incorrect user password. Please try again.' };
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    await verifierClient.auth.signOut().catch(() => {});
+    if (
+      isSupabasePausedError(err) ||
+      err?.message?.toLowerCase().includes('fetch') ||
+      err?.message?.toLowerCase().includes('network')
+    ) {
+      return { success: false, error: 'Network error while verifying password. Try again.' };
+    }
+    return { success: false, error: err?.message || 'Could not verify user password.' };
+  }
+}
+
 

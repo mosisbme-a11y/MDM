@@ -92,7 +92,6 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
   const [selectedStorageLoc, setSelectedStorageLoc] = useState('all');
   const [selectedValuationType, setSelectedValuationType] = useState('all');
   const [selectedMaterialGroup, setSelectedMaterialGroup] = useState('all');
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showKpiCards, setShowKpiCards] = useState<boolean>(false);
 
@@ -651,7 +650,7 @@ export const MultipleStockView: React.FC<MultipleStockViewProps> = ({
             {isAdmin && items.length > 0 && onClearAllMultipleStockData && (
               <button
                 type="button"
-                onClick={() => setShowClearConfirm(true)}
+                onClick={() => onClearAllMultipleStockData()}
                 className="px-3 py-1.5 rounded-none bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
                 title="Clear all Multiple Stock records"
               >

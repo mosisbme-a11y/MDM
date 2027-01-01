@@ -200,7 +200,6 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
   const [editingRecord, setEditingRecord] = useState<SupplyPlanRecord | null>(null);
   const [formState, setFormState] = useState<Omit<SupplyPlanRecord, 'id'>>(EMPTY_FORM_RECORD);
   const [inspectRecord, setInspectRecord] = useState<SupplyPlanRecord | null>(null);
-  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   // Filter options derived from uploaded records
   const uniqueTenderStatuses = useMemo(() => {
@@ -620,34 +619,13 @@ export const SupplyPlanManagementView: React.FC<SupplyPlanManagementViewProps> =
           )}
 
           {isAdmin && records.length > 0 && onClearRecords && (
-            confirmClearAll ? (
-              <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-300 rounded-xl px-2.5 py-1">
-                <span className="text-[11px] font-bold text-rose-800">Clear all {records.length}?</span>
-                <button
-                  onClick={() => {
-                    onClearRecords();
-                    setConfirmClearAll(false);
-                  }}
-                  className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
-                >
-                  Confirm
-                </button>
-                <button
-                  onClick={() => setConfirmClearAll(false)}
-                  className="px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setConfirmClearAll(true)}
-                className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear</span>
-              </button>
-            )
+            <button
+              onClick={() => onClearRecords()}
+              className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear</span>
+            </button>
           )}
         </div>
       </div>

@@ -97,7 +97,6 @@ export const DonationManagementView: React.FC<DonationManagementViewProps> = ({
   const [editingRecord, setEditingRecord] = useState<DonationReceivingRecord | null>(null);
   const [formState, setFormState] = useState<DonationFormState>(EMPTY_FORM);
   const [inspectRecord, setInspectRecord] = useState<DonationReceivingRecord | null>(null);
-  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const activeTab =
     currentSubTab === 'donation-donor-body' || currentSubTab === 'donation-analysis'
@@ -540,37 +539,14 @@ export const DonationManagementView: React.FC<DonationManagementViewProps> = ({
               )}
 
               {isAdmin && records.length > 0 && onClearRecords && (
-                confirmClearAll ? (
-                  <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-300 px-2 py-1">
-                    <span className="text-[11px] font-bold text-rose-800 whitespace-nowrap">Clear {records.length}?</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClearRecords();
-                        setConfirmClearAll(false);
-                      }}
-                      className="px-2 py-0.5 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmClearAll(false)}
-                      className="px-2 py-0.5 bg-white border border-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearAll(true)}
-                    className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Clear</span>
-                  </button>
-                )
+                <button
+                  type="button"
+                  onClick={() => onClearRecords()}
+                  className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clear</span>
+                </button>
               )}
             </div>
           </div>

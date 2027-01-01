@@ -1567,11 +1567,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {/* Clear Master Inventory */}
                 {onClearAllData && (
                   <button
-                    onClick={() => {
-                      if (window.confirm('Clear all MOH/RHB Master Medical Device Inventory data from system? You can import an updated spreadsheet afterwards.')) {
-                        onClearAllData();
-                      }
-                    }}
+                    onClick={() => onClearAllData()}
                     className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl border transition cursor-pointer ${
                       navTheme.category === 'light'
                         ? 'text-rose-700 hover:text-rose-900 bg-rose-50 hover:bg-rose-100 border-rose-200 shadow-2xs'
