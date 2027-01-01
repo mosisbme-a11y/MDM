@@ -22,7 +22,7 @@ import * as XLSX from 'xlsx';
 import { DspWorkflowRecord, EpssSubTab, MultipleStockRecord, DistributionDataRecord, ReceivingDataRecord } from '../types';
 import { formatNumber } from '../utils/formatters';
 import { canonicalizeSubStage, isDossierInTier } from '../data/defaultDspWorkflows';
-import { isMovementType641, parseReceivingAmount } from '../data/defaultReceivingData';
+import { isMovementType101, parseReceivingAmount } from '../data/defaultReceivingData';
 import { EPSS_HUBS_REGISTRY, getHubByCode } from '../data/epssHubs';
 import { resolveCanonicalEpssDspName } from '../utils/dspDisplayUtils';
 import { playSystemAudioChime } from '../utils/systemSettings';
@@ -144,6 +144,56 @@ const doesMaterialMatch = (
     (matUpper !== '' && matUpper !== '-' && cMat === matUpper) ||
     ((!cMat || matUpper === '' || matUpper === '-') && descNorm !== '' && cDesc === descNorm)
   );
+};
+
+const sortByFacilityAlpha = <T extends { healthFacility: string }>(rows: T[]): T[] =>
+  [...rows].sort((a, b) =>
+    (a.healthFacility || '').localeCompare(b.healthFacility || '', undefined, { sensitivity: 'base' })
+  );
+
+const extractFacilityFromReceivingRecord = (rec: ReceivingDataRecord): string => {
+  const raw = rec.rawImportedRow;
+  if (!raw || typeof raw !== 'object') return '';
+  for (const key of Object.keys(raw)) {
+    const norm = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (
+      norm === 'healthfacility' ||
+      norm === 'facilityname' ||
+      norm === 'facility' ||
+      norm === 'customername' ||
+      norm === 'customer' ||
+      norm === 'customerdescription' ||
+      norm === 'nameofhealthfacility' ||
+      norm === 'recipient' ||
+      norm === 'goodsrecipient'
+    ) {
+      const val = String(raw[key] ?? '').trim();
+      if (val && val !== '-') return val;
+    }
+  }
+  return '';
+};
+
+const findMatchingFacilityEntry = <T extends { key: string; name: string }>(
+  targetFacilityName: string,
+  candidateMap: Map<string, T>,
+  usedKeys: Set<string>
+): { key: string; entry: T } | null => {
+  const exactKey = normFacilityKey(targetFacilityName) || targetFacilityName.trim().toLowerCase();
+  const exact = candidateMap.get(exactKey);
+  if (exact && !usedKeys.has(exactKey)) {
+    return { key: exactKey, entry: exact };
+  }
+  const core = stripFacilityCore(targetFacilityName);
+  if (core.length >= 3) {
+    const coreMatches = Array.from(candidateMap.values()).filter(
+      cand => !usedKeys.has(cand.key) && stripFacilityCore(cand.name) === core
+    );
+    if (coreMatches.length === 1) {
+      return { key: coreMatches[0].key, entry: coreMatches[0] };
+    }
+  }
+  return null;
 };
 
 export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
@@ -547,7 +597,345 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
     selectedHubFilter
   ]);
 
-  // 4.3 DSP Distribution Status rows: grouped by Hub & Material with DSP Allocated Quantity, Receiving Quantity, DSP Quantity, Remain quantity, WBS Element, Package, Status
+  // Helper: fetch Health Facility allocations for a specific (Hub, Material) from Received DSP (sorted alphabetically by Facility Name)
+  const extractAllocatedFacilities = (
+    hub: string,
+    materialCode: string,
+    materialDescription: string
+  ) => {
+    const hubUpper = normalizePlantToHubCode(hub);
+
+    const collectFromSource = (
+      sourceAllocations: BranchAllocationRow[],
+      sourceCols: BranchColumn[],
+      dossierLabel: string
+    ) => {
+      const matchingCols = sourceCols.filter(col =>
+        doesMaterialMatch(materialCode, materialDescription, col.code, col.name)
+      );
+      if (matchingCols.length === 0) return [];
+
+      const byFacility = new Map<
+        string,
+        {
+          healthFacility: string;
+          hubCode: string;
+          hubName: string;
+          region: string;
+          zone: string;
+          woreda: string;
+          packages: Set<string>;
+          allocatedQty: number;
+          sourceDossier: string;
+        }
+      >();
+
+      sourceAllocations.forEach(a => {
+        if (normalizePlantToHubCode(a.hubCode || a.hubName) !== hubUpper) return;
+        const qtyForMat = matchingCols.reduce((sum, col) => sum + (Number(a.quantities?.[col.id]) || 0), 0);
+        if (qtyForMat <= 0) return;
+
+        const hfName = (a.healthFacility || 'Unnamed Health Facility').trim();
+        const hfKey = normFacilityKey(hfName) || hfName.toLowerCase();
+        const existing = byFacility.get(hfKey);
+        if (existing) {
+          existing.allocatedQty += qtyForMat;
+          if (a.packages?.trim()) existing.packages.add(a.packages.trim());
+        } else {
+          const pkgSet = new Set<string>();
+          if (a.packages?.trim()) pkgSet.add(a.packages.trim());
+          byFacility.set(hfKey, {
+            healthFacility: hfName,
+            hubCode: hubUpper,
+            hubName: a.hubName || getHubByCode(hubUpper)?.name || hubUpper,
+            region: a.region || '',
+            zone: a.zone || '',
+            woreda: a.woreda || '',
+            packages: pkgSet,
+            allocatedQty: qtyForMat,
+            sourceDossier: dossierLabel
+          });
+        }
+      });
+
+      return Array.from(byFacility.values()).map(item => ({
+        healthFacility: item.healthFacility,
+        hubCode: item.hubCode,
+        hubName: item.hubName,
+        region: item.region,
+        zone: item.zone,
+        woreda: item.woreda,
+        packages: Array.from(item.packages).join(', '),
+        allocatedQty: item.allocatedQty,
+        sourceDossier: item.sourceDossier
+      }));
+    };
+
+    const primaryDossierLabel =
+      canonicalDspName || activeDossier?.dspName || activeDossier?.dspRefNumber || 'Received DSP';
+    const primary = collectFromSource(allocations, columns, primaryDossierLabel);
+    if (primary.length > 0) {
+      return sortByFacilityAlpha(primary);
+    }
+
+    // Fallback: check matching upstream/branch dossiers (Received DSP / HO Hubs) if active dossier lacked facility allocations
+    const cleanCanon = normText(canonicalDspName || activeDossier?.dspName || '');
+    const matchingRef = normText(activeDossier?.dspRefNumber || '');
+    const candidateDossiers = records.filter(r => {
+      const sub = canonicalizeSubStage(r.subStage, r.stage);
+      const isBranchOrHoHub =
+        isDossierInTier(r, 'branches-dsp-management') ||
+        (isDossierInTier(r, 'head-office-dsp') && (sub === '1.3.1' || sub === '1.3.2' || sub === '1.3'));
+      if (!isBranchOrHoHub) return false;
+      if (cleanCanon && normText(r.dspName) === cleanCanon) return true;
+      if (matchingRef && normText(r.dspRefNumber) === matchingRef) return true;
+      return false;
+    });
+
+    for (const cand of candidateDossiers) {
+      const candCols: BranchColumn[] = cand.hubAggregationData?.columns?.length
+        ? cand.hubAggregationData.columns.map((c: any) => ({ id: c.id, name: c.name, code: c.code }))
+        : cand.facilityMatrixData?.columns?.length
+          ? cand.facilityMatrixData.columns.map((c: any) => ({ id: c.id, name: c.name, code: c.code }))
+          : [];
+      const candRawAllocs = cand.hubAggregationData?.allocations || cand.facilityMatrixData?.rows || [];
+      if (!candCols.length || !candRawAllocs.length) continue;
+
+      const candAllocs: BranchAllocationRow[] = candRawAllocs.map((a: any, idx: number) => ({
+        id: a.id || `cand-alloc-${idx}`,
+        date: cand.dateSubmitted || '',
+        region: a.region || '',
+        zone: a.zone || '',
+        woreda: a.woreda || '',
+        healthFacility: a.healthFacility || a.customerDescription || '',
+        packages: a.packages || '',
+        hubCode: a.hubCode || a.hub || a.plant || '',
+        hubName: a.hubName || '',
+        quantities: a.quantities || {},
+        totalQty: Number(a.totalQty) || 0
+      }));
+      const found = collectFromSource(candAllocs, candCols, cand.dspName || cand.dspRefNumber || 'Received DSP');
+      if (found.length > 0) {
+        return sortByFacilityAlpha(found);
+      }
+    }
+
+    return [];
+  };
+
+  // Helper: fetch Receiving Data records strictly for Movement Type 101, matched by Hub + Material Code (and Facility Name when present on receiving row)
+  const extractReceiving101Records = (
+    hub: string,
+    materialCode: string,
+    materialDescription: string,
+    allocatedList?: ReturnType<typeof extractAllocatedFacilities>
+  ) => {
+    const hubUpper = normalizePlantToHubCode(hub);
+    const allocList = allocatedList ?? extractAllocatedFacilities(hub, materialCode, materialDescription);
+    const allocByKey = new Map<string, { key: string; name: string }>();
+    allocList.forEach(a => {
+      const key = normFacilityKey(a.healthFacility) || a.healthFacility.trim().toLowerCase();
+      if (!allocByKey.has(key)) allocByKey.set(key, { key, name: a.healthFacility });
+    });
+
+    return receivingRecords
+      .filter(rec => {
+        if (!isMovementType101(rec.movementType)) return false;
+        if (parseReceivingAmount(rec.amtInLocCur) < 0) return false;
+        const q = Number(rec.quantity) || 0;
+        if (q <= 0) return false;
+        const rPlant = normalizePlantToHubCode(rec.plant);
+        if (rPlant !== hubUpper) return false;
+        if (!doesMaterialMatch(materialCode, materialDescription, rec.material, rec.materialDescription)) {
+          return false;
+        }
+        // If receiving row includes a facility/customer name, compare against Received DSP facility names
+        const recFacility = extractFacilityFromReceivingRecord(rec);
+        if (recFacility && allocByKey.size > 0) {
+          return findMatchingFacilityEntry(recFacility, allocByKey, new Set()) !== null;
+        }
+        return true;
+      })
+      .sort((a, b) =>
+        (a.postingDate || a.entryDate || '').localeCompare(b.postingDate || b.entryDate || '')
+      );
+  };
+
+  // Helper: match Distribution Data (MD Deliver to HF) against Received DSP by Material Code & Facility Name, aggregated per Facility and sorted alphabetically A–Z
+  const extractDistributedFacilities = (
+    hub: string,
+    materialCode: string,
+    materialDescription: string,
+    allocatedList?: ReturnType<typeof extractAllocatedFacilities>
+  ) => {
+    const hubUpper = normalizePlantToHubCode(hub);
+    const allocList = allocatedList ?? extractAllocatedFacilities(hub, materialCode, materialDescription);
+
+    const matchingDistRows = distributionRecords.filter(dist => {
+      const q = Number(dist.quantity) || 0;
+      if (q <= 0) return false;
+      if (normalizePlantToHubCode(dist.plant) !== hubUpper) return false;
+      return doesMaterialMatch(materialCode, materialDescription, dist.materialCode, dist.materialDescr);
+    });
+
+    type DistAggEntry = {
+      key: string;
+      name: string;
+      healthFacility: string;
+      customerName: string;
+      regionDescr: string;
+      zoneDescr: string;
+      deliveryDate: string;
+      podNumbersSet: Set<string>;
+      podStatusesSet: Set<string>;
+      quantity: number;
+      netValue: number;
+      deliveryCount: number;
+    };
+
+    const distByFacility = new Map<string, DistAggEntry>();
+    matchingDistRows.forEach(d => {
+      const name = (d.customerName || 'Unnamed Health Facility').trim();
+      const key = normFacilityKey(name) || name.toLowerCase();
+      const qty = Number(d.quantity) || 0;
+      const val = Number(d.netValue) || 0;
+      const existing = distByFacility.get(key);
+      if (existing) {
+        existing.quantity += qty;
+        existing.netValue += val;
+        existing.deliveryCount += 1;
+        if (d.deliveryDate && (!existing.deliveryDate || d.deliveryDate > existing.deliveryDate)) {
+          existing.deliveryDate = d.deliveryDate;
+        }
+        if (d.podNumbers?.trim()) existing.podNumbersSet.add(d.podNumbers.trim());
+        if (d.podStatus?.trim()) existing.podStatusesSet.add(d.podStatus.trim());
+      } else {
+        const pods = new Set<string>();
+        const statuses = new Set<string>();
+        if (d.podNumbers?.trim()) pods.add(d.podNumbers.trim());
+        if (d.podStatus?.trim()) statuses.add(d.podStatus.trim());
+        distByFacility.set(key, {
+          key,
+          name,
+          healthFacility: name,
+          customerName: name,
+          regionDescr: d.regionDescr || '',
+          zoneDescr: d.zoneDescr || '',
+          deliveryDate: d.deliveryDate || '',
+          podNumbersSet: pods,
+          podStatusesSet: statuses,
+          quantity: qty,
+          netValue: val,
+          deliveryCount: 1
+        });
+      }
+    });
+
+    const finalize = (entry: DistAggEntry, canonicalFacilityName?: string) => ({
+      healthFacility: canonicalFacilityName || entry.healthFacility,
+      customerName: canonicalFacilityName || entry.customerName,
+      regionDescr: entry.regionDescr,
+      zoneDescr: entry.zoneDescr,
+      deliveryDate: entry.deliveryDate,
+      podNumbers: Array.from(entry.podNumbersSet).join(', '),
+      podStatus: Array.from(entry.podStatusesSet).join(', '),
+      quantity: entry.quantity,
+      netValue: entry.netValue,
+      deliveryCount: entry.deliveryCount
+    });
+
+    // Strictly compare by facility name with Received DSP when facility allocations exist
+    if (allocList.length > 0) {
+      const usedKeys = new Set<string>();
+      const matched: ReturnType<typeof finalize>[] = [];
+      allocList.forEach(alloc => {
+        const match = findMatchingFacilityEntry(alloc.healthFacility, distByFacility, usedKeys);
+        if (match) {
+          usedKeys.add(match.key);
+          matched.push(finalize(match.entry, alloc.healthFacility));
+        }
+      });
+      return sortByFacilityAlpha(matched);
+    }
+
+    // Legacy fallback when dossier has no facility-level Received DSP matrix
+    return sortByFacilityAlpha(Array.from(distByFacility.values()).map(entry => finalize(entry)));
+  };
+
+  // Helper: compare Received DSP Allocated Qty vs MD Deliver to HF DSP Qty by Material Code & Facility Name (Remain = Allocated - DSP, sorted alphabetically)
+  const buildRemainFacilityComparison = (
+    hub: string,
+    materialCode: string,
+    materialDescription: string
+  ) => {
+    const allocatedList = extractAllocatedFacilities(hub, materialCode, materialDescription);
+    const distList = extractDistributedFacilities(hub, materialCode, materialDescription, allocatedList);
+
+    const deliveryByKey = new Map<
+      string,
+      {
+        key: string;
+        name: string;
+        customerName: string;
+        regionZone: string;
+        dspQty: number;
+        deliveryCount: number;
+        latestDeliveryDate: string;
+        podNumbers: string;
+      }
+    >();
+
+    distList.forEach(d => {
+      const name = (d.healthFacility || d.customerName || 'Unnamed Health Facility').trim();
+      const key = normFacilityKey(name) || name.toLowerCase();
+      deliveryByKey.set(key, {
+        key,
+        name,
+        customerName: name,
+        regionZone: [d.regionDescr, d.zoneDescr].filter(Boolean).join(' / '),
+        dspQty: Number(d.quantity) || 0,
+        deliveryCount: d.deliveryCount || 1,
+        latestDeliveryDate: d.deliveryDate || '',
+        podNumbers: d.podNumbers || ''
+      });
+    });
+
+    const usedDeliveryKeys = new Set<string>();
+    const comparison = allocatedList.map(alloc => {
+      const match = findMatchingFacilityEntry(alloc.healthFacility, deliveryByKey, usedDeliveryKeys);
+      if (match) {
+        usedDeliveryKeys.add(match.key);
+      }
+      const matchedDel = match?.entry;
+      const dspQty = matchedDel ? matchedDel.dspQty : 0;
+      const remainQty = alloc.allocatedQty - dspQty;
+      const status: 'Delivered' | 'Partial' | 'Unfulfilled' | 'Over-Delivered' =
+        remainQty === 0
+          ? 'Delivered'
+          : remainQty < 0
+            ? 'Over-Delivered'
+            : dspQty > 0
+              ? 'Partial'
+              : 'Unfulfilled';
+
+      return {
+        healthFacility: alloc.healthFacility,
+        regionZone: [alloc.region, alloc.zone].filter(Boolean).join(' / ') || (matchedDel?.regionZone || ''),
+        packages: alloc.packages || '',
+        allocatedQty: alloc.allocatedQty,
+        dspQty,
+        remainQty,
+        deliveryCount: matchedDel?.deliveryCount || 0,
+        latestDeliveryDate: matchedDel?.latestDeliveryDate || '',
+        podNumbers: matchedDel?.podNumbers || '',
+        status
+      };
+    });
+
+    return sortByFacilityAlpha(comparison);
+  };
+
+  // 4.3 DSP Distribution Status rows: grouped by Hub & Material using exact Received DSP comparisons
   const distributionStatusRows = useMemo(() => {
     if (mode !== '4.3' || !activeDossier) return [];
 
@@ -600,7 +988,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
     distributionRecords.forEach(d => setWbsIfEmpty(d.materialCode, d.wbsElementDescr, d.plant));
     multipleStockItems.forEach(s => setWbsIfEmpty(s.material, s.wbsElement, s.plant));
 
-    // 2. Group DSP allocations by (Hub, Material) respecting selectedHubFilter
+    // 2. Group Received DSP allocations by (Hub, Material) respecting selectedHubFilter
     const hubAllocations = allocations.filter(
       a => selectedHubFilter === 'all' || a.hubCode === selectedHubFilter
     );
@@ -675,7 +1063,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
       });
     }
 
-    // 3. Match Receiving Quantity & Distributed (DSP) Quantity per (Hub, Material) using positive quantities only
+    // 3. Compare Allocated Qty, Receiving Qty (101 only), DSP Qty (MD Deliver to HF by material + facility), and Remain Qty (Allocated - DSP)
     const rows = Array.from(grouped.values())
       .sort((a, b) => {
         const hubCmp = a.hub.localeCompare(b.hub);
@@ -686,37 +1074,34 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
         const hubUpper = normalizePlantToHubCode(entry.hub);
         const matUpper = entry.materialCode.trim().toUpperCase();
 
-        // Receiving Quantity from ReceivingDataRecord[] (exclude 641 transfers & negative reversals)
-        const receivingQuantity = receivingRecords.reduce((sum, rec) => {
-          if (isMovementType641(rec.movementType)) return sum;
-          if (parseReceivingAmount(rec.amtInLocCur) < 0) return sum;
-          const q = Number(rec.quantity) || 0;
-          if (q <= 0) return sum;
+        const allocatedList = extractAllocatedFacilities(hubUpper, entry.materialCode, entry.materialDescription);
+        const dspAllocatedQuantity =
+          allocatedList.length > 0
+            ? allocatedList.reduce((sum, a) => sum + a.allocatedQty, 0)
+            : entry.dspAllocatedQuantity;
 
-          const rPlant = normalizePlantToHubCode(rec.plant);
-          if (rPlant !== hubUpper) return sum;
+        // Receiving Quantity from Receiving Data (Movement Type 101 only, matched by material code & facility when present)
+        const matchingReceiving = extractReceiving101Records(
+          hubUpper,
+          entry.materialCode,
+          entry.materialDescription,
+          allocatedList
+        );
+        const receivingQuantity = matchingReceiving.reduce((sum, rec) => sum + (Number(rec.quantity) || 0), 0);
 
-          return doesMaterialMatch(entry.materialCode, entry.materialDescription, rec.material, rec.materialDescription)
-            ? sum + q
-            : sum;
-        }, 0);
+        // DSP Quantity from Distribution Data (MD Deliver to HF) matched by material code & facility name with Received DSP
+        const matchingDist = extractDistributedFacilities(
+          hubUpper,
+          entry.materialCode,
+          entry.materialDescription,
+          allocatedList
+        );
+        const dspQuantity = matchingDist.reduce((sum, dist) => sum + (Number(dist.quantity) || 0), 0);
 
-        // DSP Quantity (Distributed / Delivered quantity at that Hub from MD Delivery to HF / DistributionDataRecord[], positive quantities only)
-        const dspQuantity = distributionRecords.reduce((sum, dist) => {
-          const q = Number(dist.quantity) || 0;
-          if (q <= 0) return sum;
-
-          const dPlant = normalizePlantToHubCode(dist.plant);
-          if (dPlant !== hubUpper) return sum;
-
-          return doesMaterialMatch(entry.materialCode, entry.materialDescription, dist.materialCode, dist.materialDescr)
-            ? sum + q
-            : sum;
-        }, 0);
-
-        const remainQuantity = Math.max(0, entry.dspAllocatedQuantity - dspQuantity);
+        // Remain Qty = Allocated Qty - DSP Qty
+        const remainQuantity = dspAllocatedQuantity - dspQuantity;
         const status: 'Delivered' | 'Partial' | 'Pending' =
-          entry.dspAllocatedQuantity > 0 && dspQuantity >= entry.dspAllocatedQuantity
+          dspAllocatedQuantity > 0 && dspQuantity >= dspAllocatedQuantity
             ? 'Delivered'
             : dspQuantity > 0
               ? 'Partial'
@@ -734,7 +1119,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
           hub: hubUpper,
           materialCode: entry.materialCode,
           materialDescription: entry.materialDescription,
-          dspAllocatedQuantity: entry.dspAllocatedQuantity,
+          dspAllocatedQuantity,
           receivingQuantity,
           dspQuantity,
           remainQuantity,
@@ -772,282 +1157,6 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
     searchQuery,
     distributionStatusFilter
   ]);
-
-  // Helper: fetch Health Facility allocations for a specific (Hub, Material) from DSP Received from Head Office / under Hubs
-  const extractAllocatedFacilities = (
-    hub: string,
-    materialCode: string,
-    materialDescription: string
-  ) => {
-    const hubUpper = normalizePlantToHubCode(hub);
-
-    const collectFromSource = (sourceAllocations: BranchAllocationRow[], sourceCols: BranchColumn[], dossierLabel: string) => {
-      const matchingCols = sourceCols.filter(col =>
-        doesMaterialMatch(materialCode, materialDescription, col.code, col.name)
-      );
-      if (matchingCols.length === 0) return [];
-
-      const byFacility = new Map<
-        string,
-        {
-          healthFacility: string;
-          hubCode: string;
-          hubName: string;
-          region: string;
-          zone: string;
-          woreda: string;
-          packages: Set<string>;
-          allocatedQty: number;
-          sourceDossier: string;
-        }
-      >();
-
-      sourceAllocations.forEach(a => {
-        if (normalizePlantToHubCode(a.hubCode || a.hubName) !== hubUpper) return;
-        const qtyForMat = matchingCols.reduce((sum, col) => sum + (Number(a.quantities?.[col.id]) || 0), 0);
-        if (qtyForMat <= 0) return;
-
-        const hfName = (a.healthFacility || 'Unnamed Health Facility').trim();
-        const hfKey = normFacilityKey(hfName) || hfName.toLowerCase();
-        const existing = byFacility.get(hfKey);
-        if (existing) {
-          existing.allocatedQty += qtyForMat;
-          if (a.packages?.trim()) existing.packages.add(a.packages.trim());
-        } else {
-          const pkgSet = new Set<string>();
-          if (a.packages?.trim()) pkgSet.add(a.packages.trim());
-          byFacility.set(hfKey, {
-            healthFacility: hfName,
-            hubCode: hubUpper,
-            hubName: a.hubName || getHubByCode(hubUpper)?.name || hubUpper,
-            region: a.region || '',
-            zone: a.zone || '',
-            woreda: a.woreda || '',
-            packages: pkgSet,
-            allocatedQty: qtyForMat,
-            sourceDossier: dossierLabel
-          });
-        }
-      });
-
-      return Array.from(byFacility.values()).map(item => ({
-        healthFacility: item.healthFacility,
-        hubCode: item.hubCode,
-        hubName: item.hubName,
-        region: item.region,
-        zone: item.zone,
-        woreda: item.woreda,
-        packages: Array.from(item.packages).join(', '),
-        allocatedQty: item.allocatedQty,
-        sourceDossier: item.sourceDossier
-      }));
-    };
-
-    const primaryDossierLabel =
-      canonicalDspName || activeDossier?.dspName || activeDossier?.dspRefNumber || 'DSP Received from Head Office';
-    const primary = collectFromSource(allocations, columns, primaryDossierLabel);
-    if (primary.length > 0) {
-      return primary.sort((a, b) => b.allocatedQty - a.allocatedQty || a.healthFacility.localeCompare(b.healthFacility));
-    }
-
-    // Fallback: check matching upstream/branch dossiers (DSP Received from HO / Hubs) if active dossier lacked facility allocations
-    const cleanCanon = normText(canonicalDspName || activeDossier?.dspName || '');
-    const matchingRef = normText(activeDossier?.dspRefNumber || '');
-    const candidateDossiers = records.filter(r => {
-      const sub = canonicalizeSubStage(r.subStage, r.stage);
-      const isBranchOrHoHub =
-        isDossierInTier(r, 'branches-dsp-management') ||
-        (isDossierInTier(r, 'head-office-dsp') && (sub === '1.3.1' || sub === '1.3.2' || sub === '1.3'));
-      if (!isBranchOrHoHub) return false;
-      if (cleanCanon && normText(r.dspName) === cleanCanon) return true;
-      if (matchingRef && normText(r.dspRefNumber) === matchingRef) return true;
-      return false;
-    });
-
-    for (const cand of candidateDossiers) {
-      const candCols: BranchColumn[] = cand.hubAggregationData?.columns?.length
-        ? cand.hubAggregationData.columns.map((c: any) => ({ id: c.id, name: c.name, code: c.code }))
-        : cand.facilityMatrixData?.columns?.length
-          ? cand.facilityMatrixData.columns.map((c: any) => ({ id: c.id, name: c.name, code: c.code }))
-          : [];
-      const candRawAllocs = cand.hubAggregationData?.allocations || cand.facilityMatrixData?.rows || [];
-      if (!candCols.length || !candRawAllocs.length) continue;
-
-      const candAllocs: BranchAllocationRow[] = candRawAllocs.map((a: any, idx: number) => ({
-        id: a.id || `cand-alloc-${idx}`,
-        date: cand.dateSubmitted || '',
-        region: a.region || '',
-        zone: a.zone || '',
-        woreda: a.woreda || '',
-        healthFacility: a.healthFacility || a.customerDescription || '',
-        packages: a.packages || '',
-        hubCode: a.hubCode || a.hub || a.plant || '',
-        hubName: a.hubName || '',
-        quantities: a.quantities || {},
-        totalQty: Number(a.totalQty) || 0
-      }));
-      const found = collectFromSource(candAllocs, candCols, cand.dspName || cand.dspRefNumber || 'DSP Received from HO');
-      if (found.length > 0) {
-        return found.sort((a, b) => b.allocatedQty - a.allocatedQty || a.healthFacility.localeCompare(b.healthFacility));
-      }
-    }
-
-    return [];
-  };
-
-  // Helper: fetch MD Delivery to HF records for a specific (Hub, Material)
-  const extractDistributedFacilities = (
-    hub: string,
-    materialCode: string,
-    materialDescription: string
-  ) => {
-    const hubUpper = normalizePlantToHubCode(hub);
-    return distributionRecords
-      .filter(dist => {
-        const q = Number(dist.quantity) || 0;
-        if (q <= 0) return false;
-        if (normalizePlantToHubCode(dist.plant) !== hubUpper) return false;
-        return doesMaterialMatch(materialCode, materialDescription, dist.materialCode, dist.materialDescr);
-      })
-      .sort((a, b) => (Number(b.quantity) || 0) - (Number(a.quantity) || 0) || (a.customerName || '').localeCompare(b.customerName || ''));
-  };
-
-  // Helper: compare Health Facility Allocated Qty vs DSP Qty (MD Delivery to HF) for Remain Qty inspector
-  const buildRemainFacilityComparison = (
-    hub: string,
-    materialCode: string,
-    materialDescription: string
-  ) => {
-    const allocatedList = extractAllocatedFacilities(hub, materialCode, materialDescription);
-    const distList = extractDistributedFacilities(hub, materialCode, materialDescription);
-
-    const deliveryByKey = new Map<
-      string,
-      {
-        key: string;
-        customerName: string;
-        regionZone: string;
-        dspQty: number;
-        deliveryCount: number;
-        latestDeliveryDate: string;
-        podNumbers: Set<string>;
-      }
-    >();
-
-    distList.forEach(d => {
-      const name = (d.customerName || 'Unnamed Health Facility').trim();
-      const key = normFacilityKey(name) || name.toLowerCase();
-      const qty = Number(d.quantity) || 0;
-      const existing = deliveryByKey.get(key);
-      if (existing) {
-        existing.dspQty += qty;
-        existing.deliveryCount += 1;
-        if (d.deliveryDate && (!existing.latestDeliveryDate || d.deliveryDate > existing.latestDeliveryDate)) {
-          existing.latestDeliveryDate = d.deliveryDate;
-        }
-        if (d.podNumbers?.trim()) existing.podNumbers.add(d.podNumbers.trim());
-      } else {
-        const pods = new Set<string>();
-        if (d.podNumbers?.trim()) pods.add(d.podNumbers.trim());
-        deliveryByKey.set(key, {
-          key,
-          customerName: name,
-          regionZone: [d.regionDescr, d.zoneDescr].filter(Boolean).join(' / '),
-          dspQty: qty,
-          deliveryCount: 1,
-          latestDeliveryDate: d.deliveryDate || '',
-          podNumbers: pods
-        });
-      }
-    });
-
-    const usedDeliveryKeys = new Set<string>();
-    const comparison: Array<{
-      healthFacility: string;
-      regionZone: string;
-      packages: string;
-      allocatedQty: number;
-      dspQty: number;
-      remainQty: number;
-      deliveryCount: number;
-      latestDeliveryDate: string;
-      podNumbers: string;
-      status: 'Delivered' | 'Partial' | 'Unfulfilled' | 'Over-Delivered' | 'Unallocated Delivery';
-    }> = [];
-
-    allocatedList.forEach(alloc => {
-      const exactKey = normFacilityKey(alloc.healthFacility) || alloc.healthFacility.toLowerCase();
-      let matchedDel = deliveryByKey.get(exactKey);
-      let matchedKey = exactKey;
-
-      if (!matchedDel || usedDeliveryKeys.has(matchedKey)) {
-        const core = stripFacilityCore(alloc.healthFacility);
-        if (core.length >= 3) {
-          const coreMatches = Array.from(deliveryByKey.values()).filter(
-            d => !usedDeliveryKeys.has(d.key) && stripFacilityCore(d.customerName) === core
-          );
-          if (coreMatches.length === 1) {
-            matchedDel = coreMatches[0];
-            matchedKey = matchedDel.key;
-          } else {
-            matchedDel = undefined;
-          }
-        } else {
-          matchedDel = undefined;
-        }
-      }
-
-      if (matchedDel) {
-        usedDeliveryKeys.add(matchedKey);
-      }
-
-      const dspQty = matchedDel ? matchedDel.dspQty : 0;
-      const remainQty = alloc.allocatedQty - dspQty;
-      const status: 'Delivered' | 'Partial' | 'Unfulfilled' | 'Over-Delivered' =
-        remainQty === 0
-          ? 'Delivered'
-          : remainQty < 0
-            ? 'Over-Delivered'
-            : dspQty > 0
-              ? 'Partial'
-              : 'Unfulfilled';
-
-      comparison.push({
-        healthFacility: alloc.healthFacility,
-        regionZone: [alloc.region, alloc.zone].filter(Boolean).join(' / ') || (matchedDel?.regionZone || ''),
-        packages: alloc.packages || '',
-        allocatedQty: alloc.allocatedQty,
-        dspQty,
-        remainQty,
-        deliveryCount: matchedDel?.deliveryCount || 0,
-        latestDeliveryDate: matchedDel?.latestDeliveryDate || '',
-        podNumbers: matchedDel ? Array.from(matchedDel.podNumbers).join(', ') : '',
-        status
-      });
-    });
-
-    // Include any MD Delivery to HF facilities for this hub+material that were not in the allocated HF list
-    deliveryByKey.forEach(del => {
-      if (usedDeliveryKeys.has(del.key)) return;
-      comparison.push({
-        healthFacility: del.customerName,
-        regionZone: del.regionZone,
-        packages: '',
-        allocatedQty: 0,
-        dspQty: del.dspQty,
-        remainQty: -del.dspQty,
-        deliveryCount: del.deliveryCount,
-        latestDeliveryDate: del.latestDeliveryDate,
-        podNumbers: Array.from(del.podNumbers).join(', '),
-        status: 'Unallocated Delivery'
-      });
-    });
-
-    return comparison.sort((a, b) => {
-      if (b.remainQty !== a.remainQty) return b.remainQty - a.remainQty;
-      return a.healthFacility.localeCompare(b.healthFacility);
-    });
-  };
 
   const handleExportExcel = () => {
     if (!activeDossier) return;
@@ -1713,8 +1822,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                           const allocSum = facilityAllocs.reduce((s, r) => s + r.allocatedQty, 0);
                           setInspectingQuantityModal({
                             type: 'dspAllocated',
-                            title: `Health Facility Allocated Qty — ${row.hub} • ${row.materialDescription || row.materialCode}`,
-                            subtitle: 'Source: DSP Received from Head Office / Under Hubs',
+                            title: `Allocated Qty — ${row.hub} • ${row.materialDescription || row.materialCode}`,
+                            subtitle: 'Compared by Material Code & Facility Name with Received DSP • Sorted A–Z by Facility Name',
                             hub: row.hub,
                             materialCode: row.materialCode,
                             materialDescription: row.materialDescription,
@@ -1723,25 +1832,21 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                           });
                         }}
                         className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-slate-950 cursor-pointer hover:bg-amber-100 transition underline decoration-dotted decoration-slate-400 underline-offset-2"
-                        title="Click to view Health Facilities & Allocated Qty (DSP Received from Head Office / Hubs)"
+                        title="Click to view Quantity of item and Facility name alphabetically (from Received DSP)"
                       >
                         {formatNumber(row.dspAllocatedQuantity)}
                       </td>
                       <td
                         onClick={() => {
-                          const hubUpper = normalizePlantToHubCode(row.hub);
-                          const matchingReceiving = receivingRecords.filter(rec => {
-                            if (isMovementType641(rec.movementType)) return false;
-                            if (parseReceivingAmount(rec.amtInLocCur) < 0) return false;
-                            const q = Number(rec.quantity) || 0;
-                            if (q <= 0) return false;
-                            const rPlant = normalizePlantToHubCode(rec.plant);
-                            return rPlant === hubUpper && doesMaterialMatch(row.materialCode, row.materialDescription, rec.material, rec.materialDescription);
-                          });
+                          const matchingReceiving = extractReceiving101Records(
+                            row.hub,
+                            row.materialCode,
+                            row.materialDescription
+                          );
                           setInspectingQuantityModal({
                             type: 'receiving',
-                            title: `Receiving Source Records: ${row.hub} - ${row.materialDescription}`,
-                            subtitle: 'Source: Receiving Data (Goods Receipt)',
+                            title: `Receiving Qty (Movement Type 101) — ${row.hub} • ${row.materialDescription || row.materialCode}`,
+                            subtitle: 'Compared by Material Code & Facility Name with Received DSP • Receiving Data Movement Type 101 only',
                             hub: row.hub,
                             materialCode: row.materialCode,
                             materialDescription: row.materialDescription,
@@ -1749,7 +1854,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                           });
                         }}
                         className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-cyan-700 cursor-pointer hover:bg-cyan-50 transition underline decoration-dotted decoration-cyan-400 underline-offset-2"
-                        title="Click to view receiving source records"
+                        title="Click to view Receiving Quantity of item (Movement Type 101)"
                       >
                         {formatNumber(row.receivingQuantity)}
                       </td>
@@ -1759,8 +1864,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                           const distSum = matchingDist.reduce((s, d) => s + (Number(d.quantity) || 0), 0);
                           setInspectingQuantityModal({
                             type: 'dspDistributed',
-                            title: `MD Delivery to HF — ${row.hub} • ${row.materialDescription || row.materialCode}`,
-                            subtitle: 'Source: MD Delivery to HF (Distribution Data)',
+                            title: `DSP Qty (MD Deliver to HF) — ${row.hub} • ${row.materialDescription || row.materialCode}`,
+                            subtitle: 'Compared by Material Code & Facility Name with Received DSP vs Distribution Data (MD Deliver to HF) • Sorted A–Z by Facility Name',
                             hub: row.hub,
                             materialCode: row.materialCode,
                             materialDescription: row.materialDescription,
@@ -1769,7 +1874,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                           });
                         }}
                         className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-emerald-700 cursor-pointer hover:bg-emerald-50 transition underline decoration-dotted decoration-emerald-400 underline-offset-2"
-                        title="Click to view Health Facilities & Qty from MD Delivery to HF"
+                        title="Click to view Quantity of item and Facility name alphabetically (MD Deliver to HF matched with Received DSP)"
                       >
                         {formatNumber(row.dspQuantity)}
                       </td>
@@ -1784,8 +1889,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                           }
                           setInspectingQuantityModal({
                             type: 'remain',
-                            title: `Remaining Qty Alarm Comparison — ${row.hub} • ${row.materialDescription || row.materialCode}`,
-                            subtitle: 'Comparing Allocated Qty (DSP HO/Hubs) vs DSP Qty (MD Delivery to HF)',
+                            title: `Remain Qty (Allocated − DSP) — ${row.hub} • ${row.materialDescription || row.materialCode}`,
+                            subtitle: 'Compared by Material Code & Facility Name (Allocated Qty − DSP Qty) • Sorted A–Z by Facility Name',
                             hub: row.hub,
                             materialCode: row.materialCode,
                             materialDescription: row.materialDescription,
@@ -1800,7 +1905,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                             ? 'text-red-700 hover:bg-red-100 decoration-red-400'
                             : 'text-amber-800 hover:bg-amber-50 decoration-amber-400'
                         }`}
-                        title="Click to inspect Remaining Qty Alarm (Health Facility Allocated vs DSP Qty)"
+                        title="Click to view Remain Qty (Allocated Qty − DSP Qty) and Facility name alphabetically"
                       >
                         <span className="inline-flex items-center justify-end gap-1">
                           {row.remainQuantity > 0 && <BellRing className="w-3 h-3 text-red-600 shrink-0" />}
@@ -2038,38 +2143,40 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                             <th className="py-2.5 px-3 w-12">#</th>
                             {inspectingQuantityModal.type === 'dspAllocated' && (
                               <>
-                                <th className="py-2.5 px-3">Health Facility</th>
+                                <th className="py-2.5 px-3">Facility Name (A–Z)</th>
                                 <th className="py-2.5 px-3">Region / Zone / Woreda</th>
                                 <th className="py-2.5 px-3">Package</th>
-                                <th className="py-2.5 px-3 text-right">Allocated Qty</th>
+                                <th className="py-2.5 px-3 text-right">Quantity of Item (Allocated)</th>
                               </>
                             )}
                             {inspectingQuantityModal.type === 'receiving' && (
                               <>
+                                <th className="py-2.5 px-3">Item / Material Code</th>
+                                <th className="py-2.5 px-3 text-center">Mvt Type</th>
                                 <th className="py-2.5 px-3">Purchase Order</th>
                                 <th className="py-2.5 px-3">Posting Date</th>
                                 <th className="py-2.5 px-3">Batch</th>
-                                <th className="py-2.5 px-3 text-right">Quantity</th>
+                                <th className="py-2.5 px-3 text-right">Quantity of Item (Receiving)</th>
                                 <th className="py-2.5 px-3 text-right">Valuation (ETB)</th>
                               </>
                             )}
                             {inspectingQuantityModal.type === 'dspDistributed' && (
                               <>
-                                <th className="py-2.5 px-3">Health Facility (MD Delivery to HF)</th>
+                                <th className="py-2.5 px-3">Facility Name (A–Z)</th>
                                 <th className="py-2.5 px-3">Region / Zone</th>
                                 <th className="py-2.5 px-3">Delivery Date</th>
                                 <th className="py-2.5 px-3">POD Number / Status</th>
-                                <th className="py-2.5 px-3 text-right">DSP Qty</th>
+                                <th className="py-2.5 px-3 text-right">Quantity of Item (DSP Qty)</th>
                                 <th className="py-2.5 px-3 text-right">Net Value</th>
                               </>
                             )}
                             {inspectingQuantityModal.type === 'remain' && (
                               <>
-                                <th className="py-2.5 px-3">Health Facility</th>
+                                <th className="py-2.5 px-3">Facility Name (A–Z)</th>
                                 <th className="py-2.5 px-3">Region / Zone</th>
                                 <th className="py-2.5 px-3 text-right">Allocated Qty</th>
                                 <th className="py-2.5 px-3 text-right">DSP Qty</th>
-                                <th className="py-2.5 px-3 text-right">Remain Qty</th>
+                                <th className="py-2.5 px-3 text-right">Remain Qty (Alloc − DSP)</th>
                                 <th className="py-2.5 px-3 text-center">Alarm Status</th>
                               </>
                             )}
@@ -2113,10 +2220,19 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                                 )}
                                 {inspectingQuantityModal.type === 'receiving' && (
                                   <>
+                                    <td className="py-2 px-3 font-sans">
+                                      <div className="font-bold text-slate-900">{rec.materialDescription || inspectingQuantityModal.materialDescription || '—'}</div>
+                                      <div className="text-[10px] font-mono text-slate-500">{rec.material || inspectingQuantityModal.materialCode || '—'}</div>
+                                    </td>
+                                    <td className="py-2 px-3 text-center">
+                                      <span className="inline-block px-2 py-0.5 rounded bg-cyan-100 text-cyan-900 font-bold text-[10px]">
+                                        {rec.movementType || '101'}
+                                      </span>
+                                    </td>
                                     <td className="py-2 px-3 font-bold text-teal-700">{rec.purchaseOrder}</td>
                                     <td className="py-2 px-3 text-slate-700">{rec.postingDate || rec.entryDate || '—'}</td>
                                     <td className="py-2 px-3 text-slate-600">{rec.batch || '—'}</td>
-                                    <td className="py-2 px-3 text-right font-bold text-cyan-700">{formatNumber(rec.quantity)}</td>
+                                    <td className="py-2 px-3 text-right font-black text-cyan-700">{formatNumber(rec.quantity)}</td>
                                     <td className="py-2 px-3 text-right font-bold text-emerald-600">
                                       {Number(rec.amtInLocCur || 0).toLocaleString()} ETB
                                     </td>
@@ -2125,7 +2241,7 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                                 {inspectingQuantityModal.type === 'dspDistributed' && (
                                   <>
                                     <td className="py-2 px-3 font-bold text-slate-900 font-sans">
-                                      {rec.customerName || '—'}
+                                      {rec.healthFacility || rec.customerName || '—'}
                                     </td>
                                     <td className="py-2 px-3 text-slate-600 font-sans">
                                       {[rec.regionDescr, rec.zoneDescr].filter(Boolean).join(' / ') || '—'}
@@ -2220,8 +2336,8 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                           )}
                           {inspectingQuantityModal.type === 'receiving' && (
                             <tr className="bg-slate-900 text-white font-black text-xs">
-                              <td colSpan={4} className="py-2.5 px-3 text-right uppercase text-cyan-300 font-mono">
-                                TOTAL ({inspectingQuantityModal.records.length} Receiving Lines):
+                              <td colSpan={6} className="py-2.5 px-3 text-right uppercase text-cyan-300 font-mono">
+                                TOTAL ({inspectingQuantityModal.records.length} Receiving 101 Lines):
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono text-cyan-300">
                                 {formatNumber(

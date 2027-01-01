@@ -331,6 +331,19 @@ export function isMovementType641(movementType?: string | null): boolean {
 }
 
 /**
+ * Checks if a movement type corresponds to Movement Type 101 (Goods Receipt).
+ */
+export function isMovementType101(movementType?: string | null): boolean {
+  if (!movementType) return false;
+  const cleaned = String(movementType).trim().toLowerCase();
+  return (
+    cleaned === '101' ||
+    /^101(\b|[^0-9])/.test(cleaned) ||
+    cleaned.includes('goods receipt')
+  );
+}
+
+/**
  * Safely parses a currency / numeric amount string into a finite number.
  */
 export function parseReceivingAmount(val: any): number {
