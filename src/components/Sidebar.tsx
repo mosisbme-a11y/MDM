@@ -50,8 +50,6 @@ import {
   Boxes,
   PackageCheck,
   TrendingUp,
-  CircleDollarSign,
-  FileCheck2,
   Target,
   Truck,
   Clock,
@@ -213,7 +211,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const [isDspMgmtOpen, setIsDspMgmtOpen] = useState(false);
   const [isDistributionStatusOpen, setIsDistributionStatusOpen] = useState(false);
-  const [isInstallationMgmtOpen, setIsInstallationMgmtOpen] = useState(false);
 
   useEffect(() => {
     if (
@@ -272,13 +269,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const canRemainSoh = hasSidebarActivityAccess(accessScope, 'inventory:dist-perf:remain-soh');
   const canDistPerfSection = canDeliveryRate || canRemainSoh;
 
-  const canInstallPerf = hasSidebarActivityAccess(accessScope, 'inventory:install:performance');
-  const canInstallStatus = hasSidebarActivityAccess(accessScope, 'inventory:install:status-record');
-  const canInstallPayment = hasSidebarActivityAccess(accessScope, 'inventory:install:payment-status');
-  const canInstallSection = canInstallPerf || canInstallStatus || canInstallPayment;
-
   const canViewOutbound =
-    canMasterDataSection || canInventoryMgmtSection || canDspSection || canDistPerfSection || canInstallSection;
+    canMasterDataSection || canInventoryMgmtSection || canDspSection || canDistPerfSection;
 
   const canInbCdssDelivery = hasSidebarActivityAccess(accessScope, 'delivery:cdss:delivery-status');
   const canInbCdssSection = canInbCdssDelivery;
@@ -977,91 +969,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </div>
                     )}
 
-                    {/* Installation Management Section with Collapsible Sub-Items */}
-                    {canInstallSection && (
-                    <div className="space-y-1">
-                      <button
-                        onClick={() => {
-                          setActiveTab('inventory');
-                          setIsInstallationMgmtOpen(prev => !prev);
-                        }}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                          isActive && (
-                            epssSubTab === 'installation' ||
-                            epssSubTab === 'installation-performance' ||
-                            epssSubTab === 'installation-status-record' ||
-                            epssSubTab === 'installation-payment-status'
-                          )
-                            ? 'bg-slate-900 text-white font-bold shadow-xs'
-                            : (navTheme.category === 'light' ? 'text-black hover:bg-slate-300' : `text-slate-400 hover:text-white ${navTheme.navInactiveHover}`)
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 truncate">
-                          <Hospital className="w-3.5 h-3.5 shrink-0 text-purple-600" />
-                          <span className="truncate">Installation Management</span>
-                        </div>
-                        <span className="text-[10px] font-mono text-purple-500 ml-1">
-                          {isInstallationMgmtOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                        </span>
-                      </button>
-
-                      {/* Visible only when expanded / clicked */}
-                      {isInstallationMgmtOpen && (
-                        <div className="ml-3 pl-2.5 border-l-2 border-purple-500/30 space-y-1 py-0.5">
-                          {canInstallPerf && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('inventory');
-                              onSelectEpssSubTab?.('installation-performance');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              isActive && (epssSubTab === 'installation-performance' || epssSubTab === 'installation')
-                                ? 'bg-purple-600/30 text-purple-300 font-bold border border-purple-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <Activity className="w-3 h-3 text-purple-400 shrink-0" />
-                            <span className="truncate">Installation Performance</span>
-                          </button>
-                          )}
-
-                          {canInstallStatus && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('inventory');
-                              onSelectEpssSubTab?.('installation-status-record');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              isActive && epssSubTab === 'installation-status-record'
-                                ? 'bg-emerald-600/30 text-emerald-300 font-bold border border-emerald-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <FileCheck2 className="w-3 h-3 text-emerald-400 shrink-0" />
-                            <span className="truncate">Installation Status Record</span>
-                          </button>
-                          )}
-
-                          {canInstallPayment && (
-                          <button
-                            onClick={() => {
-                              setActiveTab('inventory');
-                              onSelectEpssSubTab?.('installation-payment-status');
-                            }}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                              isActive && epssSubTab === 'installation-payment-status'
-                                ? 'bg-amber-600/30 text-amber-300 font-bold border border-amber-500/40 shadow-xs'
-                                : (navTheme.category === 'light' ? 'text-slate-800 hover:bg-slate-200' : 'text-slate-400 hover:text-white hover:bg-slate-800/40')
-                            }`}
-                          >
-                            <CircleDollarSign className="w-3 h-3 text-amber-400 shrink-0" />
-                            <span className="truncate">Payment Status</span>
-                          </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    )}
                   </div>
                 )}
 
