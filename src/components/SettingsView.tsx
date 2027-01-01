@@ -494,6 +494,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (activeSection === 'diagnostics' && !diagnosticReport && !isRunningDiag) {
+      void handleRunDiagnostics();
+    }
+  }, [activeSection]);
+
   const handleMigrateToCloud2 = async () => {
     if (!isAdmin || isMigratingCloud2) return;
     setIsMigratingCloud2(true);
@@ -2174,20 +2180,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {isAdmin && diagnosticReport?.items.some((i) => i.id === 'cloud2' && i.status === 'optimal') && (
-                <button
-                  onClick={handleMigrateToCloud2}
-                  disabled={isMigratingCloud2}
-                  className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-emerald-200 disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isMigratingCloud2 ? 'animate-spin' : ''}`} />
-                  <span>
-                    {isMigratingCloud2
-                      ? (language === 'am' ? 'ወደ Cloud 2 በማዛወር ላይ...' : 'Migrating to Cloud 2...')
-                      : (language === 'am' ? 'ውሂብ ወደ Cloud 2 አዛውር' : 'Migrate Data to Cloud 2')}
-                  </span>
-                </button>
-              )}
+              {isAdmin && diagnosticReport?.items.some((i) => i.id === 'cloud2') && (() => {
+                const cloud2Item = diagnosticReport.items.find((i) => i.id === 'cloud2');
+                const cloud2Ready = cloud2Item?.status === 'optimal';
+                return (
+                  <button
+                    onClick={handleMigrateToCloud2}
+                    disabled={!cloud2Ready || isMigratingCloud2}
+                    title={!cloud2Ready ? (cloud2Item?.details || 'Connect & verify Cloud 2 before migrating') : 'Migrate existing secondary records from Cloud 1 to Cloud 2'}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border ${
+                      cloud2Ready
+                        ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200 cursor-pointer'
+                        : 'bg-amber-50 text-amber-700 border-amber-200 opacity-75 cursor-not-allowed'
+                    } disabled:opacity-60`}
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isMigratingCloud2 ? 'animate-spin' : ''}`} />
+                    <span>
+                      {isMigratingCloud2
+                        ? (language === 'am' ? 'ወደ Cloud 2 በማዛወር ላይ...' : 'Migrating to Cloud 2...')
+                        : !cloud2Ready
+                        ? (language === 'am' ? 'Cloud 2 ዝግጁ አይደለም' : 'Migrate to Cloud 2 (Cloud 2 Not Ready)')
+                        : (language === 'am' ? 'ውሂብ ወደ Cloud 2 አዛውር' : 'Migrate Data to Cloud 2')}
+                    </span>
+                  </button>
+                );
+              })()}
 
               {diagnosticReport && (
                 <button

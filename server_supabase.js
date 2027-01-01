@@ -24,9 +24,22 @@ const DEFAULT_SUPABASE_SERVICE_ROLE_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95ZmhmZmhlb21jcnJjbWVyb2R4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MzY5Mjg2NywiZXhwIjoyMTA5MjY4ODY3fQ.WIkME2B7LmHYQ60K0yzpglaZZp18Vu9U_yxtr8FILwU';
 
 const normalizeSupabaseUrl = (raw) => {
-  let trimmed = String(raw || '').trim();
-  if (trimmed && !trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+  let trimmed = String(raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  const dashboardMatch = trimmed.match(/supabase\.com\/(?:dashboard\/)?project\/([a-z0-9]+)/i);
+  if (dashboardMatch && dashboardMatch[1]) {
+    return `https://${dashboardMatch[1]}.supabase.co`;
+  }
+  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
     trimmed = `https://${trimmed.replace(/\.supabase\.co$/, '')}.supabase.co`;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.hostname.endsWith('.supabase.co')) {
+      return parsed.origin;
+    }
+  } catch {
+    // keep trimmed for isValidUrl check
   }
   return trimmed;
 };

@@ -114,11 +114,12 @@ async function pingSingleSupabase(client: typeof supabaseAdmin, label: string) {
       .maybeSingle();
     if (error) {
       const paused = isSupabasePausedOrOffline(error);
+      const rawHint = String((error as any)?.details || error.message || '').slice(0, 140);
       return {
         ok: false,
         status: paused ? 'paused' : 'error',
         error: paused
-          ? `${label} appears paused or unreachable. Click "Resume project" in Supabase Dashboard.`
+          ? `${label} unreachable or paused (${rawHint || 'check Supabase Dashboard & URL'}).`
           : error.message
       };
     }
@@ -326,10 +327,11 @@ app.get('/api/health', asyncRoute(async (req: AuthedRequest, res: Response) => {
     if (supabaseSecondaryAdmin) {
       const { error: secErr } = await supabaseSecondaryAdmin.from('system_master_data').select('dataset').limit(1);
       const secPaused = secErr ? isSupabasePausedOrOffline(secErr) : false;
+      const secHint = secErr ? String((secErr as any)?.details || secErr.message || '').slice(0, 160) : '';
       out.secondaryStatus = !secErr ? 'active' : secPaused ? 'paused' : 'error';
       out.secondarySyncTable = secErr
         ? secPaused
-          ? 'PAUSED: Cloud 2 Supabase project appears paused. Click "Resume project" in Supabase Dashboard.'
+          ? `UNREACHABLE OR PAUSED (${secHint || 'check Cloud 2 Supabase Dashboard & SUPABASE_SECONDARY_URL'})`
           : `PROBLEM: ${secErr.message} (run supabase_sync_setup.sql in Cloud 2 Supabase SQL Editor)`
         : 'ok';
     } else {
