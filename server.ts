@@ -5,9 +5,14 @@ import { fileURLToPath } from 'url';
 import {
   getMasterData, saveMasterData, getMasterDataStatus, importLegacyDiskStoreIfNeeded,
   getManifest, getDatasetRow, putChunk, commitMasterData, getUploadRegistry, addUploadRecord,
-  getMasterDataLogs, addMasterDataLog
+  getMasterDataLogs, addMasterDataLog, migrateSecondaryDatasetsToCloud2, SECONDARY_FIELD_NAMES
 } from './server_store.js';
-import { supabaseAdmin, isSupabaseAdminConfigured } from './server_supabase.js';
+import {
+  supabaseAdmin,
+  isSupabaseAdminConfigured,
+  supabaseSecondaryAdmin,
+  isSupabaseSecondaryConfigured
+} from './server_supabase.js';
 
 interface UserProfile {
   uid?: string;
@@ -48,6 +53,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const UPLOAD_BUCKET = process.env.SUPABASE_UPLOAD_BUCKET || 'epss-uploads';
+const SECONDARY_UPLOAD_BUCKET = process.env.SUPABASE_SECONDARY_UPLOAD_BUCKET || 'epss-uploads';
 
 const asyncRoute = (fn: AsyncRouteHandler) => (req: AuthedRequest, res: Response) =>
   Promise.resolve(fn(req, res)).catch((err: any) => {
@@ -96,12 +102,12 @@ const isSupabasePausedOrOffline = (msgOrErr: any): boolean => {
   );
 };
 
-async function pingSupabaseKeepalive() {
-  if (!supabaseAdmin) {
-    return { supabaseStatus: 'unconfigured', ok: true, timestamp: new Date().toISOString() };
+async function pingSingleSupabase(client: typeof supabaseAdmin, label: string) {
+  if (!client) {
+    return { status: 'unconfigured', ok: true };
   }
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await client
       .from('system_master_data')
       .select('dataset,payload')
       .eq('dataset', '_meta')
@@ -110,30 +116,47 @@ async function pingSupabaseKeepalive() {
       const paused = isSupabasePausedOrOffline(error);
       return {
         ok: false,
-        supabaseStatus: paused ? 'paused' : 'error',
+        status: paused ? 'paused' : 'error',
         error: paused
-          ? 'Supabase project appears paused or unreachable. Click "Resume project" in Supabase Dashboard.'
-          : error.message,
-        timestamp: new Date().toISOString()
+          ? `${label} appears paused or unreachable. Click "Resume project" in Supabase Dashboard.`
+          : error.message
       };
     }
     return {
       ok: true,
-      supabaseStatus: 'active',
-      version: data?.payload?.version ?? 0,
-      timestamp: new Date().toISOString()
+      status: 'active',
+      version: data?.payload?.version ?? null
     };
   } catch (err: any) {
     const paused = isSupabasePausedOrOffline(err);
     return {
       ok: false,
-      supabaseStatus: paused ? 'paused' : 'error',
+      status: paused ? 'paused' : 'error',
       error: paused
-        ? 'Supabase project appears paused or unreachable. Click "Resume project" in Supabase Dashboard.'
-        : (err?.message || 'Keepalive failed'),
-      timestamp: new Date().toISOString()
+        ? `${label} appears paused or unreachable. Click "Resume project" in Supabase Dashboard.`
+        : (err?.message || 'Keepalive failed')
     };
   }
+}
+
+async function pingSupabaseKeepalive() {
+  if (!supabaseAdmin) {
+    return { supabaseStatus: 'unconfigured', secondaryStatus: 'unconfigured', ok: true, timestamp: new Date().toISOString() };
+  }
+  const [primary, secondary] = await Promise.all([
+    pingSingleSupabase(supabaseAdmin, 'Cloud 1 (Primary)'),
+    pingSingleSupabase(supabaseSecondaryAdmin, 'Cloud 2 (Secondary)')
+  ]);
+  const allOk = primary.ok && (!supabaseSecondaryAdmin || secondary.ok);
+  return {
+    ok: allOk,
+    supabaseStatus: primary.status,
+    secondaryStatus: secondary.status,
+    dualCloudActive: isSupabaseSecondaryConfigured,
+    version: primary.version ?? 0,
+    error: primary.error || secondary.error,
+    timestamp: new Date().toISOString()
+  };
 }
 
 async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
@@ -279,7 +302,15 @@ app.get('/api/keepalive', asyncRoute(async (_req: AuthedRequest, res: Response) 
 // Public health check: open https://YOUR-SITE/api/health in a browser to confirm the API is deployed and configured.
 // Add ?deep=1 to also test the database table and storage.
 app.get('/api/health', asyncRoute(async (req: AuthedRequest, res: Response) => {
-  const out: any = { ok: true, runtime: IS_VERCEL ? 'vercel' : 'node', supabaseConfigured: isSupabaseAdminConfigured, deltaSync: true };
+  const out: any = {
+    ok: true,
+    runtime: IS_VERCEL ? 'vercel' : 'node',
+    supabaseConfigured: isSupabaseAdminConfigured,
+    secondaryConfigured: isSupabaseSecondaryConfigured,
+    dualCloudActive: isSupabaseSecondaryConfigured,
+    secondaryModulesCount: SECONDARY_FIELD_NAMES.length,
+    deltaSync: true
+  };
   if (req.query.deep && supabaseAdmin) {
     const { error } = await supabaseAdmin.from('system_master_data').select('dataset').limit(1);
     const paused = error ? isSupabasePausedOrOffline(error) : false;
@@ -291,6 +322,20 @@ app.get('/api/health', asyncRoute(async (req: AuthedRequest, res: Response) => {
       : 'ok';
     const { error: userErr } = await supabaseAdmin.from('users').select('uid').limit(1);
     out.usersTable = userErr ? `PROBLEM: ${userErr.message}` : 'ok';
+
+    if (supabaseSecondaryAdmin) {
+      const { error: secErr } = await supabaseSecondaryAdmin.from('system_master_data').select('dataset').limit(1);
+      const secPaused = secErr ? isSupabasePausedOrOffline(secErr) : false;
+      out.secondaryStatus = !secErr ? 'active' : secPaused ? 'paused' : 'error';
+      out.secondarySyncTable = secErr
+        ? secPaused
+          ? 'PAUSED: Cloud 2 Supabase project appears paused. Click "Resume project" in Supabase Dashboard.'
+          : `PROBLEM: ${secErr.message} (run supabase_sync_setup.sql in Cloud 2 Supabase SQL Editor)`
+        : 'ok';
+    } else {
+      out.secondaryStatus = 'unconfigured';
+      out.secondarySyncTable = 'not_configured';
+    }
   }
   res.json(out);
 }));
@@ -304,7 +349,8 @@ app.get('/api/active-app-data', asyncRoute(async (_req: AuthedRequest, res: Resp
   res.json({
     status: 'ACTIVATED',
     serverTime: new Date().toISOString(),
-    databaseBackend: 'supabase',
+    databaseBackend: isSupabaseSecondaryConfigured ? 'dual-supabase' : 'supabase',
+    dualCloudActive: isSupabaseSecondaryConfigured,
     version: masterData.version || 0,
     lastUpdated: masterData.lastUpdated,
     lastUpdatedBy: masterData.lastUpdatedBy,
@@ -586,6 +632,13 @@ app.delete('/api/admin/users/:uid', requireUserManagementAccess, asyncRoute(asyn
   res.json({ success: true });
 }));
 
+// System Admin-only: copy Inbound/Procurement/Contract/Log rows already in Cloud 1 to Cloud 2
+// and free duplicate Cloud 1 storage space immediately.
+app.post('/api/admin/migrate-secondary-cloud', requireAdmin, asyncRoute(async (_req: AuthedRequest, res: Response) => {
+  const summary = await migrateSecondaryDatasetsToCloud2();
+  res.json({ success: true, ...summary });
+}));
+
 // ------------------------------------------------------------------------------
 // HEALTH FACILITY MASTER LIST (stored in Supabase with the other central datasets)
 // ------------------------------------------------------------------------------
@@ -788,24 +841,26 @@ app.post('/api/send-dsp-email', requireWriteAccess, (req: AuthedRequest, res: Re
 });
 
 // ------------------------------------------------------------------------------
-// UPLOADED FILES - stored in Supabase Storage (private bucket), listed from a registry row in the DB.
-// (Serverless hosts such as Vercel have no persistent disk, so nothing is written locally.)
+// UPLOADED FILES - stored in Supabase Storage (Cloud 2 preferred when configured,
+// with automatic Cloud 1 fallback for both uploads and downloads).
 // Browsers upload straight to Storage through a signed URL, so large spreadsheets
 // never pass through this server (Vercel limits request bodies to 4.5 MB).
 // ------------------------------------------------------------------------------
-let bucketReady: Promise<void> | null = null;
-function ensureBucket(): Promise<void> {
-  if (!bucketReady) {
-    bucketReady = (async () => {
-      const sb = getSupabaseAdminOrThrow();
-      const { error } = await sb.storage.createBucket(UPLOAD_BUCKET, { public: false });
+const bucketReadyMap = new Map<string, Promise<void>>();
+function ensureBucket(sb: NonNullable<typeof supabaseAdmin>, bucketName: string, cacheKey: string): Promise<void> {
+  const key = `${cacheKey}:${bucketName}`;
+  let existing = bucketReadyMap.get(key);
+  if (!existing) {
+    existing = (async () => {
+      const { error } = await sb.storage.createBucket(bucketName, { public: false });
       if (error && !/already exists|duplicate/i.test(error.message || '')) throw error;
     })().catch((err: unknown) => {
-      bucketReady = null;
+      bucketReadyMap.delete(key);
       throw err;
     });
+    bucketReadyMap.set(key, existing);
   }
-  return bucketReady;
+  return existing;
 }
 
 const makeStoredName = (fileName: string) => {
@@ -824,9 +879,10 @@ interface FileRecordInput {
   module?: string;
   rowCount?: number;
   uploadedBy?: string;
+  storageCloud?: 'primary' | 'secondary';
 }
 
-function buildFileRecord({ safe, stored, sizeBytes, fileType, module: moduleName, rowCount, uploadedBy }: FileRecordInput) {
+function buildFileRecord({ safe, stored, sizeBytes, fileType, module: moduleName, rowCount, uploadedBy, storageCloud }: FileRecordInput) {
   return {
     id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     fileName: safe,
@@ -838,33 +894,65 @@ function buildFileRecord({ safe, stored, sizeBytes, fileType, module: moduleName
     rowCount: rowCount || 0,
     uploadedAt: new Date().toISOString(),
     uploadedBy: uploadedBy || 'System Admin',
+    storageCloud: storageCloud || 'primary',
     downloadUrl: `/api/download-file/${encodeURIComponent(stored)}`
   };
 }
 
-// Step 1: browser asks for a one-time signed upload URL
+// Step 1: browser asks for a one-time signed upload URL (Cloud 2 preferred when configured)
 app.post('/api/upload-file/sign', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
-  const sb = getSupabaseAdminOrThrow();
+  const primarySb = getSupabaseAdminOrThrow();
   const { fileName } = req.body || {};
   if (!fileName) return res.status(400).json({ error: 'fileName is required' });
-  await ensureBucket();
   const { safe, stored } = makeStoredName(String(fileName));
-  const { data, error } = await sb.storage.from(UPLOAD_BUCKET).createSignedUploadUrl(stored);
+
+  if (supabaseSecondaryAdmin) {
+    try {
+      await ensureBucket(supabaseSecondaryAdmin, SECONDARY_UPLOAD_BUCKET, 'secondary');
+      const { data, error } = await supabaseSecondaryAdmin.storage.from(SECONDARY_UPLOAD_BUCKET).createSignedUploadUrl(stored);
+      if (!error && data) {
+        return res.json({
+          cloud: 'secondary',
+          bucket: SECONDARY_UPLOAD_BUCKET,
+          path: data.path,
+          token: data.token,
+          signedUrl: data.signedUrl,
+          safeName: safe,
+          storedFileName: stored
+        });
+      }
+    } catch (secErr: any) {
+      console.warn('[Storage] Cloud 2 signed URL failed, falling back to Cloud 1:', secErr?.message || secErr);
+    }
+  }
+
+  await ensureBucket(primarySb, UPLOAD_BUCKET, 'primary');
+  const { data, error } = await primarySb.storage.from(UPLOAD_BUCKET).createSignedUploadUrl(stored);
   if (error) throw error;
-  res.json({ bucket: UPLOAD_BUCKET, path: data.path, token: data.token, safeName: safe, storedFileName: stored });
+  res.json({
+    cloud: 'primary',
+    bucket: UPLOAD_BUCKET,
+    path: data.path,
+    token: data.token,
+    signedUrl: data.signedUrl,
+    safeName: safe,
+    storedFileName: stored
+  });
 }));
 
 // Step 2: after the browser finished uploading, register the file
 app.post('/api/upload-file/complete', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
-  const { storedFileName, fileName, sizeBytes, fileType, module: moduleName, rowCount, uploadedBy } = req.body || {};
+  const { storedFileName, fileName, sizeBytes, fileType, module: moduleName, rowCount, uploadedBy, storageCloud } = req.body || {};
   if (!storedFileName || path.basename(String(storedFileName)) !== String(storedFileName)) {
     return res.status(400).json({ error: 'storedFileName is required' });
   }
+  const normalizedCloud = storageCloud === 'secondary' ? 'secondary' : 'primary';
   const fileRecord = buildFileRecord({
     safe: path.basename(String(fileName || storedFileName)),
     stored: String(storedFileName),
     sizeBytes: Number(sizeBytes) || 0,
-    fileType, module: moduleName, rowCount, uploadedBy
+    fileType, module: moduleName, rowCount, uploadedBy,
+    storageCloud: normalizedCloud
   });
   await addUploadRecord(fileRecord);
   res.json({ success: true, fileRecord });
@@ -872,19 +960,50 @@ app.post('/api/upload-file/complete', requireWriteAccess, asyncRoute(async (req:
 
 // Legacy single-request upload (small files only; kept for older clients)
 app.post('/api/upload-file', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
-  const sb = getSupabaseAdminOrThrow();
+  const primarySb = getSupabaseAdminOrThrow();
   const { fileName, fileDataBase64, fileType, module: moduleName, rowCount, uploadedBy } = req.body || {};
   if (!fileName || !fileDataBase64) {
     return res.status(400).json({ error: 'fileName and fileDataBase64 are required' });
   }
-  await ensureBucket();
   const { safe, stored } = makeStoredName(String(fileName));
   const buffer = Buffer.from(String(fileDataBase64).replace(/^data:.*?;base64,/, ''), 'base64');
-  const { error } = await sb.storage.from(UPLOAD_BUCKET).upload(stored, buffer, {
-    contentType: 'application/octet-stream'
+
+  let usedCloud: 'primary' | 'secondary' = 'primary';
+  if (supabaseSecondaryAdmin) {
+    try {
+      await ensureBucket(supabaseSecondaryAdmin, SECONDARY_UPLOAD_BUCKET, 'secondary');
+      const { error } = await supabaseSecondaryAdmin.storage.from(SECONDARY_UPLOAD_BUCKET).upload(stored, buffer, {
+        contentType: 'application/octet-stream'
+      });
+      if (!error) {
+        usedCloud = 'secondary';
+      } else {
+        throw error;
+      }
+    } catch (secErr: any) {
+      console.warn('[Storage] Cloud 2 small-file upload failed, falling back to Cloud 1:', secErr?.message || secErr);
+      usedCloud = 'primary';
+    }
+  }
+
+  if (usedCloud === 'primary') {
+    await ensureBucket(primarySb, UPLOAD_BUCKET, 'primary');
+    const { error } = await primarySb.storage.from(UPLOAD_BUCKET).upload(stored, buffer, {
+      contentType: 'application/octet-stream'
+    });
+    if (error) throw error;
+  }
+
+  const fileRecord = buildFileRecord({
+    safe,
+    stored,
+    sizeBytes: buffer.length,
+    fileType,
+    module: moduleName,
+    rowCount,
+    uploadedBy,
+    storageCloud: usedCloud
   });
-  if (error) throw error;
-  const fileRecord = buildFileRecord({ safe, stored, sizeBytes: buffer.length, fileType, module: moduleName, rowCount, uploadedBy });
   await addUploadRecord(fileRecord);
   res.json({ success: true, fileRecord });
 }));
@@ -895,16 +1014,35 @@ app.get('/api/uploaded-files', asyncRoute(async (_req: AuthedRequest, res: Respo
 }));
 
 app.get('/api/download-file/:storedFileName', asyncRoute(async (req: AuthedRequest, res: Response) => {
-  const sb = getSupabaseAdminOrThrow();
+  const primarySb = getSupabaseAdminOrThrow();
   const rawParam = Array.isArray(req.params.storedFileName) ? req.params.storedFileName[0] : req.params.storedFileName;
   const stored = path.basename(String(rawParam || ''));
   const registry = await getUploadRegistry();
   const rec = registry.find((r: any) => r.storedFileName === stored);
-  const { data, error } = await sb.storage
-    .from(UPLOAD_BUCKET)
-    .createSignedUrl(stored, 120, { download: rec ? rec.fileName : true });
-  if (error || !data) return res.status(404).json({ error: 'File not found in storage' });
-  res.redirect(302, data.signedUrl);
+  const downloadOption = rec ? rec.fileName : true;
+
+  const tryList: Array<{ sb: NonNullable<typeof supabaseAdmin>; bucket: string }> =
+    rec?.storageCloud === 'secondary' && supabaseSecondaryAdmin
+      ? [
+          { sb: supabaseSecondaryAdmin, bucket: SECONDARY_UPLOAD_BUCKET },
+          { sb: primarySb, bucket: UPLOAD_BUCKET }
+        ]
+      : supabaseSecondaryAdmin
+      ? [
+          { sb: primarySb, bucket: UPLOAD_BUCKET },
+          { sb: supabaseSecondaryAdmin, bucket: SECONDARY_UPLOAD_BUCKET }
+        ]
+      : [{ sb: primarySb, bucket: UPLOAD_BUCKET }];
+
+  for (const target of tryList) {
+    const { data, error } = await target.sb.storage
+      .from(target.bucket)
+      .createSignedUrl(stored, 120, { download: downloadOption });
+    if (!error && data?.signedUrl) {
+      return res.redirect(302, data.signedUrl);
+    }
+  }
+  return res.status(404).json({ error: 'File not found in storage' });
 }));
 
 // On Vercel the static site (dist/) and SPA fallback are served by Vercel itself (see vercel.json);

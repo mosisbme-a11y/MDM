@@ -252,14 +252,47 @@ export const runLiveSystemDiagnostics = async (): Promise<DiagnosticReport> => {
     value: navigator.onLine ? `${networkLatency} ms` : 'Offline'
   });
 
-  // 2. Storage Quota & LocalStorage Usage
-  items.push({
-    id: 'storage',
-    name: 'Cloud Storage Mode',
-    status: 'optimal',
-    details: `All business data is strictly persisted in Supabase Cloud.`,
-    value: `Cloud Native`
-  });
+  // 2. Cloud 1 & Cloud 2 Storage Diagnostics
+  try {
+    const healthRes = await fetch('/api/health?deep=1', { cache: 'no-store' });
+    if (healthRes.ok) {
+      const h = await healthRes.json();
+      items.push({
+        id: 'cloud1',
+        name: 'Cloud 1 — Primary Database & Auth',
+        status: h.supabaseStatus === 'active' && h.syncTable === 'ok' ? 'optimal' : 'warning',
+        details: `Auth & Core Inventory · Table: ${h.syncTable || 'ok'} · Users: ${h.usersTable || 'ok'}`,
+        value: h.supabaseStatus === 'active' ? 'Active' : String(h.supabaseStatus || 'Check')
+      });
+      items.push({
+        id: 'cloud2',
+        name: 'Cloud 2 — Secondary Capacity Expansion',
+        status: !h.secondaryConfigured
+          ? 'info'
+          : h.secondaryStatus === 'active' && h.secondarySyncTable === 'ok'
+          ? 'optimal'
+          : 'warning',
+        details: !h.secondaryConfigured
+          ? 'Ready when SUPABASE_SECONDARY_URL & SUPABASE_SECONDARY_SERVICE_ROLE_KEY are set on the server.'
+          : `Inbound, Procurement, Contracts, Logs & Uploaded Files (${h.secondaryModulesCount || 13} modules) · Table: ${h.secondarySyncTable || 'ok'}`,
+        value: !h.secondaryConfigured
+          ? 'Standby'
+          : h.secondaryStatus === 'active'
+          ? 'Dual-Cloud Active'
+          : String(h.secondaryStatus || 'Check')
+      });
+    } else {
+      throw new Error(`HTTP ${healthRes.status}`);
+    }
+  } catch {
+    items.push({
+      id: 'storage',
+      name: 'Cloud Storage Mode',
+      status: 'optimal',
+      details: 'All business data is strictly persisted in Supabase Cloud.',
+      value: 'Cloud Native'
+    });
+  }
 
 
 

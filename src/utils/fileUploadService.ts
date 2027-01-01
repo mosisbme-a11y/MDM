@@ -11,14 +11,13 @@ export interface UploadedFileRecord {
   rowCount: number;
   uploadedAt: string;
   uploadedBy: string;
+  storageCloud?: 'primary' | 'secondary';
   downloadUrl: string;
 }
 
 /**
- * Uploads a browser File straight to Supabase Storage through a one-time signed URL
- * (large spreadsheets never pass through the API server), then registers it.
- * Falls back to the small-file base64 endpoint if direct upload is unavailable.
- * Also adds it to the local documents archive and dispatches an update event.
+ * Uploads a browser File straight to Supabase Storage (Cloud 2 preferred when active,
+ * otherwise Cloud 1) through a one-time signed URL, then registers it.
  */
 export async function uploadAndRecordFile(
   file: File,
@@ -32,24 +31,40 @@ export async function uploadAndRecordFile(
 
   let fileRecord: UploadedFileRecord | null = null;
   try {
-    // 1) direct upload
-    if (supabase) {
-      const signRes = await post('/api/upload-file/sign', { fileName: file.name });
-      if (signRes.ok) {
-        const sign = await signRes.json();
+    // 1) direct signed upload (Cloud 2 via presigned URL or Cloud 1 via SDK)
+    const signRes = await post('/api/upload-file/sign', { fileName: file.name });
+    if (signRes.ok) {
+      const sign = await signRes.json();
+      if (sign.cloud === 'secondary' && sign.signedUrl) {
+        const formData = new FormData();
+        formData.append('cacheControl', '3600');
+        formData.append('', file);
+        const putRes = await fetch(sign.signedUrl, {
+          method: 'PUT',
+          headers: { 'x-upsert': 'false' },
+          body: formData
+        });
+        if (!putRes.ok) {
+          throw new Error(`Cloud 2 direct upload failed (${putRes.status})`);
+        }
+      } else if (supabase) {
         const { error } = await supabase.storage.from(sign.bucket).uploadToSignedUrl(sign.path, sign.token, file);
         if (error) throw error;
-        const doneRes = await post('/api/upload-file/complete', {
-          storedFileName: sign.storedFileName,
-          fileName: file.name,
-          sizeBytes: file.size,
-          fileType,
-          module: moduleName,
-          rowCount,
-          uploadedBy
-        });
-        if (doneRes.ok) fileRecord = (await doneRes.json()).fileRecord || null;
+      } else {
+        throw new Error('No browser storage upload transport available');
       }
+
+      const doneRes = await post('/api/upload-file/complete', {
+        storedFileName: sign.storedFileName,
+        fileName: file.name,
+        sizeBytes: file.size,
+        fileType,
+        module: moduleName,
+        rowCount,
+        uploadedBy,
+        storageCloud: sign.cloud || 'primary'
+      });
+      if (doneRes.ok) fileRecord = (await doneRes.json()).fileRecord || null;
     }
 
     // 2) fallback for small files

@@ -2,7 +2,7 @@ import fs from 'fs';
 import { createHash } from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { supabaseAdmin } from './server_supabase.js';
+import { supabaseAdmin, supabaseSecondaryAdmin } from './server_supabase.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,6 +52,24 @@ const OBJECT_FIELDS = [
   'dspReceivedMohRecord',
   'dspReceivedEpssRecord'
 ];
+
+// Datasets automatically routed to Cloud 2 (Secondary Supabase) when configured.
+// Core inventory, master data, outbound DSP, and _meta stay on Cloud 1 (Primary).
+const SECONDARY_FIELDS = new Set([
+  'programMdRecords',
+  'supplyPlanRecords',
+  'committedDemandRecords',
+  'donationReceivingRecords',
+  'agreements',
+  'uploadedAgreementBatches',
+  'agreementProcurementRecords',
+  'contractManagementRecords',
+  'installationWarrantyRecords',
+  'nationalSpecRecords',
+  'procurementTeamRecords',
+  'mohMdRecords',
+  'procurementWorkflowRecords'
+]);
 
 const COUNT_KEY = {
   items: 'items',
@@ -119,6 +137,18 @@ function writeLocalStore(storeData) {
 
 function requireClient() {
   return supabaseAdmin;
+}
+
+function getSecondaryClient() {
+  return supabaseSecondaryAdmin || null;
+}
+
+function isSecondaryField(field) {
+  return Boolean(getSecondaryClient() && SECONDARY_FIELDS.has(field));
+}
+
+function getTargetClientForField(field) {
+  return isSecondaryField(field) ? getSecondaryClient() : requireClient();
 }
 
 async function readMeta() {
@@ -244,13 +274,45 @@ export async function getMasterData() {
 
   inflightFetchPromise = (async () => {
     try {
-      const rows = await fetchAllMasterRowsPaginated(client);
-      if (rows.length === 0 && !meta) {
+      const secondaryClient = getSecondaryClient();
+      const [primaryRows, secondaryRows] = await Promise.all([
+        fetchAllMasterRowsPaginated(client),
+        secondaryClient
+          ? fetchAllMasterRowsPaginated(secondaryClient).catch((err) => {
+              console.warn('[Supabase Cloud 2] Read warning during getMasterData:', err?.message || err);
+              return [];
+            })
+          : Promise.resolve([])
+      ]);
+
+      if (primaryRows.length === 0 && secondaryRows.length === 0 && !meta) {
         const def = DEFAULT_META();
         for (const f of ARRAY_FIELDS) def[f] = [];
         return def;
       }
-      const result = parseMasterDataRows(rows, meta);
+
+      // If Cloud 2 has chunks for a secondary field, prefer Cloud 2; otherwise fall back cleanly to Cloud 1.
+      let mergedRows = primaryRows;
+      if (secondaryClient && secondaryRows.length > 0) {
+        const secondaryFieldsPresent = new Set();
+        const filteredSecondary = [];
+        for (const row of secondaryRows) {
+          const [field] = String(row.dataset || '').split(':');
+          if (SECONDARY_FIELDS.has(field)) {
+            secondaryFieldsPresent.add(field);
+            filteredSecondary.push(row);
+          }
+        }
+        mergedRows = [
+          ...primaryRows.filter((row) => {
+            const [field] = String(row.dataset || '').split(':');
+            return !secondaryFieldsPresent.has(field);
+          }),
+          ...filteredSecondary
+        ];
+      }
+
+      const result = parseMasterDataRows(mergedRows, meta);
       cachedMasterData = result;
       cachedVersion = result.version || (meta && meta.version) || 0;
       writeLocalStore(result);
@@ -281,6 +343,7 @@ export async function getMasterDataStatus() {
     lastUpdatedBy: meta.lastUpdatedBy || 'System Admin',
     updateKind: meta.updateKind || 'Master Inventory',
     serverTime: new Date().toISOString(),
+    dualCloudActive: Boolean(getSecondaryClient()),
     counts: meta.counts
   };
 }
@@ -415,7 +478,17 @@ async function doSave(updates) {
   }
 
   for (const { field, incoming } of arrayWrites) {
-    await writeChunked(client, field, incoming, now);
+    const targetClient = getTargetClientForField(field);
+    await writeChunked(targetClient, field, incoming, now);
+    if (isSecondaryField(field) && client && targetClient !== client) {
+      // Remove legacy duplicate chunks from Cloud 1 once Cloud 2 holds the field
+      try {
+        await client.from(TABLE).delete().like('dataset', `${field}:%`);
+        await client.from(TABLE).delete().eq('dataset', field);
+      } catch (cleanupErr) {
+        console.warn(`[Supabase Dual-Cloud] Non-fatal Cloud 1 cleanup warning for ${field}:`, cleanupErr?.message || cleanupErr);
+      }
+    }
   }
 
   const chunks = { ...(meta.chunks || {}) };
@@ -518,10 +591,14 @@ export async function getManifest() {
     missing.push(...needListing);
 
     if (missing.length && client) {
-      // Datasets written before delta sync existed (or by the full-save endpoint): list their rows, hashes unknown.
+      // Datasets written before delta sync existed (or by the full-save endpoint): list their rows across both clouds.
       let keys = [];
       try {
-        const { data, error } = await client.from(TABLE).select('dataset');
+        const secondaryClient = getSecondaryClient();
+        const [{ data, error }, secRes] = await Promise.all([
+          client.from(TABLE).select('dataset'),
+          secondaryClient ? secondaryClient.from(TABLE).select('dataset') : Promise.resolve({ data: [], error: null })
+        ]);
         if (error) {
           if (error.message?.includes('does not exist')) {
             console.warn('[Supabase Store] Table missing during manifest list, returning empty keys');
@@ -530,7 +607,11 @@ export async function getManifest() {
             throw new Error(`Supabase manifest read failed: ${error.message}`);
           }
         }
-        keys = (data || []).map((r) => String(r.dataset));
+        const primaryKeys = (data || []).map((r) => String(r.dataset));
+        const secondaryKeys = (!secRes?.error && Array.isArray(secRes?.data))
+          ? secRes.data.map((r) => String(r.dataset))
+          : [];
+        keys = Array.from(new Set([...primaryKeys, ...secondaryKeys]));
       } catch (e) {
         console.warn('[Supabase Store] Manifest list error:', e.message);
       }
@@ -555,6 +636,7 @@ export async function getManifest() {
       lastUpdatedBy: meta.lastUpdatedBy || 'System Admin',
       updateKind: meta.updateKind || 'Master Inventory',
       serverTime: new Date().toISOString(),
+      dualCloudActive: Boolean(getSecondaryClient()),
       counts: meta.counts,
       chunkSize: CHUNK_SIZE,
       fields
@@ -602,9 +684,20 @@ export async function getDatasetRow(key) {
     const index = parseInt(idx, 10) || 0;
     return records.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE);
   }
-  const { data, error } = await client.from(TABLE).select('payload').eq('dataset', k).maybeSingle();
+  const [field] = k.split(':');
+  const targetClient = getTargetClientForField(field);
+  const { data, error } = await targetClient.from(TABLE).select('payload').eq('dataset', k).maybeSingle();
   if (error) throw new Error(`Supabase read (${k}) failed: ${error.message}`);
-  return data ? data.payload : OBJECT_FIELDS.includes(k) ? {} : [];
+  if (data) return data.payload;
+
+  // Seamless Cloud 1 fallback if Cloud 2 doesn't have this row yet (before migration)
+  if (targetClient !== client) {
+    const { data: fallbackData, error: fallbackErr } = await client.from(TABLE).select('payload').eq('dataset', k).maybeSingle();
+    if (!fallbackErr && fallbackData) {
+      return fallbackData.payload;
+    }
+  }
+  return OBJECT_FIELDS.includes(k) ? {} : [];
 }
 
 /** Writes one chunk. The version is NOT bumped until commitMasterData() is called. */
@@ -621,7 +714,8 @@ export async function putChunk(field, index, payload) {
     writeLocalStore(local);
     return;
   }
-  const { error } = await client
+  const targetClient = getTargetClientForField(field);
+  const { error } = await targetClient
     .from(TABLE)
     .upsert({ dataset: chunkKey(field, index), payload, updated_at: new Date().toISOString() }, { onConflict: 'dataset' });
   if (error) throw new Error(`Supabase write failed (${field}:${index}): ${error.message}`);
@@ -689,15 +783,25 @@ export async function commitMasterData({ fields = {}, categoryThresholds, update
 
     // Remove chunks beyond the new length (only when the dataset could have shrunk / was never tracked)
     for (const [field, info] of Object.entries(accepted)) {
+      const targetClient = getTargetClientForField(field);
       const prev = chunks[field];
       if (!prev || prev.hashes.length > info.hashes.length) {
-        const { data: list, error: listError } = await client.from(TABLE).select('dataset').like('dataset', `${field}:%`);
+        const { data: list, error: listError } = await targetClient.from(TABLE).select('dataset').like('dataset', `${field}:%`);
         if (listError) throw new Error(`Supabase cleanup failed (${field}): ${listError.message}`);
         const keep = new Set(info.hashes.map((_, i) => chunkKey(field, i)));
         const stale = (list || []).map((r) => r.dataset).filter((k) => !keep.has(k));
         stale.push(field); // old single-row format
-        const { error: delError } = await client.from(TABLE).delete().in('dataset', stale);
+        const { error: delError } = await targetClient.from(TABLE).delete().in('dataset', stale);
         if (delError) throw new Error(`Supabase cleanup failed (${field}): ${delError.message}`);
+      }
+      if (isSecondaryField(field) && targetClient !== client) {
+        // Free Cloud 1 space by removing old duplicate chunks for this secondary field
+        try {
+          await client.from(TABLE).delete().like('dataset', `${field}:%`);
+          await client.from(TABLE).delete().eq('dataset', field);
+        } catch (cleanupErr) {
+          console.warn(`[Supabase Dual-Cloud] Non-fatal Cloud 1 cleanup warning for ${field}:`, cleanupErr?.message || cleanupErr);
+        }
       }
       chunks[field] = { hashes: info.hashes };
       counts[COUNT_KEY[field]] = info.total;
@@ -782,21 +886,30 @@ export async function addUploadRecord(record) {
 }
 
 // ------------------------------------------------------------------------------
-// Master-data upload/audit log (shared, newest first, capped)
+// Master-data upload/audit log (stored on Cloud 2 when configured, fallback to Cloud 1)
 // ------------------------------------------------------------------------------
 const LOGS_KEY = 'master_data_logs';
 const MAX_LOGS = 200;
 
 export async function getMasterDataLogs() {
-  const client = requireClient();
-  if (!client) {
+  const primary = requireClient();
+  const secondary = getSecondaryClient();
+  if (!primary) {
     const store = readLocalStore();
     return Array.isArray(store.master_data_logs) ? store.master_data_logs : [];
   }
+  const targetClient = secondary || primary;
   try {
-    const { data, error } = await client.from(TABLE).select('payload').eq('dataset', LOGS_KEY).maybeSingle();
+    const { data, error } = await targetClient.from(TABLE).select('payload').eq('dataset', LOGS_KEY).maybeSingle();
     if (error) throw new Error(`Supabase read (logs) failed: ${error.message}`);
-    return data && Array.isArray(data.payload) ? data.payload : [];
+    if (data && Array.isArray(data.payload) && data.payload.length > 0) {
+      return data.payload;
+    }
+    if (secondary) {
+      const { data: pData } = await primary.from(TABLE).select('payload').eq('dataset', LOGS_KEY).maybeSingle();
+      if (pData && Array.isArray(pData.payload)) return pData.payload;
+    }
+    return [];
   } catch (err) {
     console.warn('[Supabase Store] getMasterDataLogs fallback:', err?.message || err);
     const store = readLocalStore();
@@ -805,8 +918,9 @@ export async function getMasterDataLogs() {
 }
 
 export async function addMasterDataLog(log) {
-  const client = requireClient();
-  if (!client) {
+  const primary = requireClient();
+  const secondary = getSecondaryClient();
+  if (!primary) {
     const store = readLocalStore();
     store.master_data_logs = Array.isArray(store.master_data_logs) ? store.master_data_logs : [];
     store.master_data_logs.unshift(log);
@@ -814,11 +928,56 @@ export async function addMasterDataLog(log) {
     writeLocalStore(store);
     return log;
   }
+  const targetClient = secondary || primary;
   const logs = await getMasterDataLogs();
   logs.unshift(log);
-  const { error } = await client
+  const { error } = await targetClient
     .from(TABLE)
     .upsert({ dataset: LOGS_KEY, payload: logs.slice(0, MAX_LOGS), updated_at: new Date().toISOString() }, { onConflict: 'dataset' });
   if (error) throw new Error(`Supabase write (logs) failed: ${error.message}`);
   return log;
 }
+
+/**
+ * Migrates existing Secondary module chunks and audit logs from Cloud 1 to Cloud 2,
+ * then removes the old Cloud 1 copies so Cloud 1 immediately reclaims space.
+ */
+export async function migrateSecondaryDatasetsToCloud2() {
+  const primary = requireClient();
+  const secondary = getSecondaryClient();
+  if (!primary || !secondary) {
+    throw new Error('Both Cloud 1 and Cloud 2 Supabase credentials must be configured before migrating.');
+  }
+  const { data: primaryRows, error: readErr } = await primary.from(TABLE).select('dataset,payload,updated_at');
+  if (readErr) throw new Error(`Failed reading Cloud 1 rows: ${readErr.message}`);
+
+  const rowsToMove = (primaryRows || []).filter((r) => {
+    if (r.dataset === LOGS_KEY) return true;
+    const [field] = String(r.dataset || '').split(':');
+    return SECONDARY_FIELDS.has(field);
+  });
+
+  if (rowsToMove.length === 0) {
+    return { movedRows: 0, cleanedPrimaryRows: 0, message: 'All secondary datasets are already on Cloud 2.' };
+  }
+
+  for (const row of rowsToMove) {
+    const { error: upErr } = await secondary
+      .from(TABLE)
+      .upsert({ dataset: row.dataset, payload: row.payload, updated_at: row.updated_at || new Date().toISOString() }, { onConflict: 'dataset' });
+    if (upErr) throw new Error(`Failed copying ${row.dataset} to Cloud 2: ${upErr.message}`);
+  }
+
+  const keysToClean = rowsToMove.map((r) => r.dataset);
+  const { error: delErr } = await primary.from(TABLE).delete().in('dataset', keysToClean);
+  if (delErr) throw new Error(`Copied to Cloud 2, but Cloud 1 cleanup failed: ${delErr.message}`);
+
+  cachedVersion = -1;
+  return {
+    movedRows: rowsToMove.length,
+    cleanedPrimaryRows: keysToClean.length,
+    message: `Moved ${rowsToMove.length} dataset chunk(s) to Cloud 2 and reclaimed space on Cloud 1.`
+  };
+}
+
+export const SECONDARY_FIELD_NAMES = Array.from(SECONDARY_FIELDS);

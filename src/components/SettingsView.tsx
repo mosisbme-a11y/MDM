@@ -330,6 +330,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [copiedReport, setCopiedReport] = useState(false);
   const [diagnosticReport, setDiagnosticReport] = useState<DiagnosticReport | null>(null);
   const [isRunningDiag, setIsRunningDiag] = useState(false);
+  const [isMigratingCloud2, setIsMigratingCloud2] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // User Access & Credential Management State
@@ -490,6 +491,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       // fallback
     } finally {
       setIsRunningDiag(false);
+    }
+  };
+
+  const handleMigrateToCloud2 = async () => {
+    if (!isAdmin || isMigratingCloud2) return;
+    setIsMigratingCloud2(true);
+    try {
+      const res = await fetch('/api/admin/migrate-secondary-cloud', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        triggerSuccess(data?.error || (language === 'am' ? 'ወደ Cloud 2 ማዛወር አልተቻለም' : 'Cloud 2 migration could not complete'));
+        return;
+      }
+      const movedCount = Array.isArray(data?.migrated) ? data.migrated.length : 0;
+      const freedCount = Array.isArray(data?.removedFromPrimary) ? data.removedFromPrimary.length : 0;
+      triggerSuccess(
+        language === 'am'
+          ? `${movedCount} የውሂብ ስብስቦች ወደ Cloud 2 ተዛውረዋል`
+          : `Cloud 2 sync complete: ${movedCount} dataset group(s) migrated, ${freedCount} freed from Cloud 1.`
+      );
+      const report = await runLiveSystemDiagnostics();
+      setDiagnosticReport(report);
+    } catch {
+      triggerSuccess(language === 'am' ? 'ከCloud 2 ጋር መገናኘት አልተቻለም' : 'Could not reach server for Cloud 2 migration');
+    } finally {
+      setIsMigratingCloud2(false);
     }
   };
 
@@ -2146,7 +2173,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              {isAdmin && diagnosticReport?.items.some((i) => i.id === 'cloud2' && i.status === 'optimal') && (
+                <button
+                  onClick={handleMigrateToCloud2}
+                  disabled={isMigratingCloud2}
+                  className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-emerald-200 disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isMigratingCloud2 ? 'animate-spin' : ''}`} />
+                  <span>
+                    {isMigratingCloud2
+                      ? (language === 'am' ? 'ወደ Cloud 2 በማዛወር ላይ...' : 'Migrating to Cloud 2...')
+                      : (language === 'am' ? 'ውሂብ ወደ Cloud 2 አዛውር' : 'Migrate Data to Cloud 2')}
+                  </span>
+                </button>
+              )}
+
               {diagnosticReport && (
                 <button
                   onClick={handleCopyDiagnosticReport}

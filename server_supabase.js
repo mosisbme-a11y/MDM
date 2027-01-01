@@ -23,11 +23,15 @@ const DEFAULT_SUPABASE_URL = 'https://oyfhffheomcrrcmerodx.supabase.co';
 const DEFAULT_SUPABASE_SERVICE_ROLE_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95ZmhmZmhlb21jcnJjbWVyb2R4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MzY5Mjg2NywiZXhwIjoyMTA5MjY4ODY3fQ.WIkME2B7LmHYQ60K0yzpglaZZp18Vu9U_yxtr8FILwU';
 
-let rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL).trim();
-if (rawUrl && !rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) {
-  rawUrl = `https://${rawUrl.replace(/\.supabase\.co$/, '')}.supabase.co`;
-}
-const url = rawUrl;
+const normalizeSupabaseUrl = (raw) => {
+  let trimmed = String(raw || '').trim();
+  if (trimmed && !trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+    trimmed = `https://${trimmed.replace(/\.supabase\.co$/, '')}.supabase.co`;
+  }
+  return trimmed;
+};
+
+const url = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL);
 const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || DEFAULT_SUPABASE_SERVICE_ROLE_KEY).trim();
 
 const isValidUrl = (u) => {
@@ -41,10 +45,10 @@ const isValidUrl = (u) => {
 };
 
 export const isSupabaseAdminConfigured = Boolean(
-  url && 
-  serviceKey && 
+  url &&
+  serviceKey &&
   isValidUrl(url) &&
-  !url.includes('your-project-id') && 
+  !url.includes('your-project-id') &&
   !serviceKey.includes('your-service')
 );
 
@@ -55,11 +59,37 @@ if (isSupabaseAdminConfigured) {
       auth: { persistSession: false, autoRefreshToken: false }
     });
   } catch (err) {
-    console.error('[Supabase] CRITICAL: Failed to initialize Admin Client:', err.message);
+    console.error('[Supabase] CRITICAL: Failed to initialize Primary Admin Client:', err.message);
   }
 }
 
 export const supabaseAdmin = adminClient;
+
+// Optional Cloud 2 (Secondary Supabase) for offloading Inbound/Procurement/Contracts/Files
+const secondaryUrl = normalizeSupabaseUrl(process.env.SUPABASE_SECONDARY_URL || '');
+const secondaryKey = String(process.env.SUPABASE_SECONDARY_SERVICE_ROLE_KEY || '').trim();
+
+export const isSupabaseSecondaryConfigured = Boolean(
+  secondaryUrl &&
+  secondaryKey &&
+  isValidUrl(secondaryUrl) &&
+  !secondaryUrl.includes('your-project-id') &&
+  !secondaryKey.includes('your-service') &&
+  secondaryUrl !== url
+);
+
+let secondaryClient = null;
+if (isSupabaseSecondaryConfigured) {
+  try {
+    secondaryClient = createClient(secondaryUrl, secondaryKey, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+  } catch (err) {
+    console.error('[Supabase Cloud 2] CRITICAL: Failed to initialize Secondary Admin Client:', err.message);
+  }
+}
+
+export const supabaseSecondaryAdmin = secondaryClient;
 
 if (!isSupabaseAdminConfigured) {
   console.warn(
@@ -67,4 +97,6 @@ if (!isSupabaseAdminConfigured) {
     'Backend data sync and admin auth features will be disabled. ' +
     'Ensure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set correctly in your environment.'
   );
+} else if (isSupabaseSecondaryConfigured) {
+  console.log('[Supabase] Dual-Cloud mode active: Cloud 1 (Primary) + Cloud 2 (Secondary) connected.');
 }
