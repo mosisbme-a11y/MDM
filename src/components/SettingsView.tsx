@@ -3808,7 +3808,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB CONTENT: USER GUIDE */}
-      {activeSection === 'user-guide' && <UserGuideView />}
+      {activeSection === 'user-guide' && (
+        <UserGuideView
+          currentUser={currentUser}
+          accessScope={effectiveScope}
+          hfListItems={hfListItems}
+        />
+      )}
 
       {/* Upload Modals Triggered from Data Upload Center */}
       {isMultipleStockUploadOpen && (
