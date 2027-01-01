@@ -49,9 +49,11 @@ import {
   Send,
   Landmark,
   ChevronDown,
-  Search
+  Search,
+  BookOpen
 } from 'lucide-react';
 import { Language } from '../utils/localization';
+import { UserGuideView } from './UserGuideView';
 import {
   HeaderNavThemeId,
   MasterDataLog,
@@ -132,10 +134,13 @@ import {
   getAssignableHubSummaries,
   getAssignableRegionSummaries,
   getDefaultActivitiesForRole,
+  getPresetIdForRole,
   hasSettingsSectionAccess,
   hasUploadCenterToolAccess,
+  isViewerRole,
   normalizeAllowedActivitiesList,
-  resolveUserAccessScope
+  resolveUserAccessScope,
+  stripViewerRestrictedActivities
 } from '../utils/accessScope';
 
 interface SettingsViewProps {
@@ -195,7 +200,7 @@ interface SettingsViewProps {
   onNavigateTab?: (tab: string) => void;
 }
 
-type SettingsSection = 'general' | 'appearance' | 'theme-creator' | 'thresholds' | 'notifications' | 'backup' | 'logs' | 'moh-history' | 'diagnostics' | 'users' | 'upload-center';
+type SettingsSection = 'general' | 'appearance' | 'theme-creator' | 'thresholds' | 'notifications' | 'backup' | 'logs' | 'moh-history' | 'diagnostics' | 'users' | 'upload-center' | 'user-guide';
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   language,
@@ -300,12 +305,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const canAccessSection = React.useCallback(
     (sectionId: SettingsSection): boolean =>
-      hasAdminAccess || hasSettingsSectionAccess(effectiveScope, sectionId),
+      sectionId === 'user-guide' || hasAdminAccess || hasSettingsSectionAccess(effectiveScope, sectionId),
     [hasAdminAccess, effectiveScope]
   );
 
-  const canManageUsers = canAccessSection('users');
-  const canUseUploadCenter = canAccessSection('upload-center');
+  const canManageUsers = !effectiveScope.isReadOnly && canAccessSection('users');
+  const canUseUploadCenter = !effectiveScope.isReadOnly && canAccessSection('upload-center');
 
   useEffect(() => {
     const handleOpenUploadCenter = () => {
@@ -348,7 +353,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
-  const [newUserRole, setNewUserRole] = useState('Branch MD Focal');
+  const [newUserRole, setNewUserRole] = useState('Branch Level');
   const [newUserHub, setNewUserHub] = useState('Hawassa Hub (Sidama)');
   const [isNewUserAdmin, setIsNewUserAdmin] = useState(false);
   const [newUserActivities, setNewUserActivities] = useState<string[]>(() => getDefaultActivitiesForRole('hub', false));
@@ -366,7 +371,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [assignedPasswordInput, setAssignedPasswordInput] = useState('');
   const [userReferenceView, setUserReferenceView] = useState<'none' | 'activities' | 'regions' | 'hubs'>('none');
   const [activityMatrixRoleFilter, setActivityMatrixRoleFilter] = useState<'all' | 'moh' | 'region' | 'hub' | 'national'>('moh');
-  const [userScopeFilter, setUserScopeFilter] = useState<'all' | 'national' | 'moh' | 'region' | 'hub'>('all');
+  const [userScopeFilter, setUserScopeFilter] = useState<'all' | 'admin' | 'national' | 'region' | 'branch' | 'viewer'>('all');
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const [isActivityDropdownOpen, setIsActivityDropdownOpen] = useState(false);
   const [activitySearchQuery, setActivitySearchQuery] = useState('');
@@ -439,7 +444,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         'logs',
         'moh-history',
         'users',
-        'upload-center'
+        'upload-center',
+        'user-guide'
       ];
       const firstAllowed = allOrder.find(sec => canAccessSection(sec));
       if (firstAllowed && firstAllowed !== activeSection) {
@@ -592,6 +598,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
     try {
+      const targetIsViewer = isViewerRole(newUserRole, isNewUserAdmin);
+      const finalActivities = isNewUserAdmin
+        ? undefined
+        : targetIsViewer
+        ? stripViewerRestrictedActivities(newUserActivities)
+        : newUserActivities;
       await addAuthorizedUser({
         email: newUserEmail.trim(),
         password: newUserPassword,
@@ -599,7 +611,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         role: newUserRole.trim(),
         hub: newUserHub.trim(),
         isAdmin: isNewUserAdmin,
-        allowedActivities: isNewUserAdmin ? undefined : newUserActivities
+        allowedActivities: finalActivities
       });
       await reloadUsers();
       setIsAddUserModalOpen(false);
@@ -673,13 +685,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     setIsSavingUserEdit(true);
     try {
+      const targetIsViewer = isViewerRole(editUserRole, editUserIsAdmin);
+      const finalActivities = editUserIsAdmin
+        ? null
+        : targetIsViewer
+        ? stripViewerRestrictedActivities(editUserActivities)
+        : editUserActivities;
       await updateAuthorizedUser(editingUser.id, {
         name: editUserName.trim(),
         role: editUserRole.trim(),
         hub: editUserHub.trim(),
         isAdmin: editUserIsAdmin,
         isActive: editUserIsActive,
-        allowedActivities: editUserIsAdmin ? null : editUserActivities
+        allowedActivities: finalActivities
       });
       await reloadUsers();
       setEditingUser(null);
@@ -695,24 +713,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     selectedIds: string[],
     setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>,
     isUserAdmin: boolean,
-    resolvedScopeType: AccessScopeType
+    resolvedScopeType: AccessScopeType,
+    isTargetViewer = false
   ) => {
+    const isRestrictedForViewer = (id: string) =>
+      isTargetViewer &&
+      (id === 'settings:users' ||
+        id === 'settings:upload-center' ||
+        id.startsWith('upload-center:'));
+
     const toggleId = (id: string) => {
+      if (isRestrictedForViewer(id)) return;
       setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
     };
 
     const toggleGroup = (groupIds: string[]) => {
-      const allSelected = groupIds.every(id => selectedIds.includes(id));
+      const allowedGroupIds = groupIds.filter(id => !isRestrictedForViewer(id));
+      if (allowedGroupIds.length === 0) return;
+      const allSelected = allowedGroupIds.every(id => selectedIds.includes(id));
       setSelectedIds(prev => {
         if (allSelected) {
-          return prev.filter(id => !groupIds.includes(id));
+          return prev.filter(id => !allowedGroupIds.includes(id));
         }
-        return Array.from(new Set([...prev, ...groupIds]));
+        return Array.from(new Set([...prev, ...allowedGroupIds]));
       });
     };
 
     const searchLower = activitySearchQuery.trim().toLowerCase();
-    const selectedDefs = SIDEBAR_ACTIVITY_CATALOG.filter(a => selectedIds.includes(a.id));
+    const effectiveSelectedIds = isTargetViewer
+      ? stripViewerRestrictedActivities(selectedIds)
+      : selectedIds;
+    const selectedDefs = SIDEBAR_ACTIVITY_CATALOG.filter(a => effectiveSelectedIds.includes(a.id));
 
     return (
       <div className="border border-slate-200 rounded-xl bg-white p-2.5 space-y-2">
@@ -725,14 +756,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
-                onClick={() => setSelectedIds(getDefaultActivitiesForRole(resolvedScopeType, false))}
+                onClick={() => {
+                  const defaults = getDefaultActivitiesForRole(resolvedScopeType, false);
+                  setSelectedIds(isTargetViewer ? stripViewerRestrictedActivities(defaults) : defaults);
+                }}
                 className="px-2 py-0.5 rounded bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-[10px] font-bold cursor-pointer"
               >
                 Role Default
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedIds([...ALL_SIDEBAR_ACTIVITY_IDS])}
+                onClick={() =>
+                  setSelectedIds(
+                    isTargetViewer
+                      ? stripViewerRestrictedActivities([...ALL_SIDEBAR_ACTIVITY_IDS])
+                      : [...ALL_SIDEBAR_ACTIVITY_IDS]
+                  )
+                }
                 className="px-2 py-0.5 rounded bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold cursor-pointer"
               >
                 All
@@ -747,6 +787,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
         </div>
+        {isTargetViewer && !isUserAdmin && (
+          <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+            Viewer is strictly read-only — Data Upload Center and User Management are automatically disabled and blocked on the server.
+          </div>
+        )}
 
         {isUserAdmin ? (
           <div className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
@@ -841,22 +886,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   </div>
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
                                     {secItems.map(activity => {
-                                      const checked = selectedIds.includes(activity.id);
+                                      const restricted = isRestrictedForViewer(activity.id);
+                                      const checked = !restricted && effectiveSelectedIds.includes(activity.id);
                                       return (
                                         <label
                                           key={activity.id}
-                                          title={activity.viewDescription}
-                                          className={`flex items-center gap-2 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition ${
-                                            checked
-                                              ? 'bg-cyan-50 border-cyan-200 text-slate-900 font-semibold'
-                                              : 'bg-slate-50/50 border-transparent hover:bg-slate-100 text-slate-600'
+                                          title={restricted ? 'Disabled for read-only Viewer role' : activity.viewDescription}
+                                          className={`flex items-center gap-2 px-2 py-1 rounded-md border text-[11px] transition ${
+                                            restricted
+                                              ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-70'
+                                              : checked
+                                              ? 'bg-cyan-50 border-cyan-200 text-slate-900 font-semibold cursor-pointer'
+                                              : 'bg-slate-50/50 border-transparent hover:bg-slate-100 text-slate-600 cursor-pointer'
                                           }`}
                                         >
                                           <input
                                             type="checkbox"
+                                            disabled={restricted}
                                             checked={checked}
                                             onChange={() => toggleId(activity.id)}
-                                            className="w-3.5 h-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 shrink-0"
+                                            className="w-3.5 h-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 shrink-0 disabled:cursor-not-allowed"
                                           />
                                           <span className="truncate">{activity.label}</span>
                                         </label>
@@ -870,22 +919,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         ) : (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
                             {groupItems.map(activity => {
-                              const checked = selectedIds.includes(activity.id);
+                              const restricted = isRestrictedForViewer(activity.id);
+                              const checked = !restricted && effectiveSelectedIds.includes(activity.id);
                               return (
                                 <label
                                   key={activity.id}
-                                  title={activity.viewDescription}
-                                  className={`flex items-center gap-2 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition ${
-                                    checked
-                                      ? 'bg-cyan-50 border-cyan-200 text-slate-900 font-semibold'
-                                      : 'bg-slate-50/50 border-transparent hover:bg-slate-100 text-slate-600'
+                                  title={restricted ? 'Disabled for read-only Viewer role' : activity.viewDescription}
+                                  className={`flex items-center gap-2 px-2 py-1 rounded-md border text-[11px] transition ${
+                                    restricted
+                                      ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-70'
+                                      : checked
+                                      ? 'bg-cyan-50 border-cyan-200 text-slate-900 font-semibold cursor-pointer'
+                                      : 'bg-slate-50/50 border-transparent hover:bg-slate-100 text-slate-600 cursor-pointer'
                                   }`}
                                 >
                                   <input
                                     type="checkbox"
+                                    disabled={restricted}
                                     checked={checked}
                                     onChange={() => toggleId(activity.id)}
-                                    className="w-3.5 h-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 shrink-0"
+                                    className="w-3.5 h-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 shrink-0 disabled:cursor-not-allowed"
                                   />
                                   <span className="truncate">{activity.label}</span>
                                 </label>
@@ -1233,6 +1286,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       label: language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center',
       icon: Upload,
       desc: language === 'am' ? 'ሁሉም የፋይል ጭነት አዝራሮች እና መሳሪያዎች' : 'Centralized master data, stock & distribution file upload center'
+    },
+    {
+      id: 'user-guide',
+      label: language === 'am' ? 'የተጠቃሚ መመሪያ' : 'User Guide',
+      icon: BookOpen,
+      desc: language === 'am' ? 'ለተጠቃሚዎች የተዘጋጀ መመሪያ (Excel / Word / PDF)' : 'End-user guide & activity directory (Excel / Word / PDF)'
     }
   ].filter(sec => canAccessSection(sec.id as SettingsSection));
 
@@ -2390,22 +2449,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             hfListItems
           )
         }));
-        const nationalCount = resolvedUsers.filter(r => r.scope.isNational && r.scope.scopeType !== 'moh').length;
-        const mohCount = resolvedUsers.filter(r => r.scope.scopeType === 'moh').length;
-        const regionCount = resolvedUsers.filter(r => !r.scope.isNational && r.scope.scopeType === 'region').length;
-        const hubCount = resolvedUsers.filter(r => !r.scope.isNational && r.scope.scopeType === 'hub').length;
+        const adminCount = resolvedUsers.filter(r => r.scope.roleLevel === 'admin').length;
+        const nationalCount = resolvedUsers.filter(r => r.scope.roleLevel === 'national').length;
+        const regionCount = resolvedUsers.filter(r => r.scope.roleLevel === 'region').length;
+        const branchCount = resolvedUsers.filter(r => r.scope.roleLevel === 'branch').length;
+        const viewerCount = resolvedUsers.filter(r => r.scope.roleLevel === 'viewer').length;
         const userQuery = userSearchQuery.trim().toLowerCase();
         const filteredUsers = resolvedUsers.filter(r => {
           const matchesScope =
-            userScopeFilter === 'all'
-              ? true
-              : userScopeFilter === 'national'
-              ? r.scope.isNational && r.scope.scopeType !== 'moh'
-              : userScopeFilter === 'moh'
-              ? r.scope.scopeType === 'moh'
-              : userScopeFilter === 'region'
-              ? !r.scope.isNational && r.scope.scopeType === 'region'
-              : !r.scope.isNational && r.scope.scopeType === 'hub';
+            userScopeFilter === 'all' ? true : r.scope.roleLevel === userScopeFilter;
           if (!matchesScope) return false;
           if (!userQuery) return true;
           return (
@@ -2460,20 +2512,70 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
+          {/* 5-Role Permission Overview */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            {ACCESS_ROLE_PRESETS.map(preset => {
+              const count =
+                preset.id === 'admin'
+                  ? adminCount
+                  : preset.id === 'national'
+                  ? nationalCount
+                  : preset.id === 'region'
+                  ? regionCount
+                  : preset.id === 'branch'
+                  ? branchCount
+                  : viewerCount;
+              const isSelected = userScopeFilter === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => setUserScopeFilter(isSelected ? 'all' : preset.id)}
+                  className={`text-left p-2.5 rounded-xl border transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-cyan-50 border-cyan-400 shadow-xs'
+                      : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-bold text-slate-900 truncate">{preset.label}</span>
+                    <span className="text-[10px] font-extrabold text-slate-700 bg-white border border-slate-200 rounded px-1.5 py-0.5">
+                      {count}
+                    </span>
+                  </div>
+                  <div className="mt-1">
+                    <span
+                      className={`inline-block text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                        preset.id === 'admin'
+                          ? 'bg-cyan-100/80 text-cyan-800 border-cyan-200'
+                          : preset.id === 'viewer'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      }`}
+                    >
+                      {preset.permissionBadge}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
           {/* Smart Filter Dropdown & Search Strip */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/90 border border-slate-200 rounded-xl px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-2.5 flex-1">
               <select
                 value={userScopeFilter}
-                onChange={(e) => setUserScopeFilter(e.target.value as 'all' | 'national' | 'moh' | 'region' | 'hub')}
+                onChange={(e) => setUserScopeFilter(e.target.value as 'all' | 'admin' | 'national' | 'region' | 'branch' | 'viewer')}
                 className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-cyan-600 cursor-pointer"
-                aria-label="Filter users by scope"
+                aria-label="Filter users by role"
               >
-                <option value="all">All Roles &amp; Scopes ({resolvedUsers.length})</option>
-                <option value="national">National / Admin ({nationalCount})</option>
-                <option value="moh">MOH Program Officer ({mohCount})</option>
-                <option value="region">RHB MD Coordinator ({regionCount})</option>
-                <option value="hub">Branch MD Focal ({hubCount})</option>
+                <option value="all">All Roles ({resolvedUsers.length})</option>
+                <option value="admin">System Admin ({adminCount})</option>
+                <option value="national">National Level ({nationalCount})</option>
+                <option value="region">Regional Level ({regionCount})</option>
+                <option value="branch">Branch Level ({branchCount})</option>
+                <option value="viewer">Viewer ({viewerCount})</option>
               </select>
 
               <div className="relative flex-1 min-w-[200px] max-w-xs">
@@ -2633,7 +2735,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold text-slate-900">{u.name}</span>
-                      {u.isAdmin ? (
+                      {userScope.roleLevel === 'admin' ? (
                         <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-800 text-[10px] font-bold border border-cyan-200">
                           System Admin
                         </span>
@@ -2642,6 +2744,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           {u.role}
                         </span>
                       )}
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                        userScope.roleLevel === 'admin'
+                          ? 'bg-cyan-100/70 text-cyan-900 border-cyan-300'
+                          : userScope.isReadOnly
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      }`}>
+                        {userScope.roleLevel === 'admin'
+                          ? 'Full Control'
+                          : userScope.isReadOnly
+                          ? 'View Only'
+                          : 'Edit & Upload'}
+                      </span>
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                         userScope.scopeType === 'moh'
                           ? 'bg-cyan-50 text-cyan-800 border-cyan-200'
@@ -2652,12 +2767,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           : 'bg-amber-50 text-amber-800 border-amber-200'
                       }`}>
                         {userScope.scopeType === 'moh'
-                          ? 'MOH Scope: DSP Stages 2.1–2.5 (All 20 Plants)'
+                          ? 'National Scope (MOH DSP 2.1–2.5)'
                           : userScope.isNational
                           ? 'National Scope (All 20 Serving Plants)'
                           : userScope.scopeType === 'region'
-                          ? `RHB Scope: ${userScope.regions.join(', ') || userScope.assignedLabel}`
-                          : `Hub Scope: ${userScope.assignedLabel}`}
+                          ? `Regional Scope: ${userScope.regions.join(', ') || userScope.assignedLabel}`
+                          : `Branch Scope: ${userScope.assignedLabel}`}
                       </span>
                       {!u.isActive && (
                         <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
@@ -2827,9 +2942,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Quick Role Preset</label>
                 <select
-                  value={
-                    ACCESS_ROLE_PRESETS.find(p => p.roleValue.toLowerCase() === newUserRole.trim().toLowerCase())?.id || ''
-                  }
+                  value={getPresetIdForRole(newUserRole, isNewUserAdmin)}
                   onChange={(e) => {
                     const preset = ACCESS_ROLE_PRESETS.find(p => p.id === e.target.value);
                     if (!preset) return;
@@ -2837,21 +2950,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     setIsNewUserAdmin(preset.defaultIsAdmin);
                     setNewUserHub(preset.defaultHub);
                     const scopeKey: AccessScopeType =
-                      preset.id === 'moh'
-                        ? 'moh'
-                        : preset.id === 'rhb'
+                      preset.id === 'region'
                         ? 'region'
-                        : preset.id === 'hub'
+                        : preset.id === 'branch'
                         ? 'hub'
                         : 'national';
-                    setNewUserActivities(getDefaultActivitiesForRole(scopeKey, preset.defaultIsAdmin));
+                    const defaults = getDefaultActivitiesForRole(scopeKey, preset.defaultIsAdmin);
+                    setNewUserActivities(
+                      preset.id === 'viewer' ? stripViewerRestrictedActivities(defaults) : defaults
+                    );
                   }}
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600 cursor-pointer"
                 >
-                  <option value="" disabled>Select quick role preset...</option>
+                  <option value="" disabled>Select role level...</option>
                   {ACCESS_ROLE_PRESETS.map(preset => (
                     <option key={preset.id} value={preset.id}>
-                      {preset.label}
+                      {preset.label} — {preset.permissionBadge}
                     </option>
                   ))}
                 </select>
@@ -2965,7 +3079,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       newUserActivities,
                       setNewUserActivities,
                       isNewUserAdmin,
-                      previewScope.scopeType
+                      previewScope.scopeType,
+                      previewScope.isReadOnly
                     )}
                   </div>
                 );
@@ -3040,39 +3155,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Quick Role Preset</label>
                 <select
-                  value={
-                    ACCESS_ROLE_PRESETS.find(p => p.roleValue.toLowerCase() === editUserRole.trim().toLowerCase())?.id || ''
-                  }
+                  value={getPresetIdForRole(editUserRole, editUserIsAdmin)}
                   onChange={(e) => {
                     const preset = ACCESS_ROLE_PRESETS.find(p => p.id === e.target.value);
                     if (!preset) return;
                     setEditUserRole(preset.roleValue);
                     setEditUserIsAdmin(preset.defaultIsAdmin);
-                    if (preset.defaultIsAdmin) {
+                    if (preset.defaultIsAdmin || preset.id === 'national') {
                       setEditUserHub('All Hubs & Warehouses (National)');
-                    } else if (preset.id === 'moh') {
+                    } else if (preset.id === 'region' && !editUserHub.startsWith('Region:')) {
                       setEditUserHub(preset.defaultHub);
-                    } else if (preset.id === 'rhb' && !editUserHub.startsWith('Region:')) {
-                      setEditUserHub(preset.defaultHub);
-                    } else if (preset.id === 'hub' && (editUserHub.includes('All Hubs') || editUserHub.includes('Ministry of Health') || editUserHub.startsWith('Region:'))) {
+                    } else if (preset.id === 'branch' && (editUserHub.includes('All Hubs') || editUserHub.includes('Ministry of Health') || editUserHub.startsWith('Region:'))) {
                       setEditUserHub(preset.defaultHub);
                     }
                     const scopeKey: AccessScopeType =
-                      preset.id === 'moh'
-                        ? 'moh'
-                        : preset.id === 'rhb'
+                      preset.id === 'region'
                         ? 'region'
-                        : preset.id === 'hub'
+                        : preset.id === 'branch'
                         ? 'hub'
                         : 'national';
-                    setEditUserActivities(getDefaultActivitiesForRole(scopeKey, preset.defaultIsAdmin));
+                    const defaults = getDefaultActivitiesForRole(scopeKey, preset.defaultIsAdmin);
+                    setEditUserActivities(
+                      preset.id === 'viewer' ? stripViewerRestrictedActivities(defaults) : defaults
+                    );
                   }}
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600 cursor-pointer"
                 >
-                  <option value="" disabled>Select quick role preset...</option>
+                  <option value="" disabled>Select role level...</option>
                   {ACCESS_ROLE_PRESETS.map(preset => (
                     <option key={preset.id} value={preset.id}>
-                      {preset.label}
+                      {preset.label} — {preset.permissionBadge}
                     </option>
                   ))}
                 </select>
@@ -3146,7 +3258,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       editUserActivities,
                       setEditUserActivities,
                       editUserIsAdmin,
-                      previewScope.scopeType
+                      previewScope.scopeType,
+                      previewScope.isReadOnly
                     )}
                   </div>
                 );
@@ -3693,6 +3806,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* TAB CONTENT: USER GUIDE */}
+      {activeSection === 'user-guide' && <UserGuideView />}
 
       {/* Upload Modals Triggered from Data Upload Center */}
       {isMultipleStockUploadOpen && (

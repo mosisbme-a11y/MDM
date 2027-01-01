@@ -4277,12 +4277,16 @@ export function App() {
           ? 'bg-[#f4f7fb] bg-[linear-gradient(to_right,rgba(15,23,42,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.05)_1px,transparent_1px),linear-gradient(180deg,rgba(248,250,252,0.96)_0%,rgba(241,245,249,0.92)_52%,rgba(230,237,246,0.9)_100%)] [background-size:24px_24px,24px_24px,100%_100%] border-t border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
           : 'bg-white/55 bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)] [background-size:24px_24px] border-t border-slate-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
       }`}>
-        {/* Role-Based MOH, Hub & Regional Access Scope Banner */}
-        {(!userAccessScope.isNational || userAccessScope.scopeType === 'moh') && (
-          <div className="mb-4 rounded-2xl bg-white/95 border border-indigo-200/90 shadow-xs px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Role-Based MOH, Hub, Regional & Viewer Access Scope Banner */}
+        {(!userAccessScope.isNational || userAccessScope.scopeType === 'moh' || userAccessScope.isReadOnly) && (
+          <div className={`mb-4 rounded-2xl bg-white/95 border shadow-xs px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 ${
+            userAccessScope.isReadOnly ? 'border-amber-200/90' : 'border-indigo-200/90'
+          }`}>
             <div className="flex items-center gap-3 min-w-0">
               <div className={`p-2 rounded-xl border shrink-0 ${
-                userAccessScope.scopeType === 'moh'
+                userAccessScope.isReadOnly
+                  ? 'bg-amber-50 border-amber-200 text-amber-700'
+                  : userAccessScope.scopeType === 'moh'
                   ? 'bg-cyan-50 border-cyan-200 text-cyan-700'
                   : 'bg-indigo-50 border-indigo-200 text-indigo-700'
               }`}>
@@ -4291,21 +4295,32 @@ export function App() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-extrabold text-slate-900 uppercase tracking-tight">
-                    {userAccessScope.scopeType === 'moh'
+                    {userAccessScope.isReadOnly
+                      ? 'Read-Only Viewer Access'
+                      : userAccessScope.scopeType === 'moh'
                       ? 'Ministry of Health (MOH) Scoped View'
                       : userAccessScope.scopeType === 'region'
-                      ? 'Regional Health Bureau Scoped View'
-                      : 'EPSS Branch Hub Scoped View'}
+                      ? 'Regional Level Scoped View'
+                      : 'Branch Level Scoped View'}
                   </span>
                   <span className={`px-2 py-0.5 rounded-md text-white text-[10px] font-bold ${
-                    userAccessScope.scopeType === 'moh' ? 'bg-cyan-700' : 'bg-indigo-600'
+                    userAccessScope.isReadOnly
+                      ? 'bg-amber-600'
+                      : userAccessScope.scopeType === 'moh'
+                      ? 'bg-cyan-700'
+                      : 'bg-indigo-600'
                   }`}>
                     {userAccessScope.assignedLabel}
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold">
                     Role: {userAccessScope.roleLabel}
                   </span>
-                  {userAccessScope.scopeType !== 'moh' && userAccessScope.servingPlants.length > 0 && (
+                  {userAccessScope.isReadOnly && (
+                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                      View Only — Editing &amp; Uploading Disabled
+                    </span>
+                  )}
+                  {userAccessScope.scopeType !== 'moh' && !userAccessScope.isNational && userAccessScope.servingPlants.length > 0 && (
                     <div className="flex items-center gap-1 flex-wrap">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                         Serving Plants:
@@ -4324,7 +4339,11 @@ export function App() {
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  {userAccessScope.scopeType === 'moh' ? (
+                  {userAccessScope.isReadOnly ? (
+                    <>
+                      You have view-only access across your assigned scope ({userAccessScope.assignedLabel}). Editing, uploading, deleting, and user management are disabled for Viewer accounts.
+                    </>
+                  ) : userAccessScope.scopeType === 'moh' ? (
                     <>
                       National visibility across {userAccessScope.canonicalPlantCodes.length} EPSS serving plants &amp; {userAccessScope.regions.length} regions · DSP workspace scoped to <strong className="text-slate-700">2. MOH DSP Management (Stages 2.1–2.5)</strong>.
                     </>

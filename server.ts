@@ -214,14 +214,36 @@ async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction
   }
 }
 
+function isAdminProfile(profile?: UserProfile | null): boolean {
+  if (!profile) return false;
+  if (profile.is_admin) return true;
+  const r = String(profile.role || '').trim().toLowerCase();
+  return r === 'admin' || r.includes('system admin') || r.includes('administrator');
+}
+
+function isViewerProfile(profile?: UserProfile | null): boolean {
+  if (!profile || isAdminProfile(profile)) return false;
+  return /\b(viewer|auditor|read[\s-]?only)\b/i.test(String(profile.role || ''));
+}
+
+function stripViewerRestrictedActivities(list: string[]): string[] {
+  return list.filter(
+    id =>
+      id !== 'settings:users' &&
+      id !== 'settings:upload-center' &&
+      !id.startsWith('upload-center:')
+  );
+}
+
 function hasDelegatedUserManagement(req: AuthedRequest): boolean {
   if (!req.user) return false;
-  if (req.user.profile?.is_admin) return true;
+  if (isAdminProfile(req.user.profile)) return true;
+  if (isViewerProfile(req.user.profile)) return false;
   return Array.isArray(req.user.allowedActivities) && req.user.allowedActivities.includes('settings:users');
 }
 
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
-  if (!req.user || !req.user.profile || !req.user.profile.is_admin) {
+  if (!req.user || !isAdminProfile(req.user.profile)) {
     return res.status(403).json({ error: 'Forbidden: administrator access required' });
   }
   next();
@@ -230,6 +252,19 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
 function requireUserManagementAccess(req: AuthedRequest, res: Response, next: NextFunction) {
   if (!hasDelegatedUserManagement(req)) {
     return res.status(403).json({ error: 'Forbidden: administrator or User Management access required' });
+  }
+  next();
+}
+
+function requireWriteAccess(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!req.user || !req.user.profile) {
+    return res.status(401).json({ error: 'Not signed in', code: 'NOT_SIGNED_IN' });
+  }
+  if (isViewerProfile(req.user.profile)) {
+    return res.status(403).json({
+      error: 'Forbidden: Viewer accounts have read-only access and cannot edit or upload data.',
+      code: 'VIEWER_READ_ONLY'
+    });
   }
   next();
 }
@@ -378,7 +413,9 @@ app.get('/api/admin/users', requireUserManagementAccess, asyncRoute(async (_req:
 app.post('/api/admin/users', requireUserManagementAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const { email, password, name, role, hub, isAdmin, allowedActivities } = req.body || {};
-  if (!req.user?.profile?.is_admin && isAdmin) {
+  const roleStr = String(role || 'Viewer').trim();
+  const roleGrantsAdmin = roleStr.toLowerCase() === 'admin' || /\b(system admin|administrator)\b/i.test(roleStr);
+  if (!isAdminProfile(req.user?.profile) && (isAdmin || roleGrantsAdmin)) {
     return res.status(403).json({ error: 'Only System Admins can grant System Admin privileges.' });
   }
   const cleanEmail = String(email || '').trim().toLowerCase();
@@ -389,7 +426,13 @@ app.post('/api/admin/users', requireUserManagementAccess, asyncRoute(async (req:
     return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
   }
   const fullName = String(name || '').trim() || cleanEmail.split('@')[0];
-  const cleanAllowedActivities = sanitizeAllowedActivities(allowedActivities);
+  const rawAllowedActivities = sanitizeAllowedActivities(allowedActivities);
+  const targetIsAdmin = Boolean(isAdmin);
+  const targetIsViewer = !targetIsAdmin && /\b(viewer|auditor|read[\s-]?only)\b/i.test(roleStr);
+  const cleanAllowedActivities =
+    rawAllowedActivities && targetIsViewer
+      ? stripViewerRestrictedActivities(rawAllowedActivities)
+      : rawAllowedActivities;
 
   const userMetadata: Record<string, unknown> = { full_name: fullName };
   if (cleanAllowedActivities !== undefined) {
@@ -415,9 +458,9 @@ app.post('/api/admin/users', requireUserManagementAccess, asyncRoute(async (req:
         email: cleanEmail,
         full_name: fullName,
         username: cleanEmail.split('@')[0],
-        role: String(role || 'viewer').trim(),
+        role: roleStr,
         hub: String(hub || '').trim(),
-        is_admin: Boolean(isAdmin),
+        is_admin: targetIsAdmin,
         is_active: true
       },
       { onConflict: 'uid' }
@@ -435,12 +478,15 @@ app.patch('/api/admin/users/:uid', requireUserManagementAccess, asyncRoute(async
   if (uid === req.user?.id && (isAdmin === false || isActive === false)) {
     return res.status(400).json({ error: 'You cannot remove your own admin access or deactivate yourself.' });
   }
-  if (!req.user?.profile?.is_admin) {
-    if (isAdmin === true) {
+  const { data: targetRow } = await sb.from('users').select('is_admin,role').eq('uid', uid).maybeSingle();
+  if (!isAdminProfile(req.user?.profile)) {
+    const incomingRoleStr = role !== undefined ? String(role).trim().toLowerCase() : '';
+    const incomingRoleGrantsAdmin =
+      incomingRoleStr === 'admin' || /\b(system admin|administrator)\b/i.test(incomingRoleStr);
+    if (isAdmin === true || incomingRoleGrantsAdmin) {
       return res.status(403).json({ error: 'Only System Admins can grant System Admin privileges.' });
     }
-    const { data: targetRow } = await sb.from('users').select('is_admin').eq('uid', uid).maybeSingle();
-    if (targetRow?.is_admin) {
+    if (targetRow?.is_admin || isAdminProfile(targetRow)) {
       return res.status(403).json({ error: 'Only System Admins can modify administrator accounts.' });
     }
   }
@@ -462,6 +508,7 @@ app.patch('/api/admin/users/:uid', requireUserManagementAccess, asyncRoute(async
     data = fetchRes.data;
   }
 
+  const effectiveTargetIsViewer = isViewerProfile(data);
   let savedAllowedActivities: string[] | undefined;
   try {
     const { data: authData } = await sb.auth.admin.getUserById(uid);
@@ -472,7 +519,10 @@ app.patch('/api/admin/users/:uid', requireUserManagementAccess, asyncRoute(async
         delete nextMeta.allowed_activities;
         savedAllowedActivities = undefined;
       } else {
-        const clean = sanitizeAllowedActivities(allowedActivities) ?? [];
+        const sanitized = sanitizeAllowedActivities(allowedActivities) ?? [];
+        const clean = effectiveTargetIsViewer
+          ? stripViewerRestrictedActivities(sanitized)
+          : sanitized;
         nextMeta.allowed_activities = clean;
         savedAllowedActivities = clean;
       }
@@ -480,7 +530,16 @@ app.patch('/api/admin/users/:uid', requireUserManagementAccess, asyncRoute(async
       const { error: metaErr } = await sb.auth.admin.updateUserById(uid, { user_metadata: nextMeta });
       if (metaErr) throw metaErr;
     } else {
-      savedAllowedActivities = sanitizeAllowedActivities(existingMeta.allowed_activities);
+      const existingActivities = sanitizeAllowedActivities(existingMeta.allowed_activities);
+      if (effectiveTargetIsViewer && existingActivities) {
+        const stripped = stripViewerRestrictedActivities(existingActivities);
+        const nextMeta: Record<string, unknown> = { ...existingMeta, allowed_activities: stripped };
+        const { error: metaErr } = await sb.auth.admin.updateUserById(uid, { user_metadata: nextMeta });
+        if (metaErr) throw metaErr;
+        savedAllowedActivities = stripped;
+      } else {
+        savedAllowedActivities = existingActivities;
+      }
     }
   } catch (err) {
     if (allowedActivities !== undefined) throw err;
@@ -493,9 +552,9 @@ app.patch('/api/admin/users/:uid', requireUserManagementAccess, asyncRoute(async
 app.post('/api/admin/users/:uid/password', requireUserManagementAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const uid = Array.isArray(req.params.uid) ? req.params.uid[0] : req.params.uid;
-  if (!req.user?.profile?.is_admin) {
-    const { data: targetRow } = await sb.from('users').select('is_admin').eq('uid', uid).maybeSingle();
-    if (targetRow?.is_admin) {
+  if (!isAdminProfile(req.user?.profile)) {
+    const { data: targetRow } = await sb.from('users').select('is_admin,role').eq('uid', uid).maybeSingle();
+    if (targetRow?.is_admin || isAdminProfile(targetRow)) {
       return res.status(403).json({ error: 'Only System Admins can reset administrator passwords.' });
     }
   }
@@ -514,9 +573,9 @@ app.delete('/api/admin/users/:uid', requireUserManagementAccess, asyncRoute(asyn
   if (uid === req.user?.id) {
     return res.status(400).json({ error: 'You cannot delete your own account.' });
   }
-  if (!req.user?.profile?.is_admin) {
-    const { data: targetRow } = await sb.from('users').select('is_admin').eq('uid', uid).maybeSingle();
-    if (targetRow?.is_admin) {
+  if (!isAdminProfile(req.user?.profile)) {
+    const { data: targetRow } = await sb.from('users').select('is_admin,role').eq('uid', uid).maybeSingle();
+    if (targetRow?.is_admin || isAdminProfile(targetRow)) {
       return res.status(403).json({ error: 'Only System Admins can revoke administrator accounts.' });
     }
   }
@@ -541,7 +600,7 @@ app.get('/api/hf-master-list', asyncRoute(async (_req: AuthedRequest, res: Respo
   res.json({ items, count: items.length });
 }));
 
-app.post('/api/hf-master-list', asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.post('/api/hf-master-list', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const { items } = req.body || {};
   if (!Array.isArray(items)) {
     return res.status(400).json({ error: 'items must be an array' });
@@ -574,7 +633,7 @@ app.get('/api/system-master-data', asyncRoute(async (_req: AuthedRequest, res: R
   res.json(await getMasterData());
 }));
 
-app.post('/api/system-master-data', asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.post('/api/system-master-data', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const body = req.body || {};
   const updatedBy = body.updatedBy || (req.user && req.user.profile && req.user.profile.full_name) || (req.user && req.user.email) || 'System Admin';
   const result = await saveMasterData({
@@ -592,7 +651,7 @@ app.get('/api/master-data-logs', asyncRoute(async (_req: AuthedRequest, res: Res
   }
 }));
 
-app.post('/api/master-data-logs', asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.post('/api/master-data-logs', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const log = req.body && req.body.log;
   if (!log || typeof log !== 'object') return res.status(400).json({ error: 'log is required' });
   const userId = (req.user && req.user.id) || 'system';
@@ -608,13 +667,13 @@ app.get('/api/system-master-data/chunk', asyncRoute(async (req: AuthedRequest, r
   res.json({ payload: await getDatasetRow(String(req.query.key || '')) });
 }));
 
-app.put('/api/system-master-data/chunk', asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.put('/api/system-master-data/chunk', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const { field, index, payload } = req.body || {};
   await putChunk(String(field || ''), Number(index), payload);
   res.json({ success: true });
 }));
 
-app.post('/api/system-master-data/commit', asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.post('/api/system-master-data/commit', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const body = req.body || {};
   const updatedBy = body.updatedBy || (req.user && req.user.profile && req.user.profile.full_name) || (req.user && req.user.email) || 'System Admin';
   res.json(await commitMasterData({
@@ -626,7 +685,7 @@ app.post('/api/system-master-data/commit', asyncRoute(async (req: AuthedRequest,
 }));
 
 // Dedicated API endpoint for DSP Email transmission with exact binary attachments
-app.post('/api/send-dsp-email', (req: AuthedRequest, res: Response) => {
+app.post('/api/send-dsp-email', requireWriteAccess, (req: AuthedRequest, res: Response) => {
   const {
     recipientEmail,
     senderEmail,
@@ -784,7 +843,7 @@ function buildFileRecord({ safe, stored, sizeBytes, fileType, module: moduleName
 }
 
 // Step 1: browser asks for a one-time signed upload URL
-app.post('/api/upload-file/sign', asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.post('/api/upload-file/sign', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const { fileName } = req.body || {};
   if (!fileName) return res.status(400).json({ error: 'fileName is required' });
@@ -796,7 +855,7 @@ app.post('/api/upload-file/sign', asyncRoute(async (req: AuthedRequest, res: Res
 }));
 
 // Step 2: after the browser finished uploading, register the file
-app.post('/api/upload-file/complete', asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.post('/api/upload-file/complete', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const { storedFileName, fileName, sizeBytes, fileType, module: moduleName, rowCount, uploadedBy } = req.body || {};
   if (!storedFileName || path.basename(String(storedFileName)) !== String(storedFileName)) {
     return res.status(400).json({ error: 'storedFileName is required' });
@@ -812,7 +871,7 @@ app.post('/api/upload-file/complete', asyncRoute(async (req: AuthedRequest, res:
 }));
 
 // Legacy single-request upload (small files only; kept for older clients)
-app.post('/api/upload-file', asyncRoute(async (req: AuthedRequest, res: Response) => {
+app.post('/api/upload-file', requireWriteAccess, asyncRoute(async (req: AuthedRequest, res: Response) => {
   const sb = getSupabaseAdminOrThrow();
   const { fileName, fileDataBase64, fileType, module: moduleName, rowCount, uploadedBy } = req.body || {};
   if (!fileName || !fileDataBase64) {

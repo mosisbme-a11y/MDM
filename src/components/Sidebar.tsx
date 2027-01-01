@@ -56,7 +56,8 @@ import {
   Truck,
   Clock,
   Settings,
-  Trash2
+  Trash2,
+  BookOpen
 } from 'lucide-react';
 import { AuthUser, MedicalDeviceItem, ConfirmedUploadBatch, HeaderNavThemeId, EpssSubTab, DeliverySubTab } from '../types';
 import { Logo } from './Logo';
@@ -1839,8 +1840,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }, 40);
                     }
                   };
-                  const canSec = (sectionId: string) =>
-                    Boolean(isAdmin || accessScope?.isAdmin) || hasSettingsSectionAccess(accessScope, sectionId);
+                  const canSec = (sectionId: string) => {
+                    if (accessScope?.isReadOnly && (sectionId === 'users' || sectionId === 'upload-center')) {
+                      return false;
+                    }
+                    return Boolean(isAdmin || accessScope?.isAdmin) || hasSettingsSectionAccess(accessScope, sectionId);
+                  };
                   const btnClass = `w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                     isActive
                       ? 'bg-slate-900 text-white font-bold shadow-xs'
@@ -1932,6 +1937,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           <span className="truncate">{language === 'am' ? 'የመረጃ ጭነት ማዕከል' : 'Data Upload Center'}</span>
                         </button>
                       )}
+
+                      <button
+                        onClick={() => openSettingsSection('user-guide')}
+                        className={btnClass}
+                      >
+                        <BookOpen className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                        <span className="truncate">{language === 'am' ? 'የተጠቃሚ መመሪያ' : 'User Guide'}</span>
+                      </button>
                     </div>
                   );
                 })()}
@@ -2026,7 +2039,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-white truncate">{currentUser.name}</div>
-                    <div className="text-[10px] text-cyan-400 truncate">{currentUser.role}</div>
+                    <div className="text-[10px] text-cyan-400 truncate">
+                      {currentUser.role}
+                      {accessScope?.isReadOnly ? ' · View Only' : ''}
+                    </div>
                   </div>
                 </div>
                 <button

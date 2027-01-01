@@ -19,6 +19,7 @@ import { extractHfRegions, regionNamesMatch, resolveHfRegionName } from './hfReg
 export { regionNamesMatch };
 
 export type AccessScopeType = 'national' | 'hub' | 'region' | 'moh';
+export type RoleLevel = 'admin' | 'national' | 'region' | 'branch' | 'viewer';
 
 export interface ServingPlantInfo {
   code: string;            // Canonical EPSS SAP plant code (e.g. 'HA01')
@@ -34,6 +35,7 @@ export interface ServingPlantInfo {
 export interface UserAccessScope {
   isNational: boolean;
   scopeType: AccessScopeType;
+  roleLevel: RoleLevel;
   assignedLabel: string;
   roleLabel: string;
   plantCodes: string[];          // All matching plant codes + aliases
@@ -45,8 +47,25 @@ export interface UserAccessScope {
   hasMasterHfPlantData: boolean;
   canManageUsers: boolean;
   isAdmin: boolean;
+  isReadOnly: boolean;
+  canEdit: boolean;
+  canUpload: boolean;
   allowedActivities: string[] | null;
   hasExplicitActivityConfig: boolean;
+}
+
+export function isViewerRole(role?: string | null, isAdmin?: boolean): boolean {
+  if (isAdmin) return false;
+  return /\b(viewer|auditor|read[\s-]?only)\b/i.test(String(role || ''));
+}
+
+export function stripViewerRestrictedActivities(ids: string[]): string[] {
+  return ids.filter(
+    id =>
+      id !== 'settings:users' &&
+      id !== 'settings:upload-center' &&
+      !id.startsWith('upload-center:')
+  );
 }
 
 export type SidebarActivityGroup =
@@ -882,12 +901,21 @@ export function hasSidebarActivityAccess(
   activityId: string
 ): boolean {
   if (!scope) return true;
-  if (scope.isAdmin || scope.allowedActivities === null) return true;
+  if (scope.isAdmin) return true;
+  if (
+    scope.isReadOnly &&
+    (activityId === 'settings:users' ||
+      activityId === 'settings:upload-center' ||
+      activityId.startsWith('upload-center:'))
+  ) {
+    return false;
+  }
+  if (scope.allowedActivities === null) return true;
   if (activityId === 'defective') {
     return (
       scope.allowedActivities.includes('defective') ||
       scope.allowedActivities.some(
-        id => id.startsWith('settings:') || id.startsWith('upload-center:')
+        id => id.startsWith('settings:') || (!scope.isReadOnly && id.startsWith('upload-center:'))
       )
     );
   }
@@ -898,7 +926,11 @@ export function hasSettingsSectionAccess(
   scope: UserAccessScope | null | undefined,
   sectionId: string
 ): boolean {
-  if (!scope || scope.isAdmin || scope.allowedActivities === null) return true;
+  if (!scope || scope.isAdmin) return true;
+  if (scope.isReadOnly && (sectionId === 'users' || sectionId === 'upload-center')) {
+    return false;
+  }
+  if (scope.allowedActivities === null) return true;
   const targetId = `settings:${sectionId}`;
   if (scope.allowedActivities.includes(targetId)) return true;
   if (
@@ -920,7 +952,9 @@ export function hasUploadCenterToolAccess(
   scope: UserAccessScope | null | undefined,
   toolId: string
 ): boolean {
-  if (!scope || scope.isAdmin || scope.allowedActivities === null) return true;
+  if (!scope || scope.isAdmin) return true;
+  if (scope.isReadOnly) return false;
+  if (scope.allowedActivities === null) return true;
   if (scope.allowedActivities.includes(`upload-center:${toolId}`)) return true;
   // Backward compatibility: users with legacy blanket `settings:upload-center` and no explicit per-tool grants retain full access
   const hasExplicitUploadTools = scope.allowedActivities.some(id =>
@@ -1069,45 +1103,62 @@ export const ETHIOPIAN_REGIONS = [
 export const ACCESS_ROLE_PRESETS = [
   {
     id: 'admin',
-    label: 'System Admin (National)',
+    label: 'System Admin',
     roleValue: 'System Admin',
     defaultIsAdmin: true,
     defaultHub: 'All Hubs & Warehouses (National)',
-    description: 'Full national access across all 20 EPSS serving plants'
+    description: 'Controls everything across all roles, settings, users, and national data',
+    permissionBadge: 'Full Control'
   },
   {
-    id: 'moh',
-    label: 'MOH Program Officer',
-    roleValue: 'MOH Program Officer',
+    id: 'national',
+    label: 'National Level',
+    roleValue: 'National Level',
     defaultIsAdmin: false,
-    defaultHub: 'Ministry of Health (MOH Federal)',
-    description: 'MOH DSP Management & federal oversight'
+    defaultHub: 'All Hubs & Warehouses (National)',
+    description: 'Can edit and upload data for granted activities across all hubs & regions',
+    permissionBadge: 'Edit & Upload'
   },
   {
-    id: 'hub',
-    label: 'Branch MD Focal',
-    roleValue: 'Branch MD Focal',
-    defaultIsAdmin: false,
-    defaultHub: 'Hawassa Hub (Sidama)',
-    description: 'Scoped to assigned EPSS branch serving plant'
-  },
-  {
-    id: 'rhb',
-    label: 'RHB MD Coordinator',
-    roleValue: 'RHB MD Coordinator',
+    id: 'region',
+    label: 'Regional Level',
+    roleValue: 'Regional Level',
     defaultIsAdmin: false,
     defaultHub: 'Region: Oromia',
-    description: 'Scoped to RHB facilities & serving plants'
+    description: 'Can edit and upload data for granted activities within assigned region(s)',
+    permissionBadge: 'Edit & Upload'
+  },
+  {
+    id: 'branch',
+    label: 'Branch Level',
+    roleValue: 'Branch Level',
+    defaultIsAdmin: false,
+    defaultHub: 'Hawassa Hub (Sidama)',
+    description: 'Can edit and upload data for granted activities within assigned EPSS branch hub(s)',
+    permissionBadge: 'Edit & Upload'
   },
   {
     id: 'viewer',
-    label: 'Viewer / Auditor',
+    label: 'Viewer',
     roleValue: 'Viewer',
     defaultIsAdmin: false,
     defaultHub: 'All Hubs & Warehouses (National)',
-    description: 'Read-only access scoped to assignment'
+    description: 'Read-only access to view assigned data — cannot edit, upload, or delete',
+    permissionBadge: 'View Only'
   }
 ] as const;
+
+export function getPresetIdForRole(role?: string | null, isAdmin?: boolean): 'admin' | 'national' | 'region' | 'branch' | 'viewer' | '' {
+  if (isAdmin) return 'admin';
+  const r = String(role || '').trim().toLowerCase();
+  if (!r) return '';
+  if (r === 'admin' || r.includes('system admin') || r.includes('administrator')) return 'admin';
+  if (/\b(viewer|auditor|read[\s-]?only)\b/i.test(r)) return 'viewer';
+  if (/\b(national|moh|ministry of health|federal)\b/i.test(r)) return 'national';
+  if (/\b(region|regional|rhb)\b/i.test(r)) return 'region';
+  if (/\b(branch|hub|plant|warehouse)\b/i.test(r)) return 'branch';
+  return '';
+}
 
 // Maps canonical EPSS branch codes + legacy aliases (AddStockDeviceModal / SAP extracts)
 export const HUB_CODE_ALIASES: Record<string, string[]> = {
@@ -1580,6 +1631,7 @@ export function resolveUserAccessScope(
     return {
       isNational: true,
       scopeType: 'national',
+      roleLevel: 'viewer',
       assignedLabel: 'All Hubs & Warehouses (National)',
       roleLabel: 'Guest',
       plantCodes: [],
@@ -1591,6 +1643,9 @@ export function resolveUserAccessScope(
       hasMasterHfPlantData: index.hasMasterData,
       canManageUsers: false,
       isAdmin: false,
+      isReadOnly: true,
+      canEdit: false,
+      canUpload: false,
       allowedActivities: null,
       hasExplicitActivityConfig: false
     };
@@ -1607,6 +1662,16 @@ export function resolveUserAccessScope(
       roleLower.includes('system admin') ||
       roleLower.includes('administrator')
   );
+  const isReadOnly = isViewerRole(roleStr, isAdmin);
+  const canEdit = !isReadOnly;
+  const canUpload = !isReadOnly;
+  const sanitizeActivities = (list: string[] | null): string[] | null => {
+    if (!list) return null;
+    return isReadOnly ? stripViewerRestrictedActivities(list) : list;
+  };
+  const canManageUsers =
+    !isReadOnly &&
+    (isAdmin || Boolean(explicitActivities && explicitActivities.includes('settings:users')));
 
   const rawHub = String(user.hub || '').trim();
   const hubNorm = normalizeText(rawHub);
@@ -1621,9 +1686,11 @@ export function resolveUserAccessScope(
   // Role-based MOH Federal Scoping: scoped to 2. MOH DSP Management (2.1-2.5) with full 20-plant visibility
   if (!isAdmin && (isMohHub || (isMohRole && isNationalHubAssignment))) {
     const allPlants = Object.values(index.byCode);
+    const resolvedMohRoleLevel: RoleLevel = isReadOnly ? 'viewer' : 'national';
     return {
       isNational: true,
       scopeType: 'moh',
+      roleLevel: resolvedMohRoleLevel,
       assignedLabel: isMohHub ? rawHub : 'Ministry of Health (MOH Federal)',
       roleLabel: roleStr,
       plantCodes: [],
@@ -1633,22 +1700,30 @@ export function resolveUserAccessScope(
       servingPlants: allPlants,
       servedFacilityCount: allPlants.reduce((s, p) => s + p.facilityCount, 0),
       hasMasterHfPlantData: index.hasMasterData,
-      canManageUsers: false,
+      canManageUsers,
       isAdmin: false,
-      allowedActivities: explicitActivities ?? getDefaultActivitiesForRole('moh', false),
+      isReadOnly,
+      canEdit,
+      canUpload,
+      allowedActivities: sanitizeActivities(
+        explicitActivities ?? getDefaultActivitiesForRole('moh', false)
+      ),
       hasExplicitActivityConfig
     };
   }
 
   // Admins or explicit National assignments get full national visibility across all 20 serving plants
-  if (
-    isAdmin ||
-    isNationalHubAssignment
-  ) {
+  if (isAdmin || isNationalHubAssignment) {
     const allPlants = Object.values(index.byCode);
+    const resolvedNatRoleLevel: RoleLevel = isAdmin
+      ? 'admin'
+      : isReadOnly
+      ? 'viewer'
+      : 'national';
     return {
       isNational: true,
       scopeType: 'national',
+      roleLevel: resolvedNatRoleLevel,
       assignedLabel: rawHub || 'All Hubs & Warehouses (National)',
       roleLabel: roleStr,
       plantCodes: [],
@@ -1658,14 +1733,17 @@ export function resolveUserAccessScope(
       servingPlants: allPlants,
       servedFacilityCount: allPlants.reduce((s, p) => s + p.facilityCount, 0),
       hasMasterHfPlantData: index.hasMasterData,
-      canManageUsers: isAdmin,
+      canManageUsers,
       isAdmin,
-      allowedActivities: isAdmin ? null : (explicitActivities ?? null),
+      isReadOnly,
+      canEdit,
+      canUpload,
+      allowedActivities: isAdmin ? null : sanitizeActivities(explicitActivities ?? null),
       hasExplicitActivityConfig
     };
   }
 
-  const isRhbRole = /\brhb\b|regional health bureau/i.test(roleLower);
+  const isRhbRole = /\b(rhb|regional|region)\b|regional health bureau/i.test(roleLower);
 
   // Multi-selection support: when user.hub contains multiple comma/semicolon/pipe-separated Regions, Hubs, or Plant codes
   if (hubTokens.length > 1) {
@@ -1804,6 +1882,7 @@ export function resolveUserAccessScope(
     return {
       isNational: false,
       scopeType,
+      roleLevel: isReadOnly ? 'viewer' : scopeType === 'region' ? 'region' : 'branch',
       assignedLabel,
       roleLabel: roleStr,
       plantCodes: Array.from(mergedPlantCodes),
@@ -1813,9 +1892,12 @@ export function resolveUserAccessScope(
       servingPlants,
       servedFacilityCount: servingPlants.reduce((s, p) => s + p.facilityCount, 0),
       hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
-      canManageUsers: false,
+      canManageUsers,
       isAdmin: false,
-      allowedActivities: explicitActivities ?? null,
+      isReadOnly,
+      canEdit,
+      canUpload,
+      allowedActivities: sanitizeActivities(explicitActivities ?? null),
       hasExplicitActivityConfig
     };
   }
@@ -1843,6 +1925,7 @@ export function resolveUserAccessScope(
     return {
       isNational: false,
       scopeType: 'region',
+      roleLevel: isReadOnly ? 'viewer' : 'region',
       assignedLabel: `${matchedRegion} RHB`,
       roleLabel: roleStr,
       plantCodes,
@@ -1852,9 +1935,12 @@ export function resolveUserAccessScope(
       servingPlants,
       servedFacilityCount,
       hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
-      canManageUsers: false,
+      canManageUsers,
       isAdmin: false,
-      allowedActivities: explicitActivities ?? null,
+      isReadOnly,
+      canEdit,
+      canUpload,
+      allowedActivities: sanitizeActivities(explicitActivities ?? null),
       hasExplicitActivityConfig
     };
   }
@@ -1885,6 +1971,7 @@ export function resolveUserAccessScope(
       return {
         isNational: false,
         scopeType: 'region',
+        roleLevel: isReadOnly ? 'viewer' : 'region',
         assignedLabel: `${primaryRegion} RHB`,
         roleLabel: roleStr,
         plantCodes,
@@ -1894,9 +1981,12 @@ export function resolveUserAccessScope(
         servingPlants,
         servedFacilityCount: regionalServingPlants.reduce((s, p) => s + p.facilityCount, 0),
         hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
-        canManageUsers: false,
+        canManageUsers,
         isAdmin: false,
-        allowedActivities: explicitActivities ?? null,
+        isReadOnly,
+        canEdit,
+        canUpload,
+        allowedActivities: sanitizeActivities(explicitActivities ?? null),
         hasExplicitActivityConfig
       };
     }
@@ -1921,6 +2011,7 @@ export function resolveUserAccessScope(
     return {
       isNational: false,
       scopeType: 'hub',
+      roleLevel: isReadOnly ? 'viewer' : 'branch',
       assignedLabel: matchedHub.label,
       roleLabel: roleStr,
       plantCodes: matchedHub.plantCodes,
@@ -1930,9 +2021,12 @@ export function resolveUserAccessScope(
       servingPlants,
       servedFacilityCount,
       hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
-      canManageUsers: false,
+      canManageUsers,
       isAdmin: false,
-      allowedActivities: explicitActivities ?? null,
+      isReadOnly,
+      canEdit,
+      canUpload,
+      allowedActivities: sanitizeActivities(explicitActivities ?? null),
       hasExplicitActivityConfig
     };
   }
@@ -1963,6 +2057,7 @@ export function resolveUserAccessScope(
     return {
       isNational: false,
       scopeType: 'hub',
+      roleLevel: isReadOnly ? 'viewer' : 'branch',
       assignedLabel: `${registryHub.address || registryHub.name} Hub (${registryHub.code})`,
       roleLabel: roleStr,
       plantCodes,
@@ -1974,9 +2069,12 @@ export function resolveUserAccessScope(
       servingPlants,
       servedFacilityCount: plantInfo?.facilityCount || 0,
       hasMasterHfPlantData: plantInfo?.source === 'master-hf',
-      canManageUsers: false,
+      canManageUsers,
       isAdmin: false,
-      allowedActivities: explicitActivities ?? null,
+      isReadOnly,
+      canEdit,
+      canUpload,
+      allowedActivities: sanitizeActivities(explicitActivities ?? null),
       hasExplicitActivityConfig
     };
   }
@@ -1988,6 +2086,7 @@ export function resolveUserAccessScope(
     return {
       isNational: false,
       scopeType: 'region',
+      roleLevel: isReadOnly ? 'viewer' : 'region',
       assignedLabel: `${fallbackRegion} RHB`,
       roleLabel: roleStr,
       plantCodes: Array.from(new Set(servingPlants.flatMap(p => p.aliases))),
@@ -1997,9 +2096,12 @@ export function resolveUserAccessScope(
       servingPlants,
       servedFacilityCount: servingPlants.reduce((s, p) => s + p.facilityCount, 0),
       hasMasterHfPlantData: servingPlants.some(p => p.source === 'master-hf'),
-      canManageUsers: false,
+      canManageUsers,
       isAdmin: false,
-      allowedActivities: explicitActivities ?? null,
+      isReadOnly,
+      canEdit,
+      canUpload,
+      allowedActivities: sanitizeActivities(explicitActivities ?? null),
       hasExplicitActivityConfig
     };
   }
@@ -2009,6 +2111,7 @@ export function resolveUserAccessScope(
   return {
     isNational: false,
     scopeType: 'hub',
+    roleLevel: isReadOnly ? 'viewer' : 'branch',
     assignedLabel: rawHub,
     roleLabel: roleStr,
     plantCodes: fallbackAliases.length > 0 ? fallbackAliases : [rawHub.toUpperCase()],
@@ -2018,9 +2121,12 @@ export function resolveUserAccessScope(
     servingPlants: index.byCode[fallbackCanonical] ? [index.byCode[fallbackCanonical]] : [],
     servedFacilityCount: index.byCode[fallbackCanonical]?.facilityCount || 0,
     hasMasterHfPlantData: Boolean(index.byCode[fallbackCanonical]?.source === 'master-hf'),
-    canManageUsers: false,
+    canManageUsers,
     isAdmin: false,
-    allowedActivities: explicitActivities ?? null,
+    isReadOnly,
+    canEdit,
+    canUpload,
+    allowedActivities: sanitizeActivities(explicitActivities ?? null),
     hasExplicitActivityConfig
   };
 }
