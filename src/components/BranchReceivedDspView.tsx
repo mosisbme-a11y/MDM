@@ -1756,205 +1756,278 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
             const totalReceiving = distributionStatusRows.reduce((s, r) => s + r.receivingQuantity, 0);
             const totalDistributed = distributionStatusRows.reduce((s, r) => s + r.dspQuantity, 0);
             const totalRemain = distributionStatusRows.reduce((s, r) => s + r.remainQuantity, 0);
+            const pendingCount = distributionStatusRows.filter(r => r.remainQuantity > 0).length;
+            const fulfillmentPct = totalAllocated > 0 ? Math.min(100, Math.round((totalDistributed / totalAllocated) * 100)) : 0;
 
             return (
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div className="bg-white border border-slate-200 p-3.5 rounded-xl flex items-center justify-between">
-                  <div>
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">DSP Allocated Qty</div>
-                    <div className="text-xl font-black text-slate-900 font-mono">{formatNumber(totalAllocated)}</div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-600">Allocated Qty</span>
+                    <Layers className="w-4 h-4 text-slate-500 shrink-0" />
                   </div>
-                  <Layers className="w-5 h-5 text-indigo-600" />
+                  <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums tracking-tight">
+                    {formatNumber(totalAllocated)}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    <span>Received DSP</span>
+                    <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+                    <span className="tabular-nums">{distributionStatusRows.length} lines</span>
+                  </div>
                 </div>
-                <div className="bg-white border border-slate-200 p-3.5 rounded-xl flex items-center justify-between">
-                  <div>
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">Receiving Quantity</div>
-                    <div className="text-xl font-black text-cyan-700 font-mono">{formatNumber(totalReceiving)}</div>
+
+                <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-600">Receiving Qty</span>
+                    <Building2 className="w-4 h-4 text-cyan-600 shrink-0" />
                   </div>
-                  <Building2 className="w-5 h-5 text-cyan-600" />
+                  <div className="text-2xl font-bold text-cyan-800 font-mono tabular-nums tracking-tight">
+                    {formatNumber(totalReceiving)}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    <span>Movement Type 101</span>
+                  </div>
                 </div>
-                <div className="bg-white border border-slate-200 p-3.5 rounded-xl flex items-center justify-between">
-                  <div>
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">DSP Quantity</div>
-                    <div className="text-xl font-black text-emerald-600 font-mono">{formatNumber(totalDistributed)}</div>
+
+                <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-600">DSP Qty</span>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   </div>
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                  <div className="text-2xl font-bold text-emerald-700 font-mono tabular-nums tracking-tight">
+                    {formatNumber(totalDistributed)}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    <span>MD Deliver to HF</span>
+                    <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+                    <span className="tabular-nums font-medium text-emerald-700">{fulfillmentPct}% delivered</span>
+                  </div>
                 </div>
-                <div className="bg-white border border-slate-200 p-3.5 rounded-xl flex items-center justify-between">
-                  <div>
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">Remain Quantity</div>
-                    <div className="text-xl font-black text-amber-600 font-mono">{formatNumber(totalRemain)}</div>
+
+                <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-600">Remain Qty</span>
+                    <AlertTriangle className={`w-4 h-4 shrink-0 ${totalRemain > 0 ? 'text-red-600' : 'text-emerald-600'}`} />
                   </div>
-                  <AlertTriangle className="w-5 h-5 text-amber-600" />
+                  <div className={`text-2xl font-bold font-mono tabular-nums tracking-tight ${totalRemain > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
+                    {formatNumber(totalRemain)}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    <span>Allocated − DSP</span>
+                    <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+                    <span className={`tabular-nums ${pendingCount > 0 ? 'text-red-700 font-medium' : 'text-emerald-700'}`}>
+                      {pendingCount > 0 ? `${pendingCount} pending` : 'Balanced'}
+                    </span>
+                  </div>
                 </div>
               </div>
             );
           })()}
 
-          <div className="bg-white border border-slate-900 overflow-hidden shadow-sm">
-            <div className="overflow-x-auto bg-white">
+          <div className="bg-white border border-slate-300 rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 z-10">
-                  <tr className="bg-white text-slate-950 font-bold italic text-xs select-none">
-                    <th className="py-2 px-3 border border-slate-900 w-12">S/N</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[85px]">Hub</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[120px]">Material Code</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[210px]">Material Description</th>
-                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[145px]">Allocated Qty</th>
-                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[130px]">Receiving Qty</th>
-                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[115px]">DSP Qty</th>
-                    <th className="py-2 px-3 border border-slate-900 text-right min-w-[125px]">Remain Qty</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[135px]">WBS Element</th>
-                    <th className="py-2 px-3 border border-slate-900 min-w-[100px]">Package</th>
-                    <th className="py-2 px-3 border border-slate-900 text-center min-w-[105px]">Status</th>
+                  <tr className="bg-slate-100 text-slate-700 font-semibold text-[11px] select-none">
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 w-12 text-center">S/N</th>
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 min-w-[80px]">Hub</th>
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 min-w-[115px]">Material Code</th>
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 min-w-[215px]">Material Description</th>
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 text-right min-w-[130px] whitespace-nowrap">Allocated Qty</th>
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 text-right min-w-[135px] whitespace-nowrap">Receiving Qty (101)</th>
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 text-right min-w-[125px] whitespace-nowrap">DSP Qty</th>
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 text-right min-w-[125px] whitespace-nowrap">Remain Qty</th>
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 min-w-[135px]">WBS Element</th>
+                    <th className="py-2.5 px-3 border-b border-r border-slate-300 min-w-[100px]">Package</th>
+                    <th className="py-2.5 px-3 border-b border-slate-300 text-center min-w-[105px]">Status</th>
                   </tr>
                 </thead>
-                <tbody className="text-slate-900 bg-white">
-                  {distributionStatusRows.map((row, idx) => (
-                    <tr key={row.id} className="hover:bg-amber-50/40 transition-colors">
-                      <td className="py-2 px-3 border border-slate-900 font-semibold text-slate-900">{idx + 1}</td>
-                      <td className="py-2 px-3 border border-slate-900 font-mono font-bold text-slate-950">{row.hub}</td>
-                      <td className="py-2 px-3 border border-slate-900 font-mono font-bold text-slate-900">{row.materialCode}</td>
-                      <td className="py-2 px-3 border border-slate-900 font-medium text-slate-900">{row.materialDescription}</td>
-                      <td
-                        onClick={() => {
-                          const facilityAllocs = extractAllocatedFacilities(row.hub, row.materialCode, row.materialDescription);
-                          const allocSum = facilityAllocs.reduce((s, r) => s + r.allocatedQty, 0);
-                          setInspectingQuantityModal({
-                            type: 'dspAllocated',
-                            title: `Allocated Qty — ${row.hub} • ${row.materialDescription || row.materialCode}`,
-                            subtitle: 'Compared by Material Code & Facility Name with Received DSP • Sorted A–Z by Facility Name',
-                            hub: row.hub,
-                            materialCode: row.materialCode,
-                            materialDescription: row.materialDescription,
-                            allocatedTotal: allocSum || row.dspAllocatedQuantity,
-                            records: facilityAllocs
-                          });
-                        }}
-                        className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-slate-950 cursor-pointer hover:bg-amber-100 transition underline decoration-dotted decoration-slate-400 underline-offset-2"
-                        title="Click to view Quantity of item and Facility name alphabetically (from Received DSP)"
-                      >
-                        {formatNumber(row.dspAllocatedQuantity)}
-                      </td>
-                      <td
-                        onClick={() => {
-                          const matchingReceiving = extractReceiving101Records(
-                            row.hub,
-                            row.materialCode,
-                            row.materialDescription
-                          );
-                          setInspectingQuantityModal({
-                            type: 'receiving',
-                            title: `Receiving Qty (Movement Type 101) — ${row.hub} • ${row.materialDescription || row.materialCode}`,
-                            subtitle: 'Compared by Material Code & Facility Name with Received DSP • Receiving Data Movement Type 101 only',
-                            hub: row.hub,
-                            materialCode: row.materialCode,
-                            materialDescription: row.materialDescription,
-                            records: matchingReceiving
-                          });
-                        }}
-                        className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-cyan-700 cursor-pointer hover:bg-cyan-50 transition underline decoration-dotted decoration-cyan-400 underline-offset-2"
-                        title="Click to view Receiving Quantity of item (Movement Type 101)"
-                      >
-                        {formatNumber(row.receivingQuantity)}
-                      </td>
-                      <td
-                        onClick={() => {
-                          const matchingDist = extractDistributedFacilities(row.hub, row.materialCode, row.materialDescription);
-                          const distSum = matchingDist.reduce((s, d) => s + (Number(d.quantity) || 0), 0);
-                          setInspectingQuantityModal({
-                            type: 'dspDistributed',
-                            title: `DSP Qty (MD Deliver to HF) — ${row.hub} • ${row.materialDescription || row.materialCode}`,
-                            subtitle: 'Compared by Material Code & Facility Name with Received DSP vs Distribution Data (MD Deliver to HF) • Sorted A–Z by Facility Name',
-                            hub: row.hub,
-                            materialCode: row.materialCode,
-                            materialDescription: row.materialDescription,
-                            dspTotal: distSum,
-                            records: matchingDist
-                          });
-                        }}
-                        className="py-2 px-3 border border-slate-900 text-right font-mono font-bold text-emerald-700 cursor-pointer hover:bg-emerald-50 transition underline decoration-dotted decoration-emerald-400 underline-offset-2"
-                        title="Click to view Quantity of item and Facility name alphabetically (MD Deliver to HF matched with Received DSP)"
-                      >
-                        {formatNumber(row.dspQuantity)}
-                      </td>
-                      <td
-                        onClick={() => {
-                          const comparisonRowsList = buildRemainFacilityComparison(row.hub, row.materialCode, row.materialDescription);
-                          const allocTot = comparisonRowsList.reduce((s, r) => s + r.allocatedQty, 0);
-                          const dspTot = comparisonRowsList.reduce((s, r) => s + r.dspQty, 0);
-                          const remTot = comparisonRowsList.reduce((s, r) => s + r.remainQty, 0);
-                          if (remTot > 0 || row.remainQuantity > 0) {
-                            playSystemAudioChime('alert', 65);
-                          }
-                          setInspectingQuantityModal({
-                            type: 'remain',
-                            title: `Remain Qty (Allocated − DSP) — ${row.hub} • ${row.materialDescription || row.materialCode}`,
-                            subtitle: 'Compared by Material Code & Facility Name (Allocated Qty − DSP Qty) • Sorted A–Z by Facility Name',
-                            hub: row.hub,
-                            materialCode: row.materialCode,
-                            materialDescription: row.materialDescription,
-                            allocatedTotal: allocTot || row.dspAllocatedQuantity,
-                            dspTotal: dspTot || row.dspQuantity,
-                            remainTotal: comparisonRowsList.length > 0 ? remTot : row.remainQuantity,
-                            records: comparisonRowsList
-                          });
-                        }}
-                        className={`py-2 px-3 border border-slate-900 text-right font-mono font-bold cursor-pointer transition underline decoration-dotted underline-offset-2 ${
-                          row.remainQuantity > 0
-                            ? 'text-red-700 hover:bg-red-100 decoration-red-400'
-                            : 'text-amber-800 hover:bg-amber-50 decoration-amber-400'
-                        }`}
-                        title="Click to view Remain Qty (Allocated Qty − DSP Qty) and Facility name alphabetically"
-                      >
-                        <span className="inline-flex items-center justify-end gap-1">
-                          {row.remainQuantity > 0 && <BellRing className="w-3 h-3 text-red-600 shrink-0" />}
-                          <span>{formatNumber(row.remainQuantity)}</span>
-                        </span>
-                      </td>
-                      <td className="py-2 px-3 border border-slate-900 font-mono text-slate-800">{row.wbsElement}</td>
-                      <td className="py-2 px-3 border border-slate-900 text-slate-900 font-medium">{row.packageLabel}</td>
-                      <td className="py-2 px-3 border border-slate-900 text-center">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                          row.status === 'Delivered'
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                            : row.status === 'Partial'
-                              ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                              : 'bg-rose-100 text-rose-800 border border-rose-200'
-                        }`}>
-                          {row.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                <tbody className="text-slate-800 bg-white">
+                  {distributionStatusRows.map((row, idx) => {
+                    const rowFulfillPct =
+                      row.dspAllocatedQuantity > 0
+                        ? Math.min(100, Math.round((row.dspQuantity / row.dspAllocatedQuantity) * 100))
+                        : 0;
+                    return (
+                      <tr key={row.id} className="even:bg-slate-50/45 hover:bg-slate-50 transition-colors duration-150">
+                        <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono tabular-nums text-slate-500">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2.5 px-3 border-b border-r border-slate-200 font-mono tabular-nums font-bold text-slate-900">
+                          {row.hub}
+                        </td>
+                        <td className="py-2.5 px-3 border-b border-r border-slate-200 font-mono tabular-nums font-semibold text-slate-800">
+                          {row.materialCode}
+                        </td>
+                        <td className="py-2.5 px-3 border-b border-r border-slate-200 font-medium text-slate-900">
+                          {row.materialDescription}
+                        </td>
+                        <td
+                          onClick={() => {
+                            const facilityAllocs = extractAllocatedFacilities(row.hub, row.materialCode, row.materialDescription);
+                            const allocSum = facilityAllocs.reduce((s, r) => s + r.allocatedQty, 0);
+                            setInspectingQuantityModal({
+                              type: 'dspAllocated',
+                              title: `Allocated Qty — ${row.hub} • ${row.materialDescription || row.materialCode}`,
+                              subtitle: 'Compared by Material Code & Facility Name with Received DSP • Sorted A–Z by Facility Name',
+                              hub: row.hub,
+                              materialCode: row.materialCode,
+                              materialDescription: row.materialDescription,
+                              allocatedTotal: allocSum || row.dspAllocatedQuantity,
+                              records: facilityAllocs
+                            });
+                          }}
+                          className="py-2.5 px-3 border-b border-r border-slate-200 text-right font-mono tabular-nums font-bold text-slate-900 bg-slate-50/70 hover:bg-indigo-50 cursor-pointer transition-colors duration-150"
+                          title="Click to view Quantity of item and Facility name alphabetically (from Received DSP)"
+                        >
+                          <span className="underline decoration-dotted decoration-slate-400 underline-offset-2">
+                            {formatNumber(row.dspAllocatedQuantity)}
+                          </span>
+                        </td>
+                        <td
+                          onClick={() => {
+                            const matchingReceiving = extractReceiving101Records(
+                              row.hub,
+                              row.materialCode,
+                              row.materialDescription
+                            );
+                            setInspectingQuantityModal({
+                              type: 'receiving',
+                              title: `Receiving Qty (Movement Type 101) — ${row.hub} • ${row.materialDescription || row.materialCode}`,
+                              subtitle: 'Compared by Material Code & Facility Name with Received DSP • Receiving Data Movement Type 101 only',
+                              hub: row.hub,
+                              materialCode: row.materialCode,
+                              materialDescription: row.materialDescription,
+                              records: matchingReceiving
+                            });
+                          }}
+                          className="py-2.5 px-3 border-b border-r border-slate-200 text-right font-mono tabular-nums font-bold text-cyan-800 bg-cyan-50/35 hover:bg-cyan-50 cursor-pointer transition-colors duration-150"
+                          title="Click to view Receiving Quantity of item (Movement Type 101)"
+                        >
+                          <span className="underline decoration-dotted decoration-cyan-400 underline-offset-2">
+                            {formatNumber(row.receivingQuantity)}
+                          </span>
+                        </td>
+                        <td
+                          onClick={() => {
+                            const matchingDist = extractDistributedFacilities(row.hub, row.materialCode, row.materialDescription);
+                            const distSum = matchingDist.reduce((s, d) => s + (Number(d.quantity) || 0), 0);
+                            setInspectingQuantityModal({
+                              type: 'dspDistributed',
+                              title: `DSP Qty (MD Deliver to HF) — ${row.hub} • ${row.materialDescription || row.materialCode}`,
+                              subtitle: 'Compared by Material Code & Facility Name with Received DSP vs Distribution Data (MD Deliver to HF) • Sorted A–Z by Facility Name',
+                              hub: row.hub,
+                              materialCode: row.materialCode,
+                              materialDescription: row.materialDescription,
+                              dspTotal: distSum,
+                              records: matchingDist
+                            });
+                          }}
+                          className="py-2 px-3 border-b border-r border-slate-200 text-right font-mono tabular-nums font-bold text-emerald-700 bg-emerald-50/35 hover:bg-emerald-50 cursor-pointer transition-colors duration-150"
+                          title="Click to view Quantity of item and Facility name alphabetically (MD Deliver to HF matched with Received DSP)"
+                        >
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="underline decoration-dotted decoration-emerald-400 underline-offset-2">
+                              {formatNumber(row.dspQuantity)}
+                            </span>
+                            <div className="w-full h-1 bg-slate-200/80 overflow-hidden" aria-hidden="true">
+                              <div
+                                className="h-full bg-emerald-500"
+                                style={{ width: `${rowFulfillPct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                        <td
+                          onClick={() => {
+                            const comparisonRowsList = buildRemainFacilityComparison(row.hub, row.materialCode, row.materialDescription);
+                            const allocTot = comparisonRowsList.reduce((s, r) => s + r.allocatedQty, 0);
+                            const dspTot = comparisonRowsList.reduce((s, r) => s + r.dspQty, 0);
+                            const remTot = comparisonRowsList.reduce((s, r) => s + r.remainQty, 0);
+                            if (remTot > 0 || row.remainQuantity > 0) {
+                              playSystemAudioChime('alert', 65);
+                            }
+                            setInspectingQuantityModal({
+                              type: 'remain',
+                              title: `Remain Qty (Allocated − DSP) — ${row.hub} • ${row.materialDescription || row.materialCode}`,
+                              subtitle: 'Compared by Material Code & Facility Name (Allocated Qty − DSP Qty) • Sorted A–Z by Facility Name',
+                              hub: row.hub,
+                              materialCode: row.materialCode,
+                              materialDescription: row.materialDescription,
+                              allocatedTotal: allocTot || row.dspAllocatedQuantity,
+                              dspTotal: dspTot || row.dspQuantity,
+                              remainTotal: comparisonRowsList.length > 0 ? remTot : row.remainQuantity,
+                              records: comparisonRowsList
+                            });
+                          }}
+                          className={`py-2.5 px-3 border-b border-r border-slate-200 text-right font-mono tabular-nums font-bold cursor-pointer transition-colors duration-150 ${
+                            row.remainQuantity > 0
+                              ? 'text-red-700 bg-red-50/45 hover:bg-red-100/70'
+                              : row.remainQuantity < 0
+                                ? 'text-amber-800 bg-amber-50/45 hover:bg-amber-100/70'
+                                : 'text-emerald-700 bg-emerald-50/25 hover:bg-emerald-50'
+                          }`}
+                          title="Click to view Remain Qty (Allocated Qty − DSP Qty) and Facility name alphabetically"
+                        >
+                          <span className="inline-flex items-center justify-end gap-1 underline decoration-dotted underline-offset-2 decoration-current">
+                            {row.remainQuantity > 0 && <BellRing className="w-3 h-3 text-red-600 shrink-0" />}
+                            <span>{formatNumber(row.remainQuantity)}</span>
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 border-b border-r border-slate-200 font-mono tabular-nums text-slate-700">
+                          {row.wbsElement || '—'}
+                        </td>
+                        <td className="py-2.5 px-3 border-b border-r border-slate-200 text-slate-800">
+                          {row.packageLabel || '—'}
+                        </td>
+                        <td className="py-2.5 px-3 border-b border-slate-200 text-center">
+                          <span className={`inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap ${
+                            row.status === 'Delivered'
+                              ? 'text-emerald-700'
+                              : row.status === 'Partial'
+                                ? 'text-amber-700'
+                                : 'text-red-700'
+                          }`}>
+                            {row.status === 'Delivered' ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span>{row.status}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {distributionStatusRows.length === 0 && (
                     <tr>
-                      <td colSpan={11} className="py-10 text-center border border-slate-900 text-slate-400">
-                        <Truck className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                        No Hub DSP distribution status rows match the selected filters.
+                      <td colSpan={11} className="py-12 text-center border-b border-slate-200 text-slate-500">
+                        <Truck className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                        <p className="font-semibold text-slate-700 text-xs">No Hub DSP distribution status rows match the selected filters.</p>
+                        <p className="text-[11px] text-slate-400 mt-1">Adjust the hub selector, status filter, or search text to view records.</p>
                       </td>
                     </tr>
                   )}
                 </tbody>
                 {distributionStatusRows.length > 0 && (
                   <tfoot>
-                    <tr className="bg-slate-900 text-white font-black text-xs">
-                      <td colSpan={4} className="py-2.5 px-3 border border-slate-900 text-right uppercase text-amber-400 font-mono">
-                        TOTAL ({distributionStatusRows.length} Lines):
+                    <tr className="bg-slate-900 text-white font-bold text-xs">
+                      <td colSpan={4} className="py-3 px-3 border-r border-slate-700 text-right font-mono tabular-nums text-amber-300">
+                        Total ({distributionStatusRows.length} lines)
                       </td>
-                      <td className="py-2.5 px-3 border border-slate-900 text-right font-mono text-white">
+                      <td className="py-3 px-3 border-r border-slate-700 text-right font-mono tabular-nums text-white">
                         {formatNumber(distributionStatusRows.reduce((s, r) => s + r.dspAllocatedQuantity, 0))}
                       </td>
-                      <td className="py-2.5 px-3 border border-slate-900 text-right font-mono text-cyan-300">
+                      <td className="py-3 px-3 border-r border-slate-700 text-right font-mono tabular-nums text-cyan-300">
                         {formatNumber(distributionStatusRows.reduce((s, r) => s + r.receivingQuantity, 0))}
                       </td>
-                      <td className="py-2.5 px-3 border border-slate-900 text-right font-mono text-emerald-400">
+                      <td className="py-3 px-3 border-r border-slate-700 text-right font-mono tabular-nums text-emerald-300">
                         {formatNumber(distributionStatusRows.reduce((s, r) => s + r.dspQuantity, 0))}
                       </td>
-                      <td className="py-2.5 px-3 border border-slate-900 text-right font-mono text-amber-300">
+                      <td className="py-3 px-3 border-r border-slate-700 text-right font-mono tabular-nums text-amber-300">
                         {formatNumber(distributionStatusRows.reduce((s, r) => s + r.remainQuantity, 0))}
                       </td>
-                      <td colSpan={3} className="py-2.5 px-3 border border-slate-900"></td>
+                      <td colSpan={3} className="py-3 px-3"></td>
                     </tr>
                   </tfoot>
                 )}
@@ -2124,23 +2197,23 @@ export const BranchReceivedDspView: React.FC<BranchReceivedDspViewProps> = ({
                   </div>
                 ) : (
                   <div
-                    className={`rounded-xl overflow-hidden shadow-sm ${
+                    className={`rounded-lg overflow-hidden ${
                       isRemainAlarm
-                        ? 'bg-red-50 border-2 border-red-900'
-                        : 'bg-white border border-slate-200'
+                        ? 'bg-red-50 border border-red-900'
+                        : 'bg-white border border-slate-300'
                     }`}
                   >
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs border-collapse">
+                      <table className="w-full text-left text-xs border-collapse [&_th]:border-r [&_th]:border-b [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-b [&_td:last-child]:border-r-0 [&_th]:border-slate-300 [&_td]:border-slate-200">
                         <thead>
                           <tr
-                            className={`font-bold uppercase text-[10px] tracking-wider border-b ${
+                            className={`font-semibold text-[11px] ${
                               isRemainAlarm
-                                ? 'bg-red-900 text-white border-red-950'
-                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                                ? 'bg-red-900 text-white [&_th]:border-red-950'
+                                : 'bg-slate-100 text-slate-700'
                             }`}
                           >
-                            <th className="py-2.5 px-3 w-12">#</th>
+                            <th className="py-2.5 px-3 w-12 text-center">#</th>
                             {inspectingQuantityModal.type === 'dspAllocated' && (
                               <>
                                 <th className="py-2.5 px-3">Facility Name (A–Z)</th>
