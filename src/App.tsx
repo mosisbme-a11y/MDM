@@ -89,7 +89,6 @@ import {
 } from './utils/systemSettings';
 import { LoginView } from './components/LoginView';
 import { LoginWelcomeSplash, SplashMode } from './components/LoginWelcomeSplash';
-import { SupabaseSyncBadge } from './components/SupabaseSyncBadge';
 import { PWAInstallNotificationBanner, OfflineIndicator } from './components/PWAInstallPrompt';
 import { restoreSession, signOut as supabaseSignOut, onSignedOut } from './utils/authService';
 import {
@@ -4099,7 +4098,6 @@ export function App() {
       <div className={`relative flex-1 flex flex-col min-w-0 min-h-screen ${isMediaTheme ? 'bg-[#f3f6fa]' : 'bg-transparent'} transition-all duration-300 ${
         systemLayout === 'vertical' ? (isSidebarCollapsed ? 'md:pl-20' : 'md:pl-76') : ''
       }`}>
-        <SupabaseSyncBadge />
         <PWAInstallNotificationBanner />
         <OfflineIndicator />
 
