@@ -256,8 +256,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [epssSubTab, setEpssSubTab] = useState<EpssSubTab>('material-master');
 
-  const handleSelectSubTab = (subTab: EpssSubTab) => {
-    setActiveTab('inventory');
+  const handleSelectNavSubTab = (subTab: EpssSubTab) => {
     if (
       userAccessScope.scopeType === 'region' &&
       !userAccessScope.isNational &&
@@ -300,6 +299,11 @@ export function App() {
       return;
     }
     setEpssSubTab(subTab);
+  };
+
+  const handleSelectSubTab = (subTab: EpssSubTab) => {
+    setActiveTab('inventory');
+    handleSelectNavSubTab(subTab);
   };
 
   const [deliverySubTab, setDeliverySubTab] = useState<DeliverySubTab>('cdss');
@@ -4077,7 +4081,7 @@ export function App() {
           items={scopedItems}
           onSelectItem={(item) => setSelectedDevice(item)}
           epssSubTab={epssSubTab}
-          onSelectEpssSubTab={handleSelectSubTab}
+          onSelectEpssSubTab={handleSelectNavSubTab}
           deliverySubTab={deliverySubTab}
           onSelectDeliverySubTab={setDeliverySubTab}
           confirmedBatches={confirmedBatches}
@@ -4171,7 +4175,7 @@ export function App() {
             items={scopedItems}
             onSelectItem={(item) => setSelectedDevice(item)}
             epssSubTab={epssSubTab}
-            onSelectEpssSubTab={handleSelectSubTab}
+            onSelectEpssSubTab={handleSelectNavSubTab}
             deliverySubTab={deliverySubTab}
             onSelectDeliverySubTab={setDeliverySubTab}
             confirmedBatches={confirmedBatches}

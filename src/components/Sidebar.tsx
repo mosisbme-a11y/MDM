@@ -517,16 +517,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }
                     }
                     if (item.id === 'delivery') {
+                      setIsInboundOpen(true);
                       const hasDeliveryGroup = canInbCdssSection || canInbAgrSection || canInbDonSection || canInbSupply;
-                      if (
-                        activeTab !== 'delivery' &&
-                        activeTab !== 'procurement-management' &&
-                        activeTab !== 'contract-management'
-                      ) {
-                        setIsInboundOpen(true);
-                      } else {
-                        setIsInboundOpen(prev => !prev);
-                      }
                       if (
                         activeTab !== 'delivery' &&
                         activeTab !== 'procurement-management' &&
