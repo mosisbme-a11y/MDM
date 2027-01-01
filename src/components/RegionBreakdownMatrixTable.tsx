@@ -1980,27 +1980,17 @@ Notes: ${dossier.notes || ''}`;
         const updatedRow = { ...r, [field]: value };
 
         // 1. When Region is selected:
-        // Automatically filter and assign Customer Description, Facility Name, Zone, & Woreda strictly from HF Master data list for selected region
+        // Normalize the region name if matched in HF Master List, but do not auto-fill Zone, Woreda, Facility, or Hub — let the user select them manually.
         if (field === 'region') {
           const regionFacilities = masterHfItems.filter(h => isRegionMatch(h.region, value));
-          if (regionFacilities.length > 0) {
-            const firstHf = regionFacilities[0];
-            if (firstHf.region) {
-              updatedRow.region = firstHf.region;
-            }
-            const facilityNameOnly = resolveFacilityNameOnly(firstHf.customerDescription, undefined, '');
-            updatedRow.customerDescription = facilityNameOnly;
-            updatedRow.healthFacility = facilityNameOnly;
-            updatedRow.zone = firstHf.zoneDescription || firstHf.zoneCode || '';
-            updatedRow.woreda = firstHf.woredaDescription || firstHf.woreda || '';
-            updatedRow.hub = (firstHf.deliveringPlant && firstHf.deliveringPlant !== 'HO01') ? firstHf.deliveringPlant : '';
-          } else {
-            updatedRow.customerDescription = '';
-            updatedRow.healthFacility = '';
-            updatedRow.zone = '';
-            updatedRow.woreda = '';
-            updatedRow.hub = '';
+          if (regionFacilities.length > 0 && regionFacilities[0].region) {
+            updatedRow.region = regionFacilities[0].region;
           }
+          updatedRow.customerDescription = '';
+          updatedRow.healthFacility = '';
+          updatedRow.zone = '';
+          updatedRow.woreda = '';
+          updatedRow.hub = '';
         }
 
         // 2. When Customer Description is selected:
@@ -2073,16 +2063,15 @@ Notes: ${dossier.notes || ''}`;
   const handleAddRow = () => {
     setIsEditingMode(true);
     const defaultReg = selectedRegionFilter !== 'all' ? selectedRegionFilter : '';
-    const facilitiesInReg = defaultReg ? masterHfItems.filter(h => isRegionMatch(h.region, defaultReg)) : [];
-    const firstFacility = facilitiesInReg[0];
 
     const newRow: RegionBreakdownRow = {
       id: `row-${Date.now()}`,
       region: defaultReg,
-      zone: firstFacility?.zoneDescription || firstFacility?.zoneCode || '',
-      woreda: firstFacility?.woredaDescription || firstFacility?.woreda || '',
-      hub: firstFacility?.deliveringPlant || '',
-      healthFacility: resolveFacilityNameOnly(firstFacility?.customerDescription, undefined, ''),
+      zone: '',
+      woreda: '',
+      hub: '',
+      healthFacility: '',
+      customerDescription: '',
       packages: '',
       quantities: {}
     };
@@ -4490,7 +4479,7 @@ Notes: ${dossier.notes || ''}`;
                             value={row.region}
                             onChange={(e) => handleRowFieldChange(row.id, 'region', e.target.value)}
                             className="w-full p-1.5 border border-amber-300 rounded-lg text-xs font-bold bg-amber-50 text-amber-950 cursor-pointer shadow-2xs focus:ring-1 focus:ring-amber-400"
-                            title="Selecting a region automatically populates Customer Description & Facility Name from HF Master List"
+                            title="Select Region, then choose Zone, Woreda, and Health Facility manually"
                           >
                             <option value="">-- Select Region --</option>
                             {uniqueRegions.map(reg => (
