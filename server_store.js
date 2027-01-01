@@ -973,10 +973,13 @@ export async function migrateSecondaryDatasetsToCloud2() {
   if (delErr) throw new Error(`Copied to Cloud 2, but Cloud 1 cleanup failed: ${delErr.message}`);
 
   cachedVersion = -1;
+  const migratedGroups = Array.from(new Set(rowsToMove.map(r => r.dataset.split(':')[0])));
   return {
+    migrated: migratedGroups,
+    removedFromPrimary: keysToClean,
     movedRows: rowsToMove.length,
     cleanedPrimaryRows: keysToClean.length,
-    message: `Moved ${rowsToMove.length} dataset chunk(s) to Cloud 2 and reclaimed space on Cloud 1.`
+    message: `Moved ${rowsToMove.length} dataset chunk(s) (${migratedGroups.join(', ')}) to Cloud 2 and reclaimed space on Cloud 1.`
   };
 }
 

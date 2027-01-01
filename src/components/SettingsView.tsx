@@ -510,12 +510,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         triggerSuccess(data?.error || (language === 'am' ? 'ወደ Cloud 2 ማዛወር አልተቻለም' : 'Cloud 2 migration could not complete'));
         return;
       }
-      const movedCount = Array.isArray(data?.migrated) ? data.migrated.length : 0;
-      const freedCount = Array.isArray(data?.removedFromPrimary) ? data.removedFromPrimary.length : 0;
       triggerSuccess(
         language === 'am'
-          ? `${movedCount} የውሂብ ስብስቦች ወደ Cloud 2 ተዛውረዋል`
-          : `Cloud 2 sync complete: ${movedCount} dataset group(s) migrated, ${freedCount} freed from Cloud 1.`
+          ? 'የክላውድ 2 ማስተላለፍ በተሳካ ሁኔታ ተጠናቋል'
+          : 'Cloud 2 migration completed successfully.'
       );
       const report = await runLiveSystemDiagnostics();
       setDiagnosticReport(report);
