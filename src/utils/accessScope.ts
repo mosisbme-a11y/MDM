@@ -54,7 +54,8 @@ export type SidebarActivityGroup =
   | 'Out Bound Operation'
   | 'Inbound Operation'
   | 'Procurement Management'
-  | 'Standalone & Settings';
+  | 'Standalone & Settings'
+  | 'Data Upload Center';
 
 export interface SidebarActivityDefinition {
   id: string;
@@ -73,7 +74,8 @@ export const SIDEBAR_ACTIVITY_GROUPS: SidebarActivityGroup[] = [
   'Out Bound Operation',
   'Inbound Operation',
   'Procurement Management',
-  'Standalone & Settings'
+  'Standalone & Settings',
+  'Data Upload Center'
 ];
 
 export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
@@ -595,6 +597,230 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
     viewDescription: 'Centralized Excel/CSV upload hub for master inventory, multiple stock, facilities, procurement, and DSP templates',
     activeTab: 'defective',
     recommendedRoles: []
+  },
+
+  // 6. Data Upload Center — Core Master Data & Inventory (5 tools)
+  {
+    id: 'upload-center:master-inventory',
+    label: 'Upload: Master Medical Device Inventory',
+    group: 'Data Upload Center',
+    section: 'Core Master Data & Inventory',
+    viewDescription: 'Upload primary Master Medical Device Inventory spreadsheet (Excel / CSV) to populate master tables and analytics',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:multiple-stock',
+    label: 'Upload: Multiple Stock Data',
+    group: 'Data Upload Center',
+    section: 'Core Master Data & Inventory',
+    viewDescription: 'Upload multi-hub stock records, batch numbers, quantities, plant codes, storage locations, and WBS elements',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:hf-list',
+    label: 'Upload: Health Facility Master List',
+    group: 'Data Upload Center',
+    section: 'Core Master Data & Inventory',
+    viewDescription: 'Upload Ethiopian health facilities, hospitals, health centers, regions, zones, and delivering hubs',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:material-master',
+    label: 'Upload: Material Master Catalog',
+    group: 'Data Upload Center',
+    section: 'Core Master Data & Inventory',
+    viewDescription: 'Upload medical device material master catalog items, product codes, descriptions, and equipment classifications',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:regional-hf',
+    label: 'Upload: HF Master Data Regional Mappings',
+    group: 'Data Upload Center',
+    section: 'Core Master Data & Inventory',
+    viewDescription: 'Upload regional health facility hierarchical mappings to update facility regions and institutional rosters',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+
+  // 6. Data Upload Center — Inbound & Outbound Warehouse Logistics (2 tools)
+  {
+    id: 'upload-center:receiving-data',
+    label: 'Upload: Receiving Data (GRN / 641)',
+    group: 'Data Upload Center',
+    section: 'Inbound & Outbound Warehouse Logistics',
+    viewDescription: 'Upload warehouse receiving records, movement types (e.g. 641), GRN references, and incoming stock logs',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:distribution-data',
+    label: 'Upload: Distribution Data',
+    group: 'Data Upload Center',
+    section: 'Inbound & Outbound Warehouse Logistics',
+    viewDescription: 'Upload health facility distribution ledgers, issue quantities, regional allocations, and SOH consumption logs',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+
+  // 6. Data Upload Center — Supply Plan, Agreements, Contracts & Installation (10 tools)
+  {
+    id: 'upload-center:supply-plan',
+    label: 'Upload: Supply Plan (21-Column Matrix)',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload two-tier MD CDSS Supply Plan covering Demand Status, Tender Status, Contract Status & Action Plan',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:committed-demand',
+    label: 'Upload: Committed Demand Management',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload 10-column Committed Demand spreadsheet with plant, material code, committed/delivered/remaining quantities',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:donation-receiving',
+    label: 'Upload: Donation Receiving Status',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload 10-column Donation Receiving spreadsheet including manufacturer, donor, receiving organization, and value',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:installation-warranty',
+    label: 'Upload: Installation & Warranty Management',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload 52-column installation readiness, commissioning dates, standard/extended warranties & payable tracking',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:program-md-agreement',
+    label: 'Upload: Agreement File & MD Agreement',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload 10-column MD Agreement spreadsheet (SAP PO, Item Description, Unit, Qty, Delivery ETB, Supplier, Device Owner)',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:moh-md-upload',
+    label: 'Upload: MOH MD Procurement (12-Column)',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload 12-column MOH MD spreadsheet (PO, Item Description, FOB Price, Quantity, Bidder, Budget Source, Status)',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:national-spec',
+    label: 'Upload: National Spec',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload National Specification spreadsheets containing item lists and full technical specifications',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:agreement-procurement-status',
+    label: 'Upload: Agreement Procurement Status',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload facility procurement agreements with contract value, advance payment, and fulfillment status',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:contract-mgmt',
+    label: 'Upload: Contract Management (14-Column)',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload 14-column contract tracking sheet across all 12 logistics & LC clearance stages',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:agreement-batches',
+    label: 'Upload: Multiple Agreement & Batch Datasets',
+    group: 'Data Upload Center',
+    section: 'Supply Plan, Agreements, Contracts & Installation',
+    viewDescription: 'Upload multi-sheet procurement agreement batch files with linked award/agreement letters',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+
+  // 6. Data Upload Center — MOH, DSP Workflows, Letters & Supabase (7 tools)
+  {
+    id: 'upload-center:moh-interlocked',
+    label: 'Upload: MOH Interlocked Dual Dataset & Letter',
+    group: 'Data Upload Center',
+    section: 'MOH, DSP Workflows, Letters & Supabase',
+    viewDescription: 'Upload interlocked MoH breakdown datasets paired with Stock-on-Hand records and Ministerial Directive letters',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:mapping-breakdown-system',
+    label: 'Upload: Mapping Breakdown System',
+    group: 'Data Upload Center',
+    section: 'MOH, DSP Workflows, Letters & Supabase',
+    viewDescription: 'Upload health facility breakdown allocation spreadsheets for automatic Hub mapping and branch transmittal',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:dsp-request-template',
+    label: 'Upload: DSP Request to MOH Template',
+    group: 'Data Upload Center',
+    section: 'MOH, DSP Workflows, Letters & Supabase',
+    viewDescription: 'Upload 10-column DSP Request sheet (Material, Description, Qty, Amount, Valuation, WBS & Budget Source)',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:rhb-individual-breakdown',
+    label: 'Upload: Individual RHB Breakdown',
+    group: 'Data Upload Center',
+    section: 'MOH, DSP Workflows, Letters & Supabase',
+    viewDescription: 'Upload an individual Regional Health Bureau facility breakdown Excel file into MOH Regional Aggregation',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:stage4-moh-matrix',
+    label: 'Upload: MOH-to-EPSS Breakdown Matrix',
+    group: 'Data Upload Center',
+    section: 'MOH, DSP Workflows, Letters & Supabase',
+    viewDescription: 'Upload two-tier consolidated MOH-to-EPSS facility equipment allocation matrix',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:documents-archive',
+    label: 'Upload: Official MoH Letters & Reports',
+    group: 'Data Upload Center',
+    section: 'MOH, DSP Workflows, Letters & Supabase',
+    viewDescription: 'Upload official Ministry of Health directives, ministerial allocation letters, and regional hospital breakdown reports',
+    activeTab: 'defective',
+    recommendedRoles: []
+  },
+  {
+    id: 'upload-center:sql-sync',
+    label: 'Upload: Unified All-Visible Supabase Sync',
+    group: 'Data Upload Center',
+    section: 'MOH, DSP Workflows, Letters & Supabase',
+    viewDescription: 'Push all active tables, inventory items, facilities, receiving, distribution, and DSP records to Supabase Cloud',
+    activeTab: 'defective',
+    recommendedRoles: []
   }
 ];
 
@@ -660,7 +886,9 @@ export function hasSidebarActivityAccess(
   if (activityId === 'defective') {
     return (
       scope.allowedActivities.includes('defective') ||
-      scope.allowedActivities.some(id => id.startsWith('settings:'))
+      scope.allowedActivities.some(
+        id => id.startsWith('settings:') || id.startsWith('upload-center:')
+      )
     );
   }
   return scope.allowedActivities.includes(activityId);
@@ -674,9 +902,31 @@ export function hasSettingsSectionAccess(
   const targetId = `settings:${sectionId}`;
   if (scope.allowedActivities.includes(targetId)) return true;
   if (
+    sectionId === 'upload-center' &&
+    scope.allowedActivities.some(id => id.startsWith('upload-center:'))
+  ) {
+    return true;
+  }
+  if (
     scope.allowedActivities.includes('defective') &&
     LEGACY_DEFAULT_SETTINGS_ACTIVITY_IDS.includes(targetId)
   ) {
+    return true;
+  }
+  return false;
+}
+
+export function hasUploadCenterToolAccess(
+  scope: UserAccessScope | null | undefined,
+  toolId: string
+): boolean {
+  if (!scope || scope.isAdmin || scope.allowedActivities === null) return true;
+  if (scope.allowedActivities.includes(`upload-center:${toolId}`)) return true;
+  // Backward compatibility: users with legacy blanket `settings:upload-center` and no explicit per-tool grants retain full access
+  const hasExplicitUploadTools = scope.allowedActivities.some(id =>
+    id.startsWith('upload-center:')
+  );
+  if (!hasExplicitUploadTools && scope.allowedActivities.includes('settings:upload-center')) {
     return true;
   }
   return false;

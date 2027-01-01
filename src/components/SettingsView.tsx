@@ -133,6 +133,7 @@ import {
   getAssignableRegionSummaries,
   getDefaultActivitiesForRole,
   hasSettingsSectionAccess,
+  hasUploadCenterToolAccess,
   normalizeAllowedActivitiesList,
   resolveUserAccessScope
 } from '../utils/accessScope';
@@ -797,7 +798,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     const selectedInGroup = groupItems.filter(a => selectedIds.includes(a.id)).length;
                     const allGroupSelected = selectedInGroup === groupItems.length;
                     const distinctSections = Array.from(new Set(groupItems.map(a => a.section)));
-                    const showSectionHeaders = groupName === 'Standalone & Settings' || distinctSections.length > 1;
+                    const showSectionHeaders =
+                      groupName === 'Standalone & Settings' ||
+                      groupName === 'Data Upload Center' ||
+                      distinctSections.length > 1;
 
                     return (
                       <div key={groupName} className="bg-white border border-slate-200 rounded-lg p-2 space-y-1.5">
@@ -3415,7 +3419,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               },
               {
                 groupTitle: 'Supply Plan, Agreements, Contracts & Installation',
-                groupBadge: '9 Upload Tools',
+                groupBadge: '10 Upload Tools',
                 cards: [
                   {
                     id: 'supply-plan',
@@ -3623,15 +3627,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               }
             ].map((group) => {
               const q = uploadCenterSearch.trim().toLowerCase();
+              const permittedCards = hasAdminAccess
+                ? group.cards
+                : group.cards.filter((c) => hasUploadCenterToolAccess(effectiveScope, c.id));
               const visibleCards = q
-                ? group.cards.filter(
+                ? permittedCards.filter(
                     (c) =>
                       c.title.toLowerCase().includes(q) ||
                       c.desc.toLowerCase().includes(q) ||
                       c.targetView.toLowerCase().includes(q) ||
                       c.buttonLabel.toLowerCase().includes(q)
                   )
-                : group.cards;
+                : permittedCards;
 
               if (visibleCards.length === 0) return null;
 
