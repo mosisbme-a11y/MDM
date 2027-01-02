@@ -239,6 +239,7 @@ export interface AgreementProcurementRecord {
   advancePayment: number | null;          // Advance Payment
   amount: number | null;                  // Delivered Amount
   additionalPayment?: number | null;      // Additional Payment
+  deliveredAmountOverridden?: boolean;    // True when Delivered Amount was manually set separately from Advance + Additional Payment
   deliveryDate: string;            // Delivery Date
   fulfillmentStatus: string;       // Fulfillment Status (e.g. Delivered, Not Delivered)
   agreementFiles?: AgreementAttachment[]; // Uploaded Agreement document(s) for this row

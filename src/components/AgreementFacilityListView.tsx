@@ -17,6 +17,8 @@ import { AgreementProcurementRecord, AgreementAttachment } from '../types';
 import {
   extractRecordYear,
   formatAmountCell,
+  getCalculatedDeliveredAmount,
+  getCalculatedRemainingAmount,
   isRecordDelivered
 } from './AgreementProcurementHudPanel';
 import { downloadAgreementFile } from '../utils/agreementFileHelper';
@@ -97,6 +99,7 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
     let totalAdvance = 0;
     let totalAmount = 0;
     let totalAdditionalPayment = 0;
+    let totalRemainingAmount = 0;
     let deliveredCount = 0;
     let notDeliveredCount = 0;
     let attachmentCount = 0;
@@ -105,8 +108,9 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
     filteredRecords.forEach((r) => {
       totalContract += Number(r.totalContractValue) || 0;
       totalAdvance += Number(r.advancePayment) || 0;
-      totalAmount += Number(r.amount) || 0;
+      totalAmount += getCalculatedDeliveredAmount(r) ?? 0;
       totalAdditionalPayment += Number(r.additionalPayment) || 0;
+      totalRemainingAmount += getCalculatedRemainingAmount(r) ?? 0;
       if (r.facilityName?.trim()) facilities.add(r.facilityName.trim());
       if (isRecordDelivered(r.fulfillmentStatus)) {
         deliveredCount += 1;
@@ -124,6 +128,7 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
       totalAdvance,
       totalAmount,
       totalAdditionalPayment,
+      totalRemainingAmount,
       deliveredCount,
       notDeliveredCount,
       attachmentCount
@@ -139,8 +144,9 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
       'Execution Date': r.executionDate,
       'Total Contract Value': r.totalContractValue ?? '',
       'Advance Payment': r.advancePayment ?? '',
-      'Delivered Amount': r.amount ?? '',
+      'Delivered Amount': getCalculatedDeliveredAmount(r) ?? '',
       'Additional Payment': r.additionalPayment ?? '',
+      'Remaining Amount': getCalculatedRemainingAmount(r) ?? '',
       'Delivery Date': r.deliveryDate,
       'Fulfillment Status': r.fulfillmentStatus
     }));
@@ -161,6 +167,7 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
       'Advance Payment',
       'Delivered Amount',
       'Additional Payment',
+      'Remaining Amount',
       'Delivery Date',
       'Fulfillment Status'
     ];
@@ -172,8 +179,9 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
         `"${(r.executionDate || '').replace(/"/g, '""')}"`,
         r.totalContractValue ?? '',
         r.advancePayment ?? '',
-        r.amount ?? '',
+        getCalculatedDeliveredAmount(r) ?? '',
         r.additionalPayment ?? '',
+        getCalculatedRemainingAmount(r) ?? '',
         `"${(r.deliveryDate || '').replace(/"/g, '""')}"`,
         `"${(r.fulfillmentStatus || '').replace(/"/g, '""')}"`
       ].join(',')
@@ -362,6 +370,7 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
                 <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Advance Payment</th>
                 <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Delivered Amount</th>
                 <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Additional Payment</th>
+                <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Remaining Amount</th>
                 <th className="py-3 px-3 border-r border-slate-300 whitespace-nowrap">Delivery Date</th>
                 <th className="py-3 px-3 border-r border-slate-300 whitespace-nowrap">Fulfillment Status</th>
                 <th className="py-3 px-3 text-center whitespace-nowrap">Agreement File</th>
@@ -398,10 +407,13 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
                       {formatAmountCell(rec.advancePayment)}
                     </td>
                     <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-900 whitespace-nowrap">
-                      {formatAmountCell(rec.amount)}
+                      {formatAmountCell(getCalculatedDeliveredAmount(rec))}
                     </td>
                     <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-900 whitespace-nowrap">
                       {formatAmountCell(rec.additionalPayment)}
+                    </td>
+                    <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-amber-800 font-semibold whitespace-nowrap">
+                      {formatAmountCell(getCalculatedRemainingAmount(rec))}
                     </td>
                     <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-700 whitespace-nowrap">
                       {rec.deliveryDate || ''}
@@ -475,6 +487,9 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono text-violet-300 border-r border-slate-700 whitespace-nowrap">
                     {formatAmountCell(summary.totalAdditionalPayment)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono text-amber-300 border-r border-slate-700 whitespace-nowrap">
+                    {formatAmountCell(summary.totalRemainingAmount)}
                   </td>
                   <td colSpan={3} className="py-2.5 px-3 text-left text-[11px] text-slate-300 font-mono">
                     {summary.deliveredCount} Delivered • {summary.notDeliveredCount} Not Delivered

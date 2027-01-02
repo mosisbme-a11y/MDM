@@ -23,6 +23,8 @@ import {
   SourceDataModalState,
   extractRecordYear,
   formatAmountCell,
+  getCalculatedDeliveredAmount,
+  getCalculatedRemainingAmount,
   isRecordDelivered
 } from './AgreementProcurementHudPanel';
 import { uploadAgreementDocument, downloadAgreementFile } from '../utils/agreementFileHelper';
@@ -72,6 +74,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     advancePayment: '',
     amount: '',
     additionalPayment: '',
+    deliveredAmountOverridden: false,
     deliveryDate: '',
     fulfillmentStatus: 'Not Delivered',
     agreementFiles: [] as AgreementAttachment[]
@@ -127,14 +130,16 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     let totalAdvance = 0;
     let totalAmount = 0;
     let totalAdditionalPayment = 0;
+    let totalRemainingAmount = 0;
     let deliveredCount = 0;
     let notDeliveredCount = 0;
 
     filteredRecords.forEach((r) => {
       totalContract += Number(r.totalContractValue) || 0;
       totalAdvance += Number(r.advancePayment) || 0;
-      totalAmount += Number(r.amount) || 0;
+      totalAmount += getCalculatedDeliveredAmount(r) ?? 0;
       totalAdditionalPayment += Number(r.additionalPayment) || 0;
+      totalRemainingAmount += getCalculatedRemainingAmount(r) ?? 0;
       if (isRecordDelivered(r.fulfillmentStatus)) {
         deliveredCount += 1;
       } else {
@@ -147,6 +152,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       totalAdvance,
       totalAmount,
       totalAdditionalPayment,
+      totalRemainingAmount,
       deliveredCount,
       notDeliveredCount
     };
@@ -161,8 +167,9 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
         'Facility Name': 'BGRHB',
         'Total Contract Value': '',
         'Advance Payment': 3580000,
-        'Delivered Amount': '',
+        'Delivered Amount': 3580000,
         'Additional Payment': '',
+        'Remaining Amount': 0,
         'Delivery Date': '',
         'Fulfillment Status': 'Not Delivered'
       },
@@ -173,8 +180,9 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
         'Facility Name': 'Ambo University',
         'Total Contract Value': 65000000,
         'Advance Payment': 82354461.96,
-        'Delivered Amount': 0,
+        'Delivered Amount': 82354461.96,
         'Additional Payment': 0,
+        'Remaining Amount': 0,
         'Delivery Date': '',
         'Fulfillment Status': 'Delivered'
       }
@@ -194,8 +202,9 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       'Facility Name': r.facilityName,
       'Total Contract Value': r.totalContractValue ?? '',
       'Advance Payment': r.advancePayment ?? '',
-      'Delivered Amount': r.amount ?? '',
+      'Delivered Amount': getCalculatedDeliveredAmount(r) ?? '',
       'Additional Payment': r.additionalPayment ?? '',
+      'Remaining Amount': getCalculatedRemainingAmount(r) ?? '',
       'Delivery Date': r.deliveryDate,
       'Fulfillment Status': r.fulfillmentStatus
     }));
@@ -216,6 +225,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       'Advance Payment',
       'Delivered Amount',
       'Additional Payment',
+      'Remaining Amount',
       'Delivery Date',
       'Fulfillment Status'
     ];
@@ -227,8 +237,9 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
         `"${(r.facilityName || '').replace(/"/g, '""')}"`,
         r.totalContractValue ?? '',
         r.advancePayment ?? '',
-        r.amount ?? '',
+        getCalculatedDeliveredAmount(r) ?? '',
         r.additionalPayment ?? '',
+        getCalculatedRemainingAmount(r) ?? '',
         `"${(r.deliveryDate || '').replace(/"/g, '""')}"`,
         `"${(r.fulfillmentStatus || '').replace(/"/g, '""')}"`
       ].join(',')
@@ -243,6 +254,14 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     URL.revokeObjectURL(url);
   };
 
+  const computeAutoDeliveredString = (advStr: string, addStr: string): string => {
+    const adv = parseNullableNumber(advStr);
+    const add = parseNullableNumber(addStr);
+    if (adv === null && add === null) return '';
+    const sum = Math.round(((adv ?? 0) + (add ?? 0)) * 100) / 100;
+    return String(sum);
+  };
+
   const openAddModal = () => {
     setEditingRecord(null);
     setModalUploadError(null);
@@ -254,6 +273,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       advancePayment: '',
       amount: '',
       additionalPayment: '',
+      deliveredAmountOverridden: false,
       deliveryDate: '',
       fulfillmentStatus: 'Not Delivered',
       agreementFiles: []
@@ -264,14 +284,16 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
   const openEditModal = (rec: AgreementProcurementRecord) => {
     setEditingRecord(rec);
     setModalUploadError(null);
+    const calculatedDelivered = getCalculatedDeliveredAmount(rec);
     setFormState({
       agreementYear: rec.agreementYear || '',
       executionDate: rec.executionDate || '',
       facilityName: rec.facilityName || '',
       totalContractValue: rec.totalContractValue !== null && rec.totalContractValue !== undefined ? String(rec.totalContractValue) : '',
       advancePayment: rec.advancePayment !== null && rec.advancePayment !== undefined ? String(rec.advancePayment) : '',
-      amount: rec.amount !== null && rec.amount !== undefined ? String(rec.amount) : '',
+      amount: calculatedDelivered !== null && calculatedDelivered !== undefined ? String(calculatedDelivered) : '',
       additionalPayment: rec.additionalPayment !== null && rec.additionalPayment !== undefined ? String(rec.additionalPayment) : '',
+      deliveredAmountOverridden: Boolean(rec.deliveredAmountOverridden),
       deliveryDate: rec.deliveryDate || '',
       fulfillmentStatus: rec.fulfillmentStatus || 'Not Delivered',
       agreementFiles: rec.agreementFiles ? [...rec.agreementFiles] : []
@@ -314,15 +336,28 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     e.preventDefault();
     if (!formState.facilityName.trim()) return;
 
+    const advancePayment = parseNullableNumber(formState.advancePayment);
+    const additionalPayment = parseNullableNumber(formState.additionalPayment);
+    const manualAmount = parseNullableNumber(formState.amount);
+    const autoDelivered =
+      advancePayment !== null || additionalPayment !== null
+        ? Math.round(((advancePayment ?? 0) + (additionalPayment ?? 0)) * 100) / 100
+        : null;
+    const isOverridden =
+      formState.deliveredAmountOverridden &&
+      manualAmount !== null &&
+      (autoDelivered === null || Math.abs(manualAmount - autoDelivered) > 0.001);
+
     const payload: AgreementProcurementRecord = {
       id: editingRecord?.id || `apr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       agreementYear: formState.agreementYear.trim(),
       executionDate: formState.executionDate.trim(),
       facilityName: formState.facilityName.trim(),
       totalContractValue: parseNullableNumber(formState.totalContractValue),
-      advancePayment: parseNullableNumber(formState.advancePayment),
-      amount: parseNullableNumber(formState.amount),
-      additionalPayment: parseNullableNumber(formState.additionalPayment),
+      advancePayment,
+      amount: isOverridden ? manualAmount : autoDelivered ?? manualAmount,
+      additionalPayment,
+      deliveredAmountOverridden: isOverridden,
       deliveryDate: formState.deliveryDate.trim(),
       fulfillmentStatus: formState.fulfillmentStatus.trim(),
       agreementFiles: formState.agreementFiles,
@@ -458,7 +493,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
         </div>
       </div>
 
-      {/* Main 10-Column Table matching exact uploaded schema */}
+      {/* Main 11-Column Table matching exact uploaded schema */}
       <div className="bg-white border border-slate-300 rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
@@ -472,6 +507,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                 <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Advance Payment</th>
                 <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Delivered Amount</th>
                 <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Additional Payment</th>
+                <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Remaining Amount</th>
                 <th className="py-3 px-3 border-r border-slate-300 whitespace-nowrap">Delivery Date</th>
                 <th className="py-3 px-3 border-r border-slate-300 whitespace-nowrap">Fulfillment Status</th>
                 <th className="py-3 px-3 text-center whitespace-nowrap">Actions</th>
@@ -522,10 +558,13 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                       {formatAmountCell(rec.advancePayment)}
                     </td>
                     <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-900 whitespace-nowrap">
-                      {formatAmountCell(rec.amount)}
+                      {formatAmountCell(getCalculatedDeliveredAmount(rec))}
                     </td>
                     <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-900 whitespace-nowrap">
                       {formatAmountCell(rec.additionalPayment)}
+                    </td>
+                    <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-amber-800 font-semibold whitespace-nowrap">
+                      {formatAmountCell(getCalculatedRemainingAmount(rec))}
                     </td>
                     <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-700 whitespace-nowrap">
                       {rec.deliveryDate || ''}
@@ -618,6 +657,9 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono text-violet-300 border-r border-slate-700 whitespace-nowrap">
                     {formatAmountCell(totals.totalAdditionalPayment)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono text-amber-300 border-r border-slate-700 whitespace-nowrap">
+                    {formatAmountCell(totals.totalRemainingAmount)}
                   </td>
                   <td colSpan={3} className="py-2.5 px-3 text-left text-[11px] text-slate-300 font-mono">
                     {totals.deliveredCount} Delivered • {totals.notDeliveredCount} Not Delivered
@@ -736,18 +778,17 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                   <input
                     type="text"
                     value={formState.advancePayment}
-                    onChange={(e) => setFormState((s) => ({ ...s, advancePayment: e.target.value }))}
+                    onChange={(e) => {
+                      const nextAdv = e.target.value;
+                      setFormState((s) => ({
+                        ...s,
+                        advancePayment: nextAdv,
+                        amount: s.deliveredAmountOverridden
+                          ? s.amount
+                          : computeAutoDeliveredString(nextAdv, s.additionalPayment)
+                      }));
+                    }}
                     placeholder="e.g. 3580000"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:bg-white focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Delivered Amount</label>
-                  <input
-                    type="text"
-                    value={formState.amount}
-                    onChange={(e) => setFormState((s) => ({ ...s, amount: e.target.value }))}
-                    placeholder="e.g. 0.00"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:bg-white focus:outline-none focus:border-amber-500"
                   />
                 </div>
@@ -756,9 +797,70 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                   <input
                     type="text"
                     value={formState.additionalPayment}
-                    onChange={(e) => setFormState((s) => ({ ...s, additionalPayment: e.target.value }))}
+                    onChange={(e) => {
+                      const nextAdd = e.target.value;
+                      setFormState((s) => ({
+                        ...s,
+                        additionalPayment: nextAdd,
+                        amount: s.deliveredAmountOverridden
+                          ? s.amount
+                          : computeAutoDeliveredString(s.advancePayment, nextAdd)
+                      }));
+                    }}
                     placeholder="e.g. 0.00"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:bg-white focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-700">Delivered Amount</label>
+                    {formState.deliveredAmountOverridden && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormState((s) => ({
+                            ...s,
+                            deliveredAmountOverridden: false,
+                            amount: computeAutoDeliveredString(s.advancePayment, s.additionalPayment)
+                          }))
+                        }
+                        className="text-[10px] font-bold text-amber-700 hover:underline cursor-pointer"
+                      >
+                        Auto (Adv + Add)
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={formState.amount}
+                    onChange={(e) =>
+                      setFormState((s) => ({
+                        ...s,
+                        amount: e.target.value,
+                        deliveredAmountOverridden: true
+                      }))
+                    }
+                    placeholder="Auto: Advance + Additional"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:bg-white focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Remaining Amount (Advance Payment + Additional Payment - Delivered Amount)
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={(() => {
+                      const adv = parseNullableNumber(formState.advancePayment);
+                      const add = parseNullableNumber(formState.additionalPayment);
+                      const deliv = parseNullableNumber(formState.amount);
+                      if (adv === null && add === null && deliv === null) return '';
+                      const rem = Math.round((((adv ?? 0) + (add ?? 0)) - (deliv ?? 0)) * 100) / 100;
+                      return formatAmountCell(rem);
+                    })()}
+                    placeholder="0.00"
+                    className="w-full px-3 py-2 bg-amber-50/70 border border-amber-200 rounded-xl font-mono font-bold text-amber-900 focus:outline-none"
                   />
                 </div>
               </div>

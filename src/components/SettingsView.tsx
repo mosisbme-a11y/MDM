@@ -3700,10 +3700,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   },
                   {
                     id: 'agreement-procurement-status',
-                    title: 'Agreement Procurement Status Upload (10-Column)',
+                    title: 'Agreement Procurement Status Upload (11-Column)',
                     targetView: 'Agreement Procurement Status',
                     countLabel: `${agreementProcurementRecords.length.toLocaleString()} records`,
-                    desc: 'Upload facility procurement agreements (Agreement Year, Execution Date, Facility, Total Contract Value, Advance Payment, Delivered Amount, Additional Payment, Fulfillment Status).',
+                    desc: 'Upload facility procurement agreements (Agreement Year, Execution Date, Facility, Total Contract Value, Advance Payment, Delivered Amount, Additional Payment, Remaining Amount, Fulfillment Status).',
                     buttonLabel: 'Upload Procurement Status',
                     icon: FileText,
                     color: 'text-amber-700 bg-amber-50 border-amber-200',

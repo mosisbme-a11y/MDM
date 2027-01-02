@@ -678,7 +678,13 @@ export function buildExecutiveBriefingSnapshot(input: ExecutiveBriefingInput): E
     })
     .map(a => {
       const totalVal = Number(a.totalContractValue) || 0;
-      const paidOrDelivered = Number(a.amount) || 0;
+      const hasAdvOrAdd = a.advancePayment != null || a.additionalPayment != null;
+      const paidOrDelivered =
+        a.deliveredAmountOverridden && a.amount != null
+          ? Number(a.amount) || 0
+          : hasAdvOrAdd
+          ? (Number(a.advancePayment) || 0) + (Number(a.additionalPayment) || 0)
+          : Number(a.amount) || 0;
       const pendingVal = Math.max(0, totalVal - paidOrDelivered);
       return {
         agreementNumber: a.agreementYear || a.id,

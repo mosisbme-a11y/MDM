@@ -68,6 +68,29 @@ export const formatAmountCell = (val: number | null | undefined): string => {
   });
 };
 
+const roundCurrency = (val: number): number => Math.round(val * 100) / 100;
+
+export const getCalculatedDeliveredAmount = (rec: AgreementProcurementRecord): number | null => {
+  if (rec.deliveredAmountOverridden && rec.amount !== null && rec.amount !== undefined) {
+    return rec.amount;
+  }
+  const hasAdvance = rec.advancePayment !== null && rec.advancePayment !== undefined;
+  const hasAdditional = rec.additionalPayment !== null && rec.additionalPayment !== undefined;
+  if (hasAdvance || hasAdditional) {
+    return roundCurrency((Number(rec.advancePayment) || 0) + (Number(rec.additionalPayment) || 0));
+  }
+  return rec.amount ?? null;
+};
+
+export const getCalculatedRemainingAmount = (rec: AgreementProcurementRecord): number | null => {
+  const hasAdvance = rec.advancePayment !== null && rec.advancePayment !== undefined;
+  const hasAdditional = rec.additionalPayment !== null && rec.additionalPayment !== undefined;
+  const delivered = getCalculatedDeliveredAmount(rec);
+  if (!hasAdvance && !hasAdditional && delivered === null) return null;
+  const totalPaid = (Number(rec.advancePayment) || 0) + (Number(rec.additionalPayment) || 0);
+  return roundCurrency(totalPaid - (Number(delivered) || 0));
+};
+
 export const isRecordDelivered = (statusRaw: string): boolean => {
   const st = (statusRaw || '').trim().toLowerCase();
   if (!st) return false;
@@ -276,6 +299,8 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
     let totalContract = 0;
     let totalAdvance = 0;
     let totalAmount = 0;
+    let totalAdditionalPayment = 0;
+    let totalRemainingAmount = 0;
     let deliveredCount = 0;
     let notDeliveredCount = 0;
     const facilitiesSet = new Set<string>();
@@ -283,7 +308,9 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
     filteredRecords.forEach((r) => {
       totalContract += Number(r.totalContractValue) || 0;
       totalAdvance += Number(r.advancePayment) || 0;
-      totalAmount += Number(r.amount) || 0;
+      totalAmount += getCalculatedDeliveredAmount(r) ?? 0;
+      totalAdditionalPayment += Number(r.additionalPayment) || 0;
+      totalRemainingAmount += getCalculatedRemainingAmount(r) ?? 0;
       if (r.facilityName && r.facilityName.trim()) {
         facilitiesSet.add(r.facilityName.trim());
       }
@@ -301,6 +328,8 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
       totalContract,
       totalAdvance,
       totalAmount,
+      totalAdditionalPayment,
+      totalRemainingAmount,
       deliveredCount,
       notDeliveredCount,
       totalLines,
@@ -426,6 +455,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
     let totalAdvance = 0;
     let totalAmount = 0;
     let totalAdditionalPayment = 0;
+    let totalRemainingAmount = 0;
     let deliveredCount = 0;
     const facilities = new Set<string>();
     const sourceFiles = new Set<string>();
@@ -433,8 +463,9 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
     sourceDataFilteredRecords.forEach((r) => {
       totalContract += Number(r.totalContractValue) || 0;
       totalAdvance += Number(r.advancePayment) || 0;
-      totalAmount += Number(r.amount) || 0;
+      totalAmount += getCalculatedDeliveredAmount(r) ?? 0;
       totalAdditionalPayment += Number(r.additionalPayment) || 0;
+      totalRemainingAmount += getCalculatedRemainingAmount(r) ?? 0;
       if (isRecordDelivered(r.fulfillmentStatus)) deliveredCount += 1;
       if (r.facilityName?.trim()) facilities.add(r.facilityName.trim());
       if (r.sourceFile?.trim()) sourceFiles.add(r.sourceFile.trim());
@@ -449,7 +480,8 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
       totalContract,
       totalAdvance,
       totalAmount,
-      totalAdditionalPayment
+      totalAdditionalPayment,
+      totalRemainingAmount
     };
   }, [sourceDataFilteredRecords]);
 
@@ -1171,6 +1203,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                       'Advance Payment',
                       'Delivered Amount',
                       'Additional Payment',
+                      'Remaining Amount',
                       'Delivery Date',
                       'Fulfillment Status',
                       'Source File',
@@ -1184,8 +1217,9 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                         `"${(r.facilityName || '').replace(/"/g, '""')}"`,
                         r.totalContractValue ?? '',
                         r.advancePayment ?? '',
-                        r.amount ?? '',
+                        getCalculatedDeliveredAmount(r) ?? '',
                         r.additionalPayment ?? '',
+                        getCalculatedRemainingAmount(r) ?? '',
                         `"${(r.deliveryDate || '').replace(/"/g, '""')}"`,
                         `"${(r.fulfillmentStatus || '').replace(/"/g, '""')}"`,
                         `"${(r.sourceFile || 'Uploaded Dataset').replace(/"/g, '""')}"`,
@@ -1280,7 +1314,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
                   <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
                     <span className="text-[10px] text-slate-400 block">Agreement Year</span>
                     <span className="font-mono font-bold text-white">{sourceDataModal.selectedRecord.agreementYear || '-'}</span>
@@ -1293,6 +1327,12 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                     <span className="text-[10px] text-slate-400 block">Facility Name</span>
                     <span className="font-semibold text-white truncate block">{sourceDataModal.selectedRecord.facilityName || '-'}</span>
                   </div>
+                  <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800 col-span-2">
+                    <span className="text-[10px] text-slate-400 block">Status</span>
+                    <span className={`font-bold ${isRecordDelivered(sourceDataModal.selectedRecord.fulfillmentStatus) ? 'text-sky-300' : 'text-rose-300'}`}>
+                      {sourceDataModal.selectedRecord.fulfillmentStatus || '-'}
+                    </span>
+                  </div>
                   <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
                     <span className="text-[10px] text-slate-400 block">Contract Value</span>
                     <span className="font-mono font-bold text-emerald-300 tabular-nums">{formatAmountCell(sourceDataModal.selectedRecord.totalContractValue) || '0.00'}</span>
@@ -1303,21 +1343,19 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                   </div>
                   <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
                     <span className="text-[10px] text-slate-400 block">Delivered Amount</span>
-                    <span className="font-mono font-bold text-slate-200 tabular-nums">{formatAmountCell(sourceDataModal.selectedRecord.amount) || '0.00'}</span>
+                    <span className="font-mono font-bold text-slate-200 tabular-nums">{formatAmountCell(getCalculatedDeliveredAmount(sourceDataModal.selectedRecord)) || '0.00'}</span>
                   </div>
                   <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
                     <span className="text-[10px] text-slate-400 block">Additional Payment</span>
                     <span className="font-mono font-bold text-violet-300 tabular-nums">{formatAmountCell(sourceDataModal.selectedRecord.additionalPayment) || '0.00'}</span>
                   </div>
                   <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
-                    <span className="text-[10px] text-slate-400 block">Delivery Date</span>
-                    <span className="font-mono font-bold text-slate-300">{sourceDataModal.selectedRecord.deliveryDate || '-'}</span>
+                    <span className="text-[10px] text-slate-400 block">Remaining Amount</span>
+                    <span className="font-mono font-bold text-amber-300 tabular-nums">{formatAmountCell(getCalculatedRemainingAmount(sourceDataModal.selectedRecord)) || '0.00'}</span>
                   </div>
                   <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
-                    <span className="text-[10px] text-slate-400 block">Status</span>
-                    <span className={`font-bold ${isRecordDelivered(sourceDataModal.selectedRecord.fulfillmentStatus) ? 'text-sky-300' : 'text-rose-300'}`}>
-                      {sourceDataModal.selectedRecord.fulfillmentStatus || '-'}
-                    </span>
+                    <span className="text-[10px] text-slate-400 block">Delivery Date</span>
+                    <span className="font-mono font-bold text-slate-300">{sourceDataModal.selectedRecord.deliveryDate || '-'}</span>
                   </div>
                 </div>
 
@@ -1433,6 +1471,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Advance Payment</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Delivered Amount</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Additional Payment</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Remaining Amount</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Delivery Date</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Fulfillment Status</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Agreement</th>
@@ -1441,7 +1480,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                   <tbody className="divide-y divide-slate-800/80">
                     {sourceDataFilteredRecords.length === 0 ? (
                       <tr>
-                        <td colSpan={11} className="py-12 text-center text-slate-400">
+                        <td colSpan={12} className="py-12 text-center text-slate-400">
                           No matching procurement source records found for the selected criteria.
                         </td>
                       </tr>
@@ -1470,10 +1509,13 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                               {formatAmountCell(rec.advancePayment)}
                             </td>
                             <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-300 whitespace-nowrap">
-                              {formatAmountCell(rec.amount)}
+                              {formatAmountCell(getCalculatedDeliveredAmount(rec))}
                             </td>
                             <td className="py-2 px-3 text-right font-mono tabular-nums text-violet-300 whitespace-nowrap">
                               {formatAmountCell(rec.additionalPayment)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-amber-300 whitespace-nowrap">
+                              {formatAmountCell(getCalculatedRemainingAmount(rec))}
                             </td>
                             <td className="py-2 px-3 font-mono tabular-nums text-slate-400 whitespace-nowrap">{rec.deliveryDate || '-'}</td>
                             <td className="py-2 px-3 whitespace-nowrap">
@@ -1538,6 +1580,9 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-violet-300 whitespace-nowrap">
                           {formatAmountCell(sourceDataTotals.totalAdditionalPayment)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-amber-300 whitespace-nowrap">
+                          {formatAmountCell(sourceDataTotals.totalRemainingAmount)}
                         </td>
                         <td colSpan={3} className="py-2.5 px-3 text-left text-[11px] text-slate-400 font-mono">
                           {sourceDataTotals.sourceFiles.length > 0
