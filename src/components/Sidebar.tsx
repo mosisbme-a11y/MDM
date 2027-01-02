@@ -1224,7 +1224,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               )}
                             >
                               <Clock className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                              <span className="truncate">Agreement Procurement Status</span>
+                              <span className="truncate">Agreement Financial Management</span>
                             </button>
                           )}
 

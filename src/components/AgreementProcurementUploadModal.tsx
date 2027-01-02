@@ -228,8 +228,8 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
     ];
     const ws = XLSX.utils.json_to_sheet(sampleRows);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Agreement_Procurement_Status');
-    XLSX.writeFile(wb, 'Agreement_Procurement_Status_Template.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, 'Agreement_Financial_Management');
+    XLSX.writeFile(wb, 'Agreement_Financial_Management_Template.xlsx');
   };
 
   return (
@@ -241,8 +241,8 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
               <Upload className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Upload Agreement Procurement Status</h3>
-              <p className="text-xs text-slate-500">Upload spreadsheet matching your 11 procurement columns</p>
+              <h3 className="text-base font-bold text-slate-900">Upload Agreement Financial Management</h3>
+              <p className="text-xs text-slate-500">Upload spreadsheet matching your 11 financial agreement columns</p>
             </div>
           </div>
           <button
@@ -314,7 +314,7 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
               </div>
               <div>
                 <span className="text-xs font-bold text-slate-800 block">Click to browse Excel (.xlsx / .xls) or CSV</span>
-                <span className="text-[11px] text-slate-500">Uploaded rows appear immediately inside Agreement Procurement Status</span>
+                <span className="text-[11px] text-slate-500">Uploaded rows appear immediately inside Agreement Financial Management</span>
               </div>
               <input
                 type="file"

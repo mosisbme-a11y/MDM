@@ -236,7 +236,7 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
               type="button"
               onClick={onOpenProcurementStatus}
               className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition flex items-center gap-1.5 cursor-pointer"
-              title="Manage or upload rows in Agreement Procurement Status"
+              title="Manage or upload rows in Agreement Financial Management"
             >
               <Clock className="w-3.5 h-3.5" />
               <span>Manage Source</span>
@@ -511,7 +511,7 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
             </div>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
               {records.length === 0
-                ? 'This list automatically displays all records from Agreement Procurement Status. Upload or add records in Agreement Procurement Status to populate this table.'
+                ? 'This list automatically displays all records from Agreement Financial Management. Upload or add records in Agreement Financial Management to populate this table.'
                 : 'Try adjusting your search query, facility, agreement year, or fulfillment status filter.'}
             </p>
             <div className="flex items-center justify-center gap-2 pt-1">
@@ -522,7 +522,7 @@ export const AgreementFacilityListView: React.FC<AgreementFacilityListViewProps>
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer flex items-center gap-1.5"
                 >
                   <Clock className="w-3.5 h-3.5" />
-                  <span>Open Agreement Procurement Status</span>
+                  <span>Open Agreement Financial Management</span>
                 </button>
               ) : (
                 <button

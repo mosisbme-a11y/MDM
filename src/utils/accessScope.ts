@@ -484,10 +484,10 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
   },
   {
     id: 'procurement:agreement:procurement-status',
-    label: 'Agreement Procurement Status',
+    label: 'Agreement Financial Management',
     group: 'Procurement Management',
     section: 'Agreement Contracts',
-    viewDescription: 'Procurement status for agreement-backed medical device orders',
+    viewDescription: 'Financial and payment management for agreement-backed medical device orders',
     activeTab: 'procurement-management',
     deliverySubTab: 'agreement',
     epssSubTab: 'agreement-procurement-status',
@@ -852,10 +852,10 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
   },
   {
     id: 'upload-center:agreement-procurement-status',
-    label: 'Upload: Agreement Procurement Status',
+    label: 'Upload: Agreement Financial Management',
     group: 'Data Upload Center',
     section: 'Supply Plan, Agreements, Contracts & Installation',
-    viewDescription: 'Upload facility procurement agreements with contract value, advance payment, and fulfillment status',
+    viewDescription: 'Upload facility agreement financials with contract value, advance payment, additional payment, delivered amount, and remaining balance',
     activeTab: 'defective',
     recommendedRoles: []
   },

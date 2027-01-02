@@ -3700,11 +3700,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   },
                   {
                     id: 'agreement-procurement-status',
-                    title: 'Agreement Procurement Status Upload (11-Column)',
-                    targetView: 'Agreement Procurement Status',
+                    title: 'Agreement Financial Management Upload (11-Column)',
+                    targetView: 'Agreement Financial Management',
                     countLabel: `${agreementProcurementRecords.length.toLocaleString()} records`,
                     desc: 'Upload facility procurement agreements (Agreement Year, Execution Date, Facility, Total Contract Value, Advance Payment, Delivered Amount, Additional Payment, Remaining Amount, Fulfillment Status).',
-                    buttonLabel: 'Upload Procurement Status',
+                    buttonLabel: 'Upload Financial Management',
                     icon: FileText,
                     color: 'text-amber-700 bg-amber-50 border-amber-200',
                     action: () => setIsAgreementProcurementUploadOpen(true)
@@ -4067,7 +4067,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onUploadData={(records, mode) => {
             onUploadAgreementProcurementData?.(records, mode);
             setIsAgreementProcurementUploadOpen(false);
-            triggerSuccess(`Successfully uploaded ${records.length} Agreement Procurement Status rows`);
+            triggerSuccess(`Successfully uploaded ${records.length} Agreement Financial Management rows`);
           }}
         />
       )}

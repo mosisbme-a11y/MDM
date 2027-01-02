@@ -1245,7 +1245,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" />
-                <span>Agreement Procurement Status</span>
+                <span>Agreement Financial Management</span>
               </button>
             )}
             {stageScope !== 'procurement' && (
@@ -2149,7 +2149,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
               <div className="text-[11px] text-slate-500 mt-1">
                 {deliveryRateAnalytics.totalContract > 0
                   ? `${Math.round((deliveryRateAnalytics.totalAdvance / deliveryRateAnalytics.totalContract) * 100)}% of contract value`
-                  : 'From Agreement Procurement Status'}
+                  : 'From Agreement Financial Management'}
               </div>
             </div>
           </div>
@@ -2268,7 +2268,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer inline-flex items-center gap-1.5"
               >
                 <Clock className="w-3.5 h-3.5" />
-                <span>Open Agreement Procurement Status</span>
+                <span>Open Agreement Financial Management</span>
               </button>
             </div>
           )}
@@ -2581,7 +2581,7 @@ export const TotalDeliveryAgreementSection: React.FC<TotalDeliveryAgreementSecti
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer inline-flex items-center gap-1.5"
               >
                 <Clock className="w-3.5 h-3.5" />
-                <span>Open Agreement Procurement Status</span>
+                <span>Open Agreement Financial Management</span>
               </button>
             </div>
           )}

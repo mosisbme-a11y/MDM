@@ -578,7 +578,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                 type="button"
                 onClick={onOpenFullView}
                 className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                title="Open Agreement Procurement Status in Total Delivery Agreement"
+                title="Open Agreement Financial Management in Total Delivery Agreement"
               >
                 <span>Open Agreement Section</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />

@@ -189,8 +189,8 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     ];
     const ws = XLSX.utils.json_to_sheet(sampleRows);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Agreement_Procurement_Status');
-    XLSX.writeFile(wb, 'Agreement_Procurement_Status_Template.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, 'Agreement_Financial_Management');
+    XLSX.writeFile(wb, 'Agreement_Financial_Management_Template.xlsx');
   };
 
   const handleExportExcel = () => {
@@ -210,8 +210,8 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Agreement_Procurement_Status');
-    XLSX.writeFile(wb, `Agreement_Procurement_Status_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, 'Agreement_Financial_Management');
+    XLSX.writeFile(wb, `Agreement_Financial_Management_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
   const handleExportCSV = () => {
@@ -249,7 +249,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Agreement_Procurement_Status_${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `Agreement_Financial_Management_${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -383,7 +383,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
           </span>
           <div>
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span>Agreement Procurement Status</span>
+              <span>Agreement Financial Management</span>
               <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                 {records.length} {records.length === 1 ? 'Record' : 'Records'}
               </span>
@@ -676,7 +676,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
             <FileSpreadsheet className="w-10 h-10 text-amber-500/70 mx-auto" />
             <div className="text-sm font-bold text-slate-800">
               {records.length === 0
-                ? 'No Agreement Procurement Status Data Uploaded Yet'
+                ? 'No Agreement Financial Management Data Uploaded Yet'
                 : 'No Records Match Your Filters'}
             </div>
             <div className="flex items-center justify-center gap-2 pt-1">
@@ -715,7 +715,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
           <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900">
-                {editingRecord ? 'Edit Procurement Status Row' : 'Add Procurement Status Row'}
+                {editingRecord ? 'Edit Agreement Financial Row' : 'Add Agreement Financial Row'}
               </h3>
               <button
                 type="button"

@@ -1635,17 +1635,17 @@ export function App() {
       updatedBy: currentUser?.name || currentUser?.email || 'System Admin',
       updateKind: `Upload Agreement Procurement (${newRecords.length} Records)`
     });
-    triggerCloudSyncToast(`✓ Successfully uploaded ${newRecords.length} Agreement Procurement records.`, {
+    triggerCloudSyncToast(`✓ Successfully uploaded ${newRecords.length} Agreement Financial Management records.`, {
       type: 'CREATE',
-      title: `Upload Procurement Status (${newRecords.length} Records)`,
+      title: `Upload Agreement Financial Management (${newRecords.length} Records)`,
       payload: newRecords
     });
   };
 
   const handleClearAgreementProcurementData = () => {
     confirmClearWithPassword({
-      title: 'Clear Agreement Procurement Status',
-      description: 'All Agreement Procurement Status records will be permanently removed from this workspace and cloud sync.',
+      title: 'Clear Agreement Financial Management',
+      description: 'All Agreement Financial Management records will be permanently removed from this workspace and cloud sync.',
       recordCount: agreementProcurementRecords.length,
       onConfirm: () => {
         setAgreementProcurementRecords([]);
