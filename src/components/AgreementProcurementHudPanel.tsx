@@ -425,6 +425,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
     let totalContract = 0;
     let totalAdvance = 0;
     let totalAmount = 0;
+    let totalAdditionalPayment = 0;
     let deliveredCount = 0;
     const facilities = new Set<string>();
     const sourceFiles = new Set<string>();
@@ -433,6 +434,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
       totalContract += Number(r.totalContractValue) || 0;
       totalAdvance += Number(r.advancePayment) || 0;
       totalAmount += Number(r.amount) || 0;
+      totalAdditionalPayment += Number(r.additionalPayment) || 0;
       if (isRecordDelivered(r.fulfillmentStatus)) deliveredCount += 1;
       if (r.facilityName?.trim()) facilities.add(r.facilityName.trim());
       if (r.sourceFile?.trim()) sourceFiles.add(r.sourceFile.trim());
@@ -446,7 +448,8 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
       sourceFiles: Array.from(sourceFiles),
       totalContract,
       totalAdvance,
-      totalAmount
+      totalAmount,
+      totalAdditionalPayment
     };
   }, [sourceDataFilteredRecords]);
 
@@ -1166,7 +1169,8 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                       'Facility Name',
                       'Total Contract Value',
                       'Advance Payment',
-                      'Amount',
+                      'Delivered Amount',
+                      'Additional Payment',
                       'Delivery Date',
                       'Fulfillment Status',
                       'Source File',
@@ -1181,6 +1185,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                         r.totalContractValue ?? '',
                         r.advancePayment ?? '',
                         r.amount ?? '',
+                        r.additionalPayment ?? '',
                         `"${(r.deliveryDate || '').replace(/"/g, '""')}"`,
                         `"${(r.fulfillmentStatus || '').replace(/"/g, '""')}"`,
                         `"${(r.sourceFile || 'Uploaded Dataset').replace(/"/g, '""')}"`,
@@ -1275,7 +1280,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 text-xs">
                   <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
                     <span className="text-[10px] text-slate-400 block">Agreement Year</span>
                     <span className="font-mono font-bold text-white">{sourceDataModal.selectedRecord.agreementYear || '-'}</span>
@@ -1297,8 +1302,16 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                     <span className="font-mono font-bold text-teal-300 tabular-nums">{formatAmountCell(sourceDataModal.selectedRecord.advancePayment) || '0.00'}</span>
                   </div>
                   <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
-                    <span className="text-[10px] text-slate-400 block">Amount</span>
+                    <span className="text-[10px] text-slate-400 block">Delivered Amount</span>
                     <span className="font-mono font-bold text-slate-200 tabular-nums">{formatAmountCell(sourceDataModal.selectedRecord.amount) || '0.00'}</span>
+                  </div>
+                  <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span className="text-[10px] text-slate-400 block">Additional Payment</span>
+                    <span className="font-mono font-bold text-violet-300 tabular-nums">{formatAmountCell(sourceDataModal.selectedRecord.additionalPayment) || '0.00'}</span>
+                  </div>
+                  <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span className="text-[10px] text-slate-400 block">Delivery Date</span>
+                    <span className="font-mono font-bold text-slate-300">{sourceDataModal.selectedRecord.deliveryDate || '-'}</span>
                   </div>
                   <div className="bg-[#081223] px-2.5 py-1.5 rounded-lg border border-slate-800">
                     <span className="text-[10px] text-slate-400 block">Status</span>
@@ -1418,7 +1431,8 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                       <th className="py-2.5 px-3 min-w-[190px]">Facility Name</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Total Contract Value</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Advance Payment</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Amount</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Delivered Amount</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Additional Payment</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Delivery Date</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Fulfillment Status</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Agreement</th>
@@ -1427,7 +1441,7 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                   <tbody className="divide-y divide-slate-800/80">
                     {sourceDataFilteredRecords.length === 0 ? (
                       <tr>
-                        <td colSpan={10} className="py-12 text-center text-slate-400">
+                        <td colSpan={11} className="py-12 text-center text-slate-400">
                           No matching procurement source records found for the selected criteria.
                         </td>
                       </tr>
@@ -1457,6 +1471,9 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                             </td>
                             <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-300 whitespace-nowrap">
                               {formatAmountCell(rec.amount)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-violet-300 whitespace-nowrap">
+                              {formatAmountCell(rec.additionalPayment)}
                             </td>
                             <td className="py-2 px-3 font-mono tabular-nums text-slate-400 whitespace-nowrap">{rec.deliveryDate || '-'}</td>
                             <td className="py-2 px-3 whitespace-nowrap">
@@ -1518,6 +1535,9 @@ export const AgreementProcurementHudPanel: React.FC<AgreementProcurementHudPanel
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">
                           {formatAmountCell(sourceDataTotals.totalAmount)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-violet-300 whitespace-nowrap">
+                          {formatAmountCell(sourceDataTotals.totalAdditionalPayment)}
                         </td>
                         <td colSpan={3} className="py-2.5 px-3 text-left text-[11px] text-slate-400 font-mono">
                           {sourceDataTotals.sourceFiles.length > 0

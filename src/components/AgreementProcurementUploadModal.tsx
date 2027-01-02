@@ -71,7 +71,8 @@ function parseRawRowsToRecords(rows: Record<string, unknown>[], sourceName: stri
     const facilityNameVal = getFieldValue(rawRow, ['facilityname', 'facility', 'healthfacility']);
     const totalContractVal = getFieldValue(rawRow, ['totalcontractvalue', 'contractvalue', 'totalvalue']);
     const advancePaymentVal = getFieldValue(rawRow, ['advancepayment', 'advance']);
-    const amountVal = getFieldValue(rawRow, ['amount', 'remainingamount', 'balance']);
+    const amountVal = getFieldValue(rawRow, ['deliveredamount', 'amount', 'remainingamount', 'balance']);
+    const additionalPaymentVal = getFieldValue(rawRow, ['additionalpayment', 'additional', 'extrapayment']);
     const deliveryDateVal = getFieldValue(rawRow, ['deliverydate', 'delivereddate']);
     const fulfillmentStatusVal = getFieldValue(rawRow, ['fulfillmentstatus', 'deliverystatus', 'status']);
 
@@ -84,6 +85,7 @@ function parseRawRowsToRecords(rows: Record<string, unknown>[], sourceName: stri
     const totalContractValue = parseNullableNumber(totalContractVal);
     const advancePayment = parseNullableNumber(advancePaymentVal);
     const amount = parseNullableNumber(amountVal);
+    const additionalPayment = parseNullableNumber(additionalPaymentVal);
 
     if (
       !facilityName &&
@@ -91,7 +93,8 @@ function parseRawRowsToRecords(rows: Record<string, unknown>[], sourceName: stri
       !executionDate &&
       totalContractValue === null &&
       advancePayment === null &&
-      amount === null
+      amount === null &&
+      additionalPayment === null
     ) {
       return;
     }
@@ -107,6 +110,7 @@ function parseRawRowsToRecords(rows: Record<string, unknown>[], sourceName: stri
       totalContractValue,
       advancePayment,
       amount,
+      additionalPayment,
       deliveryDate,
       fulfillmentStatus,
       uploadedAt: nowIso,
@@ -152,7 +156,7 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
         const parsed = parseRawRowsToRecords(jsonRows, file.name);
         if (parsed.length === 0) {
           setUploadError(
-            'No valid rows found. Please verify headers: S/N, Agreement Year, Execution Date, Facility Name, Total Contract Value, Advance Payment, Amount, Delivery Date, Fulfillment Status.'
+            'No valid rows found. Please verify headers: S/N, Agreement Year, Execution Date, Facility Name, Total Contract Value, Advance Payment, Delivered Amount, Additional Payment, Delivery Date, Fulfillment Status.'
           );
           return;
         }
@@ -181,7 +185,7 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
       const parsed = parseRawRowsToRecords(jsonRows, 'Pasted Table Data');
       if (parsed.length === 0) {
         setUploadError(
-          'Could not detect columns. Include the header row: S/N, Agreement Year, Execution Date, Facility Name, Total Contract Value, Advance Payment, Amount, Delivery Date, Fulfillment Status.'
+          'Could not detect columns. Include the header row: S/N, Agreement Year, Execution Date, Facility Name, Total Contract Value, Advance Payment, Delivered Amount, Additional Payment, Delivery Date, Fulfillment Status.'
         );
         return;
       }
@@ -202,7 +206,8 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
         'Facility Name': 'BGRHB',
         'Total Contract Value': '',
         'Advance Payment': 3580000,
-        'Amount': '',
+        'Delivered Amount': '',
+        'Additional Payment': '',
         'Delivery Date': '',
         'Fulfillment Status': 'Not Delivered'
       },
@@ -213,7 +218,8 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
         'Facility Name': 'Ambo University',
         'Total Contract Value': 65000000,
         'Advance Payment': 82354461.96,
-        'Amount': 0,
+        'Delivered Amount': 0,
+        'Additional Payment': 0,
         'Delivery Date': '',
         'Fulfillment Status': 'Delivered'
       }
@@ -234,7 +240,7 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
             </span>
             <div>
               <h3 className="text-base font-bold text-slate-900">Upload Agreement Procurement Status</h3>
-              <p className="text-xs text-slate-500">Upload spreadsheet matching your exact 9 procurement columns</p>
+              <p className="text-xs text-slate-500">Upload spreadsheet matching your exact 10 procurement columns</p>
             </div>
           </div>
           <button
@@ -319,7 +325,7 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
             <div className="p-3 bg-amber-50/70 rounded-xl border border-amber-200 text-[11px] text-amber-900 space-y-1">
               <span className="font-bold block">Expected Columns:</span>
               <p className="leading-relaxed">
-                S/N, Agreement Year, Execution Date, Facility Name, Total Contract Value, Advance Payment, Amount, Delivery Date, Fulfillment Status
+                S/N, Agreement Year, Execution Date, Facility Name, Total Contract Value, Advance Payment, Delivered Amount, Additional Payment, Delivery Date, Fulfillment Status
               </p>
             </div>
           </div>
@@ -329,7 +335,7 @@ export const AgreementProcurementUploadModal: React.FC<AgreementProcurementUploa
               value={rawPasteText}
               onChange={(e) => setRawPasteText(e.target.value)}
               rows={8}
-              placeholder={`Paste copied Excel rows including headers:\nS/N\tAgreement Year\tExecution Date\tFacility Name\tTotal Contract Value\tAdvance Payment\tAmount\tDelivery Date\tFulfillment Status`}
+              placeholder={`Paste copied Excel rows including headers:\nS/N\tAgreement Year\tExecution Date\tFacility Name\tTotal Contract Value\tAdvance Payment\tDelivered Amount\tAdditional Payment\tDelivery Date\tFulfillment Status`}
               className="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-amber-500"
             />
             <button

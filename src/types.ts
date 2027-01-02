@@ -237,7 +237,8 @@ export interface AgreementProcurementRecord {
   facilityName: string;            // Facility Name
   totalContractValue: number | null;      // Total Contract Value
   advancePayment: number | null;          // Advance Payment
-  amount: number | null;                  // Amount
+  amount: number | null;                  // Delivered Amount
+  additionalPayment?: number | null;      // Additional Payment
   deliveryDate: string;            // Delivery Date
   fulfillmentStatus: string;       // Fulfillment Status (e.g. Delivered, Not Delivered)
   agreementFiles?: AgreementAttachment[]; // Uploaded Agreement document(s) for this row

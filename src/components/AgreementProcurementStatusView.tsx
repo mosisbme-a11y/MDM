@@ -71,6 +71,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     totalContractValue: '',
     advancePayment: '',
     amount: '',
+    additionalPayment: '',
     deliveryDate: '',
     fulfillmentStatus: 'Not Delivered',
     agreementFiles: [] as AgreementAttachment[]
@@ -125,6 +126,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
     let totalContract = 0;
     let totalAdvance = 0;
     let totalAmount = 0;
+    let totalAdditionalPayment = 0;
     let deliveredCount = 0;
     let notDeliveredCount = 0;
 
@@ -132,6 +134,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       totalContract += Number(r.totalContractValue) || 0;
       totalAdvance += Number(r.advancePayment) || 0;
       totalAmount += Number(r.amount) || 0;
+      totalAdditionalPayment += Number(r.additionalPayment) || 0;
       if (isRecordDelivered(r.fulfillmentStatus)) {
         deliveredCount += 1;
       } else {
@@ -143,6 +146,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       totalContract,
       totalAdvance,
       totalAmount,
+      totalAdditionalPayment,
       deliveredCount,
       notDeliveredCount
     };
@@ -157,7 +161,8 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
         'Facility Name': 'BGRHB',
         'Total Contract Value': '',
         'Advance Payment': 3580000,
-        'Amount': '',
+        'Delivered Amount': '',
+        'Additional Payment': '',
         'Delivery Date': '',
         'Fulfillment Status': 'Not Delivered'
       },
@@ -168,7 +173,8 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
         'Facility Name': 'Ambo University',
         'Total Contract Value': 65000000,
         'Advance Payment': 82354461.96,
-        'Amount': 0,
+        'Delivered Amount': 0,
+        'Additional Payment': 0,
         'Delivery Date': '',
         'Fulfillment Status': 'Delivered'
       }
@@ -188,7 +194,8 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       'Facility Name': r.facilityName,
       'Total Contract Value': r.totalContractValue ?? '',
       'Advance Payment': r.advancePayment ?? '',
-      'Amount': r.amount ?? '',
+      'Delivered Amount': r.amount ?? '',
+      'Additional Payment': r.additionalPayment ?? '',
       'Delivery Date': r.deliveryDate,
       'Fulfillment Status': r.fulfillmentStatus
     }));
@@ -207,7 +214,8 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       'Facility Name',
       'Total Contract Value',
       'Advance Payment',
-      'Amount',
+      'Delivered Amount',
+      'Additional Payment',
       'Delivery Date',
       'Fulfillment Status'
     ];
@@ -220,6 +228,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
         r.totalContractValue ?? '',
         r.advancePayment ?? '',
         r.amount ?? '',
+        r.additionalPayment ?? '',
         `"${(r.deliveryDate || '').replace(/"/g, '""')}"`,
         `"${(r.fulfillmentStatus || '').replace(/"/g, '""')}"`
       ].join(',')
@@ -244,6 +253,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       totalContractValue: '',
       advancePayment: '',
       amount: '',
+      additionalPayment: '',
       deliveryDate: '',
       fulfillmentStatus: 'Not Delivered',
       agreementFiles: []
@@ -261,6 +271,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       totalContractValue: rec.totalContractValue !== null && rec.totalContractValue !== undefined ? String(rec.totalContractValue) : '',
       advancePayment: rec.advancePayment !== null && rec.advancePayment !== undefined ? String(rec.advancePayment) : '',
       amount: rec.amount !== null && rec.amount !== undefined ? String(rec.amount) : '',
+      additionalPayment: rec.additionalPayment !== null && rec.additionalPayment !== undefined ? String(rec.additionalPayment) : '',
       deliveryDate: rec.deliveryDate || '',
       fulfillmentStatus: rec.fulfillmentStatus || 'Not Delivered',
       agreementFiles: rec.agreementFiles ? [...rec.agreementFiles] : []
@@ -311,6 +322,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
       totalContractValue: parseNullableNumber(formState.totalContractValue),
       advancePayment: parseNullableNumber(formState.advancePayment),
       amount: parseNullableNumber(formState.amount),
+      additionalPayment: parseNullableNumber(formState.additionalPayment),
       deliveryDate: formState.deliveryDate.trim(),
       fulfillmentStatus: formState.fulfillmentStatus.trim(),
       agreementFiles: formState.agreementFiles,
@@ -446,7 +458,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
         </div>
       </div>
 
-      {/* Main 9-Column Table matching exact uploaded schema */}
+      {/* Main 10-Column Table matching exact uploaded schema */}
       <div className="bg-white border border-slate-300 rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
@@ -458,7 +470,8 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                 <th className="py-3 px-3 border-r border-slate-300 min-w-[220px]">Facility Name</th>
                 <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Total Contract Value</th>
                 <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Advance Payment</th>
-                <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Amount</th>
+                <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Delivered Amount</th>
+                <th className="py-3 px-3 border-r border-slate-300 text-right whitespace-nowrap">Additional Payment</th>
                 <th className="py-3 px-3 border-r border-slate-300 whitespace-nowrap">Delivery Date</th>
                 <th className="py-3 px-3 border-r border-slate-300 whitespace-nowrap">Fulfillment Status</th>
                 <th className="py-3 px-3 text-center whitespace-nowrap">Actions</th>
@@ -510,6 +523,9 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                     </td>
                     <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-900 whitespace-nowrap">
                       {formatAmountCell(rec.amount)}
+                    </td>
+                    <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-900 whitespace-nowrap">
+                      {formatAmountCell(rec.additionalPayment)}
                     </td>
                     <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-700 whitespace-nowrap">
                       {rec.deliveryDate || ''}
@@ -599,6 +615,9 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono text-emerald-300 border-r border-slate-700 whitespace-nowrap">
                     {formatAmountCell(totals.totalAmount)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono text-violet-300 border-r border-slate-700 whitespace-nowrap">
+                    {formatAmountCell(totals.totalAdditionalPayment)}
                   </td>
                   <td colSpan={3} className="py-2.5 px-3 text-left text-[11px] text-slate-300 font-mono">
                     {totals.deliveredCount} Delivered • {totals.notDeliveredCount} Not Delivered
@@ -701,7 +720,7 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Total Contract Value</label>
                   <input
@@ -723,11 +742,21 @@ export const AgreementProcurementStatusView: React.FC<AgreementProcurementStatus
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Amount</label>
+                  <label className="block font-bold text-slate-700 mb-1">Delivered Amount</label>
                   <input
                     type="text"
                     value={formState.amount}
                     onChange={(e) => setFormState((s) => ({ ...s, amount: e.target.value }))}
+                    placeholder="e.g. 0.00"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:bg-white focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Additional Payment</label>
+                  <input
+                    type="text"
+                    value={formState.additionalPayment}
+                    onChange={(e) => setFormState((s) => ({ ...s, additionalPayment: e.target.value }))}
                     placeholder="e.g. 0.00"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:bg-white focus:outline-none focus:border-amber-500"
                   />
