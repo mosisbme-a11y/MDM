@@ -2803,61 +2803,6 @@ Notes: ${dossier.notes || ''}`;
                 </span>
               )}
 
-              <div
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-mono tabular-nums font-semibold ${
-                  syncIndicatorState === 'unsaved_offline' || !isOnline
-                    ? 'bg-rose-50 text-rose-800 border-rose-200'
-                    : syncIndicatorState === 'saving'
-                      ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                      : syncIndicatorState === 'error'
-                        ? 'bg-amber-50 text-amber-800 border-amber-200'
-                        : syncIndicatorState === 'unsaved' || isDirty
-                          ? 'bg-amber-50 text-amber-800 border-amber-200'
-                          : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                }`}
-              >
-                {syncIndicatorState === 'unsaved_offline' || !isOnline ? (
-                  <>
-                    <WifiOff className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                    <span>Unsaved — Offline (Queued)</span>
-                  </>
-                ) : syncIndicatorState === 'saving' ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 text-indigo-600 animate-spin shrink-0" />
-                    <span>Saving changes...</span>
-                  </>
-                ) : syncIndicatorState === 'error' ? (
-                  <>
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>Sync Retry Pending</span>
-                  </>
-                ) : syncIndicatorState === 'unsaved' || isDirty ? (
-                  <>
-                    <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>Unsaved edits</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>
-                      Up to date
-                      {lastSyncedAtIso
-                        ? ` at ${new Date(lastSyncedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                        : ''}
-                    </span>
-                  </>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleManualSaveDraft}
-                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95"
-                title="Save current breakdown progress immediately as an editable draft"
-              >
-                <Save className="w-3.5 h-3.5 text-amber-400" />
-                <span>Save Draft</span>
-              </button>
             </div>
 
             {onOpenSavedDrafts && (
@@ -3367,62 +3312,6 @@ Notes: ${dossier.notes || ''}`;
 
 
 
-      {/* Equipment Column Configurator */}
-      {effectiveEditable && !hideEquipmentConfigurator && (
-        <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50/60 border border-amber-200 rounded-2xl p-3.5 shadow-2xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-600 text-white shadow-2xs">
-              <FileText className="w-4 h-4" />
-            </div>
-            <div>
-              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                {disableBreakdownLink ? 'Equipment & Facility Mapping Matrix' : 'Equipment Column Configurator'}
-              </h4>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Breakdown Request Selector */}
-            {!disableBreakdownLink && (scopedBreakdownRequests.length > 0 || hierarchyScopeTitle) && (
-              <div className="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-amber-300 shadow-2xs">
-                <span className="text-xs font-bold text-slate-700 pl-1">Request:</span>
-                <button
-                  type="button"
-                  onClick={() => setIsRequestModalOpen(true)}
-                  className="bg-amber-50 hover:bg-amber-100/80 border border-amber-200 rounded-lg px-2.5 py-1 text-xs text-amber-950 font-bold cursor-pointer transition flex items-center gap-1.5 max-w-sm truncate shadow-2xs"
-                  title="Open Isolated DSP Management Request Selection Table"
-                >
-                  <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span className="truncate">
-                    {selectedRequestId
-                      ? (() => {
-                          const sel = scopedBreakdownRequests.find(r => r.id === selectedRequestId);
-                          if (!sel) return hierarchyScopeTitle ? `Select (${hierarchyScopeTitle})` : '-- Select Request --';
-                          const info = getDossierDisplayInfo(sel);
-                          return `[${info.subStep}] ${info.dspName || sel.dspName || sel.dspRefNumber}`;
-                        })()
-                      : hierarchyScopeTitle
-                        ? `-- Select (${hierarchyScopeTitle}) --`
-                        : '-- Select Breakdown Request --'}
-                  </span>
-                  <ChevronDown className="w-3 h-3 text-amber-700 shrink-0" />
-                </button>
-                {dspProjectName && (
-                  <div className="hidden sm:flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1 text-xs">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span className="text-[10px] font-bold text-emerald-800 uppercase">DSP Project Name:</span>
-                    <span className="font-black text-slate-900 truncate max-w-[200px]">{dspProjectName}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-          </div>
-        </div>
-
-        </div>
-        )}
       
       {/* Filter Bar */}
       {isHeadOfficeHubMapMode ? (
@@ -3605,64 +3494,11 @@ Notes: ${dossier.notes || ''}`;
           )}
         </div>
 
-        {/* RHB Multi-Select Auto-Populate Facility Drawer (Select 2+ Regions or Facilities in One + Clear All) */}
+        {/* RHB Multi-Select Auto-Populate Facility Drawer */}
         {enableRhbMultiAutoPopulate && isAutoPopulateOpen && (
-          <div className="p-3.5 bg-emerald-50/50 border border-emerald-200 rounded-xl space-y-3 animate-in fade-in">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-emerald-200">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-700" />
-                <span className="text-xs font-black text-emerald-950 uppercase tracking-wider">
-                  Auto-Populate Facilities — Select 2+ Regions or Multiple Facilities in One
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-200 text-emerald-900">
-                  {selectedAutoRegions.length} Region(s) • {selectedAutoFacilityIds.length > 0 ? `${selectedAutoFacilityIds.length} Specific HF` : `${autoPopulateCandidateFacilities.length} Matching HF`}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleSelectAllAutoRegions}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase transition cursor-pointer"
-                >
-                  ✓ Select All Regions
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClearAutoSelectionOnly}
-                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-[10px] uppercase transition cursor-pointer"
-                >
-                  Clear Selection
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClearAllFacilities}
-                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] uppercase transition cursor-pointer flex items-center gap-1"
-                  title="Clear all populated facility rows in the table and reset selections"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  <span>Clear All Facilities</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Step 1: Dropdown Filter for Regions */}
+          <div className="p-3 bg-emerald-50/50 border border-emerald-200 rounded-xl space-y-2.5 animate-in fade-in">
+            {/* Regions Picker Row */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-700">
-                  1. Pick Regions (Select one or more regions from drop-down):
-                </span>
-                {selectedAutoRegions.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAutoRegions([])}
-                    className="text-[10px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer"
-                  >
-                    Clear Regions
-                  </button>
-                )}
-              </div>
-
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   onChange={(e) => {
@@ -3673,33 +3509,36 @@ Notes: ${dossier.notes || ''}`;
                     e.target.value = '';
                   }}
                   defaultValue=""
+                  aria-label="Select region"
                   className="bg-white border border-emerald-300 rounded-lg px-3 py-1.5 text-xs font-bold text-emerald-900 focus:outline-none focus:border-emerald-500 shadow-2xs cursor-pointer"
                 >
-                  <option value="" disabled>+ Add Region Drop-Down Filter...</option>
+                  <option value="" disabled>Select Region...</option>
                   {uniqueRegions.map(reg => {
                     const isSelected = selectedAutoRegions.some(r => r.toLowerCase() === reg.toLowerCase());
                     if (isSelected) return null;
                     const count = regionFacilityCounts[reg] || 0;
                     return (
                       <option key={`drop-reg-${reg}`} value={reg}>
-                        {reg} ({count} facilities)
+                        {reg} ({count})
                       </option>
                     );
                   })}
                 </select>
 
-                <button
-                  type="button"
-                  onClick={handleSelectAllAutoRegions}
-                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] uppercase transition cursor-pointer shadow-2xs"
-                >
-                  ✓ Select All Regions
-                </button>
+                {selectedAutoRegions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAutoRegions([])}
+                    className="text-[11px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer ml-1"
+                  >
+                    Clear Regions
+                  </button>
+                )}
               </div>
 
               {/* Selected Region Tags / Pills */}
               {selectedAutoRegions.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   {selectedAutoRegions.map(reg => (
                     <span
                       key={`selected-pill-${reg}`}
@@ -3723,53 +3562,24 @@ Notes: ${dossier.notes || ''}`;
               )}
             </div>
 
-            {/* Step 2: Specific Facilities Dropdown Filter */}
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-700">
-                  2. Pick Specific Facilities ({filteredAutoPopulateFacilities.length} available — optional, or populate all from selected regions):
-                </span>
+            {/* Specific Facilities Picker Row */}
+            <div ref={autoFacilityDropdownRef} className="relative space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAutoFacilityDropdownOpen(prev => !prev)}
+                  className="bg-white border border-emerald-300 hover:border-emerald-400 rounded-lg px-3 py-1.5 text-xs font-bold text-emerald-900 focus:outline-none focus:border-emerald-500 shadow-2xs cursor-pointer flex items-center justify-between gap-3 min-w-[210px]"
+                >
+                  <span className="truncate">
+                    {selectedAutoFacilityIds.length > 0
+                      ? `${selectedAutoFacilityIds.length} Facilit${selectedAutoFacilityIds.length === 1 ? 'y' : 'ies'} Selected`
+                      : 'Select Facilities'}
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-emerald-700 shrink-0 transition-transform ${isAutoFacilityDropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+
                 {selectedAutoFacilityIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAutoFacilityIds([])}
-                    className="text-[10px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer"
-                  >
-                    Clear Specific Facilities ({selectedAutoFacilityIds.length})
-                  </button>
-                )}
-              </div>
-
-              <div ref={autoFacilityDropdownRef} className="relative space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAutoFacilityDropdownOpen(prev => !prev)}
-                    className="bg-white border border-emerald-300 hover:border-emerald-400 rounded-lg px-3 py-1.5 text-xs font-bold text-emerald-900 focus:outline-none focus:border-emerald-500 shadow-2xs cursor-pointer flex items-center justify-between gap-3 min-w-[280px] sm:min-w-[340px]"
-                  >
-                    <span className="truncate">
-                      {selectedAutoFacilityIds.length > 0
-                        ? `✓ ${selectedAutoFacilityIds.length} Specific Facilit${selectedAutoFacilityIds.length === 1 ? 'y' : 'ies'} Selected`
-                        : '+ Select Specific Facilities Drop-Down Filter...'}
-                    </span>
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] font-mono bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded">
-                        {selectedAutoFacilityIds.length > 0 ? `${selectedAutoFacilityIds.length} sel` : `${filteredAutoPopulateFacilities.length} avail`}
-                      </span>
-                      <ChevronDown className={`w-3.5 h-3.5 text-emerald-700 transition-transform ${isAutoFacilityDropdownOpen ? 'rotate-180' : ''}`} />
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSelectAllMatchingAutoFacilities}
-                    disabled={filteredAutoPopulateFacilities.length === 0}
-                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-[11px] uppercase transition cursor-pointer shadow-2xs"
-                  >
-                    ✓ Select All ({filteredAutoPopulateFacilities.length})
-                  </button>
-
-                  {selectedAutoFacilityIds.length > 0 && (
+                  <>
                     <button
                       type="button"
                       onClick={() => {
@@ -3780,167 +3590,177 @@ Notes: ${dossier.notes || ''}`;
                     >
                       View Selected ({selectedAutoFacilityIds.length})
                     </button>
-                  )}
-                </div>
-
-                {isAutoFacilityDropdownOpen && (
-                  <div className="bg-white border border-emerald-300 rounded-xl shadow-lg p-2.5 space-y-2 z-30">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                      <div className="relative flex-1 min-w-[200px]">
-                        <Search size={13} className="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={autoPopulateFacilitySearch}
-                          onChange={(e) => setAutoPopulateFacilitySearch(e.target.value)}
-                          placeholder="Filter facilities by name, region, zone, ID..."
-                          className="w-full bg-slate-50 border border-emerald-200 rounded-lg pl-8 pr-3 py-1 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500"
-                        />
-                      </div>
-
-                      <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[10px] font-bold">
-                        <button
-                          type="button"
-                          onClick={() => setAutoFacilityDropdownTab('all')}
-                          className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                            autoFacilityDropdownTab === 'all'
-                              ? 'bg-white text-emerald-900 shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          All ({filteredAutoPopulateFacilities.length})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setAutoFacilityDropdownTab('selected')}
-                          className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                            autoFacilityDropdownTab === 'selected'
-                              ? 'bg-emerald-600 text-white shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          Selected ({selectedAutoFacilityIds.length})
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={handleDeselectAllMatchingAutoFacilities}
-                          disabled={selectedAutoFacilityIds.length === 0}
-                          className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 font-bold text-[10px] uppercase transition cursor-pointer"
-                        >
-                          Uncheck Matching
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsAutoFacilityDropdownOpen(false)}
-                          className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase transition cursor-pointer"
-                        >
-                          Done
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
-                      {displayedDropdownFacilities.length === 0 ? (
-                        <div className="py-5 text-center text-xs text-slate-400 italic">
-                          {autoFacilityDropdownTab === 'selected'
-                            ? 'No specific facilities selected yet.'
-                            : 'No facilities found in HF Master List for the current filter.'}
-                        </div>
-                      ) : (
-                        <>
-                          {displayedDropdownFacilities.slice(0, 200).map((hf, idx) => {
-                            const facKey = getMasterFacilityKey(hf);
-                            const isChecked = selectedAutoFacilityIds.includes(facKey);
-                            return (
-                              <label
-                                key={`${facKey}-${idx}`}
-                                className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs cursor-pointer transition rounded-md ${
-                                  isChecked
-                                    ? 'bg-emerald-50 text-emerald-950 font-bold'
-                                    : 'text-slate-700 hover:bg-slate-50'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={() => handleToggleAutoFacility(facKey)}
-                                  className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
-                                />
-                                <span className="truncate flex-1">
-                                  {hf.customerDescription || hf.customer || ''}
-                                </span>
-                                <span className="text-[10px] font-mono text-slate-500 shrink-0">
-                                  {[hf.region, hf.zoneDescription || hf.zoneCode, hf.customer].filter(Boolean).join(' • ')}
-                                </span>
-                              </label>
-                            );
-                          })}
-                          {displayedDropdownFacilities.length > 200 && (
-                            <div className="px-2.5 py-2 text-[10px] text-center text-slate-500 bg-slate-50">
-                              Showing first 200 of {displayedDropdownFacilities.length} facilities — use search above to narrow results.
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Selected Facility Tags / Pills */}
-                {selectedAutoFacilitiesList.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 max-h-24 overflow-y-auto pt-0.5">
-                    {selectedAutoFacilitiesList.slice(0, 40).map(hf => {
-                      const facKey = getMasterFacilityKey(hf);
-                      return (
-                        <span
-                          key={`selected-fac-pill-${facKey}`}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs"
-                        >
-                          <span className="truncate max-w-[220px]">
-                            {hf.customerDescription || hf.customer || ''}
-                          </span>
-                          <span className="text-[10px] font-mono bg-white px-1.5 rounded-full text-emerald-800">
-                            {hf.region}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleAutoFacility(facKey)}
-                            className="text-emerald-700 hover:text-rose-600 font-black cursor-pointer ml-0.5"
-                            title="Remove facility"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      );
-                    })}
-                    {selectedAutoFacilitiesList.length > 40 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAutoFacilityDropdownTab('selected');
-                          setIsAutoFacilityDropdownOpen(true);
-                        }}
-                        className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer"
-                      >
-                        +{selectedAutoFacilitiesList.length - 40} more selected
-                      </button>
-                    )}
-                  </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAutoFacilityIds([])}
+                      className="text-[11px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer ml-1"
+                    >
+                      Clear Facilities ({selectedAutoFacilityIds.length})
+                    </button>
+                  </>
                 )}
               </div>
+
+              {isAutoFacilityDropdownOpen && (
+                <div className="bg-white border border-emerald-300 rounded-xl shadow-lg p-2.5 space-y-2 z-30">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                    <div className="relative flex-1 min-w-[200px]">
+                      <Search size={13} className="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={autoPopulateFacilitySearch}
+                        onChange={(e) => setAutoPopulateFacilitySearch(e.target.value)}
+                        placeholder="Filter facilities by name, region, zone, ID..."
+                        className="w-full bg-slate-50 border border-emerald-200 rounded-lg pl-8 pr-3 py-1 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[10px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setAutoFacilityDropdownTab('all')}
+                        className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                          autoFacilityDropdownTab === 'all'
+                            ? 'bg-white text-emerald-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        All ({filteredAutoPopulateFacilities.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAutoFacilityDropdownTab('selected')}
+                        className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                          autoFacilityDropdownTab === 'selected'
+                            ? 'bg-emerald-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Selected ({selectedAutoFacilityIds.length})
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleDeselectAllMatchingAutoFacilities}
+                        disabled={selectedAutoFacilityIds.length === 0}
+                        className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 font-bold text-[10px] uppercase transition cursor-pointer"
+                      >
+                        Uncheck Matching
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsAutoFacilityDropdownOpen(false)}
+                        className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase transition cursor-pointer"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                    {displayedDropdownFacilities.length === 0 ? (
+                      <div className="py-5 text-center text-xs text-slate-400 italic">
+                        {autoFacilityDropdownTab === 'selected'
+                          ? 'No specific facilities selected yet.'
+                          : 'No facilities found in HF Master List for the current filter.'}
+                      </div>
+                    ) : (
+                      <>
+                        {displayedDropdownFacilities.slice(0, 200).map((hf, idx) => {
+                          const facKey = getMasterFacilityKey(hf);
+                          const isChecked = selectedAutoFacilityIds.includes(facKey);
+                          return (
+                            <label
+                              key={`${facKey}-${idx}`}
+                              className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs cursor-pointer transition rounded-md ${
+                                isChecked
+                                  ? 'bg-emerald-50 text-emerald-950 font-bold'
+                                  : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => handleToggleAutoFacility(facKey)}
+                                className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
+                              />
+                              <span className="truncate flex-1">
+                                {hf.customerDescription || hf.customer || ''}
+                              </span>
+                              <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                                {[hf.region, hf.zoneDescription || hf.zoneCode, hf.customer].filter(Boolean).join(' • ')}
+                              </span>
+                            </label>
+                          );
+                        })}
+                        {displayedDropdownFacilities.length > 200 && (
+                          <div className="px-2.5 py-2 text-[10px] text-center text-slate-500 bg-slate-50">
+                            Showing first 200 of {displayedDropdownFacilities.length} facilities — use search above to narrow results.
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Selected Facility Tags / Pills */}
+              {selectedAutoFacilitiesList.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 max-h-24 overflow-y-auto pt-0.5">
+                  {selectedAutoFacilitiesList.slice(0, 40).map(hf => {
+                    const facKey = getMasterFacilityKey(hf);
+                    return (
+                      <span
+                        key={`selected-fac-pill-${facKey}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs"
+                      >
+                        <span className="truncate max-w-[220px]">
+                          {hf.customerDescription || hf.customer || ''}
+                        </span>
+                        <span className="text-[10px] font-mono bg-white px-1.5 rounded-full text-emerald-800">
+                          {hf.region}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAutoFacility(facKey)}
+                          className="text-emerald-700 hover:text-rose-600 font-black cursor-pointer ml-0.5"
+                          title="Remove facility"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    );
+                  })}
+                  {selectedAutoFacilitiesList.length > 40 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAutoFacilityDropdownTab('selected');
+                        setIsAutoFacilityDropdownOpen(true);
+                      }}
+                      className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer"
+                    >
+                      +{selectedAutoFacilitiesList.length - 40} more selected
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-emerald-200">
-              <span className="text-[11px] text-emerald-900 font-medium">
-                {selectedAutoFacilityIds.length > 0
-                  ? `Ready to populate ${selectedAutoFacilityIds.length} checked facilities.`
-                  : selectedAutoRegions.length > 0
-                    ? `Ready to populate all ${autoPopulateCandidateFacilities.length} facilities from ${selectedAutoRegions.length} selected region(s).`
-                    : 'Check 2+ regions or specific facilities above, then auto-populate.'}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-200/80">
+              <button
+                type="button"
+                onClick={handleClearAllFacilities}
+                className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] uppercase transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                title="Clear all populated facility rows in the table and reset selections"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Clear All Facilities</span>
+              </button>
+
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -3958,7 +3778,7 @@ Notes: ${dossier.notes || ''}`;
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>
-                    ⚡ Auto-Populate Selected ({selectedAutoFacilityIds.length > 0 ? selectedAutoFacilityIds.length : autoPopulateCandidateFacilities.length})
+                    Auto-Populate ({selectedAutoFacilityIds.length > 0 ? selectedAutoFacilityIds.length : autoPopulateCandidateFacilities.length})
                   </span>
                 </button>
               </div>
@@ -4180,101 +4000,6 @@ Notes: ${dossier.notes || ''}`;
             </div>
           )}
 
-          {/* Live Quota Reconciliation & HF Validation Strip */}
-          {effectiveEditable && matrixTemplateFormat !== 'item' && columns.length > 0 && (
-            <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5 shadow-2xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                  <CheckCircle2 className="w-4 h-4 text-slate-700 shrink-0" />
-                  <span>Live Quota Reconciliation &amp; Health Facility Verification</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-slate-600">
-                  <span>
-                    Assigned: <strong className="text-slate-900">{formatNumber(grandTotalUnits)}</strong>
-                  </span>
-                  <span>·</span>
-                  <span>
-                    HF Matched:{' '}
-                    <strong className={facilityValidation.invalidRegionRows.length > 0 ? 'text-rose-700' : 'text-emerald-700'}>
-                      {filteredRows.length - facilityValidation.unmatchedFacilityRows.length}/{filteredRows.length}
-                    </strong>
-                  </span>
-                  {facilityValidation.invalidRegionRows.length > 0 && (
-                    <>
-                      <span>·</span>
-                      <span className="text-rose-700 font-bold">
-                        {facilityValidation.invalidRegionRows.length} Invalid Region{facilityValidation.invalidRegionRows.length === 1 ? '' : 's'}
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                {quotaReconciliation.map(({ col, assigned, quota, remaining, status }) => (
-                  <div
-                    key={`quota-${col.id}`}
-                    className={`px-2.5 py-2 rounded-lg border text-xs ${
-                      status === 'over'
-                        ? 'bg-rose-50 border-rose-300 text-rose-950'
-                        : status === 'exact'
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                          : 'bg-slate-50 border-slate-200 text-slate-900'
-                    }`}
-                  >
-                    <div className="font-semibold text-[11px] truncate" title={col.name}>
-                      {col.name}
-                    </div>
-                    <div className="flex items-center justify-between gap-2 mt-1 font-mono tabular-nums text-[11px]">
-                      <span>
-                        Assigned <strong>{formatNumber(assigned)}</strong>
-                        {quota !== null ? ` / ${formatNumber(quota)}` : ''}
-                      </span>
-                      <span
-                        className={`font-bold ${
-                          status === 'over'
-                            ? 'text-rose-700'
-                            : status === 'exact'
-                              ? 'text-emerald-700'
-                              : status === 'under'
-                                ? 'text-amber-700'
-                                : 'text-slate-500'
-                        }`}
-                      >
-                        {remaining === null
-                          ? 'No Cap'
-                          : remaining < 0
-                            ? `Over +${formatNumber(Math.abs(remaining))}`
-                            : remaining === 0
-                              ? 'Exact Quota'
-                              : `${formatNumber(remaining)} left`}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {(facilityValidation.invalidRegionRows.length > 0 || facilityValidation.unmatchedFacilityRows.length > 0) && (
-                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-950 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
-                    <span>
-                      {facilityValidation.invalidRegionRows.length > 0 && (
-                        <>
-                          <strong>{facilityValidation.invalidRegionRows.length} row(s)</strong> use regions outside the Health Facility Master List ({facilityValidation.invalidRegionRows.slice(0, 3).map(r => r.region || `Row ${r.rowIdx}`).join(', ')}).{' '}
-                        </>
-                      )}
-                      {facilityValidation.unmatchedFacilityRows.length > 0 && (
-                        <>
-                          <strong>{facilityValidation.unmatchedFacilityRows.length} facility name(s)</strong> did not match HF Master records.
-                        </>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
 
         <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
