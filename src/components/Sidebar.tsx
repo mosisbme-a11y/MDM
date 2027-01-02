@@ -1113,7 +1113,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               className={linkCls(activeTab === 'procurement-management' && deliverySubTab === 'hp')}
                             >
                               <Building2 className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                              <span className="truncate">Framework Requisition Ledger</span>
+                              <span className="truncate">Overall Procurement Status</span>
                             </button>
                           )}
 

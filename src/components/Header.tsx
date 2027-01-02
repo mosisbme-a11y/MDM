@@ -563,7 +563,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>Contract Management</span>
                 </button>
                 {[
-                  { id: 'hp', label: 'Framework Requisition Ledger', icon: Building2, activeClass: 'bg-amber-600/30 text-amber-300 border-amber-500/50' },
+                  { id: 'hp', label: 'Overall Procurement Status', icon: Building2, activeClass: 'bg-amber-600/30 text-amber-300 border-amber-500/50' },
                   { id: 'moh-md', label: 'MOH MD', icon: Landmark, activeClass: 'bg-indigo-600/30 text-indigo-300 border-indigo-500/50' },
                   { id: 'cdss', label: 'CDSS Procurement', icon: ShoppingBag, activeClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/50' },
                   { id: 'agreement', label: 'Agreement Contracts', icon: Layers, activeClass: 'bg-blue-600/30 text-blue-300 border-blue-500/50' },

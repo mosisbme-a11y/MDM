@@ -248,7 +248,7 @@ export const ProcurementManagementView: React.FC<ProcurementManagementViewProps>
   }> = [
     {
       id: 'hp',
-      label: 'Framework Requisition Ledger',
+      label: 'Overall Procurement Status',
       icon: Building2,
       countLabel: `${formatNumber(programMdRecords.length)}`,
       activeCardClass: 'bg-amber-50/90 border-amber-500 text-amber-950 ring-2 ring-amber-400/30 shadow-sm',

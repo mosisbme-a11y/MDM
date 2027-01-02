@@ -419,10 +419,10 @@ export const SIDEBAR_ACTIVITY_CATALOG: SidebarActivityDefinition[] = [
   // 4. PROCUREMENT MANAGEMENT
   {
     id: 'procurement:md-agreement',
-    label: 'Framework Requisition Ledger',
+    label: 'Overall Procurement Status',
     group: 'Procurement Management',
     section: 'Procurement Modules',
-    viewDescription: '10-column medical device framework requisition ledger (SAP PO, item, qty, ETB, supplier, owner)',
+    viewDescription: '10-column medical device overall procurement status ledger (SAP PO, item, qty, ETB, supplier, owner)',
     activeTab: 'procurement-management',
     deliverySubTab: 'hp',
     epssSubTab: 'hp-procurement-request-list',
